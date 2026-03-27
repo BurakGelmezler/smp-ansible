@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# etcd configuration for Patroni DCS
+
+ETCD_NAME="{{ inventory_hostname }}"
+ETCD_DATA_DIR="/var/lib/etcd/{{ patroni_scope }}"
+
+ETCD_LISTEN_PEER_URLS="http://0.0.0.0:2380"
+ETCD_LISTEN_CLIENT_URLS="http://0.0.0.0:2379"
+
+ETCD_INITIAL_ADVERTISE_PEER_URLS="http://{{ ansible_default_ipv4.address }}:2380"
+ETCD_ADVERTISE_CLIENT_URLS="http://{{ ansible_default_ipv4.address }}:2379"
+
+{% if groups['etcd'] is defined and groups['etcd'] | length > 1 %}
+ETCD_INITIAL_CLUSTER="{{ groups['etcd'] | map('regex_replace', '^(.*)$', '\\1=http://\\1:2380') | join(',') }}"
+ETCD_INITIAL_CLUSTER_STATE="new"
+ETCD_INITIAL_CLUSTER_TOKEN="{{ patroni_scope }}-etcd"
+{% endif %}
+
+ETCD_ENABLE_V2="true"

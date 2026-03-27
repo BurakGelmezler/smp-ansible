@@ -1,0 +1,43 @@
+---
+# =============================================================================
+# MongoDB Role - Install
+# =============================================================================
+
+- name: Add MongoDB {{ mongodb_version }} repository
+  ansible.builtin.yum_repository:
+    name: "mongodb-org-{{ mongodb_version }}"
+    description: "MongoDB Repository"
+    baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/"
+    gpgcheck: true
+    enabled: true
+    gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_version }}.asc"
+
+- name: Install mongodb-org packages
+  ansible.builtin.dnf:
+    name:
+      - mongodb-org
+      - mongodb-mongosh
+    state: present
+
+- name: Create data directory
+  ansible.builtin.file:
+    path: "{{ mongodb_data_dir }}"
+    state: directory
+    owner: mongod
+    group: mongod
+    mode: "0755"
+
+- name: Create log directory
+  ansible.builtin.file:
+    path: "{{ mongodb_log_dir }}"
+    state: directory
+    owner: mongod
+    group: mongod
+    mode: "0755"
+
+- name: Stop and disable default mongod service (will be configured next)
+  ansible.builtin.systemd:
+    name: mongod
+    state: stopped
+    enabled: false
+  ignore_errors: true

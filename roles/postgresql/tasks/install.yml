@@ -1,0 +1,91 @@
+---
+- name: Install PGDG RPM repository
+  ansible.builtin.dnf:
+    name: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
+    state: present
+    disable_gpg_check: true
+
+- name: Disable built-in PostgreSQL module
+  ansible.builtin.command:
+    cmd: dnf module disable postgresql -y
+  register: _pg_module_disable
+  changed_when: "'Nothing to do' not in _pg_module_disable.stdout"
+  failed_when: _pg_module_disable.rc != 0
+
+- name: Install PostgreSQL {{ postgresql_version }} packages
+  ansible.builtin.dnf:
+    name:
+      - "postgresql{{ postgresql_version }}-server"
+      - "postgresql{{ postgresql_version }}-contrib"
+      - "postgresql{{ postgresql_version }}-libs"
+      - python3-psycopg2
+    state: present
+
+- name: Ensure postgres system group exists
+  ansible.builtin.group:
+    name: postgres
+    system: true
+    state: present
+
+- name: Ensure postgres system user exists
+  ansible.builtin.user:
+    name: postgres
+    group: postgres
+    home: /var/lib/pgsql
+    shell: /bin/bash
+    system: true
+    state: present
+
+- name: Create PostgreSQL data directory
+  ansible.builtin.file:
+    path: "{{ postgresql_data_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+
+- name: Create PostgreSQL log directory
+  ansible.builtin.file:
+    path: "{{ postgresql_log_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+
+- name: Check if PostgreSQL database is initialized
+  ansible.builtin.stat:
+    path: "{{ postgresql_data_dir }}/PG_VERSION"
+  register: _pg_version_file
+
+- name: Initialize PostgreSQL database
+  ansible.builtin.command:
+    cmd: "{{ postgresql_bin_dir }}/initdb -D {{ postgresql_data_dir }} --data-checksums --encoding=UTF8 --locale=en_US.UTF-8"
+  become: true
+  become_user: postgres
+  when: not _pg_version_file.stat.exists
+  register: _pg_initdb
+
+- name: Set PostgreSQL admin password
+  ansible.builtin.shell: |
+    {{ postgresql_bin_dir }}/pg_ctl -D {{ postgresql_data_dir }} start -w -t 30
+    {{ postgresql_bin_dir }}/psql -c "ALTER USER {{ postgresql_admin_user }} WITH PASSWORD '{{ postgresql_admin_password }}';"
+    {{ postgresql_bin_dir }}/pg_ctl -D {{ postgresql_data_dir }} stop -m fast -w
+  become: true
+  become_user: postgres
+  when: _pg_initdb is changed
+  no_log: true
+
+- name: Override systemd unit for custom data directory
+  ansible.builtin.template:
+    src: postgresql.service.j2
+    dest: "/etc/systemd/system/{{ postgresql_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - reload-systemd
+    - restart-postgresql
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true

@@ -1,0 +1,6 @@
+---
+- name: enable-disable-thp
+  ansible.builtin.systemd:
+    name: disable-thp
+    enabled: true
+    daemon_reload: true

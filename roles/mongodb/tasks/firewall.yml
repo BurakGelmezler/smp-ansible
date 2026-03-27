@@ -1,0 +1,13 @@
+---
+# =============================================================================
+# MongoDB Role - Firewall
+# =============================================================================
+
+- name: Open MongoDB firewall ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ mongodb_firewall_ports }}"
+  when: ansible_facts.services['firewalld.service'] is defined

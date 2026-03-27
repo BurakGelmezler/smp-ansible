@@ -1,0 +1,44 @@
+---
+# =============================================================================
+# Advanced Mode - Cluster/HA Deployment (UAT/PROD)
+# =============================================================================
+deployment_mode: advanced
+
+# PostgreSQL (Patroni HA)
+postgresql_ha_enabled: true
+patroni_cluster_name: "smp-pg"
+patroni_dcs: etcd  # etcd embedded with patroni
+postgresql_max_connections: 500
+postgresql_shared_buffers: "4GB"
+postgresql_effective_cache_size: "12GB"
+postgresql_work_mem: "64MB"
+postgresql_replication_slots: 3
+postgresql_synchronous_commit: "on"
+
+# MongoDB (ReplicaSet)
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs"
+mongodb_wiredtiger_cache_gb: 4
+mongodb_oplog_size_mb: 4096
+
+# RabbitMQ (Cluster)
+rabbitmq_cluster_enabled: true
+rabbitmq_cluster_name: "smp-rmq"
+rabbitmq_memory_high_watermark: 0.6
+rabbitmq_ha_policy_pattern: ".*"
+rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
+
+# Redis (Sentinel)
+redis_sentinel_enabled: true
+redis_sentinel_quorum: 2
+redis_maxmemory: "8gb"
+redis_maxmemory_policy: "allkeys-lru"
+
+# Dragonfly
+dragonfly_maxmemory: "24gb"
+dragonfly_proactor_threads: 4
+
+# SeaweedFS
+seaweedfs_distributed: true
+seaweedfs_replication: "001"  # 1 replica on different rack
+seaweedfs_volume_max: 500

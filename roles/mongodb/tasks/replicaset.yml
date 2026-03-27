@@ -1,0 +1,198 @@
+---
+# =============================================================================
+# MongoDB Role - ReplicaSet Configuration
+# =============================================================================
+# Expects inventory group 'mongodb' with at least 3 members.
+# First host in the group is primary (highest priority).
+# =============================================================================
+
+# --- Build member list from inventory if not explicitly defined ---
+- name: Build ReplicaSet member list from inventory
+  ansible.builtin.set_fact:
+    _rs_members: >-
+      {{
+        mongodb_replicaset_members | default(
+          groups['mongodb'] | default([inventory_hostname]) | map('extract', hostvars, ['ansible_host'])
+          | default(groups['mongodb'] | default([inventory_hostname]))
+          | list
+          | map('community.general.dict_kv', 'host')
+          | list
+        )
+      }}
+
+- name: Set ReplicaSet member list with defaults
+  ansible.builtin.set_fact:
+    _rs_members_final: >-
+      {%- set members = [] -%}
+      {%- for host in groups['mongodb'] | default([inventory_hostname]) -%}
+        {%- set ip = hostvars[host].get('ansible_host', host) -%}
+        {%- set prio = 10 if loop.first else 5 -%}
+        {%- set _ = members.append({'host': ip, 'port': mongodb_port | int, 'priority': prio}) -%}
+      {%- endfor -%}
+      {{ members }}
+
+- name: Determine primary host (first in inventory group)
+  ansible.builtin.set_fact:
+    _rs_primary: "{{ groups['mongodb'][0] | default(inventory_hostname) }}"
+
+# --- Keyfile for internal authentication ---
+- name: Generate keyfile content if not provided
+  ansible.builtin.command: openssl rand -base64 756
+  register: _generated_keyfile
+  run_once: true
+  delegate_to: "{{ _rs_primary }}"
+  when: mongodb_keyfile_content | length == 0
+  changed_when: false
+
+- name: Set keyfile content fact
+  ansible.builtin.set_fact:
+    _keyfile_content: "{{ mongodb_keyfile_content if (mongodb_keyfile_content | length > 0) else _generated_keyfile.stdout }}"
+  run_once: true
+
+- name: Deploy keyfile to all members
+  ansible.builtin.copy:
+    content: "{{ _keyfile_content }}"
+    dest: "{{ mongodb_keyfile }}"
+    owner: mongod
+    group: mongod
+    mode: "0400"
+  no_log: true
+
+# --- Configuration ---
+- name: Template mongod.conf (ReplicaSet)
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    owner: mongod
+    group: mongod
+    mode: "0644"
+  notify: restart-mongod
+
+- name: Enable and start mongod on all nodes
+  ansible.builtin.systemd:
+    name: mongod
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for MongoDB to accept connections on all nodes
+  ansible.builtin.wait_for:
+    port: "{{ mongodb_port }}"
+    host: 127.0.0.1
+    delay: 3
+    timeout: 60
+
+# --- ReplicaSet initialization (run on primary only) ---
+- name: Check ReplicaSet status
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "try { rs.status().ok } catch(e) { 0 }"
+  register: _rs_status
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == _rs_primary
+
+- name: Initialize ReplicaSet
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      rs.initiate({
+        _id: '{{ mongodb_replicaset_name }}',
+        members: [
+    {% for member in _rs_members_final %}
+          { _id: {{ loop.index0 }}, host: '{{ member.host }}:{{ member.port }}', priority: {{ member.priority }} }{{ ',' if not loop.last else '' }}
+    {% endfor %}
+        ],
+        settings: {
+          electionTimeoutMillis: 10000
+        }
+      })
+    "
+  when:
+    - inventory_hostname == _rs_primary
+    - (_rs_status.stdout | default('0') | trim) != '1'
+  register: _rs_init
+
+- name: Wait for ReplicaSet to elect primary
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      var status = rs.status();
+      var hasPrimary = status.members && status.members.some(function(m) { return m.stateStr === 'PRIMARY'; });
+      print(hasPrimary ? 'PRIMARY_ELECTED' : 'WAITING');
+    "
+  register: _rs_primary_check
+  retries: 30
+  delay: 5
+  until: "'PRIMARY_ELECTED' in (_rs_primary_check.stdout | default(''))"
+  changed_when: false
+  when: inventory_hostname == _rs_primary
+
+# --- Admin user (created on primary after RS is up) ---
+- name: Check if admin user already exists (ReplicaSet)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "db.getSiblingDB('admin').getUser('{{ mongodb_admin_user }}')"
+  register: _rs_admin_check
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == _rs_primary
+
+- name: Create admin user on primary
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      db.getSiblingDB('admin').createUser({
+        user: '{{ mongodb_admin_user }}',
+        pwd: '{{ mongodb_admin_password }}',
+        roles: [
+          { role: 'root', db: 'admin' },
+          { role: 'userAdminAnyDatabase', db: 'admin' },
+          { role: 'dbAdminAnyDatabase', db: 'admin' },
+          { role: 'readWriteAnyDatabase', db: 'admin' },
+          { role: 'clusterAdmin', db: 'admin' }
+        ]
+      })
+    "
+  when:
+    - inventory_hostname == _rs_primary
+    - "'null' in (_rs_admin_check.stdout | default('null'))"
+  no_log: true
+  register: _rs_admin_create
+  failed_when: false
+
+- name: Create application users on primary (ReplicaSet)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      var u = db.getSiblingDB('{{ item.db }}').getUser('{{ item.user }}');
+      if (!u) {
+        db.getSiblingDB('{{ item.db }}').createUser({
+          user: '{{ item.user }}',
+          pwd: '{{ item.password }}',
+          roles: {{ item.roles | default(['readWrite']) | to_json }}
+            .map(function(r) { return typeof r === 'string' ? {role: r, db: '{{ item.db }}'} : r; })
+        });
+        print('CREATED');
+      } else {
+        print('EXISTS');
+      }
+    "
+  loop: "{{ mongodb_users }}"
+  loop_control:
+    label: "{{ item.user }}@{{ item.db }}"
+  no_log: true
+  register: _rs_app_users
+  changed_when: "'CREATED' in (_rs_app_users.stdout | default(''))"
+  failed_when: false
+  when:
+    - inventory_hostname == _rs_primary
+    - mongodb_users | length > 0

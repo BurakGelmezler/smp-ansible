@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# Basic Mode - Single Node Deployment (Dev/Test)
+# =============================================================================
+deployment_mode: basic
+
+# PostgreSQL
+postgresql_ha_enabled: false
+postgresql_max_connections: 200
+postgresql_shared_buffers: "1GB"
+postgresql_effective_cache_size: "3GB"
+postgresql_work_mem: "16MB"
+
+# MongoDB
+mongodb_replicaset_enabled: false
+mongodb_wiredtiger_cache_gb: 1
+
+# RabbitMQ
+rabbitmq_cluster_enabled: false
+rabbitmq_memory_high_watermark: 0.4
+
+# Redis
+redis_sentinel_enabled: false
+redis_maxmemory: "2gb"
+
+# Dragonfly
+dragonfly_maxmemory: "4gb"
+dragonfly_proactor_threads: 2
+
+# SeaweedFS
+seaweedfs_distributed: false
+seaweedfs_volume_max: 100

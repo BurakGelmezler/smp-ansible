@@ -1,0 +1,111 @@
+---
+- name: Install etcd
+  ansible.builtin.dnf:
+    name: etcd
+    state: present
+
+- name: Configure etcd for Patroni DCS
+  ansible.builtin.template:
+    src: etcd.conf.j2
+    dest: /etc/etcd/etcd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart-etcd
+
+- name: Enable and start etcd
+  ansible.builtin.systemd:
+    name: etcd
+    enabled: true
+    state: started
+
+- name: Install Patroni and dependencies
+  ansible.builtin.dnf:
+    name:
+      - python3-pip
+      - python3-psycopg2
+      - python3-devel
+      - gcc
+    state: present
+
+- name: Install Patroni via pip
+  ansible.builtin.pip:
+    name:
+      - patroni[etcd]
+    state: present
+
+- name: Create Patroni configuration directory
+  ansible.builtin.file:
+    path: /etc/patroni
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+
+- name: Template Patroni configuration
+  ansible.builtin.template:
+    src: patroni.yml.j2
+    dest: /etc/patroni/patroni.yml
+    owner: postgres
+    group: postgres
+    mode: "0600"
+  notify: restart-patroni
+
+- name: Create Patroni systemd service
+  ansible.builtin.template:
+    src: patroni.service.j2
+    dest: /etc/systemd/system/patroni.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - reload-systemd
+    - restart-patroni
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Disable standalone PostgreSQL service (Patroni manages it)
+  ansible.builtin.systemd:
+    name: "{{ postgresql_service_name }}"
+    enabled: false
+    state: stopped
+  ignore_errors: true
+
+- name: Enable and start Patroni
+  ansible.builtin.systemd:
+    name: patroni
+    enabled: true
+    state: started
+
+- name: Wait for Patroni REST API to become available
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ patroni_restapi_port }}/health"
+    method: GET
+    status_code: [200, 503]
+  register: _patroni_health
+  retries: 20
+  delay: 5
+  until: _patroni_health.status is defined
+
+- name: Wait for PostgreSQL to accept connections via Patroni
+  ansible.builtin.command:
+    cmd: "{{ postgresql_bin_dir }}/pg_isready -h 127.0.0.1 -p {{ postgresql_port }}"
+  register: _pg_ready
+  retries: 15
+  delay: 5
+  until: _pg_ready.rc == 0
+  changed_when: false
+
+- name: Create replication user (run on primary only)
+  community.postgresql.postgresql_user:
+    name: "{{ postgresql_replication_user }}"
+    password: "{{ postgresql_replication_password }}"
+    role_attr_flags: "REPLICATION,LOGIN"
+    port: "{{ postgresql_port }}"
+    login_user: "{{ postgresql_admin_user }}"
+  become: true
+  become_user: postgres
+  no_log: true
+  when: inventory_hostname == groups[postgresql_ha_group | default('postgresql')]  [0]

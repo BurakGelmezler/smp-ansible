@@ -1,0 +1,69 @@
+---
+# =============================================================================
+# RabbitMQ Role - Defaults
+# =============================================================================
+# Supports two deployment modes:
+#   basic    (rabbitmq_cluster_enabled: false) - single node
+#   advanced (rabbitmq_cluster_enabled: true)  - clustered HA
+#
+# Both modes support simultaneous SSL + noSSL listeners.
+# =============================================================================
+
+rabbitmq_version: "{{ rabbitmq_version | default('4.1') }}"
+erlang_version: "{{ erlang_version | default('27') }}"
+
+# Ports
+rabbitmq_port: 5672
+rabbitmq_ssl_port: 5671
+rabbitmq_mgmt_port: 15672
+rabbitmq_mgmt_ssl_port: 15671
+
+# Directories
+rabbitmq_data_dir: /data/rabbitmq
+rabbitmq_log_dir: /var/log/rabbitmq
+rabbitmq_config_dir: /etc/rabbitmq
+
+# Memory & Disk
+rabbitmq_memory_high_watermark: 0.4
+rabbitmq_disk_free_limit: "1GB"
+
+# TLS
+rabbitmq_tls_enabled: "{{ tls_enabled | default(true) }}"
+rabbitmq_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
+rabbitmq_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.crt"
+rabbitmq_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.key"
+rabbitmq_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+rabbitmq_tls_verify: verify_peer
+rabbitmq_tls_fail_if_no_peer_cert: false
+rabbitmq_tls_versions:
+  - "tlsv1.3"
+  - "tlsv1.2"
+
+# Auth
+rabbitmq_admin_user: admin
+rabbitmq_admin_password: "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+rabbitmq_vhost: smp
+
+# Cluster
+rabbitmq_cluster_enabled: false
+rabbitmq_cluster_name: "smp-rmq"
+rabbitmq_erlang_cookie: "{{ vault_rabbitmq_erlang_cookie | default('SMARTMESSAGECOOKIE') }}"
+
+# HA Policy (cluster mode)
+rabbitmq_ha_policy_pattern: ".*"
+rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
+
+# Plugins
+rabbitmq_plugins:
+  - rabbitmq_management
+  - rabbitmq_prometheus
+  - rabbitmq_shovel
+  - rabbitmq_shovel_management
+
+# Firewall
+rabbitmq_firewall_ports:
+  - "{{ rabbitmq_port }}/tcp"
+  - "{{ rabbitmq_ssl_port }}/tcp"
+  - "{{ rabbitmq_mgmt_port }}/tcp"
+  - "4369/tcp"      # epmd
+  - "25672/tcp"     # inter-node communication

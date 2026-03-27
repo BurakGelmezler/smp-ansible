@@ -1,0 +1,42 @@
+---
+# =============================================================================
+# Dragonfly - Configure
+# =============================================================================
+
+- name: Template Dragonfly configuration
+  ansible.builtin.template:
+    src: dragonfly.conf.j2
+    dest: "{{ dragonfly_config }}"
+    owner: root
+    group: dfly
+    mode: "0640"
+  notify: restart-dragonfly
+
+- name: Template Dragonfly systemd service
+  ansible.builtin.template:
+    src: dragonfly.service.j2
+    dest: /etc/systemd/system/dragonfly.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - reload-systemd
+    - restart-dragonfly
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Enable and start Dragonfly service
+  ansible.builtin.systemd:
+    name: dragonfly
+    enabled: true
+    state: started
+
+- name: Wait for Dragonfly to accept connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ dragonfly_port }}"
+    delay: 3
+    timeout: 30
+    state: started

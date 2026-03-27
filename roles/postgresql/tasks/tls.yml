@@ -1,0 +1,38 @@
+---
+- name: Ensure cert directory exists
+  ansible.builtin.file:
+    path: "{{ postgresql_tls_cert | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set ownership on TLS certificate
+  ansible.builtin.file:
+    path: "{{ postgresql_tls_cert }}"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+
+- name: Set ownership on TLS private key
+  ansible.builtin.file:
+    path: "{{ postgresql_tls_key }}"
+    owner: postgres
+    group: postgres
+    mode: "0600"
+
+- name: Set ownership on CA certificate
+  ansible.builtin.file:
+    path: "{{ postgresql_tls_ca }}"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+
+- name: Verify TLS certificate matches private key
+  ansible.builtin.shell: |
+    cert_mod=$(openssl x509 -noout -modulus -in {{ postgresql_tls_cert }} | openssl md5)
+    key_mod=$(openssl rsa -noout -modulus -in {{ postgresql_tls_key }} | openssl md5)
+    [ "$cert_mod" = "$key_mod" ]
+  changed_when: false
+  register: _tls_verify
+  failed_when: _tls_verify.rc != 0

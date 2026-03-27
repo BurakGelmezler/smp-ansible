@@ -1,0 +1,28 @@
+{{ ansible_managed | comment('#', prefix='# ') }}
+[Unit]
+Description=SeaweedFS Filer
+After=network-online.target weed-volume.service
+Wants=network-online.target
+{% if not seaweedfs_distributed | bool %}
+Requires=weed-master.service
+{% endif %}
+
+[Service]
+Type=simple
+User=seaweedfs
+Group=seaweedfs
+ExecStart={{ seaweedfs_install_dir }}/weed \
+  -logdir={{ seaweedfs_log_dir }} \
+  filer \
+  -port={{ seaweedfs_filer_port }} \
+  -ip={{ ansible_default_ipv4.address }} \
+  -master={{ seaweedfs_distributed | bool | ternary(seaweedfs_master_peers | default(ansible_default_ipv4.address ~ ':' ~ seaweedfs_master_port), ansible_default_ipv4.address ~ ':' ~ seaweedfs_master_port) }} \
+  -metricsPort=9323
+
+LimitNOFILE=65535
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

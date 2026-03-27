@@ -1,0 +1,52 @@
+# {{ ansible_managed }}
+# SeaweedFS Security Configuration
+
+[jwt.signing]
+key = ""
+
+[jwt.filer_signing]
+key = ""
+
+{% if seaweedfs_tls_enabled | bool %}
+# --- gRPC TLS (inter-component communication) ---
+[grpc]
+ca = "{{ seaweedfs_tls_ca }}"
+
+[grpc.volume]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[grpc.master]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[grpc.filer]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[grpc.s3]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[grpc.client]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+# --- HTTP TLS ---
+[https.client]
+enabled = true
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[https.master]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[https.volume]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+
+[https.filer]
+cert = "{{ seaweedfs_tls_cert }}"
+key = "{{ seaweedfs_tls_key }}"
+{% endif %}

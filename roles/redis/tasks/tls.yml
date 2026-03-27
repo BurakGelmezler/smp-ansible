@@ -1,0 +1,61 @@
+---
+# =============================================================================
+# Redis Role - TLS Certificate Setup
+# =============================================================================
+
+- name: Ensure certificate directory exists
+  ansible.builtin.file:
+    path: "{{ redis_tls_cert | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Verify TLS certificate file exists
+  ansible.builtin.stat:
+    path: "{{ redis_tls_cert }}"
+  register: _redis_tls_cert_stat
+
+- name: Verify TLS key file exists
+  ansible.builtin.stat:
+    path: "{{ redis_tls_key }}"
+  register: _redis_tls_key_stat
+
+- name: Verify TLS CA file exists
+  ansible.builtin.stat:
+    path: "{{ redis_tls_ca }}"
+  register: _redis_tls_ca_stat
+
+- name: Fail if TLS certificate files are missing
+  ansible.builtin.fail:
+    msg: >-
+      TLS is enabled but certificate files are missing.
+      cert={{ redis_tls_cert }} (exists={{ _redis_tls_cert_stat.stat.exists }}),
+      key={{ redis_tls_key }} (exists={{ _redis_tls_key_stat.stat.exists }}),
+      ca={{ redis_tls_ca }} (exists={{ _redis_tls_ca_stat.stat.exists }}).
+      Ensure the certificates role has run before redis, or provide pre-existing certs.
+  when: >-
+    not _redis_tls_cert_stat.stat.exists or
+    not _redis_tls_key_stat.stat.exists or
+    not _redis_tls_ca_stat.stat.exists
+
+- name: Set correct ownership on TLS key file
+  ansible.builtin.file:
+    path: "{{ redis_tls_key }}"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+
+- name: Set correct permissions on TLS cert file
+  ansible.builtin.file:
+    path: "{{ redis_tls_cert }}"
+    owner: root
+    group: "{{ redis_group }}"
+    mode: "0644"
+
+- name: Set correct permissions on TLS CA file
+  ansible.builtin.file:
+    path: "{{ redis_tls_ca }}"
+    owner: root
+    group: "{{ redis_group }}"
+    mode: "0644"

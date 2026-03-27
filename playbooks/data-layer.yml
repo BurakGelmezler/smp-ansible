@@ -1,0 +1,120 @@
+---
+# =============================================================================
+# Data Layer Playbook
+# =============================================================================
+# Deploys the entire data layer based on deployment_mode:
+#   basic    → single node (dev/test)
+#   advanced → cluster/HA (uat/prod)
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml
+#   ansible-playbook -i inventory/uat/hosts.yml playbooks/data-layer.yml
+#   ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml
+#
+# Selective:
+#   ansible-playbook ... playbooks/data-layer.yml --tags postgresql
+#   ansible-playbook ... playbooks/data-layer.yml --tags exporters
+# =============================================================================
+
+# --- Phase 1: OS Preparation (all hosts) ---
+- name: "Phase 1 - OS Preparation"
+  hosts: all
+  become: true
+  roles:
+    - role: common
+      tags: [common, always]
+
+# --- Phase 2: Certificates (all data hosts) ---
+- name: "Phase 2 - TLS Certificates"
+  hosts: all
+  become: true
+  roles:
+    - role: certificates
+      tags: [certificates, tls]
+  when: tls_enabled | default(true) | bool
+
+# --- Phase 3: Data Services ---
+- name: "Phase 3a - PostgreSQL"
+  hosts: postgresql
+  become: true
+  roles:
+    - role: postgresql
+      tags: [postgresql, db]
+
+- name: "Phase 3b - MongoDB"
+  hosts: mongodb
+  become: true
+  roles:
+    - role: mongodb
+      tags: [mongodb, db]
+
+- name: "Phase 3c - RabbitMQ"
+  hosts: rabbitmq
+  become: true
+  roles:
+    - role: rabbitmq
+      tags: [rabbitmq, queue]
+
+- name: "Phase 3d - Redis"
+  hosts: redis
+  become: true
+  roles:
+    - role: redis
+      tags: [redis, cache]
+
+- name: "Phase 3e - Dragonfly"
+  hosts: dragonfly
+  become: true
+  roles:
+    - role: dragonfly
+      tags: [dragonfly, cache]
+
+- name: "Phase 3f - SeaweedFS"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: seaweedfs
+      tags: [seaweedfs, storage]
+
+# --- Phase 4: Exporters ---
+- name: "Phase 4 - Prometheus Exporters"
+  hosts: exporters
+  become: true
+  tags: [exporters, monitoring]
+  roles:
+    - role: node-exporter
+
+- name: "Phase 4a - PostgreSQL Exporter"
+  hosts: postgresql
+  become: true
+  tags: [exporters, monitoring, postgres-exporter]
+  roles:
+    - role: postgres-exporter
+
+- name: "Phase 4b - MongoDB Exporter"
+  hosts: mongodb
+  become: true
+  tags: [exporters, monitoring, mongodb-exporter]
+  roles:
+    - role: mongodb-exporter
+
+- name: "Phase 4c - Redis Exporter (Redis hosts)"
+  hosts: redis
+  become: true
+  tags: [exporters, monitoring, redis-exporter]
+  roles:
+    - role: redis-exporter
+
+- name: "Phase 4d - Redis Exporter (Dragonfly hosts)"
+  hosts: dragonfly
+  become: true
+  tags: [exporters, monitoring, redis-exporter]
+  roles:
+    - role: redis-exporter
+
+- name: "Phase 4e - RabbitMQ Prometheus Plugin"
+  hosts: rabbitmq
+  become: true
+  tags: [exporters, monitoring, rabbitmq-exporter]
+  roles:
+    - role: rabbitmq-exporter

@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Redis Role - Main entrypoint
+# =============================================================================
+
+- name: Install Redis
+  ansible.builtin.include_tasks: install.yml
+
+- name: Configure TLS certificates
+  ansible.builtin.include_tasks: tls.yml
+  when: redis_tls_enabled | bool
+
+- name: Configure Redis (always applied)
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Configure Sentinel HA
+  ansible.builtin.include_tasks: sentinel.yml
+  when: redis_sentinel_enabled | bool
+
+- name: Configure firewall
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ redis_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool

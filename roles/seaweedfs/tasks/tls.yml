@@ -1,0 +1,26 @@
+---
+# =============================================================================
+# SeaweedFS - TLS Configuration
+# =============================================================================
+
+- name: Verify TLS certificate files exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: _seaweedfs_tls_files
+  loop:
+    - "{{ seaweedfs_tls_cert }}"
+    - "{{ seaweedfs_tls_key }}"
+    - "{{ seaweedfs_tls_ca }}"
+
+- name: Fail if TLS certificate files are missing
+  ansible.builtin.fail:
+    msg: "TLS certificate file not found: {{ item.item }}"
+  loop: "{{ _seaweedfs_tls_files.results }}"
+  when: not item.stat.exists
+
+- name: Set correct ownership on TLS key file
+  ansible.builtin.file:
+    path: "{{ seaweedfs_tls_key }}"
+    owner: root
+    group: seaweedfs
+    mode: "0640"

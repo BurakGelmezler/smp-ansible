@@ -1,0 +1,18 @@
+---
+# =============================================================================
+# Redis Role - Handlers
+# =============================================================================
+
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: restart-redis
+  ansible.builtin.systemd:
+    name: "{{ redis_service_name }}"
+    state: restarted
+
+- name: restart-redis-sentinel
+  ansible.builtin.systemd:
+    name: "{{ redis_sentinel_service_name }}"
+    state: restarted

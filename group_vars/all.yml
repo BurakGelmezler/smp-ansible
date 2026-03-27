@@ -1,0 +1,71 @@
+---
+# =============================================================================
+# SM.Ansible - Global Variables
+# =============================================================================
+
+# Deployment mode: "basic" (single node) or "advanced" (cluster/HA)
+deployment_mode: basic
+
+# =============================================================================
+# TLS / Certificate Settings
+# =============================================================================
+tls_enabled: true
+tls_nossl_fallback: true  # Allow non-SSL connections alongside SSL
+
+# Self-signed CA
+tls_ca_cn: "SmartMessage Internal CA"
+tls_ca_country: "TR"
+tls_ca_state: "Istanbul"
+tls_ca_org: "SmartMessage"
+tls_ca_validity_days: 3650  # 10 years
+tls_cert_validity_days: 1825  # 5 years
+tls_key_size: 4096
+
+# Certificate paths on target hosts
+tls_cert_dir: /etc/smartmessage/certs
+tls_ca_cert: "{{ tls_cert_dir }}/ca.crt"
+tls_ca_key: "{{ tls_cert_dir }}/ca.key"
+
+# Use existing certs instead of generating (optional)
+# tls_custom_ca_cert: /path/to/ca.crt
+# tls_custom_ca_key: /path/to/ca.key
+
+# =============================================================================
+# OS / Common Settings
+# =============================================================================
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 10.111.74.10
+dns_search: "smartmessage.com"
+selinux_state: permissive
+
+# System tuning
+sysctl_vm_max_map_count: 262144
+sysctl_net_core_somaxconn: 65535
+sysctl_vm_overcommit_memory: 1
+sysctl_vm_swappiness: 1
+ulimit_nofile: 65536
+ulimit_nproc: 65536
+
+# Firewall
+firewall_enabled: true
+
+# =============================================================================
+# Data Layer Versions (override per environment)
+# =============================================================================
+postgresql_version: "16"
+mongodb_version: "7.0"
+rabbitmq_version: "4.1"
+erlang_version: "27"
+redis_version: "7.4"
+dragonfly_version: "1.37.0"
+seaweedfs_version: "3.80"
+
+# =============================================================================
+# Exporter Versions
+# =============================================================================
+node_exporter_version: "1.9.0"
+postgres_exporter_version: "0.16.0"
+mongodb_exporter_version: "0.43.1"
+redis_exporter_version: "1.67.0"
+rabbitmq_exporter_enabled: true  # Uses built-in prometheus plugin

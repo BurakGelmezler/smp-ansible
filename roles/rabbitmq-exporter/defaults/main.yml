@@ -1,0 +1,7 @@
+---
+# RabbitMQ uses built-in Prometheus plugin (rabbitmq_prometheus)
+# No separate exporter binary needed — just enable the plugin and expose the port
+rabbitmq_prometheus_port: 15692
+
+rabbitmq_exporter_firewall_ports:
+  - "{{ rabbitmq_prometheus_port }}/tcp"

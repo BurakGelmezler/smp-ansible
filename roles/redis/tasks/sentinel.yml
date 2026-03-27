@@ -1,0 +1,64 @@
+---
+# =============================================================================
+# Redis Role - Sentinel HA Configuration
+# =============================================================================
+
+- name: Determine master IP
+  ansible.builtin.set_fact:
+    _redis_master_ip: >-
+      {{ hostvars[groups['redis_master'][0]]['ansible_default_ipv4']['address']
+         if groups['redis_master'] is defined and groups['redis_master'] | length > 0
+         else ansible_default_ipv4.address }}
+
+- name: Template sentinel.conf
+  ansible.builtin.template:
+    src: sentinel.conf.j2
+    dest: "{{ redis_conf_dir }}/sentinel.conf"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+  notify: restart-redis-sentinel
+
+- name: Create Redis Sentinel systemd service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/redis-sentinel.service
+    content: |
+      [Unit]
+      Description=Redis Sentinel
+      After=network-online.target redis.service
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User={{ redis_user }}
+      Group={{ redis_group }}
+      ExecStart={{ redis_bin_dir }}/redis-sentinel {{ redis_conf_dir }}/sentinel.conf
+      ExecStop=/bin/kill -s QUIT $MAINPID
+      Restart=always
+      RestartSec=5
+      LimitNOFILE=65536
+      RuntimeDirectory=redis
+      RuntimeDirectoryMode=0755
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart-redis-sentinel
+
+- name: Enable and start Redis Sentinel
+  ansible.builtin.systemd:
+    name: "{{ redis_sentinel_service_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for Sentinel to be ready
+  ansible.builtin.wait_for:
+    port: "{{ redis_sentinel_port }}"
+    host: 127.0.0.1
+    delay: 2
+    timeout: 30

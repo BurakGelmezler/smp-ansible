@@ -1,0 +1,81 @@
+---
+# =============================================================================
+# Redis Role - Installation
+# =============================================================================
+
+- name: Install Redis repo GPG key
+  ansible.builtin.rpm_key:
+    key: "https://packages.redis.io/gpg"
+    state: present
+
+- name: Add official Redis repo (EL9)
+  ansible.builtin.yum_repository:
+    name: redis
+    description: "Redis Official Repository"
+    baseurl: "https://packages.redis.io/rpm/el$releasever/$basearch"
+    gpgcheck: true
+    gpgkey: "https://packages.redis.io/gpg"
+    enabled: true
+    module_hotfixes: true
+
+- name: Install Redis {{ redis_version }}
+  ansible.builtin.dnf:
+    name:
+      - "redis-{{ redis_version }}*"
+    state: present
+  register: redis_install_result
+
+- name: Fallback - install latest Redis if version pin fails
+  ansible.builtin.dnf:
+    name:
+      - redis
+    state: present
+  when: redis_install_result is failed
+
+- name: Create Redis data directory
+  ansible.builtin.file:
+    path: "{{ redis_data_dir }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0750"
+
+- name: Create Redis log directory
+  ansible.builtin.file:
+    path: "{{ redis_log_dir }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0750"
+
+- name: Create Redis config directory
+  ansible.builtin.file:
+    path: "{{ redis_conf_dir }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0750"
+
+- name: Create Redis PID directory
+  ansible.builtin.file:
+    path: "{{ redis_pid_dir }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0755"
+
+- name: Ensure vm.overcommit_memory is set
+  ansible.posix.sysctl:
+    name: vm.overcommit_memory
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Ensure net.core.somaxconn is set
+  ansible.posix.sysctl:
+    name: net.core.somaxconn
+    value: "{{ redis_tcp_backlog }}"
+    sysctl_set: true
+    state: present
+    reload: true

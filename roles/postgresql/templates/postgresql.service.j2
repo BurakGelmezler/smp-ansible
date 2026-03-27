@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+[Unit]
+Description=PostgreSQL {{ postgresql_version }} database server
+Documentation=https://www.postgresql.org/docs/{{ postgresql_version }}/
+After=syslog.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=postgres
+Group=postgres
+
+Environment=PGDATA={{ postgresql_data_dir }}
+
+ExecStartPre={{ postgresql_bin_dir }}/postgresql-{{ postgresql_version }}-check-db-dir ${PGDATA}
+ExecStart={{ postgresql_bin_dir }}/postmaster -D ${PGDATA}
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutSec=infinity
+
+Restart=on-failure
+RestartSec=10
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=65536
+
+# OOM handling
+OOMScoreAdjust=-1000
+
+[Install]
+WantedBy=multi-user.target

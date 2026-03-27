@@ -1,0 +1,27 @@
+---
+- name: restart-postgresql
+  ansible.builtin.systemd:
+    name: "{{ postgresql_service_name }}"
+    state: restarted
+  when: not postgresql_ha_enabled | bool
+
+- name: reload-postgresql
+  ansible.builtin.systemd:
+    name: "{{ postgresql_service_name }}"
+    state: reloaded
+  when: not postgresql_ha_enabled | bool
+
+- name: restart-patroni
+  ansible.builtin.systemd:
+    name: patroni
+    state: restarted
+  when: postgresql_ha_enabled | bool
+
+- name: restart-etcd
+  ansible.builtin.systemd:
+    name: etcd
+    state: restarted
+
+- name: reload-systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

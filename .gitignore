@@ -1,0 +1,21 @@
+# Ansible
+*.retry
+/tmp/
+/fact_cache/
+
+# Certs (generated)
+certs/generated/
+
+# Vault password
+.vault_password
+
+# OS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.idea/
+.vscode/
+*.code-workspace

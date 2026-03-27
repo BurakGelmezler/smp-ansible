@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: rabbitmq
+  author: SmartMessage DevOps
+  description: Install and configure RabbitMQ (single node or cluster with HA)
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions: [9]
+
+dependencies:
+  - role: common
+  - role: certificates

@@ -1,0 +1,89 @@
+---
+# =============================================================================
+# Dragonfly - Install
+# =============================================================================
+
+- name: Check if Dragonfly is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/dragonfly
+  register: _dragonfly_binary
+
+- name: Get installed Dragonfly version
+  ansible.builtin.command:
+    cmd: /usr/local/bin/dragonfly --version
+  register: _dragonfly_installed_version
+  changed_when: false
+  failed_when: false
+  when: _dragonfly_binary.stat.exists
+
+- name: Download Dragonfly RPM
+  ansible.builtin.get_url:
+    url: "https://github.com/dragonflydb/dragonfly/releases/download/v{{ dragonfly_version }}/dragonfly-{{ dragonfly_version }}-1.x86_64.rpm"
+    dest: "/tmp/dragonfly-{{ dragonfly_version }}.rpm"
+    mode: "0644"
+  when: >
+    not _dragonfly_binary.stat.exists or
+    (dragonfly_version not in (_dragonfly_installed_version.stdout | default('')))
+
+- name: Install Dragonfly RPM
+  ansible.builtin.dnf:
+    name: "/tmp/dragonfly-{{ dragonfly_version }}.rpm"
+    state: present
+    disable_gpg_check: true
+  when: >
+    not _dragonfly_binary.stat.exists or
+    (dragonfly_version not in (_dragonfly_installed_version.stdout | default('')))
+  notify: restart-dragonfly
+
+- name: Ensure dfly system group exists
+  ansible.builtin.group:
+    name: dfly
+    system: true
+    state: present
+
+- name: Ensure dfly system user exists
+  ansible.builtin.user:
+    name: dfly
+    group: dfly
+    home: "{{ dragonfly_data_dir }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    state: present
+
+- name: Create Dragonfly data directory
+  ansible.builtin.file:
+    path: "{{ dragonfly_data_dir }}"
+    state: directory
+    owner: dfly
+    group: dfly
+    mode: "0750"
+
+- name: Create Dragonfly log directory
+  ansible.builtin.file:
+    path: "{{ dragonfly_log_dir }}"
+    state: directory
+    owner: dfly
+    group: dfly
+    mode: "0750"
+
+- name: Create Dragonfly config directory
+  ansible.builtin.file:
+    path: "{{ dragonfly_config | dirname }}"
+    state: directory
+    owner: root
+    group: dfly
+    mode: "0750"
+
+- name: Create Dragonfly runtime directory
+  ansible.builtin.file:
+    path: /run/dragonfly
+    state: directory
+    owner: dfly
+    group: dfly
+    mode: "0755"
+
+- name: Clean up downloaded RPM
+  ansible.builtin.file:
+    path: "/tmp/dragonfly-{{ dragonfly_version }}.rpm"
+    state: absent

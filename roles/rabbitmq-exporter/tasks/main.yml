@@ -1,0 +1,17 @@
+---
+# RabbitMQ has built-in Prometheus support via rabbitmq_prometheus plugin
+# This role just ensures the plugin is enabled and firewall is open
+
+- name: Enable rabbitmq_prometheus plugin
+  community.rabbitmq.rabbitmq_plugin:
+    names: rabbitmq_prometheus
+    state: enabled
+
+- name: Open Prometheus metrics port
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ rabbitmq_exporter_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool

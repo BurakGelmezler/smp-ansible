@@ -1,0 +1,49 @@
+# {{ ansible_managed }}
+# =============================================================================
+# MongoDB Configuration - {{ 'ReplicaSet' if mongodb_replicaset_enabled | bool else 'Standalone' }}
+# =============================================================================
+
+# Storage
+storage:
+  dbPath: {{ mongodb_data_dir }}
+  journal:
+    enabled: true
+  wiredTiger:
+    engineConfig:
+      cacheSizeGB: {{ mongodb_wiredtiger_cache_gb }}
+
+# Logging
+systemLog:
+  destination: file
+  logAppend: true
+  path: {{ mongodb_log_dir }}/mongod.log
+
+# Process
+processManagement:
+  timeZoneInfo: /usr/share/zoneinfo
+
+# Network
+net:
+  port: {{ mongodb_port }}
+  bindIp: {{ mongodb_bind_ip }}
+{% if mongodb_tls_enabled | bool %}
+  tls:
+    mode: {{ mongodb_tls_mode }}
+    certificateKeyFile: {{ mongodb_tls_cert }}
+    CAFile: {{ mongodb_tls_ca }}
+    allowConnectionsWithoutCertificates: {{ mongodb_tls_nossl_fallback | bool | lower }}
+{% endif %}
+
+# Security
+security:
+  authorization: enabled
+{% if mongodb_replicaset_enabled | bool %}
+  keyFile: {{ mongodb_keyfile }}
+{% endif %}
+
+{% if mongodb_replicaset_enabled | bool %}
+# Replication
+replication:
+  replSetName: {{ mongodb_replicaset_name }}
+  oplogSizeMB: {{ mongodb_oplog_size_mb }}
+{% endif %}

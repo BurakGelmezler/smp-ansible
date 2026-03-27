@@ -1,0 +1,16 @@
+---
+# =============================================================================
+# Certificates Only Playbook
+# =============================================================================
+# Distributes TLS certificates to all data layer hosts.
+# Use when certs need to be renewed/updated without touching services.
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/hosts.yml playbooks/certificates.yml
+# =============================================================================
+
+- name: "Distribute TLS Certificates"
+  hosts: all
+  become: true
+  roles:
+    - role: certificates

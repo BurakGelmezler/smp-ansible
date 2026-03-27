@@ -1,0 +1,66 @@
+---
+# =============================================================================
+# MongoDB Role - Defaults
+# =============================================================================
+# Supports two deployment modes:
+#   1. Standalone (mongodb_replicaset_enabled: false)
+#   2. ReplicaSet  (mongodb_replicaset_enabled: true)
+#
+# TLS certs are pre-distributed by the certificates role to cert_remote_dir.
+# =============================================================================
+
+mongodb_version: "7.0"
+mongodb_port: 27017
+mongodb_data_dir: /data/mongodb
+mongodb_log_dir: /var/log/mongodb
+mongodb_bind_ip: "0.0.0.0"
+
+# WiredTiger cache (GB) - set to ~60% of available RAM minus OS overhead
+mongodb_wiredtiger_cache_gb: 1
+
+# --- TLS ---
+mongodb_tls_enabled: "{{ tls_enabled | default(true) }}"
+mongodb_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
+mongodb_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/mongo.pem"
+mongodb_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+# TLS mode: requireTLS | preferTLS | allowTLS
+mongodb_tls_mode: "{{ 'preferTLS' if (mongodb_tls_nossl_fallback | bool) else 'requireTLS' }}"
+
+# --- Authentication ---
+mongodb_admin_user: admin
+mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+
+# Application users (created after admin)
+# mongodb_users:
+#   - db: smp
+#     user: smpapp
+#     password: "{{ vault_mongodb_smpapp_password }}"
+#     roles: [readWrite]
+mongodb_users: []
+
+# --- ReplicaSet ---
+mongodb_replicaset_enabled: false
+mongodb_replicaset_name: "smp-rs"
+mongodb_oplog_size_mb: 2048
+mongodb_keyfile: /etc/smartmessage/certs/mongodb-keyfile
+# Keyfile content - generate with: openssl rand -base64 756
+# Provide via vault: vault_mongodb_keyfile_content
+mongodb_keyfile_content: "{{ vault_mongodb_keyfile_content | default('') }}"
+
+# ReplicaSet members - auto-detected from inventory group 'mongodb'
+# Override if needed:
+# mongodb_replicaset_members:
+#   - host: mongo1.example.com
+#     port: 27017
+#     priority: 10    # primary preference
+#   - host: mongo2.example.com
+#     port: 27017
+#     priority: 5
+#   - host: mongo3.example.com
+#     port: 27017
+#     priority: 5
+
+# --- Firewall ---
+mongodb_firewall_enabled: true
+mongodb_firewall_ports:
+  - "{{ mongodb_port }}/tcp"

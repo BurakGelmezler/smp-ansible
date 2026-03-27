@@ -1,0 +1,73 @@
+---
+# =============================================================================
+# Redis Role - Configuration (applied in both single and sentinel modes)
+# =============================================================================
+
+- name: Template redis.conf
+  ansible.builtin.template:
+    src: redis.conf.j2
+    dest: "{{ redis_conf_dir }}/redis.conf"
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0640"
+  notify: restart-redis
+
+- name: Set ownership on Redis data directory
+  ansible.builtin.file:
+    path: "{{ redis_data_dir }}"
+    state: directory
+    owner: "{{ redis_user }}"
+    group: "{{ redis_group }}"
+    mode: "0750"
+    recurse: true
+
+- name: Create Redis systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/redis.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure Redis systemd override
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/redis.service.d/override.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart={{ redis_bin_dir }}/redis-server {{ redis_conf_dir }}/redis.conf
+      User={{ redis_user }}
+      Group={{ redis_group }}
+      RuntimeDirectory=redis
+      LimitNOFILE=65536
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart-redis
+
+- name: Configure replicaof on slave nodes
+  ansible.builtin.lineinfile:
+    path: "{{ redis_conf_dir }}/redis.conf"
+    regexp: "^replicaof "
+    line: "replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_port) }}"
+    state: present
+  when:
+    - redis_sentinel_enabled | bool
+    - redis_role | default('master') == 'slave'
+  notify: restart-redis
+
+- name: Enable and start Redis
+  ansible.builtin.systemd:
+    name: "{{ redis_service_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for Redis to be ready
+  ansible.builtin.wait_for:
+    port: "{{ redis_port if (not redis_tls_enabled | bool or redis_tls_nossl_fallback | bool) else redis_tls_port }}"
+    host: 127.0.0.1
+    delay: 2
+    timeout: 30

@@ -1,0 +1,33 @@
+{{ ansible_managed | comment }}
+# Dragonfly In-Memory Datastore Configuration
+# Flags-style config file (--flagfile)
+
+--pidfile=/run/dragonfly/dragonfly.pid
+--log_dir={{ dragonfly_log_dir }}
+--dir={{ dragonfly_data_dir }}
+--max_log_size=20
+--version_check=false
+--bind=0.0.0.0
+--maxmemory={{ dragonfly_maxmemory }}
+--dbfilename={{ dragonfly_dbfilename }}
+--snapshot_cron={{ dragonfly_snapshot_cron }}
+--proactor_threads={{ dragonfly_proactor_threads }}
+--hz={{ dragonfly_hz }}
+--requirepass={{ dragonfly_password }}
+{% if dragonfly_tls_enabled | bool %}
+--tls
+--tls_cert_file={{ dragonfly_tls_cert }}
+--tls_key_file={{ dragonfly_tls_key }}
+--tls_ca_cert_file={{ dragonfly_tls_ca }}
+{% if dragonfly_tls_nossl_fallback | bool %}
+{# Plain port stays on dragonfly_port, TLS on separate tls_port #}
+--port={{ dragonfly_port }}
+--tls_port={{ dragonfly_tls_port }}
+{% else %}
+{# TLS only: disable plain port, TLS takes over the main port #}
+--port=0
+--tls_port={{ dragonfly_port }}
+{% endif %}
+{% else %}
+--port={{ dragonfly_port }}
+{% endif %}

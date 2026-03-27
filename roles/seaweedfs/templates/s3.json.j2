@@ -1,0 +1,35 @@
+{
+  "identities": [
+    {
+      "name": "admin",
+      "credentials": [
+        {
+          "accessKey": "{{ seaweedfs_s3_admin_access_key }}",
+          "secretKey": "{{ seaweedfs_s3_admin_secret_key }}"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    },
+    {
+      "name": "app",
+      "credentials": [
+        {
+          "accessKey": "{{ seaweedfs_s3_app_access_key }}",
+          "secretKey": "{{ seaweedfs_s3_app_secret_key }}"
+        }
+      ],
+      "actions": [
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    }
+  ]
+}
