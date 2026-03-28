@@ -3,6 +3,15 @@
 # SeaweedFS - Configure
 # =============================================================================
 
+- name: Template filer config
+  ansible.builtin.template:
+    src: filer.toml.j2
+    dest: "{{ seaweedfs_config_dir }}/filer.toml"
+    owner: root
+    group: seaweedfs
+    mode: "0640"
+  notify: restart-seaweedfs-filer
+
 - name: Template S3 credentials config
   ansible.builtin.template:
     src: s3.json.j2

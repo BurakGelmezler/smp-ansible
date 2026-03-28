@@ -97,6 +97,7 @@
     - "{{ seaweedfs_data_dir }}/master"
     - "{{ seaweedfs_data_dir }}/volume"
     - "{{ seaweedfs_data_dir }}/filer"
+    - "{{ seaweedfs_data_dir }}/filer-leveldb2"
     - "{{ seaweedfs_log_dir }}"
 
 - name: Create SeaweedFS config directory
