@@ -43,6 +43,11 @@
       - "rabbitmq-server"
     state: present
 
+- name: Install Python requests (required for rabbitmq modules)
+  ansible.builtin.pip:
+    name: requests
+    state: present
+
 - name: Create RabbitMQ data directory
   ansible.builtin.file:
     path: "{{ rabbitmq_data_dir }}"
