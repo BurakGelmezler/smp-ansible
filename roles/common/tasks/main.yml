@@ -75,6 +75,14 @@
     mode: "0644"
   notify: enable-disable-thp
 
+- name: Ensure base data directory exists
+  ansible.builtin.file:
+    path: /data
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"

@@ -33,22 +33,11 @@ ssl_options.versions.{{ loop.index }} = {{ version }}
 {% endfor %}
 {% endif %}
 
-# --- Management Plugin ---
-management.listener.port = {{ rabbitmq_mgmt_port }}
-{% if rabbitmq_tls_enabled | bool %}
-management.listener.ssl = false
-{% endif %}
-management.listener.ip = 0.0.0.0
-
 # --- Resource Limits ---
 vm_memory_high_watermark.relative = {{ rabbitmq_memory_high_watermark }}
 disk_free_limit.absolute = {{ rabbitmq_disk_free_limit }}
 
-# --- Data Directory ---
-mnesia_base = {{ rabbitmq_data_dir }}
-
 # --- Logging ---
-log.dir = {{ rabbitmq_log_dir }}
 log.file.level = info
 log.console = false
 
@@ -62,11 +51,16 @@ cluster_formation.classic_config.nodes.{{ loop.index }} = rabbit@{{ hostvars[hos
 cluster_partition_handling = pause_minority
 {% endif %}
 
+# --- Management Plugin ---
+management.listener.port = {{ rabbitmq_mgmt_port }}
+{% if rabbitmq_tls_enabled | bool %}
+management.listener.ssl = false
+{% endif %}
+management.listener.ip = 0.0.0.0
+
 # --- Prometheus ---
 prometheus.return_per_object_metrics = true
 prometheus.tcp.port = 15692
 
 # --- Misc ---
-default_vhost = /
-default_user_tags.administrator = true
 loopback_users = none

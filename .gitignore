@@ -11,6 +11,7 @@ certs/generated/
 
 # OS
 .DS_Store
+._*
 *.swp
 *.swo
 *~

@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Version and paths
-redis_version: "{{ redis_version | default('7.4') }}"
+redis_version: "7.2"
 redis_port: 6379
 redis_tls_port: 6380
 redis_sentinel_port: 26379

@@ -3,34 +3,23 @@
 # Redis Role - Installation
 # =============================================================================
 
-- name: Install Redis repo GPG key
-  ansible.builtin.rpm_key:
-    key: "https://packages.redis.io/gpg"
-    state: present
-
-- name: Add official Redis repo (EL9)
-  ansible.builtin.yum_repository:
-    name: redis
-    description: "Redis Official Repository"
-    baseurl: "https://packages.redis.io/rpm/el$releasever/$basearch"
-    gpgcheck: true
-    gpgkey: "https://packages.redis.io/gpg"
-    enabled: true
-    module_hotfixes: true
-
-- name: Install Redis {{ redis_version }}
+- name: Install Remi repo for Redis
   ansible.builtin.dnf:
-    name:
-      - "redis-{{ redis_version }}*"
+    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
     state: present
-  register: redis_install_result
+    disable_gpg_check: true
 
-- name: Fallback - install latest Redis if version pin fails
+- name: Enable Remi Redis {{ redis_version | replace('.', '') }} module
+  ansible.builtin.command:
+    cmd: "dnf module enable redis:remi-{{ redis_version }} -y"
+  register: _redis_module
+  changed_when: "'Nothing to do' not in _redis_module.stdout"
+
+- name: Install Redis
   ansible.builtin.dnf:
     name:
       - redis
     state: present
-  when: redis_install_result is failed
 
 - name: Create Redis data directory
   ansible.builtin.file:

@@ -20,13 +20,10 @@
 --tls_key_file={{ dragonfly_tls_key }}
 --tls_ca_cert_file={{ dragonfly_tls_ca }}
 {% if dragonfly_tls_nossl_fallback | bool %}
-{# Plain port stays on dragonfly_port, TLS on separate tls_port #}
 --port={{ dragonfly_port }}
---tls_port={{ dragonfly_tls_port }}
+--no_tls_on_admin_port
 {% else %}
-{# TLS only: disable plain port, TLS takes over the main port #}
---port=0
---tls_port={{ dragonfly_port }}
+--port={{ dragonfly_port }}
 {% endif %}
 {% else %}
 --port={{ dragonfly_port }}

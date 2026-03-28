@@ -1,4 +1,4 @@
-{{ ansible_managed | comment('#', prefix='# ') }}
+# {{ ansible_managed }}
 [Unit]
 Description=SeaweedFS S3 Gateway
 After=network-online.target weed-filer.service

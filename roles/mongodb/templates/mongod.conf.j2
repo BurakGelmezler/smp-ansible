@@ -6,8 +6,6 @@
 # Storage
 storage:
   dbPath: {{ mongodb_data_dir }}
-  journal:
-    enabled: true
   wiredTiger:
     engineConfig:
       cacheSizeGB: {{ mongodb_wiredtiger_cache_gb }}

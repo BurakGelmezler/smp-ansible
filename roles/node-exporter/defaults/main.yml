@@ -1,5 +1,5 @@
 ---
-node_exporter_version: "{{ node_exporter_version | default('1.9.0') }}"
+node_exporter_version: "1.9.0"
 node_exporter_port: 9100
 node_exporter_user: node_exporter
 node_exporter_group: node_exporter

@@ -35,7 +35,7 @@
     content: |
       [Service]
       ExecStart=
-      ExecStart={{ redis_bin_dir }}/redis-server {{ redis_conf_dir }}/redis.conf
+      ExecStart={{ redis_bin_dir }}/redis-server {{ redis_conf_dir }}/redis.conf --daemonize no --supervised systemd
       User={{ redis_user }}
       Group={{ redis_group }}
       RuntimeDirectory=redis

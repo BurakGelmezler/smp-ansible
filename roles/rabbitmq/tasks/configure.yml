@@ -12,10 +12,13 @@
     mode: "0644"
   notify: restart-rabbitmq
 
-- name: Enable RabbitMQ plugins
-  community.rabbitmq.rabbitmq_plugin:
-    names: "{{ rabbitmq_plugins | join(',') }}"
-    state: enabled
+- name: Write enabled_plugins file
+  ansible.builtin.copy:
+    content: "[{{ rabbitmq_plugins | join(',') }}].\n"
+    dest: "{{ rabbitmq_config_dir }}/enabled_plugins"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0644"
   notify: restart-rabbitmq
 
 - name: Enable and start RabbitMQ service
@@ -51,6 +54,8 @@
 - name: Create application vhost
   community.rabbitmq.rabbitmq_vhost:
     name: "{{ rabbitmq_vhost }}"
+    login_user: "{{ rabbitmq_admin_user }}"
+    login_password: "{{ rabbitmq_admin_password }}"
     state: present
 
 - name: Set admin permissions on application vhost
