@@ -5,7 +5,7 @@
 # Redis-compatible in-memory datastore (single node).
 # =============================================================================
 
-dragonfly_version: "1.37.0"
+dragonfly_version: "1.37.2"
 dragonfly_port: 6379
 dragonfly_data_dir: /data/dragonfly
 dragonfly_log_dir: /var/log/dragonfly

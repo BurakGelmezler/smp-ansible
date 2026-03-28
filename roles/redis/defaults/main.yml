@@ -4,7 +4,8 @@
 # =============================================================================
 
 # Version and paths
-redis_version: "7.2"
+redis_version: "8.0"
+redis_patch_version: "6"  # full version = redis_version.redis_patch_version (8.0.6)
 redis_port: 6379
 redis_tls_port: 6380
 redis_sentinel_port: 26379

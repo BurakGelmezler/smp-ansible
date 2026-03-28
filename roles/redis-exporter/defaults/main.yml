@@ -1,5 +1,5 @@
 ---
-redis_exporter_version: "1.67.0"
+redis_exporter_version: "1.82.0"
 redis_exporter_port: 9121
 redis_exporter_user: redis_exporter
 redis_exporter_group: redis_exporter

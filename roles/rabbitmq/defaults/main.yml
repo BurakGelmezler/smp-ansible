@@ -9,8 +9,8 @@
 # Both modes support simultaneous SSL + noSSL listeners.
 # =============================================================================
 
-rabbitmq_version: "4.1"
-erlang_version: "26"
+rabbitmq_version: "4.2"
+erlang_version: "27"
 
 # Ports
 rabbitmq_port: 5672

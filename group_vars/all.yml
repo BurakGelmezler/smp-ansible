@@ -53,19 +53,20 @@ firewall_enabled: true
 # =============================================================================
 # Data Layer Versions (override per environment)
 # =============================================================================
-postgresql_version: "16"
-mongodb_version: "7.0"
-rabbitmq_version: "4.1"
+postgresql_version: "17"
+mongodb_version: "8.0"
+rabbitmq_version: "4.2"
 erlang_version: "27"
-redis_version: "7.4"
-dragonfly_version: "1.37.0"
-seaweedfs_version: "3.80"
+redis_version: "8.0"
+redis_patch_version: "6"
+dragonfly_version: "1.37.2"
+seaweedfs_version: "4.17"
 
 # =============================================================================
 # Exporter Versions
 # =============================================================================
-node_exporter_version: "1.9.0"
-postgres_exporter_version: "0.16.0"
-mongodb_exporter_version: "0.43.1"
-redis_exporter_version: "1.67.0"
+node_exporter_version: "1.10.2"
+postgres_exporter_version: "0.19.1"
+mongodb_exporter_version: "0.49.0"
+redis_exporter_version: "1.82.0"
 rabbitmq_exporter_enabled: true  # Uses built-in prometheus plugin

@@ -21,25 +21,10 @@
     mode: "0750"
     recurse: true
 
-- name: Create Redis systemd override directory
-  ansible.builtin.file:
-    path: /etc/systemd/system/redis.service.d
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Configure Redis systemd override
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/redis.service.d/override.conf
-    content: |
-      [Service]
-      ExecStart=
-      ExecStart={{ redis_bin_dir }}/redis-server {{ redis_conf_dir }}/redis.conf --daemonize no --supervised systemd
-      User={{ redis_user }}
-      Group={{ redis_group }}
-      RuntimeDirectory=redis
-      LimitNOFILE=65536
+- name: Deploy Redis systemd service unit
+  ansible.builtin.template:
+    src: redis.service.j2
+    dest: /etc/systemd/system/redis.service
     owner: root
     group: root
     mode: "0644"
