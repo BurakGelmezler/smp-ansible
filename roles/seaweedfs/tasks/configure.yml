@@ -96,7 +96,7 @@
 
 - name: Wait for master to be ready
   ansible.builtin.wait_for:
-    host: 127.0.0.1
+    host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_master_port }}"
     delay: 3
     timeout: 30
@@ -112,7 +112,7 @@
 
 - name: Wait for volume to be ready
   ansible.builtin.wait_for:
-    host: 127.0.0.1
+    host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_volume_port }}"
     delay: 3
     timeout: 30
@@ -128,7 +128,7 @@
 
 - name: Wait for filer to be ready
   ansible.builtin.wait_for:
-    host: 127.0.0.1
+    host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_filer_port }}"
     delay: 3
     timeout: 30
@@ -144,7 +144,7 @@
 
 - name: Wait for S3 gateway to be ready
   ansible.builtin.wait_for:
-    host: 127.0.0.1
+    host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_s3_port }}"
     delay: 3
     timeout: 30
