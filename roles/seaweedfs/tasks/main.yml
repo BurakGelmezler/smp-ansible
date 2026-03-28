@@ -6,12 +6,12 @@
 - name: Install SeaweedFS
   ansible.builtin.include_tasks: install.yml
 
-- name: Configure SeaweedFS
-  ansible.builtin.include_tasks: configure.yml
-
 - name: Configure TLS
   ansible.builtin.include_tasks: tls.yml
   when: seaweedfs_tls_enabled | bool
+
+- name: Configure SeaweedFS
+  ansible.builtin.include_tasks: configure.yml
 
 - name: Configure firewall
   ansible.posix.firewalld:

@@ -6,12 +6,12 @@
 - name: Install Dragonfly
   ansible.builtin.include_tasks: install.yml
 
-- name: Configure Dragonfly
-  ansible.builtin.include_tasks: configure.yml
-
 - name: Configure TLS
   ansible.builtin.include_tasks: tls.yml
   when: dragonfly_tls_enabled | bool
+
+- name: Configure Dragonfly
+  ansible.builtin.include_tasks: configure.yml
 
 - name: Configure firewall
   ansible.posix.firewalld:
