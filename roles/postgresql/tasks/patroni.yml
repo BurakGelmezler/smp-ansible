@@ -174,7 +174,8 @@
   register: _patroni_health
   retries: 30
   delay: 10
-  until: _patroni_health.status is defined
+  until: _patroni_health.status in [200, 503]
+  ignore_errors: false
 
 - name: Wait for PostgreSQL to accept connections via Patroni
   ansible.builtin.command:
