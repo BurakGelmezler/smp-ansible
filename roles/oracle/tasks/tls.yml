@@ -1,0 +1,124 @@
+---
+- name: Ensure cert directory exists
+  ansible.builtin.file:
+    path: "{{ oracle_tls_cert | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set ownership on TLS certificate
+  ansible.builtin.file:
+    path: "{{ oracle_tls_cert }}"
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+
+- name: Set ownership on TLS private key
+  ansible.builtin.file:
+    path: "{{ oracle_tls_key }}"
+    owner: oracle
+    group: oinstall
+    mode: "0600"
+
+- name: Set ownership on CA certificate
+  ansible.builtin.file:
+    path: "{{ oracle_tls_ca }}"
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+
+- name: Create Oracle Wallet directory
+  ansible.builtin.file:
+    path: "{{ oracle_wallet_dir }}"
+    state: directory
+    owner: oracle
+    group: oinstall
+    mode: "0700"
+
+- name: Create Oracle Wallet (auto-login)
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/orapki wallet create \
+      -wallet {{ oracle_wallet_dir }} \
+      -pwd {{ oracle_wallet_password }} \
+      -auto_login
+  args:
+    creates: "{{ oracle_wallet_dir }}/cwallet.sso"
+  become: true
+  become_user: oracle
+  no_log: true
+
+- name: Add CA certificate to wallet
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/orapki wallet add \
+      -wallet {{ oracle_wallet_dir }} \
+      -trusted_cert \
+      -cert {{ oracle_tls_ca }} \
+      -pwd {{ oracle_wallet_password }}
+  become: true
+  become_user: oracle
+  no_log: true
+  register: _wallet_ca
+  changed_when: "'already exists' not in _wallet_ca.stderr | default('')"
+  failed_when:
+    - _wallet_ca.rc != 0
+    - "'already exists' not in _wallet_ca.stderr | default('')"
+
+- name: Add server certificate to wallet
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/orapki wallet add \
+      -wallet {{ oracle_wallet_dir }} \
+      -user_cert \
+      -cert {{ oracle_tls_cert }} \
+      -pwd {{ oracle_wallet_password }}
+  become: true
+  become_user: oracle
+  no_log: true
+  register: _wallet_cert
+  changed_when: "'already exists' not in _wallet_cert.stderr | default('')"
+  failed_when:
+    - _wallet_cert.rc != 0
+    - "'already exists' not in _wallet_cert.stderr | default('')"
+
+- name: Add private key to wallet
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/orapki wallet add \
+      -wallet {{ oracle_wallet_dir }} \
+      -keysize 4096 \
+      -dn "CN={{ ansible_fqdn }}" \
+      -pwd {{ oracle_wallet_password }}
+  become: true
+  become_user: oracle
+  no_log: true
+  register: _wallet_key
+  changed_when: true
+  failed_when:
+    - _wallet_key.rc != 0
+    - "'already exists' not in _wallet_key.stderr | default('')"
+
+- name: Deploy listener.ora with TCPS
+  ansible.builtin.template:
+    src: listener.ora.j2
+    dest: "{{ oracle_home }}/network/admin/listener.ora"
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+  notify: restart-listener
+
+- name: Deploy sqlnet.ora with wallet
+  ansible.builtin.template:
+    src: sqlnet.ora.j2
+    dest: "{{ oracle_home }}/network/admin/sqlnet.ora"
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+  notify: restart-listener
+
+- name: Verify TLS certificate matches private key
+  ansible.builtin.shell: |
+    cert_mod=$(openssl x509 -noout -modulus -in {{ oracle_tls_cert }} | openssl md5)
+    key_mod=$(openssl rsa -noout -modulus -in {{ oracle_tls_key }} | openssl md5)
+    [ "$cert_mod" = "$key_mod" ]
+  changed_when: false
+  register: _tls_verify
+  failed_when: _tls_verify.rc != 0

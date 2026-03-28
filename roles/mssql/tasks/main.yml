@@ -1,0 +1,23 @@
+---
+- name: Install SQL Server
+  ansible.builtin.include_tasks: install.yml
+
+- name: Configure SQL Server
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Configure TLS
+  ansible.builtin.include_tasks: tls.yml
+  when: mssql_tls_enabled | bool
+
+- name: Create databases and logins
+  ansible.builtin.include_tasks: databases.yml
+  when: mssql_databases | length > 0 or mssql_logins | length > 0
+
+- name: Configure firewall
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ mssql_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool

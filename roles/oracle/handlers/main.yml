@@ -1,0 +1,17 @@
+---
+- name: restart-listener
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/lsnrctl stop {{ oracle_listener_name }} || true
+    {{ oracle_home }}/bin/lsnrctl start {{ oracle_listener_name }}
+  become: true
+  become_user: oracle
+
+- name: restart-oracle
+  ansible.builtin.systemd:
+    name: "{{ oracle_service_name }}"
+    state: restarted
+  failed_when: false
+
+- name: reload-systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

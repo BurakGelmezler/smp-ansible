@@ -1,0 +1,57 @@
+---
+# SQL Server version
+# 2022 is the latest with full Linux support
+mssql_version: "2022"
+
+# Edition: Evaluation, Developer, Express, Standard, Enterprise, Web
+mssql_edition: "Developer"
+
+# Paths
+mssql_data_dir: "/data/mssql/data"
+mssql_log_dir: "/data/mssql/log"
+mssql_backup_dir: "/data/mssql/backup"
+mssql_dump_dir: "/var/opt/mssql/log"
+
+# Network
+mssql_port: 1433
+mssql_listen_all: true
+
+# SA password (must meet complexity: 8+ chars, upper+lower+digit+special)
+mssql_sa_password: "{{ vault_mssql_sa_password | default('changeme') }}"
+
+# Memory
+mssql_memory_limit_mb: 2048
+
+# Collation
+mssql_collation: "SQL_Latin1_General_CP1_CI_AS"
+
+# Agent
+mssql_agent_enabled: true
+
+# TLS / SSL
+mssql_tls_enabled: "{{ tls_enabled | default(true) }}"
+mssql_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/mssql.crt"
+mssql_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/mssql.key"
+mssql_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+mssql_tls_force_encryption: true
+
+# Firewall
+mssql_firewall_ports:
+  - "{{ mssql_port }}/tcp"
+
+# Service
+mssql_service_name: "mssql-server"
+
+# Additional databases
+# mssql_databases:
+#   - name: mydb
+#     collation: "SQL_Latin1_General_CP1_CI_AS"  # optional
+mssql_databases: []
+
+# Additional logins/users
+# mssql_logins:
+#   - name: appuser
+#     password: "{{ vault_appuser_password }}"
+#     default_database: mydb
+#     roles: ["db_datareader", "db_datawriter"]
+mssql_logins: []

@@ -1,0 +1,46 @@
+---
+# ── Oracle XE Installation ──
+- name: Check if Oracle XE RPM exists
+  ansible.builtin.stat:
+    path: "{{ oracle_xe_rpm_path }}"
+  register: _oracle_rpm
+  when: oracle_edition == "xe"
+
+- name: Download Oracle XE RPM (if URL provided)
+  ansible.builtin.get_url:
+    url: "{{ oracle_xe_rpm_url }}"
+    dest: "{{ oracle_xe_rpm_path }}"
+    mode: "0644"
+  when:
+    - oracle_edition == "xe"
+    - oracle_xe_rpm_url | length > 0
+    - not _oracle_rpm.stat.exists
+
+- name: Install Oracle XE RPM
+  ansible.builtin.dnf:
+    name: "{{ oracle_xe_rpm_path }}"
+    state: present
+    disable_gpg_check: true
+  when: oracle_edition == "xe"
+
+- name: Check if Oracle XE is configured
+  ansible.builtin.stat:
+    path: "/etc/sysconfig/oracle-xe-{{ oracle_version }}.conf"
+  register: _oracle_configured
+  when: oracle_edition == "xe"
+
+# ── Oracle EE Installation ──
+- name: Verify Oracle EE installer exists
+  ansible.builtin.stat:
+    path: "{{ oracle_ee_installer_path }}"
+  register: _oracle_ee_installer
+  when: oracle_edition == "ee"
+
+- name: Fail if Oracle EE installer not found
+  ansible.builtin.fail:
+    msg: >
+      Oracle EE installer not found at {{ oracle_ee_installer_path }}.
+      Download from Oracle and place the installer on the target host.
+  when:
+    - oracle_edition == "ee"
+    - not _oracle_ee_installer.stat.exists

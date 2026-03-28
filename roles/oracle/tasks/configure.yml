@@ -1,0 +1,34 @@
+---
+- name: Configure Oracle XE
+  ansible.builtin.shell: |
+    /etc/init.d/oracle-xe-{{ oracle_version }} configure << EOF
+    {{ oracle_sys_password }}
+    {{ oracle_sys_password }}
+    EOF
+  args:
+    creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
+  become: true
+  no_log: true
+  when: oracle_edition == "xe"
+
+- name: Set Oracle environment in oracle profile
+  ansible.builtin.blockinfile:
+    path: /home/oracle/.bash_profile
+    create: true
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+    marker: "# {mark} ORACLE ENVIRONMENT"
+    block: |
+      export ORACLE_BASE={{ oracle_base }}
+      export ORACLE_HOME={{ oracle_home }}
+      export ORACLE_SID={{ oracle_sid }}
+      export PATH=$ORACLE_HOME/bin:$PATH
+      export LD_LIBRARY_PATH=$ORACLE_HOME/lib:$LD_LIBRARY_PATH
+
+- name: Enable and start Oracle service
+  ansible.builtin.systemd:
+    name: "{{ oracle_service_name }}"
+    state: started
+    enabled: true
+  failed_when: false
