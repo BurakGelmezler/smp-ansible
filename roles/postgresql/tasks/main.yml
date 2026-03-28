@@ -6,6 +6,10 @@
 - name: Install PostgreSQL
   ansible.builtin.include_tasks: install.yml
 
+- name: Configure TLS
+  ansible.builtin.include_tasks: tls.yml
+  when: postgresql_tls_enabled | bool
+
 - name: Configure PostgreSQL (single node)
   ansible.builtin.include_tasks: configure.yml
   when: not postgresql_ha_enabled | bool
@@ -13,10 +17,6 @@
 - name: Configure Patroni (HA cluster)
   ansible.builtin.include_tasks: patroni.yml
   when: postgresql_ha_enabled | bool
-
-- name: Configure TLS
-  ansible.builtin.include_tasks: tls.yml
-  when: postgresql_tls_enabled | bool
 
 - name: Create additional databases and users
   ansible.builtin.include_tasks: users.yml
