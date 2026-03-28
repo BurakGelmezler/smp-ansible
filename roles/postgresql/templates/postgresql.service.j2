@@ -13,7 +13,7 @@ Group=postgres
 Environment=PGDATA={{ postgresql_data_dir }}
 
 ExecStartPre={{ postgresql_bin_dir }}/postgresql-{{ postgresql_version }}-check-db-dir ${PGDATA}
-ExecStart={{ postgresql_bin_dir }}/postmaster -D ${PGDATA}
+ExecStart={{ postgresql_bin_dir }}/postgres -D ${PGDATA}
 ExecReload=/bin/kill -HUP $MAINPID
 KillMode=mixed
 KillSignal=SIGINT
