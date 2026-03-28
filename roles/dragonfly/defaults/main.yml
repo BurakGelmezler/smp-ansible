@@ -28,7 +28,7 @@ dragonfly_tls_port: 6380
 dragonfly_password: "{{ vault_dragonfly_password | default('changeme') }}"
 
 # Persistence
-dragonfly_snapshot_cron: "0 0 * * * *"  # every hour (sec min hour day month weekday)
+dragonfly_snapshot_cron: "0 * * * *"  # every hour (standard 5-field cron)
 dragonfly_dbfilename: dump
 
 # Firewall

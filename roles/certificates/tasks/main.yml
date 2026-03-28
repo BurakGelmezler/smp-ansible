@@ -84,5 +84,5 @@
     - { src: "ca.crt", dest: "ca.crt", mode: "0644" }
   when:
     - "'seaweedfs' in group_names"
-    - "cert_source_dir + '/seaweedfs-' + cert_env is directory"
+    - "cert_source_dir + '/seaweedfs-' + (cert_env | string) is directory"
   ignore_errors: true
