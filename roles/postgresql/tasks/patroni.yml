@@ -172,27 +172,15 @@
     method: GET
     status_code: [200, 503]
   register: _patroni_health
-  retries: 20
-  delay: 5
+  retries: 30
+  delay: 10
   until: _patroni_health.status is defined
 
 - name: Wait for PostgreSQL to accept connections via Patroni
   ansible.builtin.command:
     cmd: "{{ postgresql_bin_dir }}/pg_isready -h 127.0.0.1 -p {{ postgresql_port }}"
   register: _pg_ready
-  retries: 15
-  delay: 5
+  retries: 30
+  delay: 10
   until: _pg_ready.rc == 0
   changed_when: false
-
-- name: Create replication user (run on primary only)
-  community.postgresql.postgresql_user:
-    name: "{{ postgresql_replication_user }}"
-    password: "{{ postgresql_replication_password }}"
-    role_attr_flags: "REPLICATION,LOGIN"
-    port: "{{ postgresql_port }}"
-    login_user: "{{ postgresql_admin_user }}"
-  become: true
-  become_user: postgres
-  no_log: true
-  when: inventory_hostname == groups[postgresql_ha_group | default('postgresql')]  [0]
