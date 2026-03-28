@@ -24,9 +24,10 @@ seaweedfs_replication: "000"  # no replication for single node
 seaweedfs_volume_max: 100
 seaweedfs_volume_size_limit_mb: 30000
 
-# Master peers (for distributed mode)
-# seaweedfs_master_peers: "10.0.0.1:9333,10.0.0.2:9333,10.0.0.3:9333"
-seaweedfs_master_peers: ""
+# Master peers (for distributed mode, auto-computed from inventory)
+# Override with explicit list: "10.0.0.1:9333,10.0.0.2:9333"
+seaweedfs_master_peers: >-
+  {% if seaweedfs_distributed | default(false) | bool %}{% set masters = [] %}{% for h in groups.get('seaweedfs', []) %}{% if 'master' in hostvars[h].get('seaweedfs_roles', ['master', 'volume', 'filer', 's3']) %}{% set _ = masters.append(hostvars[h]['ansible_host'] ~ ':' ~ seaweedfs_master_port) %}{% endif %}{% endfor %}{{ masters | join(',') }}{% endif %}
 
 # TLS
 seaweedfs_tls_enabled: "{{ tls_enabled | default(true) }}"

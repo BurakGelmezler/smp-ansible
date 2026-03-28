@@ -6,6 +6,15 @@
 # First node in the group is the seed node (others join it).
 # =============================================================================
 
+# --- Hostname resolution (required for Erlang distribution) ---
+
+- name: Add cluster node hostnames to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ hostvars[item]['ansible_host'] }} {{ hostvars[item]['ansible_hostname'] | default(item) }}"
+    state: present
+  loop: "{{ groups['rabbitmq'] }}"
+
 # --- Erlang Cookie (must be identical on all nodes) ---
 
 - name: Stop RabbitMQ service for cookie setup
@@ -31,10 +40,13 @@
     group: rabbitmq
     mode: "0644"
 
-- name: Enable RabbitMQ plugins
-  community.rabbitmq.rabbitmq_plugin:
-    names: "{{ rabbitmq_plugins | join(',') }}"
-    state: enabled
+- name: Write enabled_plugins file
+  ansible.builtin.copy:
+    content: "[{{ rabbitmq_plugins | join(',') }}].\n"
+    dest: "{{ rabbitmq_config_dir }}/enabled_plugins"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0644"
 
 # --- Start all nodes ---
 

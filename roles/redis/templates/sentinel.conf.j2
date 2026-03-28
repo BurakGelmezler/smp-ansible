@@ -34,7 +34,7 @@ tls-cert-file {{ redis_tls_cert }}
 tls-key-file {{ redis_tls_key }}
 tls-ca-cert-file {{ redis_tls_ca }}
 tls-auth-clients {{ redis_tls_auth_clients }}
-tls-replication yes
+tls-replication {{ 'no' if redis_tls_nossl_fallback | bool else 'yes' }}
 tls-protocols "{{ redis_tls_protocols }}"
 tls-ciphers {{ redis_tls_ciphers }}
 tls-ciphersuites {{ redis_tls_ciphersuites }}

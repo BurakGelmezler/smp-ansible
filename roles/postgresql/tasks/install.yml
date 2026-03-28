@@ -62,7 +62,9 @@
     cmd: "{{ postgresql_bin_dir }}/initdb -D {{ postgresql_data_dir }} --data-checksums --encoding=UTF8 --locale=en_US.UTF-8"
   become: true
   become_user: postgres
-  when: not _pg_version_file.stat.exists
+  when:
+    - not _pg_version_file.stat.exists
+    - not (postgresql_ha_enabled | default(false) | bool)
   register: _pg_initdb
 
 - name: Set PostgreSQL admin password
@@ -72,7 +74,9 @@
     {{ postgresql_bin_dir }}/pg_ctl -D {{ postgresql_data_dir }} stop -m fast -w
   become: true
   become_user: postgres
-  when: _pg_initdb is changed
+  when:
+    - _pg_initdb is changed
+    - not (postgresql_ha_enabled | default(false) | bool)
   no_log: true
 
 - name: Override systemd unit for custom data directory

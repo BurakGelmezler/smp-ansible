@@ -30,6 +30,7 @@ net:
     certificateKeyFile: {{ mongodb_tls_cert }}
     CAFile: {{ mongodb_tls_ca }}
     allowConnectionsWithoutCertificates: {{ mongodb_tls_nossl_fallback | bool | lower }}
+    allowInvalidHostnames: true
 {% endif %}
 
 # Security
