@@ -1,8 +1,63 @@
 ---
-- name: Install etcd
-  ansible.builtin.dnf:
+- name: Check if etcd is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/etcd
+  register: _etcd_binary
+
+- name: Download etcd
+  ansible.builtin.get_url:
+    url: "https://github.com/etcd-io/etcd/releases/download/v{{ etcd_version | default('3.5.21') }}/etcd-v{{ etcd_version | default('3.5.21') }}-linux-amd64.tar.gz"
+    dest: /tmp/etcd.tar.gz
+    mode: "0644"
+  when: not _etcd_binary.stat.exists
+
+- name: Extract etcd
+  ansible.builtin.unarchive:
+    src: /tmp/etcd.tar.gz
+    dest: /tmp/
+    remote_src: true
+  when: not _etcd_binary.stat.exists
+
+- name: Install etcd binaries
+  ansible.builtin.copy:
+    src: "/tmp/etcd-v{{ etcd_version | default('3.5.21') }}-linux-amd64/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - etcd
+    - etcdctl
+    - etcdutl
+  when: not _etcd_binary.stat.exists
+
+- name: Clean up etcd download
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/etcd.tar.gz
+    - "/tmp/etcd-v{{ etcd_version | default('3.5.21') }}-linux-amd64"
+  when: not _etcd_binary.stat.exists
+
+- name: Create etcd user
+  ansible.builtin.user:
     name: etcd
-    state: present
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+
+- name: Create etcd directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: etcd
+    group: etcd
+    mode: "0750"
+  loop:
+    - /var/lib/etcd
+    - /etc/etcd
 
 - name: Configure etcd for Patroni DCS
   ansible.builtin.template:
@@ -12,6 +67,38 @@
     group: root
     mode: "0644"
   notify: restart-etcd
+
+- name: Template etcd systemd service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/etcd.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=etcd key-value store
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=notify
+      User=etcd
+      Group=etcd
+      EnvironmentFile=/etc/etcd/etcd.conf
+      ExecStart=/usr/local/bin/etcd
+      Restart=always
+      RestartSec=5
+      LimitNOFILE=65536
+
+      [Install]
+      WantedBy=multi-user.target
+  notify:
+    - reload-systemd
+    - restart-etcd
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
 
 - name: Enable and start etcd
   ansible.builtin.systemd:

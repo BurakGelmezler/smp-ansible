@@ -95,7 +95,9 @@ patroni_restapi_connect_address: "{{ ansible_default_ipv4.address }}:{{ patroni_
 patroni_postgresql_connect_address: "{{ ansible_default_ipv4.address }}:{{ postgresql_port }}"
 
 # etcd DCS for Patroni
-patroni_etcd_hosts: "{{ groups['etcd'] | default([inventory_hostname]) | map('regex_replace', '$', ':2379') | join(',') }}"
+patroni_etcd_hosts: >-
+  {% set hosts = groups[postgresql_ha_group | default('postgresql')] | default([inventory_hostname]) %}
+  {% for h in hosts %}{{ hostvars[h]['ansible_host'] | default(h) }}:2379{% if not loop.last %},{% endif %}{% endfor %}
 
 # Patroni bootstrap
 patroni_bootstrap_dcs:

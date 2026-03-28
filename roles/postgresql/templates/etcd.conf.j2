@@ -10,10 +10,15 @@ ETCD_LISTEN_CLIENT_URLS="http://0.0.0.0:2379"
 ETCD_INITIAL_ADVERTISE_PEER_URLS="http://{{ ansible_default_ipv4.address }}:2380"
 ETCD_ADVERTISE_CLIENT_URLS="http://{{ ansible_default_ipv4.address }}:2379"
 
-{% if groups['etcd'] is defined and groups['etcd'] | length > 1 %}
-ETCD_INITIAL_CLUSTER="{{ groups['etcd'] | map('regex_replace', '^(.*)$', '\\1=http://\\1:2380') | join(',') }}"
+{% set etcd_members = groups[postgresql_ha_group | default('postgresql')] %}
+{% if etcd_members | length > 1 %}
+{% set cluster_members = [] %}
+{% for host in etcd_members %}
+{% set _ = cluster_members.append(host ~ '=http://' ~ hostvars[host]['ansible_host'] ~ ':2380') %}
+{% endfor %}
+ETCD_INITIAL_CLUSTER="{{ cluster_members | join(',') }}"
 ETCD_INITIAL_CLUSTER_STATE="new"
-ETCD_INITIAL_CLUSTER_TOKEN="{{ patroni_scope }}-etcd"
+ETCD_INITIAL_CLUSTER_TOKEN="{{ patroni_scope | default(patroni_cluster_name | default('pg')) }}-etcd"
 {% endif %}
 
 ETCD_ENABLE_V2="true"
