@@ -31,7 +31,7 @@
   roles:
     - role: certificates
       tags: [certificates, tls]
-  when: tls_enabled | default(true) | bool
+      when: tls_enabled | default(true) | bool
 
 # --- Phase 3: Data Services ---
 - name: "Phase 3a - PostgreSQL"
