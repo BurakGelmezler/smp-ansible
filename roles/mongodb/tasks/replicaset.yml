@@ -83,39 +83,49 @@
     timeout: 60
 
 # --- ReplicaSet initialization (run on primary only) ---
-- name: Check ReplicaSet status
-  ansible.builtin.command: >
-    mongosh --quiet --port {{ mongodb_port }}
-    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
-    --eval "try { rs.status().ok } catch(e) { 0 }"
-  register: _rs_status
-  changed_when: false
-  failed_when: false
-  when: inventory_hostname == _rs_primary
+# Strategy: Try rs.initiate() and treat "requires authentication" / "already_member"
+# as success (means RS was previously initialized). This is idempotent for re-runs.
 
 - name: Initialize ReplicaSet
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
     --eval "
-      rs.initiate({
-        _id: '{{ mongodb_replicaset_name }}',
-        members: [
+      try {
+        var result = rs.initiate({
+          _id: '{{ mongodb_replicaset_name }}',
+          members: [
     {% for member in _rs_members_final %}
-          { _id: {{ loop.index0 }}, host: '{{ member.host }}:{{ member.port }}', priority: {{ member.priority }} }{{ ',' if not loop.last else '' }}
+            { _id: {{ loop.index0 }}, host: '{{ member.host }}:{{ member.port }}', priority: {{ member.priority }} }{{ ',' if not loop.last else '' }}
     {% endfor %}
-        ],
-        settings: {
-          electionTimeoutMillis: 10000
+          ],
+          settings: { electionTimeoutMillis: 10000 }
+        });
+        print(result.ok == 1 ? 'RS_INITIATED' : 'RS_FAILED: ' + result.errmsg);
+      } catch(e) {
+        if (e.message.match(/requires authentication|already initialized|already_member/i)) {
+          print('RS_ALREADY_INITIALIZED');
+        } else {
+          print('RS_ERROR: ' + e.message);
+          quit(1);
         }
-      })
+      }
     "
-  when:
-    - inventory_hostname == _rs_primary
-    - (_rs_status.stdout | default('0') | trim) != '1'
   register: _rs_init
+  changed_when: "'RS_INITIATED' in (_rs_init.stdout | default(''))"
+  failed_when:
+    - _rs_init.rc != 0
+    - "'RS_ALREADY_INITIALIZED' not in (_rs_init.stdout | default(''))"
+  when: inventory_hostname == _rs_primary
 
-- name: Wait for ReplicaSet to elect primary
+- name: Set RS state facts
+  ansible.builtin.set_fact:
+    _rs_fresh_init: "{{ 'RS_INITIATED' in (_rs_init.stdout | default('')) }}"
+    _rs_already_initialized: "{{ 'RS_ALREADY_INITIALIZED' in (_rs_init.stdout | default('')) }}"
+  when: inventory_hostname == _rs_primary
+
+# Fresh install: wait for primary election (no auth yet)
+- name: Wait for ReplicaSet to elect primary (fresh init)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
@@ -124,25 +134,52 @@
       var hasPrimary = status.members && status.members.some(function(m) { return m.stateStr === 'PRIMARY'; });
       print(hasPrimary ? 'PRIMARY_ELECTED' : 'WAITING');
     "
-  register: _rs_primary_check
+  register: _rs_primary_check_fresh
   retries: 30
   delay: 5
-  until: "'PRIMARY_ELECTED' in (_rs_primary_check.stdout | default(''))"
+  until: "'PRIMARY_ELECTED' in (_rs_primary_check_fresh.stdout | default(''))"
   changed_when: false
-  when: inventory_hostname == _rs_primary
+  when:
+    - inventory_hostname == _rs_primary
+    - _rs_fresh_init | default(false) | bool
 
-# --- Admin user (created on primary after RS is up) ---
-- name: Check if admin user already exists (ReplicaSet)
+# Re-run: wait for primary election (with auth)
+- name: Wait for ReplicaSet primary (re-run, with auth)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
-    --eval "db.getSiblingDB('admin').getUser('{{ mongodb_admin_user }}')"
-  register: _rs_admin_check
+    --eval "
+      var status = rs.status();
+      var hasPrimary = status.members && status.members.some(function(m) { return m.stateStr === 'PRIMARY'; });
+      print(hasPrimary ? 'PRIMARY_ELECTED' : 'WAITING');
+    "
+  register: _rs_primary_check_rerun
+  retries: 30
+  delay: 5
+  until: "'PRIMARY_ELECTED' in (_rs_primary_check_rerun.stdout | default(''))"
+  changed_when: false
+  no_log: true
+  when:
+    - inventory_hostname == _rs_primary
+    - _rs_already_initialized | default(false) | bool
+
+# --- Admin user ---
+- name: Check if admin auth works
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "print('AUTH_OK')"
+  register: _rs_admin_auth
   changed_when: false
   failed_when: false
+  no_log: true
   when: inventory_hostname == _rs_primary
 
-- name: Create admin user on primary
+- name: Create admin user on primary (fresh install — localhost exception)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
@@ -157,14 +194,27 @@
           { role: 'readWriteAnyDatabase', db: 'admin' },
           { role: 'clusterAdmin', db: 'admin' }
         ]
-      })
+      });
+      print('ADMIN_CREATED');
     "
   when:
     - inventory_hostname == _rs_primary
-    - "'null' in (_rs_admin_check.stdout | default('null'))"
+    - "'AUTH_OK' not in (_rs_admin_auth.stdout | default(''))"
   no_log: true
   register: _rs_admin_create
-  failed_when: false
+
+- name: Verify admin auth after creation (ReplicaSet)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "print('AUTH_VERIFIED')"
+  register: _rs_admin_verify
+  changed_when: false
+  failed_when: "'AUTH_VERIFIED' not in (_rs_admin_verify.stdout | default(''))"
+  no_log: true
+  when: inventory_hostname == _rs_primary
 
 - name: Create application users on primary (ReplicaSet)
   ansible.builtin.command: >
@@ -192,7 +242,6 @@
   no_log: true
   register: _rs_app_users
   changed_when: "'CREATED' in (_rs_app_users.stdout | default(''))"
-  failed_when: false
   when:
     - inventory_hostname == _rs_primary
     - mongodb_users | length > 0

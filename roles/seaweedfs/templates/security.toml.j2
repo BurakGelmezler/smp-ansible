@@ -32,7 +32,8 @@ key = "{{ seaweedfs_tls_key }}"
 cert = "{{ seaweedfs_tls_cert }}"
 key = "{{ seaweedfs_tls_key }}"
 
-# --- HTTP TLS ---
+{% if not (seaweedfs_tls_nossl_fallback | default(false) | bool) %}
+# --- HTTPS (TLS-only mode, no plain HTTP fallback) ---
 [https.client]
 enabled = true
 cert = "{{ seaweedfs_tls_cert }}"
@@ -49,4 +50,9 @@ key = "{{ seaweedfs_tls_key }}"
 [https.filer]
 cert = "{{ seaweedfs_tls_cert }}"
 key = "{{ seaweedfs_tls_key }}"
+{% else %}
+# --- HTTPS disabled (nossl_fallback=true, gRPC still uses TLS) ---
+# Filer, S3, and Volume serve plain HTTP for client access.
+# Internal gRPC communication between components uses TLS above.
+{% endif %}
 {% endif %}

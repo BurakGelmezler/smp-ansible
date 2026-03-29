@@ -107,8 +107,8 @@
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_master_port }}"
-    delay: 3
-    timeout: 30
+    delay: 5
+    timeout: 60
     state: started
   when: "'master' in _active_roles"
 
@@ -123,10 +123,14 @@
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_volume_port }}"
-    delay: 3
-    timeout: 30
+    delay: 5
+    timeout: 60
     state: started
   when: "'volume' in _active_roles"
+  retries: 2
+  delay: 10
+  register: _vol_wait
+  until: _vol_wait is not failed
 
 - name: Enable and start weed-filer
   ansible.builtin.systemd:
@@ -139,8 +143,8 @@
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_filer_port }}"
-    delay: 3
-    timeout: 30
+    delay: 5
+    timeout: 60
     state: started
   when: "'filer' in _active_roles"
 
@@ -155,7 +159,7 @@
   ansible.builtin.wait_for:
     host: "{{ ansible_host | default('127.0.0.1') }}"
     port: "{{ seaweedfs_s3_port }}"
-    delay: 3
-    timeout: 30
+    delay: 5
+    timeout: 60
     state: started
   when: "'s3' in _active_roles"

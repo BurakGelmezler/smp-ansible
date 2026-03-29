@@ -27,17 +27,20 @@
     timeout: 60
 
 # --- Admin user creation ---
-# Try without auth first (fresh install), then with auth (idempotent re-run)
-- name: Check if admin user already exists
+# Strategy: try auth first (idempotent re-run), then localhost exception (fresh install)
+- name: Check if admin auth works (re-run detection)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
-    --eval "db.getSiblingDB('admin').getUser('{{ mongodb_admin_user }}')"
-  register: _admin_check
+    --eval "print('AUTH_OK')"
+  register: _admin_auth
   changed_when: false
   failed_when: false
+  no_log: true
 
-- name: Create admin user (fresh install - no auth)
+- name: Create admin user (fresh install — localhost exception)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
@@ -52,12 +55,24 @@
           { role: 'readWriteAnyDatabase', db: 'admin' },
           { role: 'clusterAdmin', db: 'admin' }
         ]
-      })
+      });
+      print('ADMIN_CREATED');
     "
-  when: "'null' in (_admin_check.stdout | default('null'))"
+  when: "'AUTH_OK' not in (_admin_auth.stdout | default(''))"
   no_log: true
   register: _admin_create
-  failed_when: false
+
+- name: Verify admin auth after creation
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "print('AUTH_VERIFIED')"
+  register: _admin_verify
+  changed_when: false
+  failed_when: "'AUTH_VERIFIED' not in (_admin_verify.stdout | default(''))"
+  no_log: true
 
 - name: Create application users
   ansible.builtin.command: >
@@ -85,5 +100,4 @@
   no_log: true
   register: _app_users
   changed_when: "'CREATED' in (_app_users.stdout | default(''))"
-  failed_when: false
   when: mongodb_users | length > 0

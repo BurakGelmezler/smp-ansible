@@ -37,18 +37,21 @@ ssl_options.versions.{{ loop.index }} = {{ version }}
 vm_memory_high_watermark.relative = {{ rabbitmq_memory_high_watermark }}
 disk_free_limit.absolute = {{ rabbitmq_disk_free_limit }}
 
+# --- Message Limits ---
+max_message_size = {{ rabbitmq_max_message_size }}
+consumer_timeout = {{ rabbitmq_consumer_timeout }}
+
 # --- Logging ---
-log.file.level = info
+log.file.level = {{ rabbitmq_log_level }}
+log.file.rotation.size = {{ rabbitmq_log_file_size }}
+log.file.rotation.count = {{ rabbitmq_log_file_count }}
 log.console = false
 
 # --- Cluster ---
 {% if rabbitmq_cluster_enabled | bool %}
 cluster_name = {{ rabbitmq_cluster_name }}
-cluster_formation.peer_discovery_backend = classic_config
-{% for host in groups['rabbitmq'] %}
-cluster_formation.classic_config.nodes.{{ loop.index }} = rabbit@{{ hostvars[host]['ansible_hostname'] }}
-{% endfor %}
-cluster_partition_handling = pause_minority
+# Cluster formation is handled by rabbitmqctl join_cluster (not peer discovery)
+cluster_partition_handling = autoheal
 {% endif %}
 
 # --- Management Plugin ---
@@ -57,6 +60,10 @@ management.listener.port = {{ rabbitmq_mgmt_port }}
 management.listener.ssl = false
 {% endif %}
 management.listener.ip = 0.0.0.0
+
+# --- Statistics ---
+collect_statistics = fine
+collect_statistics_interval = 5000
 
 # --- Prometheus ---
 prometheus.return_per_object_metrics = true

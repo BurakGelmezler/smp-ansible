@@ -24,8 +24,17 @@ rabbitmq_log_dir: /var/log/rabbitmq
 rabbitmq_config_dir: /etc/rabbitmq
 
 # Memory & Disk
-rabbitmq_memory_high_watermark: 0.4
-rabbitmq_disk_free_limit: "1GB"
+rabbitmq_memory_high_watermark: 0.7
+rabbitmq_disk_free_limit: "10GB"
+
+# Message limits
+rabbitmq_max_message_size: 209715200  # 200 MB (default: 16 MB)
+rabbitmq_consumer_timeout: 1800000    # 30 min
+
+# Logging
+rabbitmq_log_level: warning
+rabbitmq_log_file_size: 1073741824   # 1 GB
+rabbitmq_log_file_count: 2
 
 # TLS
 rabbitmq_tls_enabled: "{{ tls_enabled | default(true) }}"
@@ -59,6 +68,24 @@ rabbitmq_plugins:
   - rabbitmq_prometheus
   - rabbitmq_shovel
   - rabbitmq_shovel_management
+  - rabbitmq_delayed_message_exchange
+
+# Sysctl tuning (from old proven playbooks)
+rabbitmq_sysctl_params:
+  net.ipv4.ip_local_port_range: "30000 65535"
+  net.ipv4.tcp_keepalive_time: "60"
+  net.ipv4.tcp_keepalive_intvl: "10"
+  net.ipv4.tcp_keepalive_probes: "4"
+  net.ipv4.tcp_tw_reuse: "1"
+  net.ipv4.tcp_max_syn_backlog: "4096"
+  net.ipv4.tcp_fin_timeout: "15"
+  net.core.somaxconn: "65535"
+  net.core.netdev_max_backlog: "2500"
+  vm.swappiness: "1"
+  fs.file-max: "100000"
+
+# Systemd limits
+rabbitmq_nofile_limit: 100000
 
 # Firewall
 rabbitmq_firewall_ports:
