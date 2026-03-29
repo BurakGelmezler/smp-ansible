@@ -11,6 +11,5 @@ galaxy_info:
         - "9"
 
 dependencies:
-  - role: common
   - role: certificates
     when: dragonfly_tls_enabled | default(true) | bool

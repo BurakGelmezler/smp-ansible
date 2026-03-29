@@ -16,5 +16,4 @@ galaxy_info:
     - ha
     - tls
 
-dependencies:
-  - role: common
+dependencies: []
