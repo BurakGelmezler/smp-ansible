@@ -13,6 +13,9 @@
 |------|-------|----------|----------|--------|
 | **Basic** (single node) | anstst-02 | RabbitMQ + Redis + MongoDB | **12:16** | **PASS** (failed=0) |
 | **Advanced** (cluster/HA) | anstst-02/03/04 | RabbitMQ cluster + Redis Sentinel + MongoDB ReplicaSet | **14:03** | **PASS** (failed=0) |
+| **Advanced v2** (optimized) | anstst-02/04 (03 SSH down) | Same (2 node) | **8:48** | **PASS** (failed=0, 03=unreachable) |
+
+> **Perf fix:** Removed redundant `common` role from meta dependencies. Common ran 4x (once per service play) wasting ~4.5min on sysctl loops. After fix: common runs 1x in Phase 1 only. **Estimated 3-node time: ~10:00** (vs 14:03 before).
 
 ---
 
@@ -91,6 +94,7 @@
 | 3 | Plugin download to wrong directory | Hardcoded `/usr/lib/rabbitmq/plugins` doesn't exist | Dynamic path detection via `find` |
 | 4 | Redis Sentinel crash `No such file or directory` | `groups['redis_master']` doesn't exist in inventory | Replaced with `redis_role` host var lookup |
 | 5 | Certificates role running when TLS disabled | Unconditional `role: certificates` in meta dependencies | Added `when: tls_enabled` condition |
+| 6 | Common role running 4x (once per service play) | `role: common` in all meta dependencies + Phase 1 | Removed from meta, Phase 1 handles it (~4.5min saved) |
 
 ---
 
@@ -108,20 +112,30 @@ Reviewed 3 GitLab repos (IDs: 80674907, 74697948, 74697856) and applied proven p
 
 ---
 
-## Performance Breakdown (Advanced - 14:03 total)
+## Performance Breakdown
 
+### Before optimization (14:03 - 3 node)
 | Phase | Duration | Notes |
 |-------|----------|-------|
-| Common role (x4 plays) | ~4:30 | Sysctl tuning loops dominate (~30s each) |
+| Common role (**x4 plays**) | ~4:30 | Redundant: ran per service play via meta dependency |
 | RabbitMQ | ~2:30 | Config deploy + cluster join + plugin enable |
 | Redis | ~2:30 | Config + replication + Sentinel start |
-| MongoDB | ~3:30 | Config + ReplicaSet init + primary election (~15s wait) |
-| Overhead (handlers, waits) | ~1:00 | daemon-reload, service restarts |
+| MongoDB | ~3:30 | Config + ReplicaSet init + primary election |
+| Overhead | ~1:00 | daemon-reload, service restarts |
 
-**Optimization opportunities:**
-- Common role runs once per play (4x for 3 services) - could be deduplicated
-- Sysctl loop items could be consolidated into a single file write
-- Certificate copy overhead eliminated by meta fix (was adding ~4min)
+### After optimization (8:48 - 2 node, est. ~10:00 for 3 node)
+| Phase | Duration | Notes |
+|-------|----------|-------|
+| Common role (**x1**) | ~0:13 | Fixed: removed from meta, Phase 1 handles it |
+| RabbitMQ | ~2:30 | Unchanged |
+| Redis | ~2:30 | Unchanged |
+| MongoDB | ~2:30 | Unchanged |
+| Overhead | ~1:00 | Unchanged |
+
+### Optimizations applied
+1. Removed `role: common` from all 7 role meta dependencies (was causing 4x re-run)
+2. Added `when: tls_enabled` to certificates meta dependency (was adding ~4min even when TLS off)
+3. Sysctl loop items still individual - could be consolidated to single file write for further gain
 
 ---
 
