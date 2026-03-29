@@ -69,6 +69,12 @@ rabbitmq_plugins:
   - rabbitmq_shovel
   - rabbitmq_shovel_management
   - rabbitmq_delayed_message_exchange
+  - rabbitmq_consistent_hash_exchange
+  - rabbitmq_stream
+  - rabbitmq_mqtt
+  - rabbitmq_federation
+  - rabbitmq_federation_management
+  - rabbitmq_tracing
 
 # Sysctl tuning (from old proven playbooks)
 rabbitmq_sysctl_params:
