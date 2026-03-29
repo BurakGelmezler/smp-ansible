@@ -5,7 +5,7 @@
     MSSQL_PID='{{ mssql_edition }}' \
     /opt/mssql/bin/mssql-conf setup accept-eula
   args:
-    creates: /var/opt/mssql/.system/system_base.ldf
+    creates: /var/opt/mssql/data/master.mdf
   no_log: true
   notify: restart-mssql
 

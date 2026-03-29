@@ -34,3 +34,5 @@ cert_service_map:
   dragonfly: dragonfly
   seaweedfs: seaweedfs
   elasticsearch: elasticsearch
+  oracle: oracle
+  mssql: mssql

@@ -76,6 +76,20 @@
     - role: seaweedfs
       tags: [seaweedfs, storage]
 
+- name: "Phase 3g - Oracle"
+  hosts: oracle
+  become: true
+  roles:
+    - role: oracle
+      tags: [oracle, db]
+
+- name: "Phase 3h - MSSQL"
+  hosts: mssql
+  become: true
+  roles:
+    - role: mssql
+      tags: [mssql, db]
+
 # --- Phase 4: Exporters ---
 - name: "Phase 4 - Prometheus Exporters"
   hosts: exporters
