@@ -12,3 +12,4 @@ galaxy_info:
 dependencies:
   - role: common
   - role: certificates
+    when: tls_enabled | default(true) | bool

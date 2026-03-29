@@ -10,4 +10,6 @@ galaxy_info:
       versions: [9]
 
 dependencies:
+  - role: common
   - role: certificates
+    when: tls_enabled | default(true) | bool
