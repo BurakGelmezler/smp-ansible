@@ -3,6 +3,87 @@
 # Redis Role - Configuration (applied in both single and sentinel modes)
 # =============================================================================
 
+# --- Sysctl tuning (from proven old playbooks) ---
+- name: Disable transparent hugepages (runtime)
+  ansible.builtin.shell: |
+    echo never > /sys/kernel/mm/transparent_hugepage/enabled
+    echo never > /sys/kernel/mm/transparent_hugepage/defrag
+  changed_when: false
+
+- name: Disable transparent hugepages on boot (systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/disable-thp.service
+    content: |
+      [Unit]
+      Description=Disable Transparent Huge Pages
+      DefaultDependencies=no
+      After=sysinit.target local-fs.target
+      Before=redis.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled && echo never > /sys/kernel/mm/transparent_hugepage/defrag'
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  notify: daemon-reload
+
+- name: Enable disable-thp service
+  ansible.builtin.systemd:
+    name: disable-thp
+    enabled: true
+    daemon_reload: true
+
+- name: Apply Redis sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop:
+    - { key: "net.ipv4.tcp_keepalive_time", value: "60" }
+    - { key: "net.ipv4.tcp_keepalive_intvl", value: "10" }
+    - { key: "net.ipv4.tcp_keepalive_probes", value: "4" }
+    - { key: "net.ipv4.tcp_max_syn_backlog", value: "4096" }
+    - { key: "net.ipv4.tcp_tw_reuse", value: "1" }
+    - { key: "net.ipv4.tcp_fin_timeout", value: "15" }
+
+# --- Logrotate (from proven old playbooks) ---
+- name: Configure Redis logrotate
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/redis
+    content: |
+      {{ redis_log_dir }}/*.log {
+          weekly
+          rotate 12
+          compress
+          delaycompress
+          missingok
+          notifempty
+          copytruncate
+      }
+    mode: "0644"
+
+# --- Systemd LimitNOFILE override ---
+- name: Create systemd override directory for Redis
+  ansible.builtin.file:
+    path: /etc/systemd/system/redis.service.d
+    state: directory
+    mode: "0755"
+
+- name: Set systemd LimitNOFILE override for Redis
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      LimitNOFILE=100000
+    dest: /etc/systemd/system/redis.service.d/limits.conf
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart-redis
+
 - name: Template redis.conf
   ansible.builtin.template:
     src: redis.conf.j2

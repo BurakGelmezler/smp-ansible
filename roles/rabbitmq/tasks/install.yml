@@ -73,16 +73,19 @@
     mode: "0755"
 
 # --- Install community plugins ---
-- name: Get installed RabbitMQ version
-  ansible.builtin.command: rabbitmqctl version
-  register: _rmq_version
+- name: Find RabbitMQ plugins directory
+  ansible.builtin.shell: "find /usr/lib/rabbitmq -name 'plugins' -type d 2>/dev/null | head -1"
+  register: _rmq_plugins_dir
   changed_when: false
-  failed_when: false
+
+- name: Set plugins directory fact
+  ansible.builtin.set_fact:
+    _rmq_plugin_path: "{{ _rmq_plugins_dir.stdout | trim | default('/usr/lib/rabbitmq/plugins') }}"
 
 - name: Download rabbitmq_delayed_message_exchange plugin
   ansible.builtin.get_url:
     url: "https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v4.0.2/rabbitmq_delayed_message_exchange-4.0.2.ez"
-    dest: /usr/lib/rabbitmq/plugins/rabbitmq_delayed_message_exchange-4.0.2.ez
+    dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-4.0.2.ez"
     mode: "0644"
   when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 

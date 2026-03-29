@@ -3,12 +3,10 @@
 # Redis Role - Sentinel HA Configuration
 # =============================================================================
 
-- name: Determine master IP
+- name: Determine master IP from inventory
   ansible.builtin.set_fact:
     _redis_master_ip: >-
-      {{ hostvars[groups['redis_master'][0]]['ansible_default_ipv4']['address']
-         if groups['redis_master'] is defined and groups['redis_master'] | length > 0
-         else ansible_default_ipv4.address }}
+      {% for host in groups['redis'] %}{% if hostvars[host].redis_role | default('') == 'master' %}{{ hostvars[host].ansible_host | default(hostvars[host].ansible_default_ipv4.address) }}{% endif %}{% endfor %}
 
 - name: Template sentinel.conf
   ansible.builtin.template:
