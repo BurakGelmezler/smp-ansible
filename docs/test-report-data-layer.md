@@ -17,11 +17,11 @@ SmartMessage platformunun tum data layer servislerini tek bir Ansible playbook i
 | PostgreSQL | 17 | Standalone | Patroni HA (3-node, etcd DCS) | 5432 |
 | Oracle | 23ai Free (23.7.0) | Standalone | - | 1521 |
 | MSSQL | 2022 (CU24) | Standalone | - | 1433 |
-| RabbitMQ | 4.2 (Erlang 27) | Standalone | 3-node cluster (autoheal) | 5672, 5671 (TLS), 15672 (mgmt) |
+| RabbitMQ | 3.13.7 (Erlang 26) | Standalone | 3-node cluster (autoheal) | 5672, 5671 (TLS), 15672 (mgmt) |
 | Redis | 8.0.6 (source build) | Standalone | Master + 2 Slave + 3 Sentinel | 6379, 26379 (sentinel) |
 | MongoDB | 8.0 | Auth + keyFile | 3-node ReplicaSet (priority-based) | 27017 |
-| Dragonfly | Latest | Single node | Single node | 6400 |
-| SeaweedFS | Latest | master+volume+filer+s3 | Distributed (3 volume node) | 9333, 8080, 8888, 8333 |
+| Dragonfly | 1.37.2 | Single node | Single node | 6400 |
+| SeaweedFS | 4.17 | master+volume+filer+s3 | Distributed (3 volume node) | 9333, 8080, 8888, 8333 |
 
 ---
 
@@ -45,7 +45,7 @@ sm.ansible/
 │   ├── oracle/                    # Oracle 23ai Free (EL9, expect-based configure)
 │   ├── mssql/                     # MSSQL 2022 on Linux (Rocky 9)
 │   ├── mongodb/                   # MongoDB 8.0 + ReplicaSet
-│   ├── rabbitmq/                  # RabbitMQ 4.2 + Cluster (21 plugin)
+│   ├── rabbitmq/                  # RabbitMQ 3.13 + Cluster (17 plugin)
 │   ├── redis/                     # Redis 8.0 + Sentinel
 │   ├── dragonfly/                 # Dragonfly (Redis-uyumlu cache)
 │   ├── seaweedfs/                 # SeaweedFS (dagitik object storage)
@@ -196,7 +196,7 @@ Eski kanitlanmis playbook'lardan alinan pattern'ler:
 - max_message_size: 200 MB, consumer_timeout: 30 dk
 - vm_memory_high_watermark: 0.7, disk_free_limit: 10 GB
 - cluster_partition_handling: autoheal
-- 21 plugin aktif (management, prometheus, delayed_message_exchange, shovel, stream, sharding, federation, trust_store, peer_discovery_k8s, tracing...)
+- 17 plugin aktif (management, prometheus, delayed_message_exchange, shovel, stream, sharding, trust_store, peer_discovery_k8s, tracing...)
 
 ### Redis Tuning
 - Lazyfree: eviction, expire, server-del, user-del
