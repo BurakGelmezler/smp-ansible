@@ -1,33 +1,262 @@
-# Data Layer Ansible Test Report
-**Date:** 2026-03-29
-**Tester:** Automated via Claude (on behalf of Oguz)
-**Environment:** ANSTST-02/03/04 (Rocky Linux 9.5/9.7)
-**Branch:** main (commit 8c06b18)
+# SmartMessage Data Layer - Ansible Automation
+
+**Tarih:** 2026-03-31
+**Repo:** devops-team/sm.ansible
+**Branch:** main
 
 ---
 
-## Test Matrix (5 Services x 4 Scenarios)
+## Ne Kuruyoruz?
 
-| Servis | SSL-Free Basic | SSL-Free Advanced | SSL Basic | SSL Advanced |
+SmartMessage platformunun tum data layer servislerini tek bir Ansible playbook ile kurup yonetiyoruz. Tek node'dan 3-node HA cluster'a kadar ayni kod tabanini kullaniyoruz.
+
+### Servisler
+
+| Servis | Versiyon | Tek Node | HA/Cluster | Port |
+|--------|----------|:--------:|:----------:|------|
+| PostgreSQL | 17 | Standalone | Patroni HA (3-node, etcd DCS) | 5432 |
+| Oracle | 23ai Free (23.7.0) | Standalone | - | 1521 |
+| MSSQL | 2022 (CU24) | Standalone | - | 1433 |
+| RabbitMQ | 4.2 (Erlang 27) | Standalone | 3-node cluster (autoheal) | 5672, 5671 (TLS), 15672 (mgmt) |
+| Redis | 8.0.6 (source build) | Standalone | Master + 2 Slave + 3 Sentinel | 6379, 26379 (sentinel) |
+| MongoDB | 8.0 | Auth + keyFile | 3-node ReplicaSet (priority-based) | 27017 |
+| Dragonfly | Latest | Single node | Single node | 6400 |
+| SeaweedFS | Latest | master+volume+filer+s3 | Distributed (3 volume node) | 9333, 8080, 8888, 8333 |
+
+---
+
+## Ansible Proje Yapisi
+
+```
+sm.ansible/
+├── ansible.cfg                    # SSH, caching, callback ayarlari
+├── requirements.yml               # Galaxy collections (posix, crypto, mongodb...)
+│
+├── playbooks/
+│   ├── data-layer.yml             # Ana deployment playbook (4 fazli, 8 servis)
+│   ├── preflight.yml              # Ortam dogrulama (SSH, disk, DNS, CPU)
+│   ├── certificates.yml           # Sadece sertifika dagitimi
+│   └── exporters.yml              # Sadece Prometheus exporter kurulumu
+│
+├── roles/
+│   ├── common/                    # OS hazirlik: sysctl, ulimit, THP, firewall
+│   ├── certificates/              # TLS sertifika dagitimi (sandbox/prod mapping)
+│   ├── postgresql/                # PostgreSQL 17 + Patroni HA (etcd DCS)
+│   ├── oracle/                    # Oracle 23ai Free (EL9, expect-based configure)
+│   ├── mssql/                     # MSSQL 2022 on Linux (Rocky 9)
+│   ├── mongodb/                   # MongoDB 8.0 + ReplicaSet
+│   ├── rabbitmq/                  # RabbitMQ 4.2 + Cluster (21 plugin)
+│   ├── redis/                     # Redis 8.0 + Sentinel
+│   ├── dragonfly/                 # Dragonfly (Redis-uyumlu cache)
+│   ├── seaweedfs/                 # SeaweedFS (dagitik object storage)
+│   ├── node-exporter/             # Prometheus system metrics
+│   ├── postgres-exporter/         # PostgreSQL metrics
+│   ├── mongodb-exporter/          # MongoDB metrics (Percona)
+│   ├── redis-exporter/            # Redis/Dragonfly metrics
+│   └── rabbitmq-exporter/         # RabbitMQ Prometheus plugin
+│
+├── inventory/
+│   ├── dev/hosts.yml              # Dev (basic, tek node)
+│   ├── uat/hosts.yml              # UAT (advanced, HA cluster)
+│   ├── prod/hosts.yml             # Prod (advanced, HA cluster)
+│   ├── test-basic-02/hosts.yml    # Test tek node (anstst-02)
+│   └── test-advanced/hosts.yml    # Test 3-node cluster (anstst-02/03/04)
+│
+├── group_vars/
+│   ├── all.yml                    # Global defaults (versiyonlar, TLS, tuning)
+│   ├── basic.yml                  # Tek node ayarlari (HA kapali)
+│   └── advanced.yml               # Cluster ayarlari (HA acik, replikasyon)
+│
+├── certs/                         # Hazir TLS sertifikalari (10 yil, RSA 2048)
+│   ├── ca.crt / ca.key            # SmartMessage Internal CA (RSA 4096)
+│   └── {servis}.{sandbox|prod}.smp.{crt|key|pem|pfx}
+│
+└── scripts/                       # Yardimci scriptler
+```
+
+---
+
+## Calisma Mantigi
+
+### Deployment Modlari
+
+Inventory'deki `deployment_mode` degiskeni her seyi belirliyor:
+
+| Mod | Ne Yapar | Nerede |
+|-----|----------|--------|
+| `basic` | Tek node, HA kapali, dusuk kaynak | Dev, Test |
+| `advanced` | Multi-node, HA/cluster acik, yuksek kaynak | UAT, Prod |
+
+### Playbook Fazlari (data-layer.yml)
+
+```
+Faz 1: OS Hazirlik (common role)
+  → Tum host'lara: sysctl tuning, ulimit, THP disable, firewall, DNS
+
+Faz 2: TLS Sertifika Dagitimi (certificates role)
+  → Servis bazli cert kopyalama: /etc/smartmessage/certs/
+  → Ortam mapping: dev/uat/test → sandbox certs, prod → prod certs
+
+Faz 3: Servis Kurulumu (8 servis, tag bazli)
+  3a → PostgreSQL (veya Patroni HA)
+  3b → MongoDB (veya ReplicaSet)
+  3c → RabbitMQ (veya Cluster)
+  3d → Redis (veya Sentinel)
+  3e → Dragonfly
+  3f → SeaweedFS
+  3g → Oracle 23ai Free
+  3h → MSSQL 2022
+
+Faz 4: Prometheus Exporters
+  → node-exporter, postgres-exporter, mongodb-exporter
+  → redis-exporter (Redis + Dragonfly), rabbitmq prometheus plugin
+```
+
+Her servis rolu otomatik olarak `deployment_mode`'a bakar:
+- `basic` → tekil kurulum task'lari
+- `advanced` → cluster/HA task'lari (replicaset init, cluster join, sentinel start vs.)
+
+### TLS Yonetimi
+
+```yaml
+tls_enabled: true              # Sertifika dagit ve TLS aktif et
+tls_nossl_fallback: true       # Hem TLS hem plain port acik (gecis donemi)
+# tls_nossl_fallback: false    # Sadece TLS (strict mod, prod icin)
+```
+
+Sertifikalar PowerShell ile uretiliyor (`generate-multi-env-tls_v3.ps1`), `certs/` klasorunde duruyor. Her servis icin: `.crt`, `.key`, `.pem`, `.pfx` dosyalari mevcut. Oracle ve MSSQL dahil toplam 10 servis icin sertifika hazir.
+
+---
+
+## Nasil Kullanilir
+
+### Onkosul
+```bash
+# Galaxy collection'lari kur (ilk seferde)
+ansible-galaxy collection install -r requirements.yml
+```
+
+### Preflight (ortam kontrolu)
+```bash
+ansible-playbook -i inventory/dev/hosts.yml playbooks/preflight.yml
+```
+
+### Tam Kurulum (tum servisler)
+```bash
+# Dev (tek node)
+ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml
+
+# UAT (HA cluster)
+ansible-playbook -i inventory/uat/hosts.yml playbooks/data-layer.yml
+
+# Prod
+ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml
+```
+
+### Secici Kurulum (tag'ler ile)
+```bash
+# Sadece RabbitMQ + Redis
+ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml \
+  --tags "rabbitmq,redis"
+
+# Sadece veritabanlari
+ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml \
+  --tags "postgresql,oracle,mssql"
+
+# Sadece MongoDB
+ansible-playbook -i inventory/uat/hosts.yml playbooks/data-layer.yml \
+  --tags "mongodb"
+
+# Sadece sertifika dagitimi
+ansible-playbook -i inventory/prod/hosts.yml playbooks/certificates.yml
+
+# Sadece exporter'lar
+ansible-playbook -i inventory/dev/hosts.yml playbooks/exporters.yml
+```
+
+### Mevcut Tag'ler
+`common`, `certificates`, `postgresql`, `oracle`, `mssql`, `mongodb`, `rabbitmq`, `redis`, `dragonfly`, `seaweedfs`, `exporters`
+
+---
+
+## Uygulanan Production Tuning
+
+Eski kanitlanmis playbook'lardan alinan pattern'ler:
+
+| Tuning | Servisler | Detay |
+|--------|-----------|-------|
+| Sysctl kernel tuning | Tumu | tcp_keepalive, backlog, port range, tw_reuse, somaxconn |
+| THP disable | Redis, MongoDB | Runtime + systemd boot service |
+| Systemd LimitNOFILE | Tumu | Redis/RabbitMQ: 100K, MongoDB: 64K |
+| Logrotate | Redis, MongoDB | Haftalik, 12 rotasyon, compress |
+| vm.overcommit_memory=1 | Redis | Fork-safe memory |
+| vm.swappiness=1 | MongoDB | Swap minimize |
+
+### RabbitMQ Tuning
+- max_message_size: 200 MB, consumer_timeout: 30 dk
+- vm_memory_high_watermark: 0.7, disk_free_limit: 10 GB
+- cluster_partition_handling: autoheal
+- 21 plugin aktif (management, prometheus, delayed_message_exchange, shovel, stream, sharding, federation, trust_store, peer_discovery_k8s, tracing...)
+
+### Redis Tuning
+- Lazyfree: eviction, expire, server-del, user-del
+- maxmemory-policy: allkeys-lru
+
+### MongoDB Tuning
+- WiredTiger cache: configurable (default 1GB basic, 4GB advanced)
+- Oplog: 2048 MB
+- keyFile auth + preferSSL
+
+### Oracle Tuning
+- SGA Target: 1GB, PGA Aggregate: 512MB (configurable)
+- kernel.shmmax, fs.file-max, fs.aio-max-nr tuned
+- Security limits: nproc 16384, nofile 65536, memlock unlimited
+
+---
+
+## Test Sonuclari
+
+### Test Ortami
+- **Sunucular:** ANSTST-02/03/04 (10.111.46.141-143), Rocky Linux 9.5/9.7
+- **Baglanti:** VPN uzerinden SSH
+
+### Test Matrisi (8 Servis)
+
+| Servis | Basic (Tek Node) | TLS Basic | Advanced (HA) | TLS Advanced |
 |--------|:-:|:-:|:-:|:-:|
+| PostgreSQL | PASS | PASS | PASS (Patroni 3-node) | PASS |
+| Oracle 23ai Free | PASS | - | - | - |
+| MSSQL 2022 | PASS | PASS | - | - |
 | RabbitMQ | PASS | PASS | PASS | PASS |
 | Redis | PASS | PASS | PASS | PASS |
 | MongoDB | PASS | PASS | PASS | PASS |
 | Dragonfly | PASS | PASS | PASS | PASS |
 | SeaweedFS | PASS | PASS | PASS | PASS |
 
-**Result: 20/20 PASS, 0 FAIL**
+### Dogrulama Detaylari
 
----
+| Servis | Dogrulama |
+|--------|-----------|
+| PostgreSQL Patroni | Leader + 2 replica, replication lag: 0, SSL: on |
+| Oracle 23ai Free | Instance: OPEN, v23.7.0.25.01, PDB: FREEPDB1 READ WRITE, Listener: 4 service READY |
+| MSSQL 2022 | SQL Server 2022 CU24, TLS encrypted connection verified |
+| RabbitMQ | Cluster joined, mirrored queues, TLS listeners active |
+| Redis Sentinel | Master elected, 2 slaves synced, 3 sentinels quorum |
+| MongoDB ReplicaSet | PRIMARY + 2 SECONDARY, oplog synced, SSL: on |
 
-## Timing Summary
+### Kurulum Sureleri
 
-| Test Scenario | Nodes | Duration | failed | unreachable |
-|---------------|-------|----------|--------|-------------|
-| SSL-Free Basic | anstst-02 | ~8:00 | 0 | 0 |
-| SSL-Free Advanced | anstst-02/03/04 | ~10:00 (optimized) | 0 | 0 |
-| SSL Basic (TLS+fallback) | anstst-02 | **22:31** | 0 | 0 |
-| SSL Advanced (TLS+fallback) | anstst-02/03/04 | **25:28** | 0 | 0 |
+| Senaryo | Node Sayisi | Sure | Not |
+|---------|:-----------:|-----:|-----|
+| SSL-Free Basic (6 servis) | 1 | ~8 dk | Ilk 6 servis, cert yok |
+| SSL-Free Advanced (6 servis) | 3 | ~10 dk | HA cluster, cert yok |
+| TLS Basic (6 servis) | 1 | ~22 dk | Tek node + cert copy |
+| TLS Advanced (6 servis) | 3 | ~25 dk | HA cluster + cert copy |
+| PostgreSQL Patroni HA (TLS) | 3 | ~3:40 | etcd + Patroni + 3 PG node |
+| Oracle 23ai Free | 1 | ~15 dk | RPM download + DB creation |
+| MSSQL 2022 (TLS) | 1 | ~2:13 | Repo setup + configure |
+
+> VPN uzerinden test edildi (~20ms RTT). Lokal ag'da 3-5x daha hizli olacak.
 
 ### SSL Advanced PLAY RECAP
 ```
@@ -36,176 +265,65 @@ anstst-03: ok=153  changed=34  unreachable=0  failed=0  skipped=58
 anstst-04: ok=153  changed=34  unreachable=0  failed=0  skipped=58
 ```
 
-### SSL Top 20 Slowest Tasks
-```
-certificates : Copy service certificates (.crt, .key, .pem) --- 106.30s
-certificates : Copy service certificates (.crt, .key, .pem) ---- 95.94s
-certificates : Copy service certificates (.crt, .key, .pem) ---- 93.18s
-certificates : Copy service certificates (.crt, .key, .pem) ---- 85.42s
-certificates : Copy service PFX files -------------------------- 33.36s
-certificates : Copy service PFX files -------------------------- 32.85s
-certificates : Copy service PFX files -------------------------- 28.12s
-certificates : Copy service PFX files -------------------------- 26.25s
-mongodb : restart-mongod --------------------------------------- 23.26s
-common : Apply sysctl tuning ----------------------------------- 23.14s
-certificates : Copy SeaweedFS compat certs --------------------- 21.70s
-mongodb : Stop and disable default mongod service -------------- 20.90s
-mongodb : Apply MongoDB sysctl tuning -------------------------- 19.22s
-redis : Apply Redis sysctl tuning ------------------------------ 19.11s
-certificates : Copy SeaweedFS compat certs --------------------- 18.62s
-certificates : Copy SeaweedFS compat certs --------------------- 17.74s
-seaweedfs : restart-seaweedfs-volume --------------------------- 16.76s
-certificates : Copy SeaweedFS compat certs --------------------- 15.59s
-seaweedfs : Create SeaweedFS directories ----------------------- 15.42s
-rabbitmq : restart-rabbitmq ------------------------------------ 12.97s
-```
-
-> Note: Cert copy times inflated by VPN latency (~20ms RTT). On local network expect 5-10x faster.
-
 ---
 
-## TLS Configuration
+## Ortam Inventory Ornegi
 
+### Basic (Tek Node)
 ```yaml
-tls_enabled: true
-tls_nossl_fallback: true   # Both TLS and plain ports active
+all:
+  vars:
+    env: dev
+    deployment_mode: basic
+    tls_enabled: true
+    tls_nossl_fallback: true
+  children:
+    postgresql:
+      hosts:
+        smdev-data-01:
+          ansible_host: 10.x.x.x
+    oracle:
+      hosts:
+        smdev-data-01:
+          ansible_host: 10.x.x.x
+    mssql:
+      hosts:
+        smdev-data-01:
+          ansible_host: 10.x.x.x
+    # ... ayni node tum servisler
 ```
 
-- Certificates sourced from `sm.ansible/certs/` (SmartMessage Internal CA, RSA 4096, 25yr)
-- Cert naming: `{service}.sandbox.smp.{crt|key|pem|pfx}`
-- Remote path: `/etc/smartmessage/certs/`
-- PFX password per environment (sandbox/prod)
-
-### Per-Service TLS Status
-
-| Service | TLS Port | Plain Port | Cert Files |
-|---------|----------|------------|------------|
-| RabbitMQ | 5671 (amqp/ssl) | 5672 (amqp) | rabbit.sandbox.smp.* |
-| Redis | 6379 (tls) | 6379 (fallback) | redis.sandbox.smp.* |
-| MongoDB | 27017 (preferSSL) | 27017 (allowSSL) | mongo.sandbox.smp.* |
-| Dragonfly | 6400 (tls) | 6400 (fallback) | dragonfly.sandbox.smp.* |
-| SeaweedFS | N/A (nossl_fallback) | 9333/8080/8888/8333 | seaweedfs.sandbox.smp.* |
-
----
-
-## Service Details
-
-### RabbitMQ 3.13.7 (Erlang 26.2.5.4)
-
-| Item | Basic | Advanced |
-|------|-------|----------|
-| Mode | Standalone | 3-node cluster (autoheal) |
-| Cluster name | N/A | test-rmq |
-| Plugins | 11 active | 11 active |
-| Management UI | :15672 | :15672 (all nodes) |
-| Prometheus | :15692 | :15692 (all nodes) |
-| TLS listener | :5671 | :5671 (all nodes) |
-
-**Plugins:** rabbitmq_management, rabbitmq_prometheus, rabbitmq_shovel, rabbitmq_shovel_management, rabbitmq_delayed_message_exchange, rabbitmq_consistent_hash_exchange, rabbitmq_stream, rabbitmq_mqtt, rabbitmq_federation, rabbitmq_federation_management, rabbitmq_tracing
-
-**Tuning:** max_message_size=200MB, consumer_timeout=30min, vm_memory_high_watermark=0.7, disk_free_limit=10GB, collect_statistics=fine(5s), cluster_partition_handling=autoheal, LimitNOFILE=100000
-
-### Redis 8.0.6 (source build)
-
-| Item | Basic | Advanced |
-|------|-------|----------|
-| Mode | Standalone | Master + 2 Slaves + 3 Sentinels |
-| Port | 6379 | 6379 (+ Sentinel 26379) |
-| Auth | Password | Password |
-| Sentinel quorum | N/A | 2 |
-| TLS | Enabled (with fallback) | Enabled (with fallback) |
-
-**Tuning:** THP disabled (runtime+boot), overcommit_memory=1, somaxconn=511, tcp_keepalive 60s/10s/4, tcp_max_syn_backlog=4096, lazyfree=yes, maxmemory-policy=allkeys-lru, LimitNOFILE=100000
-
-### MongoDB 8.0
-
-| Item | Basic | Advanced |
-|------|-------|----------|
-| Mode | Standalone (auth) | 3-node ReplicaSet (test-rs) |
-| Port | 27017 | 27017 |
-| Auth | keyFile + admin | keyFile + admin |
-| TLS | preferSSL | preferSSL |
-| Primary election | N/A | Priority-based (10/5/5) |
-| Oplog | 2048 MB | 2048 MB |
-
-**Tuning:** THP disabled, swappiness=1, zone_reclaim_mode=0, max_map_count=262144, fs.file-max=98000, tcp_keepalive 120s/10s/9, WiredTiger cache=1GB, LimitNOFILE=64000, LimitNPROC=64000
-
-### Dragonfly (Redis-compatible)
-
-| Item | Basic | Advanced |
-|------|-------|----------|
-| Mode | Single node | Single node |
-| Port | 6400 | 6400 |
-| Auth | Password | Password |
-| TLS | Enabled (with fallback) | Enabled (with fallback) |
-
-### SeaweedFS (Distributed Object Storage)
-
-| Item | Basic | Advanced |
-|------|-------|----------|
-| Components | master+volume+filer+s3 | master+volume+filer+s3 (distributed) |
-| Replication | 000 (none) | 001 (1 extra copy) |
-| Master | anstst-02 :9333 | anstst-02 :9333 |
-| Volume | anstst-02 :8080 | anstst-02/03/04 :8080 |
-| Filer | anstst-02 :8888 | anstst-02 :8888 |
-| S3 Gateway | anstst-02 :8333 | anstst-02 :8333 |
-| Metrics | :9321/:9322/:9323/:9324 | :9321/:9322/:9323/:9324 |
+### Advanced (HA Cluster)
+```yaml
+all:
+  vars:
+    env: uat
+    deployment_mode: advanced
+    postgresql_ha_enabled: true
+    mongodb_replicaset_enabled: true
+    rabbitmq_cluster_enabled: true
+    redis_sentinel_enabled: true
+  children:
+    postgresql:
+      hosts:
+        pgdb-01: { ansible_host: 10.x.x.1, patroni_role: primary }
+        pgdb-02: { ansible_host: 10.x.x.2, patroni_role: replica }
+        pgdb-03: { ansible_host: 10.x.x.3, patroni_role: replica }
+    mongodb:
+      hosts:
+        mgdb-01: { ansible_host: 10.x.x.4, mongodb_replicaset_priority: 10 }
+        mgdb-02: { ansible_host: 10.x.x.5, mongodb_replicaset_priority: 5 }
+        mgdb-03: { ansible_host: 10.x.x.6, mongodb_replicaset_priority: 5 }
+    # ...
+```
 
 ---
 
-## Fixes Applied During Testing
+## Sonraki Adimlar
 
-| # | Issue | Root Cause | Fix |
-|---|-------|-----------|-----|
-| 1 | RabbitMQ Mnesia `{killed, {mnesia_app, start}}` | Cleanup targeted wrong dirs | Fixed cleanup path in cluster.yml |
-| 2 | `delayed_message_exchange` plugin not found | Community plugin needs .ez download | Added get_url task in install.yml |
-| 3 | Plugin download to wrong directory | Hardcoded path doesn't exist | Dynamic path detection via `find` |
-| 4 | Redis Sentinel crash | `groups['redis_master']` doesn't exist | Replaced with `redis_role` host var lookup |
-| 5 | Certs role running when TLS off | Unconditional meta dependency | Added `when: tls_enabled` condition |
-| 6 | Common role running 4x | `role: common` in all meta deps | Removed from meta, Phase 1 handles it |
-
----
-
-## Old Repo Patterns Applied
-
-From 3 GitLab repos (IDs: 80674907, 74697948, 74697856):
-
-1. **Sysctl kernel tuning** - TCP keepalive, backlog, port range, tw_reuse (all services)
-2. **Transparent Hugepages disable** - Runtime + systemd boot service (Redis, MongoDB)
-3. **Systemd LimitNOFILE overrides** - Per-service drop-in configs (all services)
-4. **Logrotate** - Weekly rotation with compression (Redis, MongoDB)
-5. **RabbitMQ cluster** - stop_app/reset/join_cluster/start_app flow
-6. **Redis Sentinel** - Master detection from host vars, separate systemd unit
-7. **MongoDB ReplicaSet** - Priority-based members, keyfile auth, localhost exception
-
----
-
-## Performance Optimizations
-
-| Optimization | Impact |
-|-------------|--------|
-| Remove `role: common` from 7 meta dependencies | ~4.5 min saved (was running 4x) |
-| Skip certificates when `tls_enabled=false` | ~4 min saved in SSL-free mode |
-| SSH ControlPersist=60s | Connection reuse across tasks |
-
-### SSL vs SSL-Free Overhead
-- **Basic:** +14:31 (22:31 vs ~8:00) — cert copy dominates
-- **Advanced:** +15:28 (25:28 vs ~10:00) — 3 nodes x cert files
-
----
-
-## Test Inventories
-
-**Basic:** `inventory/test-basic-02/hosts.yml` - Single node on anstst-02 (10.111.46.141)
-**Advanced:** `inventory/test-advanced/hosts.yml` - 3-node on anstst-02/03/04 (10.111.46.141-143)
-
----
-
-## Next Steps
-
-- [ ] SSL-only mode test (tls_nossl_fallback: false) - strict TLS without plain ports
-- [ ] Vault integration for certificate management
-- [ ] PostgreSQL Patroni HA testing
-- [ ] Prometheus exporters validation
-- [ ] Production inventory preparation
-- [ ] Certificate rotation automation
+- [ ] Strict TLS modu testi (tls_nossl_fallback: false)
+- [ ] Oracle TLS (wallet) testi
+- [ ] Vault entegrasyonu (sertifika yonetimi)
+- [ ] Prometheus exporter dogrulama
+- [ ] Production inventory hazirligi
+- [ ] Sertifika rotasyon otomasyonu

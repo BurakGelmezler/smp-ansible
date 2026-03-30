@@ -69,5 +69,11 @@ collect_statistics_interval = 5000
 prometheus.return_per_object_metrics = true
 prometheus.tcp.port = 15692
 
+# --- Trust Store ---
+{% if 'rabbitmq_trust_store' in rabbitmq_plugins %}
+trust_store.directory = {{ rabbitmq_config_dir }}/trust-store
+trust_store.refresh_interval = 30
+{% endif %}
+
 # --- Misc ---
 loopback_users = none

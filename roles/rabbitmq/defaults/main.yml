@@ -74,7 +74,7 @@ rabbitmq_plugins:
   # Shovel (queue arası aktarım)
   - rabbitmq_shovel
   - rabbitmq_shovel_management
-  - rabbitmq_shovel_prometheus
+  # rabbitmq_shovel_prometheus — requires RabbitMQ 4.x+
   # Exchange types
   - rabbitmq_consistent_hash_exchange
   - rabbitmq_random_exchange

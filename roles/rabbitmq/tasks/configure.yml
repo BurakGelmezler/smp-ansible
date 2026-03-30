@@ -38,6 +38,15 @@
     mode: "0644"
   notify: restart-rabbitmq
 
+- name: Create trust store directory
+  ansible.builtin.file:
+    path: "{{ rabbitmq_config_dir }}/trust-store"
+    state: directory
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0755"
+  when: "'rabbitmq_trust_store' in rabbitmq_plugins"
+
 - name: Write enabled_plugins file
   ansible.builtin.copy:
     content: "[{{ rabbitmq_plugins | join(',') }}].\n"
