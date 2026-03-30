@@ -1,4 +1,29 @@
 ---
+# ── Oracle Free 23ai Installation ──
+- name: Check if Oracle Free RPM exists
+  ansible.builtin.stat:
+    path: "{{ oracle_free_rpm_path }}"
+  register: _oracle_free_rpm
+  when: oracle_edition == "free"
+
+- name: Download Oracle Free 23ai RPM
+  ansible.builtin.get_url:
+    url: "{{ oracle_free_rpm_url }}"
+    dest: "{{ oracle_free_rpm_path }}"
+    mode: "0644"
+    timeout: 300
+  when:
+    - oracle_edition == "free"
+    - not _oracle_free_rpm.stat.exists
+  register: _oracle_free_download
+
+- name: Install Oracle Free 23ai RPM
+  ansible.builtin.dnf:
+    name: "{{ oracle_free_rpm_path }}"
+    state: present
+    disable_gpg_check: true
+  when: oracle_edition == "free"
+
 # ── Oracle XE Installation ──
 - name: Check if Oracle XE RPM exists
   ansible.builtin.stat:
@@ -21,12 +46,6 @@
     name: "{{ oracle_xe_rpm_path }}"
     state: present
     disable_gpg_check: true
-  when: oracle_edition == "xe"
-
-- name: Check if Oracle XE is configured
-  ansible.builtin.stat:
-    path: "/etc/sysconfig/oracle-xe-{{ oracle_version }}.conf"
-  register: _oracle_configured
   when: oracle_edition == "xe"
 
 # ── Oracle EE Installation ──

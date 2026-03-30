@@ -1,16 +1,45 @@
 ---
+# ── Oracle Free 23ai Configuration ──
+- name: Configure Oracle Free 23ai
+  ansible.builtin.shell: |
+    expect -c '
+    set timeout 3600
+    spawn /etc/init.d/oracle-free-23ai configure
+    expect {*assword*}
+    send {{{ oracle_sys_password }}}
+    send "\r"
+    expect {*assword*}
+    send {{{ oracle_sys_password }}}
+    send "\r"
+    expect eof
+    '
+  args:
+    creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
+  become: true
+  no_log: true
+  when: oracle_edition == "free"
+
+# ── Oracle XE Configuration ──
 - name: Configure Oracle XE
   ansible.builtin.shell: |
-    /etc/init.d/oracle-xe-{{ oracle_version }} configure << EOF
-    {{ oracle_sys_password }}
-    {{ oracle_sys_password }}
-    EOF
+    expect -c '
+    set timeout 3600
+    spawn /etc/init.d/oracle-xe-{{ oracle_version }} configure
+    expect {*assword*}
+    send {{{ oracle_sys_password }}}
+    send "\r"
+    expect {*assword*}
+    send {{{ oracle_sys_password }}}
+    send "\r"
+    expect eof
+    '
   args:
     creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
   become: true
   no_log: true
   when: oracle_edition == "xe"
 
+# ── Common Oracle Configuration ──
 - name: Set Oracle environment in oracle profile
   ansible.builtin.blockinfile:
     path: /home/oracle/.bash_profile

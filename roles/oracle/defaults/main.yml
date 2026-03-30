@@ -1,12 +1,13 @@
 ---
 # Oracle Database version and edition
-# Supported: "xe" (Express Edition - free), "ee" (Enterprise Edition - requires license)
-oracle_edition: "xe"
-oracle_version: "21c"
+# Supported: "free" (23ai Free), "xe" (Express Edition), "ee" (Enterprise - requires license)
+oracle_edition: "free"
+oracle_version: "23ai"
 
 # Oracle base paths
 oracle_base: "/opt/oracle"
-oracle_home: "{{ oracle_base }}/product/{{ oracle_version }}/dbhome{{ oracle_edition }}"
+oracle_home: >-
+  {% if oracle_edition == 'free' %}/opt/oracle/product/23ai/dbhomeFree{% elif oracle_edition == 'xe' %}{{ oracle_base }}/product/21c/dbhomexe{% else %}{{ oracle_base }}/product/{{ oracle_version }}/dbhomeee{% endif %}
 oracle_inventory: "/opt/oraInventory"
 oracle_data_dir: "/data/oracle"
 
@@ -15,8 +16,8 @@ oracle_listener_port: 1521
 oracle_listener_name: "LISTENER"
 
 # Database
-oracle_sid: "XE"
-oracle_pdb_name: "XEPDB1"
+oracle_sid: "{{ 'FREE' if oracle_edition == 'free' else 'XE' }}"
+oracle_pdb_name: "{{ 'FREEPDB1' if oracle_edition == 'free' else 'XEPDB1' }}"
 oracle_charset: "AL32UTF8"
 oracle_ncharset: "AL16UTF16"
 
@@ -35,8 +36,11 @@ oracle_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.cr
 oracle_wallet_dir: "{{ oracle_base }}/wallet"
 oracle_wallet_password: "{{ vault_oracle_wallet_password | default('changeme') }}"
 
-# Oracle XE RPM URL (must be pre-downloaded or accessible)
-# Download from: https://www.oracle.com/database/technologies/xe-downloads.html
+# Oracle Free 23ai RPM (auto-downloadable, no login required)
+oracle_free_rpm_url: "https://download.oracle.com/otn-pub/otn_software/db-free/oracle-database-free-23ai-1.0-1.el9.x86_64.rpm"
+oracle_free_rpm_path: "/tmp/oracle-database-free-23ai.rpm"
+
+# Oracle XE RPM (requires Oracle login to download)
 oracle_xe_rpm_url: ""
 oracle_xe_rpm_path: "/tmp/oracle-database-xe-21c-1.0-1.ol8.x86_64.rpm"
 
@@ -48,7 +52,7 @@ oracle_firewall_ports:
   - "{{ oracle_listener_port }}/tcp"
 
 # Service
-oracle_service_name: "oracle-database-{{ oracle_edition }}-{{ oracle_version }}"
+oracle_service_name: "oracle-database-{{ oracle_edition }}-{{ oracle_version | regex_replace('c$', '') }}"
 
 # Additional PDBs (list of dicts)
 # oracle_pdbs:

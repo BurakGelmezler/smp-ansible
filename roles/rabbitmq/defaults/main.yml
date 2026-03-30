@@ -63,17 +63,33 @@ rabbitmq_ha_policy_pattern: ".*"
 rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
 
 # Plugins
+# Implicit (auto-enabled): management_agent, web_dispatch, peer_discovery_common
 rabbitmq_plugins:
+  # Core management & monitoring
   - rabbitmq_management
   - rabbitmq_prometheus
+  - rabbitmq_top
+  # Delayed message (69+ exchange aktif kullanımda)
+  - rabbitmq_delayed_message_exchange
+  # Shovel (queue arası aktarım)
   - rabbitmq_shovel
   - rabbitmq_shovel_management
-  - rabbitmq_delayed_message_exchange
+  - rabbitmq_shovel_prometheus
+  # Exchange types
   - rabbitmq_consistent_hash_exchange
+  - rabbitmq_random_exchange
+  - rabbitmq_recent_history_exchange
+  - rabbitmq_event_exchange
+  # Sharding & Streams
+  - rabbitmq_sharding
   - rabbitmq_stream
-  - rabbitmq_mqtt
-  - rabbitmq_federation
-  - rabbitmq_federation_management
+  - rabbitmq_stream_management
+  # Security & Auth
+  - rabbitmq_trust_store
+  - rabbitmq_auth_mechanism_ssl
+  # Discovery
+  - rabbitmq_peer_discovery_k8s
+  # Debug
   - rabbitmq_tracing
 
 # Sysctl tuning (from old proven playbooks)
