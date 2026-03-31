@@ -1,7 +1,7 @@
 ---
 # SQL Server version
-# 2022 is the latest with full Linux support
-mssql_version: "2022"
+# 2025 is the latest (RTM-CU3, 17.0.4025.3)
+mssql_version: "2025"
 
 # Edition: Evaluation, Developer, Express, Standard, Enterprise, Web
 mssql_edition: "Developer"
