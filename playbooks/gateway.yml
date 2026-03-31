@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# API Gateway Playbook (Nginx + Keepalived)
+# =============================================================================
+# Deploys Nginx as API Gateway / Reverse Proxy:
+#   basic    → single node
+#   advanced → 2-node active/passive with keepalived VIP
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/hosts.yml playbooks/gateway.yml
+#   ansible-playbook -i inventory/uat/hosts.yml playbooks/gateway.yml
+#
+# TLS:
+#   Frontend → real wildcard cert (*.smartmessage.com)
+#   Backend  → self-signed internal certs
+# =============================================================================
+
+# --- Phase 1: OS Preparation ---
+- name: "Phase 1 - OS Preparation"
+  hosts: nginx
+  become: true
+  roles:
+    - role: common
+      tags: [common, always]
+
+# --- Phase 2: TLS Certificates (internal) ---
+- name: "Phase 2 - Internal TLS Certificates"
+  hosts: nginx
+  become: true
+  roles:
+    - role: certificates
+      tags: [certificates, tls]
+      when: tls_enabled | default(true) | bool
+
+# --- Phase 3: Nginx API Gateway ---
+- name: "Phase 3 - Nginx API Gateway"
+  hosts: nginx
+  become: true
+  roles:
+    - role: nginx
+      tags: [nginx, gateway]

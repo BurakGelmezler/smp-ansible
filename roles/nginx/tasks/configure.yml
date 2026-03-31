@@ -1,0 +1,62 @@
+---
+# =============================================================================
+# Nginx Configuration
+# =============================================================================
+
+- name: Deploy nginx.conf
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ nginx_config_dir }}/nginx.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "nginx -t -c %s"
+  notify: reload-nginx
+
+- name: Deploy default server block
+  ansible.builtin.template:
+    src: default.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/default.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload-nginx
+
+- name: Deploy upstream definitions
+  ansible.builtin.template:
+    src: upstreams.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/upstreams.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_upstreams | length > 0
+  notify: reload-nginx
+
+- name: Deploy virtual host configurations
+  ansible.builtin.template:
+    src: vhost.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/{{ item.server_name | replace('.', '_') | replace('*', 'wildcard') }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ nginx_vhosts }}"
+  loop_control:
+    label: "{{ item.server_name }}"
+  when: nginx_vhosts | length > 0
+  notify: reload-nginx
+
+- name: Remove default Nginx welcome page
+  ansible.builtin.file:
+    path: /usr/share/nginx/html/index.html
+    state: absent
+
+- name: Enable and start Nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Wait for Nginx to be ready
+  ansible.builtin.wait_for:
+    port: "{{ nginx_https_port if nginx_tls_enabled | bool else nginx_http_port }}"
+    timeout: 30

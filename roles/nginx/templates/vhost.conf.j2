@@ -1,0 +1,67 @@
+# =============================================================================
+# Virtual Host: {{ item.server_name }} - Managed by Ansible
+# =============================================================================
+
+server {
+{% if nginx_tls_enabled | bool %}
+    listen {{ nginx_https_port }} ssl{{ ' http2' if item.http2 | default(true) else '' }};
+{% else %}
+    listen {{ nginx_http_port }};
+{% endif %}
+    server_name {{ item.server_name }};
+
+{% if nginx_tls_enabled | bool %}
+    # --- TLS ---
+    ssl_certificate     {{ item.ssl_cert | default(nginx_tls_cert) }};
+    ssl_certificate_key {{ item.ssl_key | default(nginx_tls_key) }};
+{% if item.ssl_ca is defined %}
+    ssl_trusted_certificate {{ item.ssl_ca }};
+{% endif %}
+{% endif %}
+
+    # --- Logging ---
+    access_log {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') }}_access.log {{ nginx_access_log_format }};
+    error_log  {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') }}_error.log {{ nginx_log_level }};
+
+    # --- Client limits ---
+    client_max_body_size {{ item.client_max_body_size | default('50m') }};
+
+{% if item.rate_limit | default(false) and nginx_rate_limit_enabled | bool %}
+    # --- Rate limiting ---
+    limit_req zone={{ nginx_rate_limit_zone }} burst={{ nginx_rate_limit_burst }} nodelay;
+    limit_req_status 429;
+{% endif %}
+
+    # --- Security headers ---
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+{% if nginx_tls_enabled | bool %}
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+{% endif %}
+
+{% for location in item.locations | default([]) %}
+    location {{ location.path }} {
+{% if location.return is defined %}
+        return {{ location.return }};
+{% elif location.proxy_pass is defined %}
+        proxy_pass {{ location.proxy_pass }};
+{% if location.websocket | default(false) %}
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+{% endif %}
+{% if location.proxy_read_timeout is defined %}
+        proxy_read_timeout {{ location.proxy_read_timeout }};
+{% endif %}
+{% if location.client_max_body_size is defined %}
+        client_max_body_size {{ location.client_max_body_size }};
+{% endif %}
+{% if location.rate_limit | default(false) and nginx_rate_limit_enabled | bool %}
+        limit_req zone={{ nginx_rate_limit_zone }} burst={{ location.rate_limit_burst | default(nginx_rate_limit_burst) }} nodelay;
+{% endif %}
+{% endif %}
+    }
+
+{% endfor %}
+}

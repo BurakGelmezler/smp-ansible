@@ -36,3 +36,4 @@ cert_service_map:
   elasticsearch: elasticsearch
   oracle: oracle
   mssql: mssql
+  nginx: nginx

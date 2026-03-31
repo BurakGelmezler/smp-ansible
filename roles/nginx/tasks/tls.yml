@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# Nginx TLS Certificate Setup
+# =============================================================================
+# Frontend: wildcard cert (copied from inventory-defined path or distributed by certificates role)
+# Backend:  self-signed internal CA (from /etc/smartmessage/certs/)
+# =============================================================================
+
+- name: Copy frontend TLS certificate
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_cert_src }}"
+    dest: "{{ nginx_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_tls_cert_src is defined
+  notify: reload-nginx
+
+- name: Copy frontend TLS key
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_key_src }}"
+    dest: "{{ nginx_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: nginx_tls_key_src is defined
+  notify: reload-nginx
+
+- name: Copy frontend CA chain (if provided)
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_ca_src }}"
+    dest: "{{ nginx_tls_ca }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_tls_ca_src is defined
+
+- name: Copy internal CA for backend verification
+  ansible.builtin.copy:
+    src: "{{ nginx_backend_tls_ca_src | default(omit) }}"
+    dest: "{{ nginx_backend_tls_ca }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_backend_tls_ca_src is defined
+
+- name: Generate DH parameters (2048-bit)
+  ansible.builtin.command:
+    cmd: openssl dhparam -out {{ nginx_ssl_dir }}/dhparam.pem 2048
+    creates: "{{ nginx_ssl_dir }}/dhparam.pem"
+  notify: reload-nginx
+
+- name: Set DH params permissions
+  ansible.builtin.file:
+    path: "{{ nginx_ssl_dir }}/dhparam.pem"
+    owner: root
+    group: root
+    mode: "0600"
