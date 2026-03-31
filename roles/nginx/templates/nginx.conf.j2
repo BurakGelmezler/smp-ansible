@@ -104,3 +104,9 @@ http {
     # --- Includes ---
     include {{ nginx_config_dir }}/conf.d/*.conf;
 }
+
+{% if nginx_stream_enabled | default(false) | bool %}
+stream {
+    include {{ nginx_config_dir }}/stream.d/*.conf;
+}
+{% endif %}

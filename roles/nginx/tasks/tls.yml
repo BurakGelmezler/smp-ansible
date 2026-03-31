@@ -2,10 +2,16 @@
 # =============================================================================
 # Nginx TLS Certificate Setup
 # =============================================================================
-# Frontend: wildcard cert (copied from inventory-defined path or distributed by certificates role)
+# Strategy:
+#   1. nginx_tls_cert_src defined → copy provided cert (prod/test real certs)
+#   2. nginx_tls_cert_src NOT defined → generate self-signed wildcard cert
+#      Customer can replace with real cert later
+#
+# Frontend: wildcard cert (*.smartmessage.com, *.aka.sm, or customer domain)
 # Backend:  self-signed internal CA (from /etc/smartmessage/certs/)
 # =============================================================================
 
+# --- Option 1: Copy provided certificate files ---
 - name: Copy frontend TLS certificate
   ansible.builtin.copy:
     src: "{{ nginx_tls_cert_src }}"
@@ -35,6 +41,54 @@
     mode: "0644"
   when: nginx_tls_ca_src is defined
 
+# --- Option 2: Generate self-signed wildcard certificate ---
+- name: Generate self-signed private key
+  ansible.builtin.command:
+    cmd: >
+      openssl genrsa -out {{ nginx_tls_key }} 4096
+    creates: "{{ nginx_tls_key }}"
+  when: nginx_tls_cert_src is not defined
+  notify: reload-nginx
+
+- name: Set self-signed key permissions
+  ansible.builtin.file:
+    path: "{{ nginx_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: nginx_tls_cert_src is not defined
+
+- name: Generate self-signed wildcard certificate
+  ansible.builtin.command:
+    cmd: >
+      openssl req -new -x509
+      -key {{ nginx_tls_key }}
+      -out {{ nginx_tls_cert }}
+      -days {{ nginx_tls_self_signed_days }}
+      -subj "/C=TR/O={{ nginx_tls_self_signed_org }}/CN={{ nginx_tls_self_signed_domain }}"
+      -addext "subjectAltName=DNS:{{ nginx_tls_self_signed_domain }},DNS:{{ nginx_tls_self_signed_domain | regex_replace('^\\*\\.', '') }}"
+    creates: "{{ nginx_tls_cert }}"
+  when: nginx_tls_cert_src is not defined
+  notify: reload-nginx
+
+- name: Set self-signed cert permissions
+  ansible.builtin.file:
+    path: "{{ nginx_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_tls_cert_src is not defined
+
+- name: Display self-signed cert warning
+  ansible.builtin.debug:
+    msg: >
+      WARNING: Self-signed wildcard certificate generated for {{ nginx_tls_self_signed_domain }}.
+      This is a temporary certificate. Replace with a real certificate by setting
+      nginx_tls_cert_src and nginx_tls_key_src in your inventory, or manually copy
+      your certificate to {{ nginx_tls_cert }} and key to {{ nginx_tls_key }}.
+  when: nginx_tls_cert_src is not defined
+
+# --- Backend TLS ---
 - name: Copy internal CA for backend verification
   ansible.builtin.copy:
     src: "{{ nginx_backend_tls_ca_src | default(omit) }}"
@@ -44,6 +98,7 @@
     mode: "0644"
   when: nginx_backend_tls_ca_src is defined
 
+# --- DH Parameters ---
 - name: Generate DH parameters (2048-bit)
   ansible.builtin.command:
     cmd: openssl dhparam -out {{ nginx_ssl_dir }}/dhparam.pem 2048

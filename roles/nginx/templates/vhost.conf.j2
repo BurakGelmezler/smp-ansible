@@ -1,6 +1,8 @@
-# =============================================================================
 # Virtual Host: {{ item.server_name }} - Managed by Ansible
-# =============================================================================
+
+{% if item.upstream_tls | default(false) %}
+# Backend TLS settings for this vhost
+{% endif %}
 
 server {
 {% if nginx_tls_enabled | bool %}
@@ -11,7 +13,6 @@ server {
     server_name {{ item.server_name }};
 
 {% if nginx_tls_enabled | bool %}
-    # --- TLS ---
     ssl_certificate     {{ item.ssl_cert | default(nginx_tls_cert) }};
     ssl_certificate_key {{ item.ssl_key | default(nginx_tls_key) }};
 {% if item.ssl_ca is defined %}
@@ -19,20 +20,17 @@ server {
 {% endif %}
 {% endif %}
 
-    # --- Logging ---
-    access_log {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') }}_access.log {{ nginx_access_log_format }};
-    error_log  {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') }}_error.log {{ nginx_log_level }};
+    access_log {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') | replace('*', 'wildcard') }}_access.log {{ nginx_access_log_format }};
+    error_log  {{ nginx_log_dir }}/{{ item.server_name | replace('.', '_') | replace('*', 'wildcard') }}_error.log {{ nginx_log_level }};
 
-    # --- Client limits ---
     client_max_body_size {{ item.client_max_body_size | default('50m') }};
 
 {% if item.rate_limit | default(false) and nginx_rate_limit_enabled | bool %}
-    # --- Rate limiting ---
     limit_req zone={{ nginx_rate_limit_zone }} burst={{ nginx_rate_limit_burst }} nodelay;
     limit_req_status 429;
 {% endif %}
 
-    # --- Security headers ---
+    # Security headers
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-XSS-Protection "1; mode=block" always;
@@ -41,10 +39,31 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 {% endif %}
 
+{% if item.set_channel_header | default(false) %}
+    # X-Channel-Request: use client IP if header is empty
+    set $channel_request $http_x_channel_request;
+    if ($channel_request = '') {
+        set $channel_request $remote_addr;
+    }
+{% endif %}
+
+{% if item.cors | default(false) %}
+    # CORS
+    add_header 'Access-Control-Allow-Origin' '{{ item.cors_origin | default("*") }}' always;
+    add_header 'Access-Control-Allow-Methods' '{{ item.cors_methods | default("GET,POST,PUT,DELETE,OPTIONS") }}' always;
+    add_header 'Access-Control-Allow-Headers' '{{ item.cors_headers | default("Authorization,Content-Type") }}' always;
+    add_header 'Access-Control-Max-Age' '{{ item.cors_max_age | default(600) }}' always;
+    if ($request_method = 'OPTIONS') {
+        return 204;
+    }
+{% endif %}
+
 {% for location in item.locations | default([]) %}
     location {{ location.path }} {
 {% if location.return is defined %}
         return {{ location.return }};
+{% elif location.redirect is defined %}
+        return {{ location.redirect_code | default(301) }} {{ location.redirect }};
 {% elif location.proxy_pass is defined %}
         proxy_pass {{ location.proxy_pass }};
 {% if location.websocket | default(false) %}
@@ -53,6 +72,22 @@ server {
 {% endif %}
 {% if location.proxy_read_timeout is defined %}
         proxy_read_timeout {{ location.proxy_read_timeout }};
+        proxy_send_timeout {{ location.proxy_send_timeout | default(location.proxy_read_timeout) }};
+        proxy_connect_timeout {{ location.proxy_connect_timeout | default('10s') }};
+{% endif %}
+{% if location.rewrite is defined %}
+        rewrite {{ location.rewrite.pattern }} {{ location.rewrite.replacement }}{{ ' ' ~ location.rewrite.flag | default('break') if location.rewrite.flag is defined else ' break' }};
+{% endif %}
+{% if item.set_channel_header | default(false) %}
+        proxy_set_header X-Channel-Request $channel_request;
+        add_header X-Channel-Request $channel_request always;
+{% endif %}
+{% if location.proxy_ssl | default(false) or item.upstream_tls | default(false) %}
+        proxy_ssl_verify {{ 'on' if nginx_backend_tls_verify | default(false) else 'off' }};
+{% if nginx_backend_tls_ca is defined %}
+        proxy_ssl_trusted_certificate {{ nginx_backend_tls_ca }};
+{% endif %}
+        proxy_ssl_server_name on;
 {% endif %}
 {% if location.client_max_body_size is defined %}
         client_max_body_size {{ location.client_max_body_size }};

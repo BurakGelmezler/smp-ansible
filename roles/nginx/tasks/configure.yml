@@ -45,6 +45,16 @@
   when: nginx_vhosts | length > 0
   notify: reload-nginx
 
+- name: Deploy stream proxy configurations
+  ansible.builtin.template:
+    src: stream.conf.j2
+    dest: "{{ nginx_config_dir }}/stream.d/proxies.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_stream_enabled | default(false) | bool and nginx_stream_proxies | length > 0
+  notify: reload-nginx
+
 - name: Remove default Nginx welcome page
   ansible.builtin.file:
     path: /usr/share/nginx/html/index.html
