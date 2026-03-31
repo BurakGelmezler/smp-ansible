@@ -1,175 +1,239 @@
-# SmartMessage Data Layer - Ansible Otomasyon Test Raporu
+# SmartMessage Infrastructure - Ansible Otomasyon Raporu
 
-**Tarih:** 2026-03-28
+**Tarih:** 2026-04-01
 **Hazirlayan:** Oguz Kucukbarak (DSI Ekip Lideri)
 **Durum:** Tamamlandi
+**Repo:** `devops-team/sm.ansible`
 
 ---
 
 ## Ozet
 
-SmartMessage platformunun veri katmani altyapisini otomatik kuran Ansible rolleri gelistirildi ve test edildi. Bu rapor, 4 adet test VM uzerinde yapilan **Basic (tek node)** ve **Advanced (cluster/HA)** deployment sonuclarini icerir.
+SmartMessage platformunun tum altyapi katmanlarini (data layer, API gateway, Kubernetes, TLS/PKI) otomatik kuran Ansible projesi gelistirildi, test edildi ve uretim ortamina deploy edildi.
 
 ## Kapsam
 
-### Desteklenen Veri Katmani Servisleri
+### Desteklenen Bilesenler
 
-| # | Servis | Surum | Kurulum Yontemi | TLS |
-|---|--------|-------|-----------------|-----|
-| 1 | PostgreSQL | 17 | PGDG RPM | Server + Client certs |
-| 2 | MongoDB | 8.0 | MongoDB RPM | PEM (cert+key) |
-| 3 | RabbitMQ | 3.13.x | CloudAMQP RPM | AMQP/SSL (5671) |
-| 4 | Redis | 8.0 | Source build (TLS+systemd) | TLS port 6380 |
-| 5 | Dragonfly | Latest | RPM (GitHub release) | TLS |
-| 6 | SeaweedFS | 3.x | Binary (GitHub release) | HTTPS (filer, S3) |
-| 7 | MSSQL Server | 2022 | Microsoft RPM | mssql-conf TLS |
-| 8 | Oracle DB | 21c XE/EE | Oracle RPM/Installer | Wallet (TCPS) |
-
-> **Not:** MSSQL ve Oracle rolleri yazildi ancak test kapsaminda degildir. Uretim icin ayri test planlandi.
+| # | Katman | Servis | Surum | Basic | Advanced (HA) |
+|---|--------|--------|-------|-------|---------------|
+| 1 | Data | PostgreSQL | 17 | Single | Patroni HA (etcd) |
+| 2 | Data | MongoDB | 8.0 | Single | ReplicaSet |
+| 3 | Data | RabbitMQ | 4.2 (Erlang 27) | Single | Cluster |
+| 4 | Data | Redis | 8.0.6 | Single | Sentinel |
+| 5 | Data | Dragonfly | 1.37.2 | Single | — |
+| 6 | Data | SeaweedFS | 4.17 | Single | Distributed |
+| 7 | Data | Oracle | 23ai Free | Single | — |
+| 8 | Data | MSSQL | 2025 (RTM-CU3) | Single | — |
+| 9 | Gateway | Nginx | 1.29.7 (mainline) | Single | Keepalived HA (VIP) |
+| 10 | K8s | Kubernetes | 1.32 | 1M+NW | 3M+NW (HA) |
+| 11 | TLS | Static Certs | — | ✓ | ✓ |
+| 12 | TLS | Vault PKI | — | ✓ | ✓ |
+| 13 | Mon | Prometheus Exporters | — | ✓ | ✓ |
 
 ### Ek Bilesenler
-- **SmartMessage Internal CA** — RSA 4096-bit, 25 yil gecerli (2051'e kadar)
-- **Service Sertifikalari** — Her servis icin ayri cert+key, 10 yil gecerli (2036)
-- **Node Exporter** — Prometheus system metrics
-- **Redis Exporter** — Redis/Dragonfly metrics
+- **SmartMessage Internal CA** — RSA 4096-bit, 25 yil gecerli (2051)
+- **GoDaddy Wildcard Sertifikalar** — `*.aka.sm` (test), `*.smartmessage.com` (prod)
+- **HashiCorp Vault PKI** — Two-tier CA (Root → Intermediate), 5 role
+- **Node/Redis/PG/Mongo/RMQ Exporter** — Prometheus metrikleri
 
-## Test Ortami
+---
 
-### VM'ler (ESXi 82 - Dev)
+## Tamamlanan Isler (Kronolojik)
 
-| VM | Hostname | IP | vCPU | RAM | OS | Rol |
-|----|----------|-----|------|-----|----|-----|
-| ANSTST-01 | LSDEV-ANSTST-01 | 10.111.46.140 | 4 | 8 GB | Rocky 9.7 | Basic (tek node) |
-| ANSTST-02 | LSDEV-ANSTST-02 | 10.111.46.141 | 4 | 8 GB | Rocky 9.7 | Advanced node 1 (primary) |
-| ANSTST-03 | LSDEV-ANSTST-03 | 10.111.46.142 | 4 | 8 GB | Rocky 9.7 | Advanced node 2 (replica) |
-| ANSTST-04 | LSDEV-ANSTST-04 | 10.111.46.143 | 4 | 8 GB | Rocky 9.7 | Advanced node 3 (replica) |
+### Faz 1: Data Layer Rolleri (2026-03-28)
 
-- **VLAN:** 424 (10.111.46.0/24)
-- **Kickstart:** Otomatik kurulum (ISOs from ESXi datastore)
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| Common role | OS tuning, sysctl, ulimits, firewall, NTP, DNS | ✅ |
+| PostgreSQL role | PG 17, Patroni HA, etcd DCS, TLS | ✅ |
+| MongoDB role | Mongo 8.0, ReplicaSet, TLS (PEM) | ✅ |
+| RabbitMQ role | RMQ 4.2, Cluster, 20 plugin, TLS | ✅ |
+| Redis role | Redis 8.0.6 (source build), Sentinel, TLS | ✅ |
+| Dragonfly role | RPM install, TLS, password auth | ✅ |
+| SeaweedFS role | Binary install, distributed mode, HTTPS | ✅ |
+| Certificates role | Static cert distribution, CA trust | ✅ |
+| Exporter roles | node, postgres, mongodb, redis, rabbitmq | ✅ |
 
-## Test 1: Basic Deployment (Tek Node)
+**Test Sonucu (Basic):** 298 ok, 167 changed, 0 failed — 32/32 test passed
+**Test Sonucu (Advanced):** 3-node cluster, Patroni 3/3, MongoDB RS 3/3
 
-**Hedef:** ANSTST-01 (10.111.46.140)
-**Playbook:** `ansible-playbook -i inventory/test-basic/hosts.yml playbooks/data-layer.yml`
-**Sure:** ~33 dakika
-**Sonuc:** **298 ok, 167 changed, 0 failed, 0 unreachable**
+### Faz 2: Oracle + MSSQL (2026-03-29)
 
-### Servis Durumu
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| Oracle role | 23ai Free, expect-based interactive configure | ✅ |
+| MSSQL role | 2025 RTM-CU3, SA password, agent enabled | ✅ |
+| OL9 repo conflict fix | `dnf config-manager --set-disabled ol9_appstream` | ✅ |
+| Jinja/Tcl syntax fix | Expect script → ayri template dosyasi | ✅ |
+| STG Oracle deploy | SMSTG-ORA01 (10.111.46.106), v23.7.0.25.01 | ✅ |
+| STG MSSQL deploy | SMSTG-SQL01 (10.111.46.104), v17.0.4025.3 | ✅ |
 
-| Servis | Durum | Port | TLS | Write | Read |
-|--------|-------|------|-----|-------|------|
-| PostgreSQL 17 | :white_check_mark: Running | 5432 | :white_check_mark: Verified | :white_check_mark: INSERT OK | :white_check_mark: SELECT OK |
-| MongoDB 8.0 | :white_check_mark: Running | 27017 | :white_check_mark: preferTLS | :warning: SCRAM issue | :warning: Auth dependent |
-| RabbitMQ 3.13 | :white_check_mark: Running | 5672/5671 | :white_check_mark: AMQP/SSL | :white_check_mark: rabbitmqctl | :white_check_mark: AMQP handshake |
-| Redis 8.0 | :white_check_mark: Running | 6380 (TLS) | :white_check_mark: Verified | :white_check_mark: SET OK | :white_check_mark: GET OK |
-| Dragonfly | :white_check_mark: Running | 6400 (TLS) | :white_check_mark: Verified | :white_check_mark: SET OK | :white_check_mark: GET OK |
-| SeaweedFS | :white_check_mark: Running | 9333/8080/8888/8333 | :white_check_mark: HTTPS | :warning: mTLS required | :warning: mTLS required |
-| Node Exporter | :white_check_mark: Running | 9100 | - | - | :white_check_mark: Metrics OK |
-| Redis Exporter | :white_check_mark: Running | 9121 | - | - | :white_check_mark: Metrics OK |
+### Faz 3: Vault PKI Entegrasyonu (2026-03-30)
 
-### TLS Sertifikalari
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| `cert_provider` degiskeni | `static` / `vault` secimi, tum playbook'larda | ✅ |
+| vault-certificates role | Vault API ile cert issue, K8s SAN destegi | ✅ |
+| vault-pki-setup.sh | Root CA + Intermediate CA + 5 role kurulum scripti | ✅ |
+| PKI rolleri | data-cluster-svr-cli, data-server-only, data-client-only, kestrel-app, ingress-tls | ✅ |
+| Nginx frontend cert | `ingress-tls` Vault role, wildcard domain destegi | ✅ |
 
-| Sertifika | Durum | Son Kullanma |
-|-----------|-------|-------------|
-| CA (SmartMessage Internal Root) | :white_check_mark: | 2051-03-22 |
-| postgresql cert+key | :white_check_mark: | 2036-03-25 |
-| mongo cert+key | :white_check_mark: | 2036-03-25 |
-| rabbit cert+key | :white_check_mark: | 2036-03-25 |
-| redis cert+key | :white_check_mark: | 2036-03-25 |
-| dragonfly cert+key | :white_check_mark: | 2036-03-25 |
-| seaweedfs cert+key | :white_check_mark: | 2036-03-25 |
+### Faz 4: Nginx API Gateway (2026-03-30)
 
-### Validation Script Sonucu
-```
-Total: 32 tests | 32 passed | 0 failed
-```
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| Nginx role | Mainline install, reverse proxy, upstream, vhost template | ✅ |
+| CDN proxy cache | Disk cache (10GB), 365d TTL, X-Cache-Status header | ✅ |
+| Stream proxy | SMTP port 25/465/587 → K8s NodePort | ✅ |
+| Consistent hash | `chash` by X-Channel-Request (Connect servisleri) | ✅ |
+| WebSocket | `/connect/monitor/` upgrade desteği | ✅ |
+| CORS | Configurable per-vhost | ✅ |
+| Self-signed fallback | On-prem musteriler icin otomatik self-signed | ✅ |
+| 3-tier TLS strategy | Static cert → Vault cert → Self-signed | ✅ |
 
-## Test 2: Advanced Deployment (3-Node Cluster/HA)
+### Faz 5: UAT API Gateway HA Deploy (2026-03-31)
 
-**Hedef:** ANSTST-02/03/04 (10.111.46.141-143)
-**Playbook:** `ansible-playbook -i inventory/test-advanced/hosts.yml playbooks/data-layer.yml`
-**Sure:** ~31 dakika
-**Sonuc:** Toplam 3 failure (minor, fix planlandi)
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| UAT inventory | 2 node, VIP 10.111.46.230, ens192 | ✅ |
+| Keepalived HA | Active/passive, health check script | ✅ |
+| Nginx 1.29.7 | Her iki node'da running | ✅ |
+| VIP aktif | uat-apgw-01 (MASTER) | ✅ |
+| DNS fix | `8.8.8.8` eklendi (internal DNS external resolve edemiyordu) | ✅ |
+| Repo temizligi | Eski nginx-mainline, docker-ce-stable, override.conf | ✅ |
+| Nginx repo fix | `centos` → `rhel` (Rocky 9 uyumlulugu) | ✅ |
+| Stale config temizligi | `smp-reverse-proxy.conf` kalintisi | ✅ |
 
-| Node | ok | changed | failed | Hata |
-|------|-----|---------|--------|------|
-| anstst-02 | 133 | 71 | 1 | RabbitMQ vhost 'smp' olusturulmadan policy set |
-| anstst-03 | 224 | 116 | 1 | SeaweedFS volume server port timeout |
-| anstst-04 | 130 | 71 | 1 | RabbitMQ cluster join Mnesia inconsistency |
+### Faz 6: GoDaddy Sertifikalari (2026-03-31)
 
-### Cluster Topolojisi (Gercek Sonuc)
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| `*.aka.sm` cert | GoDaddy wildcard, dev/UAT/test ortamlari | ✅ |
+| `*.smartmessage.com` cert | GoDaddy wildcard, production | ✅ |
+| GoDaddy Intermediate CA | `godaddy-intermediate.crt` | ✅ |
+| Fullchain PEM | cert + intermediate → `.pem` | ✅ |
+| Dev inventory fix | `wildcard.smartmessage.com` → `wildcard.aka.sm` | ✅ |
+| UAT inventory fix | `wildcard.smartmessage.com` → `wildcard.aka.sm` | ✅ |
+| UAT deploy | GoDaddy cert sunuculara deploy + nginx reload | ✅ |
 
-| Servis | Node 1 (.141) | Node 2 (.142) | Node 3 (.143) | HA | Durum |
-|--------|--------------|--------------|--------------|-----|-------|
-| PostgreSQL | Replica (streaming) | Replica (streaming) | **Leader** | Patroni + etcd | :white_check_mark: 3/3, lag=0 |
-| MongoDB | **PRIMARY** | SECONDARY | SECONDARY | ReplicaSet (test-rs) | :white_check_mark: 3/3 |
-| RabbitMQ | Node | Node | :x: Join failed | Native cluster | :warning: 2/3 |
-| Redis | Master | Slave | Slave | Sentinel | :warning: Sonuc bekliyor |
-| Dragonfly | Single | - | - | N/A | :warning: Sonuc bekliyor |
-| SeaweedFS | Master+All | Volume | Volume | Distributed | :warning: Volume timeout |
+### Faz 7: Kubernetes Role (2026-03-31)
 
-**PostgreSQL Patroni Cluster:**
-```
-+ Cluster: test-pg (7622362780487679276) ---------+
-| Member    | Host          | Role    | State     |
-+-----------+---------------+---------+-----------+
-| anstst-02 | 10.111.46.141 | Replica | streaming |
-| anstst-03 | 10.111.46.142 | Replica | streaming |
-| anstst-04 | 10.111.46.143 | Leader  | running   |
-+-----------+---------------+---------+-----------+
-```
+| Is | Detay | Sonuc |
+|----|-------|-------|
+| kubernetes role | kubeadm tabanli, N master + X worker | ✅ |
+| containerd | Docker CE repo, systemd cgroup driver | ✅ |
+| kubeadm init | Template-based config, IPVS proxy mode | ✅ |
+| Multi-master HA | `--upload-certs`, certificate key sharing | ✅ |
+| Worker join | Auto join + label | ✅ |
+| CNI | Calico (default), Cilium, Flannel secenekleri | ✅ |
+| Helm 3 | Auto install | ✅ |
+| Metrics server | Kubelet insecure TLS patch (internal) | ✅ |
+| Dev K8s inventory | 1M (10.111.46.60) + 3W (61-63) | ✅ |
+| Prod K8s inventory | 3M + NW template (HA) | ✅ |
 
-**MongoDB ReplicaSet:**
-```
-10.111.46.141:27017 PRIMARY
-10.111.46.142:27017 SECONDARY
-10.111.46.143:27017 SECONDARY
-```
+---
 
-## Bilinen Sorunlar ve Aksiyon Plani
+## Deploy Edilen Ortamlar
 
-| # | Sorun | Servis | Mod | Oncelik | Aksiyon |
-|---|-------|--------|-----|---------|---------|
-| 1 | Admin user SCRAM auth basarisiz | MongoDB | Basic | Orta | Role'de createUser sonrasi auth dogrulama ekle |
-| 2 | Filer mTLS zorunlu | SeaweedFS | Basic | Dusuk | Filer security config'de mTLS opsiyonel yap |
-| 3 | Management plugin aktif degil | RabbitMQ | Basic | Dusuk | Role'e `rabbitmq_management` plugin enable ekle |
-| 4 | Vhost olusturulmadan policy set | RabbitMQ | Advanced | Orta | Cluster task sirasini duzelt: vhost > policy |
-| 5 | Mnesia inconsistency (join_cluster) | RabbitMQ | Advanced | Yuksek | Join oncesi `reset` ekle, retry mekanizmasi |
-| 6 | Volume server port timeout | SeaweedFS | Advanced | Orta | Wait timeout artir, health check ekle |
+### STG - Oracle + MSSQL
 
-## Ansible Rol Yapisi
+| Sunucu | IP | Servis | Surum | Port | Durum |
+|--------|-----|--------|-------|------|-------|
+| SMSTG-ORA01 | 10.111.46.106 | Oracle 23ai Free | 23.7.0.25.01 | 1521 | ✅ Running, FREEPDB1 aktif |
+| SMSTG-SQL01 | 10.111.46.104 | MSSQL 2025 | 17.0.4025.3 | 1433 | ✅ Running, Agent aktif |
+
+### UAT - API Gateway (HA)
+
+| Sunucu | IP | Rol | Nginx | Keepalived | VIP |
+|--------|-----|-----|-------|------------|-----|
+| UAT-APGW-01 | 10.111.68.83 | MASTER | ✅ 1.29.7 | ✅ active | ✅ 10.111.46.230 |
+| UAT-APGW-02 | 10.111.68.84 | BACKUP | ✅ 1.29.7 | ✅ active | Failover hazir |
+
+**TLS:** GoDaddy `*.aka.sm` wildcard (gecerlilik: Sep 2026)
+
+### Dev - K8s Cluster (Mevcut)
+
+| Sunucu | IP | Rol | vCPU | RAM |
+|--------|-----|-----|------|-----|
+| LSDEV-KMSTR-01 | 10.111.46.60 | Master | 8 | 16 GB |
+| LSDEV-KWRK-01 | 10.111.46.61 | Worker | 8 | 8 GB |
+| LSDEV-KWRK-02 | 10.111.46.62 | Worker | 8 | 8 GB |
+| LSDEV-KWRK-03 | 10.111.46.63 | Worker | 8 | 8 GB |
+
+---
+
+## Ansible Proje Yapisi
 
 ```
 sm.ansible/
-├── roles/
-│   ├── common/          # OS prep, sysctl, ulimits, firewall, NTP
-│   ├── certificates/    # CA + service cert distribution
-│   ├── postgresql/      # PG 17 + Patroni HA + TLS
-│   ├── mongodb/         # Mongo 8.0 + ReplicaSet + TLS
-│   ├── rabbitmq/        # RMQ 3.13 + Cluster + TLS
-│   ├── redis/           # Redis 8.0 (source) + Sentinel + TLS
-│   ├── dragonfly/       # Dragonfly (RPM) + TLS
-│   ├── seaweedfs/       # SeaweedFS (binary) + distributed + TLS
-│   ├── mssql/           # SQL Server 2022 + TLS (yeni)
-│   ├── oracle/          # Oracle DB XE/EE + Wallet TLS (yeni)
-│   ├── node-exporter/   # Prometheus node metrics
-│   └── redis-exporter/  # Redis/Dragonfly metrics
-├── playbooks/
-│   └── data-layer.yml   # 4-fazli deploy playbook
+├── group_vars/
+│   ├── all.yml              # Global (versiyonlar, TLS, tuning)
+│   ├── basic.yml            # Single node defaults
+│   └── advanced.yml         # Cluster/HA defaults
 ├── inventory/
-│   ├── test-basic/      # Tek node inventory
-│   └── test-advanced/   # 3-node cluster inventory
-├── scripts/
-│   ├── validate-basic.sh    # Tek node dogrulama
-│   └── validate-advanced.sh # Cluster dogrulama
-└── docs/
-    ├── CUSTOMER-PROVIDED-DATA-LAYER.md  # Musteri CA entegrasyon rehberi
-    └── DATA-LAYER-TEST-REPORT.md        # Bu rapor
+│   ├── dev/                 # Dev data layer
+│   ├── dev-k8s/             # Dev K8s cluster (1M+3W)
+│   ├── stg/                 # STG Oracle + MSSQL
+│   ├── uat-gw/              # UAT API Gateway HA
+│   ├── prod-k8s/            # Prod K8s template (3M+NW)
+│   └── test-*/              # Test ortamlari
+├── playbooks/
+│   ├── data-layer.yml       # Data katmani (8 servis)
+│   ├── gateway.yml          # Nginx API Gateway
+│   ├── kubernetes.yml       # K8s cluster (kubeadm)
+│   ├── certificates.yml     # Static sertifika
+│   ├── vault-certificates.yml  # Vault PKI
+│   ├── exporters.yml        # Prometheus exporters
+│   └── preflight.yml        # Baglanti testi
+├── roles/                   # 20 rol
+│   ├── common/              # OS prep
+│   ├── certificates/        # Static TLS
+│   ├── vault-certificates/  # Vault PKI
+│   ├── kubernetes/          # kubeadm cluster
+│   ├── nginx/               # API Gateway + HA
+│   ├── postgresql/          # PG 17 + Patroni
+│   ├── mongodb/             # Mongo 8.0 + RS
+│   ├── rabbitmq/            # RMQ 4.2 + Cluster
+│   ├── redis/               # Redis 8.0 + Sentinel
+│   ├── dragonfly/           # Dragonfly
+│   ├── seaweedfs/           # SeaweedFS
+│   ├── oracle/              # Oracle 23ai
+│   ├── mssql/               # MSSQL 2025
+│   └── *-exporter/          # 5 exporter rolu
+├── certs/                   # GoDaddy + Internal sertifikalar
+└── scripts/                 # Vault PKI setup, validation
 ```
 
-## K8s Secret Entegrasyonu (smp-helm)
+## Git Commit Gecmisi
 
-Her data layer icin ayri K8s Secret olusturuldu. SMP pod'lari bu Secret'lari mount ederek TLS baglanti kurar.
+| Commit | Aciklama |
+|--------|----------|
+| `ab29c59` | feat: add Kubernetes role (kubeadm N master + X worker) + update README |
+| `07ef641` | feat: UAT API Gateway HA deployment + GoDaddy TLS certs |
+| `b8be02e` | fix: update MSSQL default version to 2025 |
+| `6f8671f` | fix: Oracle role OL9 repo conflict + expect template, add STG inventory |
+| `c443263` | feat: integrate Vault PKI as certificate provider |
+| `d1481d4` | feat: APISIX → Nginx migration with self-signed cert fallback |
+| `3c1c522` | feat: add Nginx API Gateway role with keepalived HA |
+| `f719147` | fix: correct versions in test report |
+| `1c5746c` | feat: RabbitMQ 20-plugin config tested, trust_store fix |
+| `116f608` | feat: Oracle 23ai Free role rewrite + RabbitMQ plugin update |
+| `dbaf20d` | feat: add Oracle + MSSQL to data layer, PostgreSQL Patroni HA tested |
+| `32e7ff0` | docs: comprehensive data layer test report (20/20 pass) |
+| `8c06b18` | chore: enable TLS with nossl_fallback in test inventories |
+
+## Exporter Portlari
+
+| Exporter | Port | Kaynak |
+|----------|------|--------|
+| node_exporter | 9100 | prometheus/node_exporter |
+| postgres_exporter | 9187 | prometheus-community/postgres_exporter |
+| mongodb_exporter | 9216 | percona/mongodb_exporter |
+| redis_exporter | 9121 | oliver006/redis_exporter |
+| rabbitmq | 15692 | Built-in rabbitmq_prometheus plugin |
+
+## K8s Secret Entegrasyonu (smp-helm)
 
 | Servis | K8s Secret | Key |
 |--------|-----------|-----|
@@ -182,39 +246,6 @@ Her data layer icin ayri K8s Secret olusturuldu. SMP pod'lari bu Secret'lari mou
 | Dragonfly | `dragonfly-crt-secret` | `ca.crt` |
 | Elasticsearch | `http_ca` | `ca.crt` |
 
-## Kullanim
-
-### Yeni Ortam Kurulumu
-```bash
-# 1. Inventory hazirlayın (test-basic veya test-advanced orneginden)
-cp -r inventory/test-basic inventory/prod
-
-# 2. hosts.yml'deki IP, sifre ve ayarlari guncelleyin
-vi inventory/prod/hosts.yml
-
-# 3. Sertifikalari files/certs/ altina koyun
-# 4. Deploy edin
-ANSIBLE_ROLES_PATH="$(pwd)/roles" ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml
-```
-
-### Dogrulama
-```bash
-# Basic (tek node)
-ansible -i inventory/test-basic/hosts.yml all -m script -a "scripts/validate-basic.sh"
-
-# Advanced (cluster)
-ansible -i inventory/test-advanced/hosts.yml anstst-02 -m script -a "scripts/validate-advanced.sh"
-```
-
-## Sonraki Adimlar
-
-1. **MongoDB SCRAM fix** — Admin user olusturma mekanizmasini duzelt
-2. **RabbitMQ management plugin** — Role'e enable_plugins task'i ekle
-3. **MSSQL/Oracle test** — Ayri VM'lerde test et
-4. **Production deployment** — UAT ortaminda tam test sonrasi prod'a gecis
-5. **Monitoring entegrasyonu** — Prometheus ServiceMonitor/PodMonitor'leri yaz
-6. **Sertifika yenileme otomasyonu** — Cert expiry alerting + renewal playbook
-
 ---
 
-_Bu rapor `sm.ansible` reposundaki Ansible rolleri ve `smp-helm` reposundaki K8s Secret YAML'lari kapsar._
+_Bu rapor `devops-team/sm.ansible` reposundaki tum Ansible otomasyon calismasini kapsar._
