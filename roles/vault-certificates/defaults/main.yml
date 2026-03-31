@@ -1,0 +1,120 @@
+---
+# =============================================================================
+# Vault Certificates Role - Defaults
+# =============================================================================
+# Issues TLS certificates from Vault PKI engine via API.
+# Drop-in replacement for the static 'certificates' role.
+#
+# Naming: {service}.{cert_env}.smp.{ext}  (backward compatible)
+# Environments: sandbox (dev/uat/stg) | prod
+# =============================================================================
+
+# --- Vault Connection ---
+# Override per environment in inventory group_vars
+vault_pki_addr: "{{ vault_addr | default('http://vault.vault.svc.cluster.local:8200') }}"
+vault_pki_mount: "pki_int"
+
+# Auth method: "token" or "approle"
+vault_pki_auth_method: "token"
+
+# Token auth (simplest - use for initial setup / testing)
+vault_pki_token: "{{ vault_token | default('') }}"
+
+# AppRole auth (recommended for automation)
+vault_pki_approle_role_id: ""
+vault_pki_approle_secret_id: ""
+vault_pki_approle_mount: "approle"
+
+# --- Certificate Environment ---
+cert_env: "{{ 'prod' if env == 'prod' else 'sandbox' }}"
+
+# PFX password per cert environment (backward compatible with existing certs)
+cert_pfx_passwords:
+  sandbox: "mvoK1e8klh34t9biSfDp"
+  prod: "AQD6hOTjF20jM4QUfTTT"
+cert_pfx_password: "{{ cert_pfx_passwords[cert_env] }}"
+
+# Target directory on remote hosts (same as certificates role)
+cert_remote_dir: /etc/smartmessage/certs
+
+# Certificate TTL (Vault format)
+cert_default_ttl: "2160h"  # 90 days
+
+# --- Service-to-PKI-Role Mapping ---
+# Maps inventory group name -> { cert_name, vault_role }
+# cert_name: output file prefix (backward compatible with certificates role)
+# vault_role: Vault PKI role to use for issuance
+cert_service_map:
+  postgresql:
+    cert_name: postgresql
+    vault_role: data-cluster-svr-cli
+  mongodb:
+    cert_name: mongo
+    vault_role: data-cluster-svr-cli
+  rabbitmq:
+    cert_name: rabbit
+    vault_role: data-cluster-svr-cli
+  redis:
+    cert_name: redis
+    vault_role: data-cluster-svr-cli
+  dragonfly:
+    cert_name: dragonfly
+    vault_role: data-cluster-svr-cli
+  seaweedfs:
+    cert_name: seaweedfs
+    vault_role: data-cluster-svr-cli
+  elasticsearch:
+    cert_name: elasticsearch
+    vault_role: data-server-only
+  oracle:
+    cert_name: oracle
+    vault_role: data-server-only
+  mssql:
+    cert_name: mssql
+    vault_role: data-server-only
+  nginx:
+    cert_name: nginx
+    vault_role: data-server-only
+
+# --- Nginx Frontend (wildcard) Certificate ---
+# Issued separately via ingress-tls role with wildcard domain
+# Only when nginx is in group_names
+cert_nginx_frontend_enabled: true
+cert_nginx_frontend_vault_role: "ingress-tls"
+cert_nginx_frontend_domain: "{{ nginx_tls_self_signed_domain | default('*.smartmessage.com') }}"
+cert_nginx_frontend_san_domains: []  # Extra SANs, override per env
+
+# Elasticsearch client cert (separate role with clientAuth EKU)
+cert_es_client_enabled: true
+cert_es_client_vault_role: "data-client-only"
+
+# --- K8s SAN Patterns ---
+cert_k8s_namespaces:
+  - "smp"
+cert_cluster_domain: "cluster.local"
+
+# --- IP SANs per environment ---
+# Used for cluster services (serverAuth+clientAuth) that need IP-based TLS
+cert_ip_sans:
+  sandbox:
+    - "10.111.46.141"
+    - "10.111.46.142"
+    - "10.111.46.143"
+    - "10.111.46.120"
+    - "10.111.46.121"
+    - "10.111.46.61"
+    - "10.111.46.62"
+    - "10.111.46.63"
+    - "10.111.46.131"
+    - "10.111.46.132"
+    - "10.111.46.133"
+    - "127.0.0.1"
+  prod:
+    - "10.51.165.163"
+    - "10.51.165.164"
+    - "10.51.165.165"
+    - "10.51.165.166"
+    - "10.51.165.161"
+    - "10.51.165.162"
+    - "10.51.165.89"
+    - "127.0.0.1"

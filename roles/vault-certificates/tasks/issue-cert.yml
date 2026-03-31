@@ -1,0 +1,141 @@
+---
+# =============================================================================
+# Issue a single certificate from Vault PKI
+# =============================================================================
+# Expects _svc_config loop variable with:
+#   key: service group name (e.g. "postgresql")
+#   value:
+#     cert_name: file prefix (e.g. "postgresql")
+#     vault_role: Vault PKI role name (e.g. "data-cluster-svr-cli")
+# =============================================================================
+
+- name: "{{ _svc_config.key }} | Build SAN DNS list"
+  ansible.builtin.set_fact:
+    _cert_name: "{{ _svc_config.value.cert_name }}"
+    _vault_role: "{{ _svc_config.value.vault_role }}"
+    _san_dns: >-
+      {{
+        [
+          _svc_config.value.cert_name ~ '.' ~ cert_env ~ '.smp',
+          _svc_config.value.cert_name,
+          'localhost'
+        ]
+        + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
+            _svc_config.value.cert_name ~ '.\1') | list)
+        + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
+            _svc_config.value.cert_name ~ '.\1.svc') | list)
+        + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
+            _svc_config.value.cert_name ~ '.\1.svc.' ~ cert_cluster_domain) | list)
+        + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
+            '*.' ~ _svc_config.value.cert_name ~ '.\1.svc') | list)
+        + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
+            '*.' ~ _svc_config.value.cert_name ~ '.\1.svc.' ~ cert_cluster_domain) | list)
+      }}
+
+- name: "{{ _svc_config.key }} | Build IP SAN list"
+  ansible.builtin.set_fact:
+    _ip_sans: "{{ cert_ip_sans[cert_env] | default([]) | join(',') }}"
+  when: _vault_role in ['data-cluster-svr-cli']
+
+- name: "{{ _svc_config.key }} | Set empty IP SANs for non-cluster roles"
+  ansible.builtin.set_fact:
+    _ip_sans: ""
+  when: _vault_role not in ['data-cluster-svr-cli']
+
+- name: "{{ _svc_config.key }} | Issue certificate from Vault PKI"
+  ansible.builtin.uri:
+    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/issue/{{ _vault_role }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ _vault_token }}"
+    body_format: json
+    body:
+      common_name: "{{ _cert_name }}.{{ cert_env }}.smp"
+      alt_names: "{{ _san_dns | join(',') }}"
+      ip_sans: "{{ _ip_sans }}"
+      ttl: "{{ cert_default_ttl }}"
+      format: pem
+    status_code: 200
+    return_content: true
+  register: _issued_cert
+  delegate_to: localhost
+  no_log: true
+
+- name: "{{ _svc_config.key }} | Parse Vault response"
+  ansible.builtin.set_fact:
+    _cert_data: "{{ (_issued_cert.content | from_json).data }}"
+  no_log: true
+
+# --- Write certificate files (same naming as static certificates role) ---
+
+- name: "{{ _svc_config.key }} | Write .crt file"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n"
+    dest: "{{ cert_remote_dir }}/{{ _cert_name }}.crt"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "{{ _svc_config.key }} | Write .key file"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.private_key }}\n"
+    dest: "{{ cert_remote_dir }}/{{ _cert_name }}.key"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: "{{ _svc_config.key }} | Write .pem file (cert + key)"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n{{ _cert_data.private_key }}\n"
+    dest: "{{ cert_remote_dir }}/{{ _cert_name }}.pem"
+    owner: root
+    group: root
+    mode: "0600"
+
+# --- Generate PFX (PKCS12) for Windows/Kestrel compatibility ---
+
+- name: "{{ _svc_config.key }} | Write temp cert for PFX generation"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n"
+    dest: "/tmp/{{ _cert_name }}_tmp.crt"
+    mode: "0600"
+
+- name: "{{ _svc_config.key }} | Write temp key for PFX generation"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.private_key }}\n"
+    dest: "/tmp/{{ _cert_name }}_tmp.key"
+    mode: "0600"
+
+- name: "{{ _svc_config.key }} | Write temp CA for PFX chain"
+  ansible.builtin.copy:
+    content: "{{ _cert_data.issuing_ca }}\n"
+    dest: "/tmp/{{ _cert_name }}_tmp_ca.crt"
+    mode: "0600"
+
+- name: "{{ _svc_config.key }} | Generate PFX file"
+  ansible.builtin.command:
+    cmd: >-
+      openssl pkcs12 -export
+      -out {{ cert_remote_dir }}/{{ _cert_name }}.pfx
+      -inkey /tmp/{{ _cert_name }}_tmp.key
+      -in /tmp/{{ _cert_name }}_tmp.crt
+      -certfile /tmp/{{ _cert_name }}_tmp_ca.crt
+      -passout pass:{{ cert_pfx_password }}
+  changed_when: true
+  no_log: true
+
+- name: "{{ _svc_config.key }} | Set PFX permissions"
+  ansible.builtin.file:
+    path: "{{ cert_remote_dir }}/{{ _cert_name }}.pfx"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: "{{ _svc_config.key }} | Cleanup temp files"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/{{ _cert_name }}_tmp.crt"
+    - "/tmp/{{ _cert_name }}_tmp.key"
+    - "/tmp/{{ _cert_name }}_tmp_ca.crt"

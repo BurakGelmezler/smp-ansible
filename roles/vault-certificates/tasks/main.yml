@@ -1,0 +1,157 @@
+---
+# =============================================================================
+# Vault Certificates Role - Main Tasks
+# =============================================================================
+# Issues TLS certificates from Vault PKI and distributes to target hosts.
+# Output file paths are identical to the static 'certificates' role.
+# =============================================================================
+
+- name: Create cert directory on remote host
+  ansible.builtin.file:
+    path: "{{ cert_remote_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# --- Authenticate to Vault ---
+- name: Authenticate to Vault
+  ansible.builtin.include_tasks: auth.yml
+
+# --- CA Certificate ---
+- name: Download CA chain from Vault
+  ansible.builtin.uri:
+    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/cert/ca_chain"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ _vault_token }}"
+    return_content: true
+    status_code: 200
+  register: _ca_chain
+  delegate_to: localhost
+  run_once: true
+
+- name: Write CA certificate
+  ansible.builtin.copy:
+    content: "{{ _ca_chain.content }}"
+    dest: "{{ cert_remote_dir }}/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add CA to system trust store (RHEL/Rocky)
+  ansible.builtin.copy:
+    content: "{{ _ca_chain.content }}"
+    dest: /etc/pki/ca-trust/source/anchors/smartmessage-ca.crt
+    mode: "0644"
+  notify: update-ca-trust
+  when: ansible_os_family == "RedHat"
+
+# --- Determine services for this host ---
+- name: Determine service cert configs for this host
+  ansible.builtin.set_fact:
+    _host_cert_configs: >-
+      {{
+        cert_service_map | dict2items
+        | selectattr('key', 'in', group_names)
+        | list
+      }}
+
+# --- Issue certificates for each service ---
+- name: Issue certificates for each service
+  ansible.builtin.include_tasks: issue-cert.yml
+  loop: "{{ _host_cert_configs }}"
+  loop_control:
+    loop_var: _svc_config
+    label: "{{ _svc_config.key }}"
+  when: _host_cert_configs | length > 0
+
+# --- Elasticsearch Client Cert ---
+- name: Issue Elasticsearch client certificate
+  ansible.builtin.include_tasks: issue-cert.yml
+  vars:
+    _svc_config:
+      key: elasticsearch-client
+      value:
+        cert_name: elasticsearch-client
+        vault_role: "{{ cert_es_client_vault_role }}"
+  when:
+    - cert_es_client_enabled
+    - "'elasticsearch' in group_names"
+
+# --- Nginx Frontend Wildcard Certificate ---
+# Issued via ingress-tls role with wildcard domain (*.smartmessage.com, *.aka.sm, etc.)
+# Separate from nginx internal cert (data-server-only)
+- name: Issue Nginx frontend wildcard certificate
+  ansible.builtin.uri:
+    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/issue/{{ cert_nginx_frontend_vault_role }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ _vault_token }}"
+    body_format: json
+    body:
+      common_name: "{{ cert_nginx_frontend_domain }}"
+      alt_names: "{{ ([cert_nginx_frontend_domain, cert_nginx_frontend_domain | regex_replace('^\\*\\.', '')] + cert_nginx_frontend_san_domains) | join(',') }}"
+      ttl: "{{ cert_default_ttl }}"
+      format: pem
+    status_code: 200
+    return_content: true
+  register: _nginx_frontend_cert
+  delegate_to: localhost
+  no_log: true
+  when:
+    - cert_nginx_frontend_enabled
+    - "'nginx' in group_names"
+
+- name: Parse Nginx frontend cert response
+  ansible.builtin.set_fact:
+    _nginx_fe_data: "{{ (_nginx_frontend_cert.content | from_json).data }}"
+  no_log: true
+  when:
+    - cert_nginx_frontend_enabled
+    - "'nginx' in group_names"
+    - _nginx_frontend_cert is not skipped
+
+- name: Write Nginx frontend .crt
+  ansible.builtin.copy:
+    content: "{{ _nginx_fe_data.certificate }}\n{{ _nginx_fe_data.issuing_ca }}\n"
+    dest: "{{ cert_remote_dir }}/nginx-frontend.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - _nginx_fe_data is defined
+
+- name: Write Nginx frontend .key
+  ansible.builtin.copy:
+    content: "{{ _nginx_fe_data.private_key }}\n"
+    dest: "{{ cert_remote_dir }}/nginx-frontend.key"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - _nginx_fe_data is defined
+
+# --- SeaweedFS compatibility files ---
+- name: Create SeaweedFS compat directory
+  ansible.builtin.file:
+    path: "{{ cert_remote_dir }}"
+    state: directory
+  when: "'seaweedfs' in group_names"
+
+- name: Copy SeaweedFS compat certs (public.crt, private.key)
+  when: "'seaweedfs' in group_names"
+  block:
+    - name: Create SeaweedFS public.crt symlink
+      ansible.builtin.file:
+        src: "{{ cert_remote_dir }}/seaweedfs.crt"
+        dest: "{{ cert_remote_dir }}/seaweedfs-public.crt"
+        state: link
+        force: true
+
+    - name: Create SeaweedFS private.key symlink
+      ansible.builtin.file:
+        src: "{{ cert_remote_dir }}/seaweedfs.key"
+        dest: "{{ cert_remote_dir }}/seaweedfs-private.key"
+        state: link
+        force: true

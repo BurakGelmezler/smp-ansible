@@ -12,7 +12,10 @@ deployment_mode: basic
 tls_enabled: true
 tls_nossl_fallback: true  # Allow non-SSL connections alongside SSL
 
-# Self-signed CA
+# Certificate provider: "static" (copy from certs/) or "vault" (issue from Vault PKI)
+cert_provider: "static"
+
+# Self-signed CA (used when cert_provider=static)
 tls_ca_cn: "SmartMessage Internal CA"
 tls_ca_country: "TR"
 tls_ca_state: "Istanbul"

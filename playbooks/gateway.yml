@@ -23,14 +23,28 @@
     - role: common
       tags: [common, always]
 
-# --- Phase 2: TLS Certificates (internal) ---
-- name: "Phase 2 - Internal TLS Certificates"
+# --- Phase 2: TLS Certificates (internal + frontend) ---
+# cert_provider: "static" → copy pre-generated certs
+# cert_provider: "vault"  → issue from Vault PKI (backend: data-server-only, frontend: ingress-tls)
+- name: "Phase 2 - TLS Certificates (static)"
   hosts: nginx
   become: true
   roles:
     - role: certificates
       tags: [certificates, tls]
-      when: tls_enabled | default(true) | bool
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'static'
+
+- name: "Phase 2 - TLS Certificates (Vault PKI)"
+  hosts: nginx
+  become: true
+  roles:
+    - role: vault-certificates
+      tags: [certificates, tls, vault-pki]
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'vault'
 
 # --- Phase 3: Nginx API Gateway ---
 - name: "Phase 3 - Nginx API Gateway"
