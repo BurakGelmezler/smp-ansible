@@ -7,7 +7,7 @@
   ansible.builtin.yum_repository:
     name: nginx-mainline
     description: "Nginx Mainline"
-    baseurl: "https://nginx.org/packages/mainline/centos/$releasever/$basearch/"
+    baseurl: "https://nginx.org/packages/mainline/rhel/$releasever/$basearch/"
     gpgcheck: true
     gpgkey: "https://nginx.org/keys/nginx_signing.key"
     enabled: true
@@ -30,6 +30,7 @@
     - { path: "{{ nginx_ssl_dir }}", owner: root, group: root, mode: "0700" }
     - { path: "{{ nginx_log_dir }}", owner: nginx, group: nginx }
     - { path: "{{ nginx_cache_dir }}", owner: nginx, group: nginx }
+    - { path: "{{ nginx_proxy_cache_path | default(nginx_cache_dir ~ '/cdn') }}", owner: nginx, group: nginx }
     - { path: "{{ nginx_config_dir }}/conf.d", owner: root, group: root }
     - { path: "{{ nginx_config_dir }}/stream.d", owner: root, group: root }
 

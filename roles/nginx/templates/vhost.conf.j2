@@ -5,7 +5,10 @@
 {% endif %}
 
 server {
-{% if nginx_tls_enabled | bool %}
+{% if item.listen_both | default(false) %}
+    listen {{ nginx_http_port }};
+    listen {{ nginx_https_port }} ssl{{ ' http2' if item.http2 | default(true) else '' }};
+{% elif nginx_tls_enabled | bool %}
     listen {{ nginx_https_port }} ssl{{ ' http2' if item.http2 | default(true) else '' }};
 {% else %}
     listen {{ nginx_http_port }};
@@ -58,6 +61,13 @@ server {
     }
 {% endif %}
 
+{% if item.cdn | default(false) %}
+    # CDN — only GET/HEAD allowed
+    if ($request_method !~ ^(GET|HEAD)$) {
+        return 405;
+    }
+{% endif %}
+
 {% for location in item.locations | default([]) %}
     location {{ location.path }} {
 {% if location.return is defined %}
@@ -94,6 +104,18 @@ server {
 {% endif %}
 {% if location.rate_limit | default(false) and nginx_rate_limit_enabled | bool %}
         limit_req zone={{ nginx_rate_limit_zone }} burst={{ location.rate_limit_burst | default(nginx_rate_limit_burst) }} nodelay;
+{% endif %}
+{% if location.cdn_cache | default(false) and nginx_proxy_cache_enabled | default(false) | bool %}
+        # CDN proxy cache
+        proxy_cache {{ nginx_proxy_cache_zone | default('cdn_cache') }};
+        proxy_cache_valid 200 {{ location.cdn_cache_ttl | default('365d') }};
+        proxy_cache_valid 404 1m;
+        proxy_cache_key $host$uri;
+        proxy_ignore_headers Cache-Control Expires Set-Cookie;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Cache-Status $upstream_cache_status always;
+        add_header Access-Control-Allow-Origin "*" always;
+        expires {{ location.cdn_cache_ttl | default('365d') }};
 {% endif %}
 {% endif %}
     }

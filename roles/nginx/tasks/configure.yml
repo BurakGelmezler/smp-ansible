@@ -3,6 +3,20 @@
 # Nginx Configuration
 # =============================================================================
 
+- name: Remove stale config files from conf.d
+  ansible.builtin.shell: |
+    find {{ nginx_config_dir }}/conf.d -name '*.conf' -not -name 'default.conf' -not -name 'upstreams.conf' -exec rm -f {} \;
+    find {{ nginx_config_dir }}/conf.d -name '*.bak' -exec rm -f {} \;
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Remove legacy systemd overrides
+  ansible.builtin.file:
+    path: /etc/systemd/system/nginx.service.d/override.conf
+    state: absent
+  notify: daemon-reload
+
 - name: Deploy nginx.conf
   ansible.builtin.template:
     src: nginx.conf.j2

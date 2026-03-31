@@ -72,6 +72,16 @@ http {
     limit_req_zone $binary_remote_addr zone={{ nginx_rate_limit_zone }}:10m rate={{ nginx_rate_limit_rate }};
 {% endif %}
 
+{% if nginx_proxy_cache_enabled | default(false) | bool %}
+    # --- Proxy Cache ---
+    proxy_cache_path {{ nginx_proxy_cache_path | default('/var/cache/nginx/cdn') }}
+                     levels=1:2
+                     keys_zone={{ nginx_proxy_cache_zone | default('cdn_cache') }}:{{ nginx_proxy_cache_keys_size | default('20m') }}
+                     max_size={{ nginx_proxy_cache_max_size | default('10g') }}
+                     inactive={{ nginx_proxy_cache_inactive | default('365d') }}
+                     use_temp_path=off;
+{% endif %}
+
     # --- Proxy defaults ---
     proxy_http_version 1.1;
     proxy_set_header Host $host;
