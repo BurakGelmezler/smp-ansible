@@ -1,0 +1,68 @@
+---
+# =============================================================================
+# Initialize First Control Plane Node
+# =============================================================================
+
+- name: Check if Kubernetes is already initialized
+  ansible.builtin.stat:
+    path: /etc/kubernetes/admin.conf
+  register: kube_admin_conf
+
+- name: Deploy kubeadm init config
+  ansible.builtin.template:
+    src: kubeadm-init.yml.j2
+    dest: /tmp/kubeadm-init.yml
+    mode: "0600"
+  when: not kube_admin_conf.stat.exists
+
+- name: Initialize Kubernetes control plane
+  ansible.builtin.command: >
+    kubeadm init --config /tmp/kubeadm-init.yml
+    --upload-certs
+  register: kubeadm_init
+  when: not kube_admin_conf.stat.exists
+  changed_when: kubeadm_init.rc == 0
+
+- name: Create .kube directory for root
+  ansible.builtin.file:
+    path: "{{ kube_user_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Copy admin kubeconfig to root home
+  ansible.builtin.copy:
+    src: "{{ kube_admin_config }}"
+    dest: "{{ kube_user_config_dir }}/config"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Generate join command for workers
+  ansible.builtin.command: kubeadm token create --print-join-command
+  register: kube_join_command_raw
+  changed_when: false
+
+- name: Store join command as fact
+  ansible.builtin.set_fact:
+    kube_join_command: "{{ kube_join_command_raw.stdout }}"
+    cacheable: true
+
+- name: Generate certificate key for control plane join
+  ansible.builtin.command: kubeadm init phase upload-certs --upload-certs
+  register: kube_cert_key_raw
+  changed_when: false
+  when: kube_ha_enabled | bool
+
+- name: Store certificate key as fact
+  ansible.builtin.set_fact:
+    kube_cert_key: "{{ kube_cert_key_raw.stdout_lines[-1] }}"
+    cacheable: true
+  when: kube_ha_enabled | bool
+
+- name: Clean up init config
+  ansible.builtin.file:
+    path: /tmp/kubeadm-init.yml
+    state: absent

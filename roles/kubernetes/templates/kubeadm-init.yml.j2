@@ -1,0 +1,39 @@
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: "{{ ansible_host }}"
+  bindPort: {{ kube_apiserver_port }}
+nodeRegistration:
+  criSocket: "unix://{{ containerd_socket }}"
+  name: "{{ inventory_hostname }}"
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: "v{{ kube_version }}"
+{% if kube_ha_enabled | bool %}
+controlPlaneEndpoint: "{{ kube_control_plane_endpoint }}"
+{% endif %}
+networking:
+  podSubnet: "{{ kube_pod_network_cidr }}"
+  serviceSubnet: "{{ kube_service_cidr }}"
+  dnsDomain: "{{ kube_dns_domain }}"
+apiServer:
+  extraArgs:
+    - name: service-node-port-range
+      value: "{{ kube_nodeport_range }}"
+{% if kube_apiserver_extra_sans is defined %}
+  certSANs:
+{% for san in kube_apiserver_extra_sans %}
+    - "{{ san }}"
+{% endfor %}
+{% endif %}
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+containerRuntimeEndpoint: "unix://{{ containerd_socket }}"
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+mode: ipvs

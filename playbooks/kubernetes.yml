@@ -1,0 +1,56 @@
+---
+# =============================================================================
+# Kubernetes Cluster Deployment
+# =============================================================================
+# Deploys a Kubernetes cluster with N masters + X workers using kubeadm.
+#
+# Usage:
+#   # Full cluster install
+#   ansible-playbook -i inventory/dev-k8s/hosts.yml playbooks/kubernetes.yml
+#
+#   # Only prerequisites
+#   ansible-playbook -i inventory/dev-k8s/hosts.yml playbooks/kubernetes.yml --tags prereqs
+#
+#   # Only add workers (after cluster is initialized)
+#   ansible-playbook -i inventory/dev-k8s/hosts.yml playbooks/kubernetes.yml --tags worker
+#
+#   # Only install CNI
+#   ansible-playbook -i inventory/dev-k8s/hosts.yml playbooks/kubernetes.yml --tags cni
+# =============================================================================
+
+# --- Phase 1: OS Preparation (all nodes) ---
+- name: "Phase 1 - OS Preparation"
+  hosts: kube_master:kube_worker
+  become: true
+  roles:
+    - role: common
+      tags: [common, prereqs]
+
+# --- Phase 2: TLS Certificates (if needed) ---
+- name: "Phase 2 - TLS Certificates (static)"
+  hosts: kube_master:kube_worker
+  become: true
+  roles:
+    - role: certificates
+      tags: [certificates, tls]
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'static'
+
+- name: "Phase 2 - TLS Certificates (Vault PKI)"
+  hosts: kube_master:kube_worker
+  become: true
+  roles:
+    - role: vault-certificates
+      tags: [certificates, tls, vault-pki]
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'vault'
+
+# --- Phase 3: Kubernetes Cluster ---
+- name: "Phase 3 - Kubernetes Cluster"
+  hosts: kube_master:kube_worker
+  become: true
+  roles:
+    - role: kubernetes
+      tags: [kubernetes, k8s]
