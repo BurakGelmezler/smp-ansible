@@ -26,6 +26,12 @@
   failed_when: false
   register: _oracle_preinstall
 
+- name: Disable OL9 appstream repo after preinstall (prevents package conflicts)
+  ansible.builtin.command:
+    cmd: dnf config-manager --set-disabled ol9_appstream
+  changed_when: true
+  when: oracle_edition == "free"
+
 - name: Install required packages for Oracle
   ansible.builtin.dnf:
     name:

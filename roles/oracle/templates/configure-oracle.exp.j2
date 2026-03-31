@@ -1,0 +1,13 @@
+#!/usr/bin/expect -f
+# Oracle Database configure - Managed by Ansible
+set timeout 3600
+{% if oracle_edition == 'free' %}
+spawn /etc/init.d/oracle-free-23ai configure
+{% elif oracle_edition == 'xe' %}
+spawn /etc/init.d/oracle-xe-{{ oracle_version }} configure
+{% endif %}
+expect "*assword*"
+send "{{ oracle_sys_password }}\r"
+expect "*assword*"
+send "{{ oracle_sys_password }}\r"
+expect eof

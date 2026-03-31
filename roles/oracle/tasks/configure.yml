@@ -1,43 +1,35 @@
 ---
 # ── Oracle Free 23ai Configuration ──
+- name: Create Oracle configure expect script
+  ansible.builtin.template:
+    src: configure-oracle.exp.j2
+    dest: /tmp/configure-oracle.exp
+    mode: "0700"
+  when: oracle_edition in ["free", "xe"]
+  no_log: true
+
 - name: Configure Oracle Free 23ai
-  ansible.builtin.shell: |
-    expect -c '
-    set timeout 3600
-    spawn /etc/init.d/oracle-free-23ai configure
-    expect {*assword*}
-    send {{{ oracle_sys_password }}}
-    send "\r"
-    expect {*assword*}
-    send {{{ oracle_sys_password }}}
-    send "\r"
-    expect eof
-    '
-  args:
+  ansible.builtin.command:
+    cmd: expect /tmp/configure-oracle.exp
     creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
   become: true
+  timeout: 3600
   no_log: true
   when: oracle_edition == "free"
 
-# ── Oracle XE Configuration ──
 - name: Configure Oracle XE
-  ansible.builtin.shell: |
-    expect -c '
-    set timeout 3600
-    spawn /etc/init.d/oracle-xe-{{ oracle_version }} configure
-    expect {*assword*}
-    send {{{ oracle_sys_password }}}
-    send "\r"
-    expect {*assword*}
-    send {{{ oracle_sys_password }}}
-    send "\r"
-    expect eof
-    '
-  args:
+  ansible.builtin.command:
+    cmd: expect /tmp/configure-oracle.exp
     creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
   become: true
+  timeout: 3600
   no_log: true
   when: oracle_edition == "xe"
+
+- name: Remove configure expect script
+  ansible.builtin.file:
+    path: /tmp/configure-oracle.exp
+    state: absent
 
 # ── Common Oracle Configuration ──
 - name: Set Oracle environment in oracle profile
