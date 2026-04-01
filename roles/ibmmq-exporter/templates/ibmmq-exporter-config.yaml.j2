@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+# IBM MQ Prometheus Exporter Configuration
+
+global:
+  port: {{ ibmmq_exporter_port }}
+
+connection:
+  queueManager: {{ ibmmq_exporter_qmgr }}
+  connName: {{ ibmmq_exporter_host }}({{ ibmmq_exporter_mq_port }})
+  channel: {{ ibmmq_exporter_channel }}
+
+objects:
+  queues:
+    - "*"
+  channels:
+    - "*"

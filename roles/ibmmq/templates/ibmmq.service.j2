@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# IBM MQ Queue Manager systemd unit
+
+[Unit]
+Description=IBM MQ Queue Manager {{ ibmmq_qmgr_name }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=mqm
+Group=mqm
+Environment="PATH={{ ibmmq_install_dir }}/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="LD_LIBRARY_PATH={{ ibmmq_install_dir }}/lib64"
+{% if ibmmq_ha_enabled | bool %}
+ExecStart={{ ibmmq_install_dir }}/bin/strmqm -x {{ ibmmq_qmgr_name }}
+{% else %}
+ExecStart={{ ibmmq_install_dir }}/bin/strmqm {{ ibmmq_qmgr_name }}
+{% endif %}
+ExecStop={{ ibmmq_install_dir }}/bin/endmqm -w {{ ibmmq_qmgr_name }}
+ExecReload={{ ibmmq_install_dir }}/bin/endmqm -w {{ ibmmq_qmgr_name }} && {{ ibmmq_install_dir }}/bin/strmqm {{ ibmmq_qmgr_name }}
+LimitNOFILE={{ ibmmq_nofile_limit }}
+TimeoutStartSec=120
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

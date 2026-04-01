@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# IBM MQ Exporter Role - Defaults
+# =============================================================================
+# Uses ibm-messaging/mq-metric-samples (mq_prometheus collector)
+# =============================================================================
+
+ibmmq_exporter_version: "5.6.1"
+ibmmq_exporter_port: 9157
+
+# IBM MQ connection
+ibmmq_exporter_qmgr: "{{ ibmmq_qmgr_name | default('SMP.QM') }}"
+ibmmq_exporter_channel: "SMP.ADMIN.SVRCONN"
+ibmmq_exporter_host: "localhost"
+ibmmq_exporter_mq_port: "{{ ibmmq_listener_port | default(1414) }}"
+
+# Download
+ibmmq_exporter_download_url: "https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
+
+# Paths
+ibmmq_exporter_install_dir: /opt/ibmmq-exporter
+ibmmq_exporter_user: mqmetrics
+ibmmq_exporter_group: mqm
+
+# Firewall
+ibmmq_exporter_firewall_ports:
+  - "{{ ibmmq_exporter_port }}/tcp"

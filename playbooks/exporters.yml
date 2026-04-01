@@ -44,3 +44,15 @@
   become: true
   roles:
     - role: rabbitmq-exporter
+
+- name: "IBM MQ Exporter"
+  hosts: ibmmq
+  become: true
+  roles:
+    - role: ibmmq-exporter
+
+- name: "Kafka JMX Exporter"
+  hosts: kafka
+  become: true
+  roles:
+    - role: kafka-exporter

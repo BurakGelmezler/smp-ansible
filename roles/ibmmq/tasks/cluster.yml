@@ -1,0 +1,194 @@
+---
+# =============================================================================
+# IBM MQ - Multi-instance HA Configuration
+# =============================================================================
+# Requires shared NFS storage for QM data and logs.
+# Primary node creates QM, standby node registers and starts in standby mode.
+# =============================================================================
+
+- name: Apply sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ ibmmq_sysctl_params | dict2items }}"
+
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/ibmmq.service.d
+    state: directory
+    mode: "0755"
+
+- name: Set systemd LimitNOFILE override
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ibmmq.service.d/limits.conf
+    content: |
+      [Service]
+      LimitNOFILE={{ ibmmq_nofile_limit }}
+    mode: "0644"
+  notify: restart-ibmmq
+
+- name: Add cluster hosts to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ hostvars[item]['ansible_host'] | default(item) }}  {{ item }}"
+    state: present
+  loop: "{{ groups['ibmmq'] }}"
+
+- name: Verify NFS share is configured
+  ansible.builtin.fail:
+    msg: "ibmmq_nfs_share must be set for multi-instance HA (e.g. '10.111.46.90:/data/nfs/ibmmq')"
+  when: ibmmq_nfs_share | default('') == ''
+
+- name: Create NFS mount point
+  ansible.builtin.file:
+    path: "{{ ibmmq_nfs_mount }}"
+    state: directory
+    owner: mqm
+    group: mqm
+    mode: "0750"
+
+- name: Mount NFS share
+  ansible.posix.mount:
+    src: "{{ ibmmq_nfs_share }}"
+    path: "{{ ibmmq_nfs_mount }}"
+    fstype: nfs
+    opts: "rw,hard,intr,rsize=65536,wsize=65536"
+    state: mounted
+
+- name: Create NFS subdirectories
+  ansible.builtin.file:
+    path: "{{ ibmmq_nfs_mount }}/{{ item }}"
+    state: directory
+    owner: mqm
+    group: mqm
+    mode: "0750"
+  loop:
+    - qmgrs
+    - logs
+  run_once: true
+
+# --- Primary node: create QM ---
+- name: Check if Queue Manager exists
+  ansible.builtin.command:
+    cmd: "{{ ibmmq_install_dir }}/bin/dspmq -m {{ ibmmq_qmgr_name }}"
+  become: true
+  become_user: mqm
+  register: ibmmq_qmgr_check
+  changed_when: false
+  failed_when: false
+
+- name: Create Queue Manager on primary (multi-instance)
+  ansible.builtin.command:
+    cmd: >
+      {{ ibmmq_install_dir }}/bin/crtmqm
+      -q
+      -d {{ ibmmq_dead_letter_queue }}
+      -lp {{ ibmmq_log_primary_files }}
+      -ls {{ ibmmq_log_secondary_files }}
+      -lf {{ ibmmq_log_file_pages }}
+      -md {{ ibmmq_nfs_mount }}/qmgrs
+      -ld {{ ibmmq_nfs_mount }}/logs
+      {{ ibmmq_qmgr_name }}
+  become: true
+  become_user: mqm
+  when:
+    - ibmmq_qmgr_check.rc != 0
+    - inventory_hostname == groups['ibmmq'][0]
+
+- name: Start Queue Manager on primary (permit standby)
+  ansible.builtin.command:
+    cmd: "{{ ibmmq_install_dir }}/bin/strmqm -x {{ ibmmq_qmgr_name }}"
+  become: true
+  become_user: mqm
+  register: ibmmq_primary_start
+  changed_when: "'already running' not in ibmmq_primary_start.stdout | default('')"
+  failed_when:
+    - ibmmq_primary_start.rc != 0
+    - "'already running' not in ibmmq_primary_start.stdout | default('')"
+  when: inventory_hostname == groups['ibmmq'][0]
+
+# --- Standby node(s): register and start ---
+- name: Register Queue Manager on standby node
+  ansible.builtin.command:
+    cmd: >
+      {{ ibmmq_install_dir }}/bin/addmqinf
+      -s QueueManager
+      -v Name={{ ibmmq_qmgr_name }}
+      -v Directory={{ ibmmq_qmgr_name }}
+      -v Prefix={{ ibmmq_nfs_mount }}/qmgrs
+      -v DataPath={{ ibmmq_nfs_mount }}/qmgrs/{{ ibmmq_qmgr_name }}
+  become: true
+  become_user: mqm
+  when:
+    - inventory_hostname != groups['ibmmq'][0]
+    - ibmmq_qmgr_check.rc != 0
+  register: ibmmq_addmqinf
+  failed_when:
+    - ibmmq_addmqinf.rc != 0
+    - "'already' not in ibmmq_addmqinf.stderr | default('')"
+
+- name: Start Queue Manager on standby (permit standby)
+  ansible.builtin.command:
+    cmd: "{{ ibmmq_install_dir }}/bin/strmqm -x {{ ibmmq_qmgr_name }}"
+  become: true
+  become_user: mqm
+  register: ibmmq_standby_start
+  changed_when: "'already running' not in ibmmq_standby_start.stdout | default('')"
+  failed_when:
+    - ibmmq_standby_start.rc != 0
+    - "'already running' not in ibmmq_standby_start.stdout | default('')"
+  when: inventory_hostname != groups['ibmmq'][0]
+
+# --- Apply MQSC on primary ---
+- name: Deploy MQSC configuration
+  ansible.builtin.template:
+    src: ibmmq-qmgr.mqsc.j2
+    dest: /tmp/qmgr-config.mqsc
+    owner: mqm
+    group: mqm
+    mode: "0640"
+  when: inventory_hostname == groups['ibmmq'][0]
+
+- name: Apply MQSC configuration
+  ansible.builtin.shell: |
+    {{ ibmmq_install_dir }}/bin/runmqsc {{ ibmmq_qmgr_name }} < /tmp/qmgr-config.mqsc
+  become: true
+  become_user: mqm
+  register: ibmmq_mqsc_result
+  changed_when: true
+  when: inventory_hostname == groups['ibmmq'][0]
+
+- name: Clean up MQSC temp file
+  ansible.builtin.file:
+    path: /tmp/qmgr-config.mqsc
+    state: absent
+
+- name: Start web console (primary only)
+  ansible.builtin.command:
+    cmd: "{{ ibmmq_install_dir }}/bin/strmqweb"
+  become: true
+  become_user: mqm
+  register: ibmmq_web_start
+  changed_when: "'already running' not in ibmmq_web_start.stdout | default('')"
+  failed_when:
+    - ibmmq_web_start.rc != 0
+    - "'already running' not in ibmmq_web_start.stdout | default('')"
+  when:
+    - ibmmq_web_console_enabled | bool
+    - inventory_hostname == groups['ibmmq'][0]
+
+- name: Enable IBM MQ service
+  ansible.builtin.systemd:
+    name: ibmmq
+    enabled: true
+
+- name: Verify Queue Manager status
+  ansible.builtin.command:
+    cmd: "{{ ibmmq_install_dir }}/bin/dspmq -x -m {{ ibmmq_qmgr_name }}"
+  become: true
+  become_user: mqm
+  register: ibmmq_status
+  changed_when: false

@@ -1,0 +1,16 @@
+---
+# =============================================================================
+# IBM MQ Role - Handlers
+# =============================================================================
+
+- name: restart-ibmmq
+  ansible.builtin.systemd:
+    name: ibmmq
+    state: restarted
+    daemon_reload: true
+
+- name: reload-ibmmq
+  ansible.builtin.systemd:
+    name: ibmmq
+    state: restarted
+    daemon_reload: true

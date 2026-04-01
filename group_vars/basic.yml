@@ -30,3 +30,12 @@ dragonfly_proactor_threads: 2
 # SeaweedFS
 seaweedfs_distributed: false
 seaweedfs_volume_max: 100
+
+# IBM MQ
+ibmmq_ha_enabled: false
+
+# Kafka
+kafka_cluster_enabled: false
+kafka_num_partitions: 1
+kafka_default_replication_factor: 1
+kafka_heap_opts: "-Xmx512M -Xms512M"

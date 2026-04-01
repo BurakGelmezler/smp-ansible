@@ -1,0 +1,141 @@
+---
+# =============================================================================
+# Apache Kafka - KRaft Cluster Configuration
+# =============================================================================
+# Multi-node KRaft cluster with quorum-based consensus.
+# Cluster ID is generated on the first node and shared to all.
+# =============================================================================
+
+- name: Apply sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ kafka_sysctl_params | dict2items }}"
+
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/kafka.service.d
+    state: directory
+    mode: "0755"
+
+- name: Set systemd LimitNOFILE override
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/kafka.service.d/limits.conf
+    content: |
+      [Service]
+      LimitNOFILE={{ kafka_nofile_limit }}
+    mode: "0644"
+  notify: restart-kafka
+
+- name: Add cluster hosts to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ hostvars[item]['ansible_host'] | default(item) }}  {{ item }}"
+    state: present
+  loop: "{{ groups['kafka'] }}"
+
+# --- Compute cluster topology ---
+- name: Build controller quorum voters string
+  ansible.builtin.set_fact:
+    kafka_quorum_voters: >-
+      {% set voters = [] %}
+      {% for host in groups['kafka'] %}
+      {% set node_id = loop.index %}
+      {% set host_ip = hostvars[host]['ansible_host'] | default(host) %}
+      {% set _ = voters.append(node_id | string + '@' + host_ip + ':' + kafka_controller_port | string) %}
+      {% endfor %}
+      {{ voters | join(',') }}
+
+# --- Generate and share cluster ID ---
+- name: Check if storage is already formatted
+  ansible.builtin.stat:
+    path: "{{ kafka_data_dir }}/meta.properties"
+  register: kafka_storage_formatted
+
+- name: Generate cluster ID (first node only)
+  ansible.builtin.command:
+    cmd: "{{ kafka_home_dir }}/bin/kafka-storage.sh random-uuid"
+  become: true
+  become_user: "{{ kafka_user }}"
+  register: kafka_generated_cluster_id
+  when:
+    - inventory_hostname == groups['kafka'][0]
+    - not kafka_storage_formatted.stat.exists
+    - kafka_cluster_id | default('') == ''
+
+- name: Set cluster ID fact on first node
+  ansible.builtin.set_fact:
+    kafka_effective_cluster_id: "{{ kafka_cluster_id if kafka_cluster_id | default('') != '' else kafka_generated_cluster_id.stdout | trim }}"
+  when: inventory_hostname == groups['kafka'][0]
+
+- name: Share cluster ID to all nodes
+  ansible.builtin.set_fact:
+    kafka_effective_cluster_id: "{{ hostvars[groups['kafka'][0]]['kafka_effective_cluster_id'] }}"
+  when: inventory_hostname != groups['kafka'][0]
+
+# --- Deploy configuration ---
+- name: Deploy server.properties (cluster mode)
+  ansible.builtin.template:
+    src: server.properties.j2
+    dest: "{{ kafka_config_dir }}/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0640"
+  notify: restart-kafka
+
+- name: Format storage directory
+  ansible.builtin.command:
+    cmd: >
+      {{ kafka_home_dir }}/bin/kafka-storage.sh format
+      -t {{ kafka_effective_cluster_id }}
+      -c {{ kafka_config_dir }}/server.properties
+  become: true
+  become_user: "{{ kafka_user }}"
+  when: not kafka_storage_formatted.stat.exists
+
+# --- Start all nodes ---
+- name: Enable and start Kafka service
+  ansible.builtin.systemd:
+    name: kafka
+    enabled: true
+    state: started
+
+- name: Wait for broker port
+  ansible.builtin.wait_for:
+    port: "{{ kafka_port }}"
+    timeout: 120
+
+# --- Create topics (from first node only) ---
+- name: Create topics
+  ansible.builtin.command:
+    cmd: >
+      {{ kafka_home_dir }}/bin/kafka-topics.sh --create
+      --topic {{ item.name }}
+      --partitions {{ item.partitions | default(kafka_num_partitions) }}
+      --replication-factor {{ item.replication_factor | default(kafka_default_replication_factor) }}
+      --if-not-exists
+      --bootstrap-server localhost:{{ kafka_port }}
+  become: true
+  become_user: "{{ kafka_user }}"
+  loop: "{{ kafka_topics }}"
+  when:
+    - inventory_hostname == groups['kafka'][0]
+    - kafka_topics | length > 0
+  register: kafka_topic_create
+  changed_when: "'Created topic' in kafka_topic_create.stdout | default('')"
+
+# --- Verify cluster ---
+- name: Verify cluster metadata
+  ansible.builtin.command:
+    cmd: >
+      {{ kafka_home_dir }}/bin/kafka-metadata.sh --snapshot {{ kafka_data_dir }}/__cluster_metadata-0/00000000000000000000.log
+      --cluster-id {{ kafka_effective_cluster_id }}
+  become: true
+  become_user: "{{ kafka_user }}"
+  register: kafka_cluster_status
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == groups['kafka'][0]

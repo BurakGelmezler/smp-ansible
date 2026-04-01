@@ -1,0 +1,99 @@
+---
+# =============================================================================
+# IBM MQ Role - Defaults
+# =============================================================================
+# Supports two deployment modes:
+#   basic    (ibmmq_ha_enabled: false) - standalone Queue Manager
+#   advanced (ibmmq_ha_enabled: true)  - Multi-instance HA (shared NFS)
+#
+# IBM MQ Advanced for Developers (free, Linux x86_64)
+# =============================================================================
+
+ibmmq_version: "9.4.1"
+ibmmq_fixpack: "0"
+
+# Ports
+ibmmq_listener_port: 1414
+ibmmq_web_console_port: 9443
+
+# Directories
+ibmmq_install_dir: /opt/mqm
+ibmmq_data_dir: /data/ibmmq
+ibmmq_log_dir: /var/log/ibmmq
+
+# Queue Manager
+ibmmq_qmgr_name: "SMP.QM"
+ibmmq_dead_letter_queue: "SYSTEM.DEAD.LETTER.QUEUE"
+
+# Listener
+ibmmq_listener_name: "SMP.LISTENER"
+
+# Channels
+ibmmq_channels:
+  - name: SMP.SVRCONN
+    type: SVRCONN
+    description: "SmartMessage application channel"
+  - name: SMP.ADMIN.SVRCONN
+    type: SVRCONN
+    description: "Administration channel"
+
+# Queues (override per environment)
+ibmmq_queues: []
+# Example:
+# ibmmq_queues:
+#   - name: SMP.REQUEST.Q
+#     type: QLOCAL
+#     max_depth: 50000
+#     description: "Request queue"
+#   - name: SMP.RESPONSE.Q
+#     type: QLOCAL
+#     max_depth: 50000
+#     description: "Response queue"
+
+# TLS
+ibmmq_tls_enabled: "{{ tls_enabled | default(true) }}"
+ibmmq_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ibmmq.crt"
+ibmmq_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ibmmq.key"
+ibmmq_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+ibmmq_ssl_dir: "{{ ibmmq_data_dir }}/ssl"
+ibmmq_keystore_path: "{{ ibmmq_ssl_dir }}/key.kdb"
+ibmmq_keystore_stash: "{{ ibmmq_ssl_dir }}/key.sth"
+ibmmq_keystore_password: "{{ vault_ibmmq_keystore_password | default('changeme') }}"
+ibmmq_tls_cipher_spec: "TLS_AES_256_GCM_SHA384"
+ibmmq_cert_label: "ibmwebspheremq{{ ibmmq_qmgr_name | lower | replace('.', '') }}"
+
+# Authentication
+ibmmq_admin_user: mqadmin
+ibmmq_admin_password: "{{ vault_ibmmq_admin_password | default('changeme') }}"
+ibmmq_app_user: mqapp
+ibmmq_app_password: "{{ vault_ibmmq_app_password | default('changeme') }}"
+
+# Web Console
+ibmmq_web_console_enabled: true
+
+# HA (advanced mode)
+ibmmq_ha_enabled: false
+ibmmq_ha_mode: "multi_instance"  # multi_instance | rdqm
+ibmmq_nfs_share: ""              # e.g. "10.111.46.90:/data/nfs/ibmmq"
+ibmmq_nfs_mount: /mnt/mqha
+
+# Logging
+ibmmq_log_primary_files: 16
+ibmmq_log_secondary_files: 16
+ibmmq_log_file_pages: 16384
+
+# Sysctl tuning
+ibmmq_sysctl_params:
+  fs.file-max: "524288"
+  kernel.sem: "500 256000 250 1024"
+  net.ipv4.tcp_keepalive_time: "300"
+  net.core.somaxconn: "4096"
+  vm.swappiness: "1"
+
+# Systemd limits
+ibmmq_nofile_limit: 65536
+
+# Firewall
+ibmmq_firewall_ports:
+  - "{{ ibmmq_listener_port }}/tcp"
+  - "{{ ibmmq_web_console_port }}/tcp"

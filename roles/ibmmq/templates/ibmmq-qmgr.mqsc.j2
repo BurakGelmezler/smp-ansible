@@ -1,0 +1,76 @@
+* {{ ansible_managed }}
+* IBM MQ Queue Manager Configuration for {{ ibmmq_qmgr_name }}
+
+* --- Listener ---
+DEFINE LISTENER('{{ ibmmq_listener_name }}') +
+  TRPTYPE(TCP) +
+  PORT({{ ibmmq_listener_port }}) +
+  CONTROL(QMGR) +
+  REPLACE
+
+START LISTENER('{{ ibmmq_listener_name }}')
+
+* --- Queue Manager settings ---
+ALTER QMGR +
+  DEADQ('{{ ibmmq_dead_letter_queue }}') +
+  MAXMSGL(104857600) +
+  CHLAUTH(DISABLED)
+
+{% if ibmmq_tls_enabled | bool %}
+* --- TLS Configuration ---
+ALTER QMGR +
+  SSLKEYR('{{ ibmmq_ssl_dir }}/key') +
+  CERTLABL('{{ ibmmq_cert_label }}')
+
+REFRESH SECURITY TYPE(SSL)
+{% endif %}
+
+* --- Channels ---
+{% for channel in ibmmq_channels %}
+DEFINE CHANNEL('{{ channel.name }}') +
+  CHLTYPE({{ channel.type }}) +
+  DESCR('{{ channel.description | default("") }}') +
+{% if ibmmq_tls_enabled | bool %}
+  SSLCIPH('{{ ibmmq_tls_cipher_spec }}') +
+  SSLCAUTH(OPTIONAL) +
+{% endif %}
+  MCAUSER('{{ ibmmq_app_user }}') +
+  REPLACE
+
+{% endfor %}
+
+* --- Channel Authentication ---
+SET CHLAUTH('*') TYPE(ADDRESSMAP) ADDRESS('*') USERSRC(CHANNEL) ACTION(REPLACE)
+
+{% for channel in ibmmq_channels %}
+SET CHLAUTH('{{ channel.name }}') +
+  TYPE(ADDRESSMAP) +
+  ADDRESS('*') +
+  USERSRC(CHANNEL) +
+  MCAUSER('{{ ibmmq_app_user }}') +
+  ACTION(REPLACE)
+
+{% endfor %}
+
+* --- Application Queues ---
+{% for queue in ibmmq_queues %}
+DEFINE {{ queue.type | default('QLOCAL') }}('{{ queue.name }}') +
+  MAXDEPTH({{ queue.max_depth | default(50000) }}) +
+  DEFPSIST(YES) +
+  DESCR('{{ queue.description | default("") }}') +
+  REPLACE
+
+{% endfor %}
+
+* --- Authority records ---
+SET AUTHREC PRINCIPAL('{{ ibmmq_app_user }}') +
+  OBJTYPE(QMGR) +
+  AUTHADD(CONNECT,INQ)
+
+{% for queue in ibmmq_queues %}
+SET AUTHREC PROFILE('{{ queue.name }}') +
+  PRINCIPAL('{{ ibmmq_app_user }}') +
+  OBJTYPE(QUEUE) +
+  AUTHADD(PUT,GET,INQ,BROWSE)
+
+{% endfor %}

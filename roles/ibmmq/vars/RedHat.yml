@@ -1,0 +1,13 @@
+---
+# =============================================================================
+# IBM MQ - RedHat/Rocky specific variables
+# =============================================================================
+
+ibmmq_packages:
+  - MQSeriesRuntime
+  - MQSeriesServer
+  - MQSeriesClient
+  - MQSeriesGSKit
+  - MQSeriesWeb
+  - MQSeriesJava
+  - MQSeriesJRE

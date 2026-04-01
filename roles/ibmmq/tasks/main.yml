@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# IBM MQ Role - Main Task Dispatcher
+# =============================================================================
+
+- name: Include install tasks
+  ansible.builtin.include_tasks: install.yml
+
+- name: Include TLS tasks
+  ansible.builtin.include_tasks: tls.yml
+  when: ibmmq_tls_enabled | bool
+
+- name: Include configure tasks (standalone)
+  ansible.builtin.include_tasks: configure.yml
+  when: not (ibmmq_ha_enabled | bool)
+
+- name: Include cluster tasks (Multi-instance HA)
+  ansible.builtin.include_tasks: cluster.yml
+  when: ibmmq_ha_enabled | bool
+
+- name: Open firewall ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ ibmmq_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool

@@ -104,6 +104,20 @@
     - role: mssql
       tags: [mssql, db]
 
+- name: "Phase 3i - IBM MQ"
+  hosts: ibmmq
+  become: true
+  roles:
+    - role: ibmmq
+      tags: [ibmmq, queue]
+
+- name: "Phase 3j - Kafka"
+  hosts: kafka
+  become: true
+  roles:
+    - role: kafka
+      tags: [kafka, streaming]
+
 # --- Phase 4: Exporters ---
 - name: "Phase 4 - Prometheus Exporters"
   hosts: exporters
@@ -146,3 +160,17 @@
   tags: [exporters, monitoring, rabbitmq-exporter]
   roles:
     - role: rabbitmq-exporter
+
+- name: "Phase 4f - IBM MQ Exporter"
+  hosts: ibmmq
+  become: true
+  tags: [exporters, monitoring, ibmmq-exporter]
+  roles:
+    - role: ibmmq-exporter
+
+- name: "Phase 4g - Kafka JMX Exporter"
+  hosts: kafka
+  become: true
+  tags: [exporters, monitoring, kafka-exporter]
+  roles:
+    - role: kafka-exporter

@@ -42,3 +42,14 @@ dragonfly_proactor_threads: 4
 seaweedfs_distributed: true
 seaweedfs_replication: "001"  # 1 replica on different rack
 seaweedfs_volume_max: 500
+
+# IBM MQ (Multi-instance HA)
+ibmmq_ha_enabled: true
+ibmmq_ha_mode: "multi_instance"
+
+# Kafka (KRaft cluster)
+kafka_cluster_enabled: true
+kafka_num_partitions: 6
+kafka_default_replication_factor: 3
+kafka_min_insync_replicas: 2
+kafka_heap_opts: "-Xmx4G -Xms4G"

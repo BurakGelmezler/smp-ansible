@@ -37,3 +37,5 @@ cert_service_map:
   oracle: oracle
   mssql: mssql
   nginx: nginx
+  ibmmq: ibmmq
+  kafka: kafka
