@@ -1,6 +1,10 @@
 ---
 # =============================================================================
-# IBM MQ - Installation
+# IBM MQ - Installation (LinuxX64 RPM tarball)
+# =============================================================================
+# IBM MQ Advanced for Developers is distributed as a tarball containing RPMs.
+# Source: https://ibm.biz/mqdevlinuxrpm → public.dhe.ibm.com
+# The tarball extracts to MQServer/ directory with MQSeries*.rpm files.
 # =============================================================================
 
 - name: Install prerequisite packages
@@ -21,81 +25,70 @@
       - tar
       - util-linux
       - nfs-utils
+      - openssl
     state: present
-
-- name: Import IBM MQ public signing key
-  ansible.builtin.rpm_key:
-    key: https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/ibm-mq.keys
-    state: present
-
-- name: Add IBM MQ repository
-  ansible.builtin.yum_repository:
-    name: ibm-mq
-    description: IBM MQ {{ ibmmq_version }}
-    baseurl: "https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/{{ ibmmq_version }}.{{ ibmmq_fixpack }}-IBM-MQ-Advanced-for-Developers-Non-Install-LinuxX64"
-    enabled: true
-    gpgcheck: true
-    gpgkey: https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/ibm-mq.keys
-    state: present
-  register: ibmmq_repo_result
-  # If RPM repo doesn't work, fallback to tarball install below
-  ignore_errors: true
 
 - name: Check if IBM MQ is already installed
   ansible.builtin.stat:
     path: "{{ ibmmq_install_dir }}/bin/dspmqver"
   register: ibmmq_installed
 
-- name: Download IBM MQ tarball (if repo unavailable)
+- name: Download IBM MQ RPM tarball
   ansible.builtin.get_url:
-    url: "https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/{{ ibmmq_version }}.{{ ibmmq_fixpack }}-IBM-MQ-Advanced-for-Developers-Non-Install-LinuxX64.tar.gz"
+    url: "{{ ibmmq_download_url }}"
     dest: /tmp/ibmmq.tar.gz
     mode: "0644"
-  when:
-    - not ibmmq_installed.stat.exists
-    - ibmmq_repo_result is failed
+  register: ibmmq_download
+  until: ibmmq_download is succeeded
+  retries: 3
+  delay: 5
+  when: not ibmmq_installed.stat.exists
+
+- name: Create extraction directory
+  ansible.builtin.file:
+    path: /tmp/ibmmq-install
+    state: directory
+    mode: "0755"
+  when: not ibmmq_installed.stat.exists
 
 - name: Extract IBM MQ tarball
   ansible.builtin.unarchive:
     src: /tmp/ibmmq.tar.gz
-    dest: /tmp/
+    dest: /tmp/ibmmq-install
     remote_src: true
-  when:
-    - not ibmmq_installed.stat.exists
-    - ibmmq_repo_result is failed
+  when: not ibmmq_installed.stat.exists
 
-- name: Install IBM MQ packages (from repo)
-  ansible.builtin.dnf:
-    name:
-      - MQSeriesRuntime
-      - MQSeriesServer
-      - MQSeriesClient
-      - MQSeriesGSKit
-      - MQSeriesWeb
-      - MQSeriesJava
-      - MQSeriesJRE
-    state: present
-  when:
-    - not ibmmq_installed.stat.exists
-    - ibmmq_repo_result is not failed
-
-- name: Install IBM MQ packages (from tarball RPMs)
+- name: Find MQServer RPM directory
   ansible.builtin.shell: |
-    cd /tmp/MQServer
-    dnf install -y MQSeries*.rpm
+    find /tmp/ibmmq-install -name "MQSeriesRuntime-*.rpm" -printf "%h\n" | head -1
+  register: ibmmq_rpm_dir_result
+  changed_when: false
+  when: not ibmmq_installed.stat.exists
+
+- name: Install IBM MQ RPM packages
+  ansible.builtin.shell: |
+    cd {{ ibmmq_rpm_dir_result.stdout }}
+    dnf install -y \
+      MQSeriesRuntime-*.rpm \
+      MQSeriesServer-*.rpm \
+      MQSeriesClient-*.rpm \
+      MQSeriesGSKit-*.rpm \
+      MQSeriesWeb-*.rpm \
+      MQSeriesJava-*.rpm \
+      MQSeriesJRE-*.rpm
   args:
     creates: "{{ ibmmq_install_dir }}/bin/dspmqver"
-  when:
-    - not ibmmq_installed.stat.exists
-    - ibmmq_repo_result is failed
+  when: not ibmmq_installed.stat.exists
 
 - name: Accept IBM MQ license
   ansible.builtin.command:
     cmd: "{{ ibmmq_install_dir }}/bin/mqlicense -accept"
-  args:
-    creates: "{{ ibmmq_install_dir }}/licenses/.accepted"
   register: ibmmq_license
   changed_when: ibmmq_license.rc == 0
+  failed_when:
+    - ibmmq_license.rc != 0
+    - "'already been accepted' not in ibmmq_license.stdout | default('')"
+    - "'already been accepted' not in ibmmq_license.stderr | default('')"
 
 - name: Create mqm group (if not exists)
   ansible.builtin.group:
@@ -168,11 +161,10 @@
   ansible.builtin.systemd:
     daemon_reload: true
 
-- name: Clean up tarball
+- name: Clean up tarball and extraction directory
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop:
     - /tmp/ibmmq.tar.gz
-    - /tmp/MQServer
-  when: ibmmq_repo_result is failed
+    - /tmp/ibmmq-install

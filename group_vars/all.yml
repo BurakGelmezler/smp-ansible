@@ -64,7 +64,7 @@ redis_version: "8.0"
 redis_patch_version: "6"
 dragonfly_version: "1.37.2"
 seaweedfs_version: "4.17"
-ibmmq_version: "9.4.1"
+ibmmq_version: "9.4.5"
 kafka_version: "4.0.0"
 
 # =============================================================================
