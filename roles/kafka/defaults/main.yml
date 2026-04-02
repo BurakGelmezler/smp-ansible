@@ -73,6 +73,7 @@ kafka_topics: []
 
 # TLS
 kafka_tls_enabled: "{{ tls_enabled | default(true) }}"
+kafka_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"  # true = PLAINTEXT listener also active
 kafka_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/kafka.crt"
 kafka_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/kafka.key"
 kafka_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"

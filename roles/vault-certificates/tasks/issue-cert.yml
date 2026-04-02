@@ -32,14 +32,14 @@
             '*.' ~ _svc_config.value.cert_name ~ '.\1.svc.' ~ cert_cluster_domain) | list)
       }}
 
-- name: "{{ _svc_config.key }} | Build IP SAN list"
+- name: "{{ _svc_config.key }} | Build IP SAN list (host IP + 127.0.0.1)"
   ansible.builtin.set_fact:
-    _ip_sans: "{{ cert_ip_sans[cert_env] | default([]) | join(',') }}"
+    _ip_sans: "{{ ([ansible_host | default(inventory_hostname), '127.0.0.1'] + cert_extra_ip_sans) | unique | join(',') }}"
   when: _vault_role in ['data-cluster-svr-cli']
 
-- name: "{{ _svc_config.key }} | Set empty IP SANs for non-cluster roles"
+- name: "{{ _svc_config.key }} | Build IP SAN list (host IP only for server roles)"
   ansible.builtin.set_fact:
-    _ip_sans: ""
+    _ip_sans: "{{ ([ansible_host | default(inventory_hostname), '127.0.0.1'] + cert_extra_ip_sans) | unique | join(',') }}"
   when: _vault_role not in ['data-cluster-svr-cli']
 
 - name: "{{ _svc_config.key }} | Issue certificate from Vault PKI"

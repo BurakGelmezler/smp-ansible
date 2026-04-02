@@ -33,7 +33,7 @@ mssql_tls_enabled: "{{ tls_enabled | default(true) }}"
 mssql_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/mssql.crt"
 mssql_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/mssql.key"
 mssql_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
-mssql_tls_force_encryption: true
+mssql_tls_force_encryption: false  # false = SSL available but not required (dual mode)
 
 # Firewall
 mssql_firewall_ports:

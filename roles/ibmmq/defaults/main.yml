@@ -56,6 +56,7 @@ ibmmq_queues: []
 
 # TLS
 ibmmq_tls_enabled: "{{ tls_enabled | default(true) }}"
+ibmmq_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"  # true = non-SSL channel also available
 ibmmq_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ibmmq.crt"
 ibmmq_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ibmmq.key"
 ibmmq_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"

@@ -30,6 +30,7 @@ oracle_sys_password: "{{ vault_oracle_sys_password | default('changeme') }}"
 
 # TLS / SSL (Oracle Net encryption)
 oracle_tls_enabled: "{{ tls_enabled | default(true) }}"
+oracle_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"  # true = TCPS + TCP both active
 oracle_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/oracle.crt"
 oracle_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/oracle.key"
 oracle_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"

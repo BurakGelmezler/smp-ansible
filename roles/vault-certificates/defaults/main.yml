@@ -75,6 +75,12 @@ cert_service_map:
   nginx:
     cert_name: nginx
     vault_role: data-server-only
+  ibmmq:
+    cert_name: ibmmq
+    vault_role: data-server-only
+  kafka:
+    cert_name: kafka
+    vault_role: data-cluster-svr-cli
 
 # --- Nginx Frontend (wildcard) Certificate ---
 # Issued separately via ingress-tls role with wildcard domain
@@ -93,28 +99,8 @@ cert_k8s_namespaces:
   - "smp"
 cert_cluster_domain: "cluster.local"
 
-# --- IP SANs per environment ---
-# Used for cluster services (serverAuth+clientAuth) that need IP-based TLS
-cert_ip_sans:
-  sandbox:
-    - "10.111.46.141"
-    - "10.111.46.142"
-    - "10.111.46.143"
-    - "10.111.46.120"
-    - "10.111.46.121"
-    - "10.111.46.61"
-    - "10.111.46.62"
-    - "10.111.46.63"
-    - "10.111.46.131"
-    - "10.111.46.132"
-    - "10.111.46.133"
-    - "127.0.0.1"
-  prod:
-    - "10.51.165.163"
-    - "10.51.165.164"
-    - "10.51.165.165"
-    - "10.51.165.166"
-    - "10.51.165.161"
-    - "10.51.165.162"
-    - "10.51.165.89"
-    - "127.0.0.1"
+# --- IP SANs ---
+# Each host's IP is automatically included via ansible_host.
+# No hardcoded IP lists — IPs are determined at install time.
+# 127.0.0.1 is always added for local connections.
+cert_extra_ip_sans: []  # Override per host/group if needed
