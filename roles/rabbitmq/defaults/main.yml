@@ -42,7 +42,7 @@ rabbitmq_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
 rabbitmq_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.crt"
 rabbitmq_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.key"
 rabbitmq_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
-rabbitmq_tls_verify: verify_peer
+rabbitmq_tls_verify: verify_none
 rabbitmq_tls_fail_if_no_peer_cert: false
 rabbitmq_tls_versions:
   - "tlsv1.3"
