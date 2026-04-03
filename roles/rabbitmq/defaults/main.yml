@@ -85,7 +85,7 @@ rabbitmq_plugins:
   - rabbitmq_stream
   - rabbitmq_stream_management
   # Security & Auth
-  - rabbitmq_trust_store
+  # rabbitmq_trust_store — disabled: forces verify_peer + fail_if_no_peer_cert, breaks one-way TLS
   - rabbitmq_auth_mechanism_ssl
   # Discovery
   - rabbitmq_peer_discovery_k8s
