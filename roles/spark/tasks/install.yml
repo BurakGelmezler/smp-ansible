@@ -8,6 +8,19 @@
     name: "{{ spark_java_package }}"
     state: present
 
+- name: Install Python 3 and pip (required for PySpark)
+  ansible.builtin.dnf:
+    name:
+      - python3
+      - python3-pip
+    state: present
+
+- name: Install NumPy (required by Spark MLlib / PySpark)
+  ansible.builtin.pip:
+    name: "numpy{{ ('==' + spark_numpy_version) if spark_numpy_version | default('') != '' else '' }}"
+    state: present
+    executable: pip3
+
 - name: Create spark group
   ansible.builtin.group:
     name: "{{ spark_group }}"

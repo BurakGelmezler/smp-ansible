@@ -65,6 +65,9 @@ spark_group: spark
 # Java
 spark_java_package: "java-17-openjdk-headless"
 
+# Python / NumPy (required by Spark MLlib and PySpark)
+spark_numpy_version: ""  # "" = latest from pip; pin e.g. "1.26.4" if needed
+
 # Download
 spark_tarball_name: "spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}-scala{{ spark_scala_version }}.tgz"
 spark_download_url: "https://downloads.apache.org/spark/spark-{{ spark_version }}/{{ spark_tarball_name }}"
