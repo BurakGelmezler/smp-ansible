@@ -1,0 +1,83 @@
+---
+- name: Create oracledb_exporter group
+  ansible.builtin.group:
+    name: "{{ oracle_exporter_group }}"
+    system: true
+
+- name: Create oracledb_exporter user
+  ansible.builtin.user:
+    name: "{{ oracle_exporter_user }}"
+    group: "{{ oracle_exporter_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create config directory
+  ansible.builtin.file:
+    path: "{{ oracle_exporter_config_dir }}"
+    state: directory
+    owner: "{{ oracle_exporter_user }}"
+    group: "{{ oracle_exporter_group }}"
+    mode: "0750"
+
+- name: Download oracledb_exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/iamseth/oracledb_exporter/releases/download/v{{ oracle_exporter_version }}/oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64.tar.gz"
+    dest: /tmp/oracledb_exporter.tar.gz
+    mode: "0644"
+
+- name: Extract oracledb_exporter
+  ansible.builtin.unarchive:
+    src: /tmp/oracledb_exporter.tar.gz
+    dest: /tmp/
+    remote_src: true
+
+- name: Install oracledb_exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64/oracledb_exporter"
+    dest: "{{ oracle_exporter_install_dir }}/oracledb_exporter"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart-oracle-exporter
+
+- name: Template environment file
+  ansible.builtin.template:
+    src: oracledb_exporter.env.j2
+    dest: /etc/default/oracledb_exporter
+    owner: root
+    group: "{{ oracle_exporter_group }}"
+    mode: "0640"
+  notify: restart-oracle-exporter
+
+- name: Template systemd service
+  ansible.builtin.template:
+    src: oracledb_exporter.service.j2
+    dest: /etc/systemd/system/oracledb_exporter.service
+    mode: "0644"
+  notify: restart-oracle-exporter
+
+- name: Enable and start oracledb_exporter
+  ansible.builtin.systemd:
+    name: oracledb_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Open firewall port
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ oracle_exporter_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/oracledb_exporter.tar.gz
+    - "/tmp/oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64"

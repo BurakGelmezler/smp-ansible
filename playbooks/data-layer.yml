@@ -118,6 +118,13 @@
     - role: kafka
       tags: [kafka, streaming]
 
+- name: "Phase 3k - Apache Spark"
+  hosts: spark
+  become: true
+  roles:
+    - role: spark
+      tags: [spark, bigdata]
+
 # --- Phase 4: Exporters ---
 - name: "Phase 4 - Prometheus Exporters"
   hosts: exporters
@@ -174,3 +181,24 @@
   tags: [exporters, monitoring, kafka-exporter]
   roles:
     - role: kafka-exporter
+
+- name: "Phase 4h - MSSQL Exporter"
+  hosts: mssql
+  become: true
+  tags: [exporters, monitoring, mssql-exporter]
+  roles:
+    - role: mssql-exporter
+
+- name: "Phase 4i - Oracle Exporter"
+  hosts: oracle
+  become: true
+  tags: [exporters, monitoring, oracle-exporter]
+  roles:
+    - role: oracle-exporter
+
+- name: "Phase 4j - Spark Prometheus Exporter"
+  hosts: spark
+  become: true
+  tags: [exporters, monitoring, spark-exporter]
+  roles:
+    - role: spark-exporter

@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+global:
+  scrape_timeout_offset: 500ms
+  min_interval: 0s
+  max_connections: 3
+  max_idle_connections: 3
+
+target:
+  data_source_name: '{{ mssql_exporter_dsn }}'
+  collectors: [mssql_standard]
+
+collector_files:
+  - "{{ mssql_exporter_config_dir }}/*.collector.yml"

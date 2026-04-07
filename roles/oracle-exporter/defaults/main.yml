@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Oracle Exporter Role - Defaults
+# =============================================================================
+# Uses iamseth/oracledb_exporter — pure Go, statically linked, no Oracle
+# Instant Client needed for recent versions.
+# =============================================================================
+
+oracle_exporter_version: "0.6.0"
+oracle_exporter_port: 9161
+oracle_exporter_user: oracledb_exporter
+oracle_exporter_group: oracledb_exporter
+oracle_exporter_install_dir: /usr/local/bin
+oracle_exporter_config_dir: /etc/oracledb_exporter
+
+# Connection (override via inventory)
+oracle_exporter_host: "localhost"
+oracle_exporter_port_db: "{{ oracle_port | default(1521) }}"
+oracle_exporter_service: "{{ oracle_service_name | default('XEPDB1') }}"
+oracle_exporter_username: "system"
+oracle_exporter_password: "{{ vault_oracle_sys_password | default('changeme') }}"
+
+# go-ora format (no Instant Client needed)
+oracle_exporter_dsn: "oracle://{{ oracle_exporter_username }}:{{ oracle_exporter_password }}@{{ oracle_exporter_host }}:{{ oracle_exporter_port_db }}/{{ oracle_exporter_service }}"
+
+oracle_exporter_firewall_ports:
+  - "{{ oracle_exporter_port }}/tcp"

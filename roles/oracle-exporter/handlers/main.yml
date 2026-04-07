@@ -1,0 +1,6 @@
+---
+- name: restart-oracle-exporter
+  ansible.builtin.systemd:
+    name: oracledb_exporter
+    state: restarted
+    daemon_reload: true

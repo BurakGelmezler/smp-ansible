@@ -1,0 +1,86 @@
+# {{ ansible_managed }}
+# Standard MSSQL metrics collector for burningalchemist/sql_exporter
+
+collector_name: mssql_standard
+
+metrics:
+  - metric_name: mssql_connections
+    type: gauge
+    help: 'Number of active connections.'
+    key_labels: [db]
+    values: [count]
+    query: |
+      SELECT DB_NAME(sp.dbid) AS db, COUNT(sp.spid) AS count
+      FROM sys.sysprocesses sp
+      WHERE sp.dbid > 0
+      GROUP BY DB_NAME(sp.dbid)
+
+  - metric_name: mssql_deadlocks_per_sec
+    type: gauge
+    help: 'Number of lock requests per second that resulted in a deadlock.'
+    values: [cntr_value]
+    query: |
+      SELECT cntr_value FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Number of Deadlocks/sec' AND instance_name = '_Total'
+
+  - metric_name: mssql_user_errors
+    type: gauge
+    help: 'User Errors/sec.'
+    values: [cntr_value]
+    query: |
+      SELECT cntr_value FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Errors/sec' AND instance_name = 'User Errors'
+
+  - metric_name: mssql_kill_connection_errors
+    type: gauge
+    help: 'Kill Connection Errors/sec.'
+    values: [cntr_value]
+    query: |
+      SELECT cntr_value FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Errors/sec' AND instance_name = 'Kill Connection Errors'
+
+  - metric_name: mssql_database_state
+    type: gauge
+    help: 'Database state: 0=ONLINE, 1=RESTORING, 2=RECOVERING, 3=RECOVERY_PENDING, 4=SUSPECT, 5=EMERGENCY, 6=OFFLINE.'
+    key_labels: [db]
+    values: [state]
+    query: |
+      SELECT name AS db, state FROM sys.databases
+
+  - metric_name: mssql_log_growths
+    type: gauge
+    help: 'Total number of log growths for each database.'
+    key_labels: [db]
+    values: [cntr_value]
+    query: |
+      SELECT rtrim(instance_name) AS db, cntr_value
+      FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Log Growths' AND instance_name <> '_Total'
+
+  - metric_name: mssql_buffer_cache_hit_ratio
+    type: gauge
+    help: 'Buffer Cache Hit Ratio.'
+    values: [BufferCacheHitRatio]
+    query: |
+      SELECT (a.cntr_value * 1.0 / b.cntr_value) * 100.0 AS BufferCacheHitRatio
+      FROM sys.dm_os_performance_counters a
+      JOIN sys.dm_os_performance_counters b ON a.object_name = b.object_name
+      WHERE a.counter_name = 'Buffer cache hit ratio'
+        AND b.counter_name = 'Buffer cache hit ratio base'
+        AND a.object_name LIKE '%Buffer Manager%'
+
+  - metric_name: mssql_batch_requests
+    type: gauge
+    help: 'Number of SQL batch requests received by server.'
+    values: [cntr_value]
+    query: |
+      SELECT cntr_value FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Batch Requests/sec'
+
+  - metric_name: mssql_page_life_expectancy
+    type: gauge
+    help: 'Page Life Expectancy in seconds.'
+    values: [cntr_value]
+    query: |
+      SELECT cntr_value FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Page life expectancy' AND object_name LIKE '%Buffer Manager%'
