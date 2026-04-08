@@ -12,14 +12,18 @@
 # replacing the main config.xml. Upgrade-safe.
 # =============================================================================
 
-clickhouse_version: "25.3.2.39"   # Latest 25.3 LTS
 clickhouse_repo_url: "https://packages.clickhouse.com/rpm/lts"
 
-# Packages
+# Version pinning (optional)
+# Empty string = install latest from LTS repo (recommended for dev/staging).
+# Pin to a specific version for reproducible prod builds, e.g. "26.3.4.11".
+clickhouse_version: ""
+
+# Packages — version suffix added only when clickhouse_version is non-empty
 clickhouse_packages:
-  - "clickhouse-server-{{ clickhouse_version }}"
-  - "clickhouse-client-{{ clickhouse_version }}"
-  - "clickhouse-common-static-{{ clickhouse_version }}"
+  - "clickhouse-server{{ ('-' + clickhouse_version) if clickhouse_version | length > 0 else '' }}"
+  - "clickhouse-client{{ ('-' + clickhouse_version) if clickhouse_version | length > 0 else '' }}"
+  - "clickhouse-common-static{{ ('-' + clickhouse_version) if clickhouse_version | length > 0 else '' }}"
 
 # User/Group (created by RPM, listed here for reference)
 clickhouse_user: clickhouse
@@ -48,7 +52,9 @@ clickhouse_keeper_tcp_port: 9181
 clickhouse_keeper_raft_port: 9234
 
 # Network
-clickhouse_listen_host: "::"          # all interfaces, IPv4+IPv6
+# Use "0.0.0.0" for IPv4-only (safe on hosts without IPv6 configured).
+# Use "::" for dual-stack IPv4+IPv6 (requires IPv6 enabled on the host).
+clickhouse_listen_host: "0.0.0.0"
 clickhouse_max_connections: 4096
 
 # Memory tuning (override per inventory)
