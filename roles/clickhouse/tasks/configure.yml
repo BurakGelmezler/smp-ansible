@@ -1,0 +1,43 @@
+---
+# =============================================================================
+# ClickHouse - Single Node Configuration
+# =============================================================================
+
+- name: Deploy network config drop-in
+  ansible.builtin.template:
+    src: config.d/network.xml.j2
+    dest: "{{ clickhouse_config_d_dir }}/network.xml"
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0640"
+  notify: restart-clickhouse
+
+- name: Deploy memory config drop-in
+  ansible.builtin.template:
+    src: config.d/memory.xml.j2
+    dest: "{{ clickhouse_config_d_dir }}/memory.xml"
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0640"
+  notify: restart-clickhouse
+
+- name: Deploy prometheus config drop-in
+  ansible.builtin.template:
+    src: config.d/prometheus.xml.j2
+    dest: "{{ clickhouse_config_d_dir }}/prometheus.xml"
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0640"
+  when: clickhouse_prometheus_enabled | bool
+  notify: restart-clickhouse
+
+- name: Enable and start clickhouse-server
+  ansible.builtin.systemd:
+    name: clickhouse-server
+    enabled: true
+    state: started
+
+- name: Wait for ClickHouse TCP port
+  ansible.builtin.wait_for:
+    port: "{{ clickhouse_tcp_port }}"
+    timeout: 60

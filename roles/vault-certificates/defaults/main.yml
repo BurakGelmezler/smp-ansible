@@ -84,6 +84,9 @@ cert_service_map:
   spark:
     cert_name: spark
     vault_role: data-cluster-svr-cli
+  clickhouse:
+    cert_name: clickhouse
+    vault_role: data-cluster-svr-cli
 
 # --- Nginx Frontend (wildcard) Certificate ---
 # Issued separately via ingress-tls role with wildcard domain

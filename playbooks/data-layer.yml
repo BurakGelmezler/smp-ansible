@@ -125,6 +125,13 @@
     - role: spark
       tags: [spark, bigdata]
 
+- name: "Phase 3l - ClickHouse"
+  hosts: clickhouse
+  become: true
+  roles:
+    - role: clickhouse
+      tags: [clickhouse, db, olap]
+
 # --- Phase 4: Exporters ---
 - name: "Phase 4 - Prometheus Exporters"
   hosts: exporters
