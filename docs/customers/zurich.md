@@ -39,13 +39,11 @@ Zurich sunucularına erişim için **SSL VPN** bağlantısı gereklidir.
 **OS:** Rocky Linux 9.7 (Blue Onyx) — Kernel 5.14.0-611.47.1
 **Hostname Convention:** `ZRH-{ROLE}{NN}`
 
-### Aktif Kullanılan Sunucular
-
-#### DMZ — Nginx Reverse Proxy
+#### DMZ — Nginx API Gateway
 | Hostname | IP | vCPU | RAM | OS Disk | /mnt/data |
 |----------|-----|------|-----|---------|-----------|
-| ZRH-NGX01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G |
-| ZRH-NGX02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G |
+| ZRH-GW01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G |
+| ZRH-GW02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G |
 
 #### Kubernetes Cluster
 | Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
