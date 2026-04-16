@@ -14,6 +14,7 @@
 
 - name: Authenticate via AppRole
   when: vault_pki_auth_method == "approle"
+  become: false              # localhost delegation — no sudo on controller
   block:
     - name: Login with AppRole
       ansible.builtin.uri:
@@ -27,7 +28,6 @@
         return_content: true
       register: _approle_login
       delegate_to: localhost
-      become: false
       run_once: true
       no_log: true
 
