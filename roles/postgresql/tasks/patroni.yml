@@ -100,6 +100,14 @@
   ansible.builtin.systemd:
     daemon_reload: true
 
+- name: Open etcd peer port before cluster bootstrap
+  ansible.posix.firewalld:
+    port: "2380/tcp"
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool
+
 - name: Enable and start etcd
   ansible.builtin.systemd:
     name: etcd

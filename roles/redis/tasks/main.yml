@@ -17,6 +17,13 @@
   ansible.builtin.include_tasks: sentinel.yml
   when: redis_sentinel_enabled | bool
 
+- name: Ensure firewalld is started
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  when: firewall_enabled | default(true) | bool
+
 - name: Configure firewall
   ansible.posix.firewalld:
     port: "{{ item }}"

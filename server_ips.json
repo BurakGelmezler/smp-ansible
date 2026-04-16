@@ -1,0 +1,132 @@
+{
+  "_comment": "SmartMessage Infrastructure — server_ips.json",
+  "_usage":   "Her environment kendi connection/kubernetes/data_layer bloğunu taşır. IP sayısı deployment modunu belirler: 1 IP = basic (single node), 2+ IP = advanced (cluster/HA).",
+  "_inject":  "scripts/inject-inventory.sh [env] komutu bu dosyayı okuyarak inventory/*.yml dosyalarını otomatik oluşturur.",
+
+  "global_vars": {
+    "_comment": "group_vars/all.yml'e yazılacak ortak değişkenler — tüm env'ler için geçerli",
+    "timezone":    "Europe/Istanbul",
+    "dns_servers": ["1.1.1.1"],
+    "dns_search":  "zurich.local"
+  },
+
+  "environments": {
+
+    "prod": {
+      "_comment": "ZRCH Production — envanter tablosundan alındı (2026-04-16)",
+      "connection": {
+        "ansible_user":            "root",
+        "ansible_password":        "Odc123456!",
+        "ansible_become_password": "Odc123456!"
+      },
+      "kubernetes": {
+        "control_plane_endpoint": "192.168.74.40:6443",
+        "masters": [
+          { "hostname": "ZRCH-KM01", "ip": "192.168.74.40" },
+          { "hostname": "ZRCH-KM02", "ip": "192.168.74.16" }
+        ],
+        "workers": [
+          { "hostname": "ZRCH-KW01", "ip": "192.168.74.17" },
+          { "hostname": "ZRCH-KW02", "ip": "192.168.74.18" },
+          { "hostname": "ZRCH-KW03", "ip": "192.168.74.19" }
+        ]
+      },
+      "data_layer": {
+        "etcd": [
+          { "hostname": "ZRCH-ETC01", "ip": "192.168.74.32" },
+          { "hostname": "ZRCH-ETC02", "ip": "192.168.74.33" },
+          { "hostname": "ZRCH-ETC03", "ip": "192.168.74.34" }
+        ],
+        "postgresql": [
+          { "hostname": "ZRCH-PSQL01", "ip": "192.168.74.20", "role": "primary" },
+          { "hostname": "ZRCH-PSQL02", "ip": "192.168.74.21", "role": "replica" },
+          { "hostname": "ZRCH-PSQL03", "ip": "192.168.74.22", "role": "replica" }
+        ],
+        "mongodb": [
+          { "hostname": "ZRCH-MNG01", "ip": "192.168.74.23", "role": "primary"   },
+          { "hostname": "ZRCH-MNG02", "ip": "192.168.74.24", "role": "secondary" },
+          { "hostname": "ZRCH-MNG03", "ip": "192.168.74.25", "role": "secondary" }
+        ],
+        "redis": [
+          { "hostname": "ZRCH-RDS01", "ip": "192.168.74.26", "role": "master" },
+          { "hostname": "ZRCH-RDS02", "ip": "192.168.74.27", "role": "slave"  },
+          { "hostname": "ZRCH-RDS03", "ip": "192.168.74.28", "role": "slave"  }
+        ],
+        "rabbitmq": [
+          { "hostname": "ZRCH-RAB01", "ip": "192.168.74.29", "role": "disc" },
+          { "hostname": "ZRCH-RAB02", "ip": "192.168.74.30", "role": "disc" },
+          { "hostname": "ZRCH-RAB03", "ip": "192.168.74.31", "role": "disc" }
+        ],
+        "dragonfly":  [],
+        "seaweedfs":  [],
+        "ibmmq":      [],
+        "kafka":      [],
+        "mssql":      [],
+        "oracle":     [],
+        "clickhouse": [],
+        "spark":      []
+      },
+      "infrastructure": {
+        "domain_controller": { "hostname": "ZRCH-DC01",  "ip": "192.168.74.10" },
+        "nginx": [
+          { "hostname": "ZRCH-NGX01", "ip": "10.12.9.10" },
+          { "hostname": "ZRCH-NGX02", "ip": "10.12.9.11" }
+        ],
+        "etcd": [
+          { "hostname": "ZRCH-ETC01", "ip": "192.168.74.32" },
+          { "hostname": "ZRCH-ETC02", "ip": "192.168.74.33" },
+          { "hostname": "ZRCH-ETC03", "ip": "192.168.74.34" }
+        ],
+        "nfs": [ { "hostname": "ZRCH-NFS01", "ip": "192.168.74.35" } ],
+        "sre": [ { "hostname": "ZRCH-SRE01", "ip": "192.168.74.36" } ],
+        "elk": [
+          { "hostname": "ZRCH-ELK01", "ip": "192.168.74.37" },
+          { "hostname": "ZRCH-ELK02", "ip": "192.168.74.38" }
+        ]
+      }
+    },
+
+    "test": {
+      "_comment": "Test ortamı — her servis tek node (basic mod otomatik seçilir). IP'leri kendi test VM'lerinizle güncelleyin.",
+      "connection": {
+        "ansible_user":            "root",
+        "ansible_password":        "Odc123456!",
+        "ansible_become_password": "Odc123456!"
+      },
+      "kubernetes": {
+        "control_plane_endpoint": "10.0.0.10:6443",
+        "masters": [
+          { "hostname": "TEST-KM01", "ip": "10.0.0.10" }
+        ],
+        "workers": [
+          { "hostname": "TEST-KW01", "ip": "10.0.0.11" },
+          { "hostname": "TEST-KW02", "ip": "10.0.0.12" },
+          { "hostname": "TEST-KW03", "ip": "10.0.0.13" }
+        ]
+      },
+      "data_layer": {
+        "postgresql": [
+          { "hostname": "TEST-DATA01", "ip": "10.0.0.20", "role": "primary" }
+        ],
+        "mongodb": [
+          { "hostname": "TEST-DATA01", "ip": "10.0.0.20", "role": "primary" }
+        ],
+        "redis": [
+          { "hostname": "TEST-DATA01", "ip": "10.0.0.20", "role": "master" }
+        ],
+        "rabbitmq": [
+          { "hostname": "TEST-DATA01", "ip": "10.0.0.20", "role": "disc" }
+        ],
+        "dragonfly":  [],
+        "seaweedfs":  [],
+        "ibmmq":      [],
+        "kafka":      [],
+        "mssql":      [],
+        "oracle":     [],
+        "clickhouse": [],
+        "spark":      []
+      }
+    }
+
+  }
+}
