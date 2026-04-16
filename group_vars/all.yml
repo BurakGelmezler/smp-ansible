@@ -59,7 +59,7 @@ firewall_enabled: true
 # =============================================================================
 # Major versions — used for package names / repo paths.
 # Exact dev versions (reference): PG 18.1, RMQ 4.2.4, Erlang 27.3.4.6, Redis 8.6.1, Dragonfly 1.37.0
-postgresql_version: "18"        # package name: postgresql18-server (dev has 18.1, yum will update to latest)
+postgresql_version: "18"        # dev has 18.1, yum installs latest 18.x
 mongodb_version: "8.0"          # repo path: /mongodb-org/8.0/
 rabbitmq_version: "4.2"         # Erlang/RabbitMQ packagecloud repo, latest 4.2.x (dev: 4.2.4)
 erlang_version: "27"            # latest 27.x (dev: 27.3.4.6)
