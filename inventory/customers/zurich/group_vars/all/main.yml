@@ -23,9 +23,13 @@ dns_servers:
 dns_search: "zurich.local"
 
 # --- SSH ---
-ansible_user: root
+# thor is the admin user (SSH key + passwordless sudo). Root SSH kept as fallback.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/zurich_thor"
 ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
-# ansible_password and ansible_become_password in vault.yml
+ansible_become: true
+ansible_become_method: sudo
+# No become password - thor has NOPASSWD sudo
 
 # --- Firewall ---
 firewall_enabled: true
