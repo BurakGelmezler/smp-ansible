@@ -85,7 +85,8 @@ cert_service_map:
   nginx:
     cert_name: nginx
     vault_role: data-server-only
-    cert_group: nginx
+    cert_group: root            # nginx group created by package install AFTER this role
+                                # nginx role re-chowns certs to nginx user after install
   ibmmq:
     cert_name: ibmmq
     vault_role: data-server-only

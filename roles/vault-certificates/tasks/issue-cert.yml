@@ -59,13 +59,30 @@
     return_content: true
   register: _issued_cert
   delegate_to: localhost
-  become: false
+  vars:
+    ansible_become: false
+    ansible_connection: local
   no_log: true
 
 - name: "{{ _svc_config.key }} | Parse Vault response"
   ansible.builtin.set_fact:
     _cert_data: "{{ (_issued_cert.content | from_json).data }}"
   no_log: true
+
+# --- Determine group owner (fallback to root if service group doesn't exist yet) ---
+- name: "{{ _svc_config.key }} | Check if cert_group exists"
+  ansible.builtin.getent:
+    database: group
+    key: "{{ _svc_config.value.cert_group | default('root') }}"
+    fail_key: false
+  register: _cert_group_check
+
+- name: "{{ _svc_config.key }} | Resolve effective cert group"
+  ansible.builtin.set_fact:
+    _effective_cert_group: >-
+      {{ _svc_config.value.cert_group
+         if (_cert_group_check.ansible_facts.getent_group[_svc_config.value.cert_group | default('root')] is defined)
+         else 'root' }}
 
 # --- Write certificate files (same naming as static certificates role) ---
 

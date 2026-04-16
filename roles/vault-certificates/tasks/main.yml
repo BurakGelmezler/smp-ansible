@@ -6,6 +6,12 @@
 # Output file paths are identical to the static 'certificates' role.
 # =============================================================================
 
+# Skip entirely if cert_provider != vault (host-level override, e.g. DMZ nginx
+# with no route to Vault).
+- name: Skip vault-certificates if not using Vault PKI
+  ansible.builtin.meta: end_host
+  when: cert_provider | default('static') != 'vault'
+
 - name: Create cert directory on remote host
   ansible.builtin.file:
     path: "{{ cert_remote_dir }}"
@@ -32,7 +38,9 @@
     status_code: 200
   register: _ca_chain
   delegate_to: localhost
-  become: false
+  vars:
+    ansible_become: false
+    ansible_connection: local
   run_once: true
 
 - name: Write CA certificate (PEM bundle)
@@ -102,7 +110,9 @@
     return_content: true
   register: _nginx_frontend_cert
   delegate_to: localhost
-  become: false
+  vars:
+    ansible_become: false
+    ansible_connection: local
   no_log: true
   when:
     - cert_nginx_frontend_enabled
