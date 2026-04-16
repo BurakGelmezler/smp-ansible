@@ -1,0 +1,269 @@
+# ZRH Access v1.0
+
+**Customer:** Zurich
+**Environment:** PROD (Canlı Doğrulandı)
+**Last Updated:** 2026-04-17
+
+> 🔐 Tüm credentials `inventory/customers/zurich/group_vars/all/vault.yml` içinde ansible-vault ile şifreli. Vault password 1Password'de (`sm.ansible/zurich-vault-password`).
+
+---
+
+## 1. VPN
+
+Zurich infra'ya erişim için **SSL VPN** bağlantısı zorunlu.
+
+---
+
+## 2. SSH Admin
+
+### thor (günlük ops)
+```bash
+ssh -i ~/.ssh/zurich_thor thor@<ip>
+# Passwordless sudo otomatik
+```
+
+### root (break-glass)
+```bash
+ansible-vault view inventory/customers/zurich/group_vars/all/vault.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass | grep root_password
+
+ssh -i ~/.ssh/zurich_rsa root@<ip>
+```
+
+---
+
+## 3. Kubernetes
+
+```
+Cluster:  Kubeadm 1.35.4
+CNI:      Calico v3.29.3 (VXLANCrossSubnet)
+Runtime:  containerd 2.2.3
+Pod CIDR: 10.244.0.0/16
+Svc CIDR: 10.96.0.0/12
+VIP:      192.168.74.50:6443 (kube-vip ARP)
+```
+
+### Kubeconfig
+Her master'da `/etc/kubernetes/admin.conf`. Mac'e çekmek için:
+```bash
+ssh -i ~/.ssh/zurich_thor thor@192.168.74.40 "sudo cat /etc/kubernetes/admin.conf" > ~/.kube/zurich
+export KUBECONFIG=~/.kube/zurich
+# VIP 192.168.74.50 VPN'den erişim
+kubectl get nodes
+```
+
+### Helm
+`ZRH-KUBM-01`'de kurulu: `helm version` → v3.20.2
+
+### StorageClass
+- `nfs-client` (default) — NFS provisioner: 192.168.74.35:/data/nfs/k8s-pvc
+
+---
+
+## 4. Vault (HashiCorp, K8s içi)
+
+```
+Chart:       hashicorp/vault (Helm)
+Namespace:   vault
+Mode:        HA Raft (3 replica: vault-0/1/2)
+UI:          http://<worker-ip>:30820  (NodePort)
+Workers:     192.168.74.17 / .18 / .19
+In-cluster:  http://vault.vault.svc.cluster.local:8200
+```
+
+### Unseal (pod restart sonrası)
+```bash
+UNSEAL_KEYS=$(ansible-vault view inventory/customers/zurich/group_vars/all/vault.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass | grep -A6 vault_unseal_keys)
+# 3 farklı key ile her vault pod'una "vault operator unseal" çalıştır
+kubectl exec -n vault vault-0 -- vault operator unseal <KEY1>
+# ... 3 kez tekrar et her pod için
+```
+
+### PKI (Intermediate CA)
+```
+Root CA:      SmartMessage Internal Root CA
+Intermediate: SmartMessage Production Intermediate CA
+Mount:        pki_int
+AppRole:      ansible-pki (issue certs)
+Roles:        data-cluster-svr-cli, data-server-only,
+              data-client-only, ingress-tls
+```
+
+AppRole credentials vault.yml'de (`vault_pki_approle_role_id`, `vault_pki_approle_secret_id`).
+
+---
+
+## 5. Data Layer Erişim
+
+| Servis | Endpoint | Port | Auth |
+|--------|----------|------|------|
+| PostgreSQL (Patroni leader) | 192.168.74.22 *(dynamic)* | 5432 | SCRAM-SHA-256 |
+| MongoDB | 192.168.74.23 (primary) | 27017 | SCRAM |
+| Redis Sentinel | 192.168.74.26-28 | 26379 | ACL |
+| Redis master | 192.168.74.26 | 6379 | ACL |
+| RabbitMQ AMQP | 192.168.74.29-31 | 5672 / 5671 (TLS) | PLAIN |
+| RabbitMQ mgmt | `http://<any>:15672` | 15672 | admin |
+| Etcd | 192.168.74.32-34 | 2379 | - |
+
+Servis credentials: Patroni/Mongo/Redis/RabbitMQ admin şifreleri vault.yml'de.
+
+### TLS Certificates (Vault PKI'dan)
+- Cert'ler `/etc/smartmessage/certs/` dizininde her data sunucuda
+- Issuer: `SmartMessage Production Intermediate CA`
+- Rotation: 90 gün (TTL)
+
+---
+
+## 6. Nginx API Gateway
+
+```
+Hosts:       ZRH-APGW-01 (10.12.9.10), ZRH-APGW-02 (10.12.9.11)
+VIP:         10.12.9.50 (keepalived active/passive)
+HTTPS:       443
+HTTP:        80
+Cert:        self-signed *.zurich.local (10 yıl)
+             Müşteri CA gelince Vault PKI'dan ingress-tls role ile rotate edilecek
+Backend:     K8s NodePort (30443/30080) + internal data layer
+```
+
+---
+
+## 7. Kubernetes Workloads (Canlı)
+
+### smp-sre (namespace: sre)
+- SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli, rabbitmqadmin, vault CLI, helm, k9s, stern, jq, yq, tcpdump, curl…)
+- Erişim:
+  ```bash
+  kubectl -n sre exec -it deployment/sre -- bash
+  ```
+- PVC: 5Gi NFS backed
+
+### Observability (namespace: observability)
+| Bileşen | Durum | Erişim |
+|---------|-------|--------|
+| Elasticsearch | ✅ Running | `kubectl -n observability port-forward svc/elasticsearch-master 9200` |
+| Kibana | ✅ Running | NodePort (Helm default) |
+| Jaeger | ✅ Running | all-in-one, UI 16686 |
+| Grafana | ✅ Running | NodePort **32080** |
+| Prometheus | ✅ Running | kube-prometheus-stack |
+| Alertmanager | ✅ Running | - |
+| APM Server | ✅ Running | NodePort 31200 |
+| OTel Collector | ⚠️ Config pending | SMP Helm deploy'da secret'lar gelecek |
+
+### Grafana Login
+```
+URL:  http://<worker-ip>:32080
+User: admin
+Pass: kubectl -n observability get secret kube-prometheus-grafana \
+        -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+### Elasticsearch Login
+```
+User: elastic
+Pass: kubectl -n observability get secret elasticsearch-master-credentials \
+        -o jsonpath='{.data.password}' | base64 -d
+```
+
+---
+
+## 8. Versiyonlar
+
+| Component | Version |
+|-----------|---------|
+| Kubernetes | v1.35.4 |
+| PostgreSQL | 18.3 |
+| MongoDB | 8.0 |
+| RabbitMQ | 4.2.x (Erlang 27.3.x) |
+| Redis | 8.6.1 |
+| Etcd | 3.5.21 |
+| containerd | 2.2.3 |
+| Calico | v3.29.3 |
+| kube-vip | v0.8.9 |
+| Helm | v3.20.2 |
+| Vault | v2.0.0 |
+| Elasticsearch | 8.5.x (ECK) |
+| Kibana | 8.5.x |
+| Grafana | 12.x (kube-prometheus-stack) |
+| Prometheus | 2.x |
+| Nginx | mainline |
+| Keepalived | (OS default) |
+
+---
+
+## 9. Ansible Repo
+
+```
+GitLab:   gitlab.com/smartmessage/devops-team/sm.ansible
+Branch:   zurich (will be merged to main)
+```
+
+### Vault password dosyası
+```bash
+mkdir -p ~/.config/ansible
+echo "$ZURICH_VAULT_PASS" > ~/.config/ansible/zurich-vault-pass
+chmod 600 ~/.config/ansible/zurich-vault-pass
+```
+
+### Edit secrets
+```bash
+ansible-vault edit inventory/customers/zurich/group_vars/all/vault.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass
+```
+
+---
+
+## 10. Kurulum Durumu
+
+| # | Faz | Durum | Komponent |
+|---|-----|-------|-----------|
+| 1 | Sunucu hazırlık | ✅ | Hostname, dnf update, SSH key, /etc/hosts, chrony, SELinux, sysctl |
+| 2 | thor user + root rotation | ✅ | SSH key + passwordless sudo, 23 sunucu |
+| 3 | K8s cluster | ✅ | 2M + 3W, kube-vip HA, Calico CNI |
+| 4 | Helm | ✅ | v3.20.2 ZRH-KUBM-01'de |
+| 5 | NFS Server | ✅ | ZRH-NFSS-01 |
+| 6 | NFS provisioner (K8s StorageClass) | ✅ | nfs-client default |
+| 7 | Vault HA | ✅ | 3 replica, unsealed |
+| 8 | Vault PKI | ✅ | Root + Intermediate CA, AppRole, Roles |
+| 9 | PostgreSQL 18 Patroni | ✅ | Leader + 2 Replica streaming |
+| 10 | MongoDB ReplicaSet | ✅ | 3 node |
+| 11 | Redis Sentinel | ✅ | Master + 2 Slave + Sentinel |
+| 12 | RabbitMQ Cluster | ✅ | 3 disc node |
+| 13 | Etcd Cluster | ✅ | 3 node (Patroni DCS) |
+| 14 | Nginx API Gateway | ✅ | 2 node + VIP (keepalived), self-signed cert |
+| 15 | smp-sre | ✅ | Helm deploy, 1 pod |
+| 16 | smp-observability | ✅ | ES + Kibana + Jaeger + Prometheus + Grafana + APM |
+| 17 | SMP ürün deploy | ⏳ | Yarın sabah |
+
+---
+
+## 11. Post-Install Tasks
+
+### Security
+- [ ] Root password rotation per-server (şu an tek shared password)
+- [ ] Vault initial root token **revoke** + namespace-based token'lar oluştur
+- [ ] Root SSH login disable (`PermitRootLogin no`) — thor user yeterli
+- [ ] Müşteri wildcard CA → Vault PKI'ya import, APGW cert rotate
+
+### Credential Rotation
+- [ ] PostgreSQL admin + replication password
+- [ ] MongoDB keyfile + admin password
+- [ ] Redis auth password
+- [ ] RabbitMQ admin password
+- [ ] ES/Kibana/Grafana admin password
+
+### Backup
+- [ ] Vault unseal keys → 1Password (`sm.ansible/zurich-unseal-keys`)
+- [ ] Etcd snapshot cron (daily)
+- [ ] PostgreSQL `pg_basebackup` (daily + WAL archive)
+- [ ] MongoDB `mongodump` (daily)
+- [ ] NFS rsync → offsite (daily)
+
+### Monitoring / Alert
+- [ ] Disk usage alert (>85%)
+- [ ] Memory alert (>90%)
+- [ ] Patroni leader change alert
+- [ ] RabbitMQ cluster partition alert
+- [ ] Elasticsearch cluster yellow/red alert
+- [ ] Certificate expiry alert (30 gün önce)
