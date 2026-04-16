@@ -28,6 +28,7 @@
   ansible.builtin.dnf:
     name:
       - gcc
+      - gcc-c++
       - make
       - openssl-devel
       - systemd-devel
