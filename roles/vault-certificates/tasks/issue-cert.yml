@@ -74,7 +74,7 @@
     content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.crt"
     owner: root
-    group: root
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
     mode: "0644"
 
 - name: "{{ _svc_config.key }} | Write .key file"
@@ -82,16 +82,16 @@
     content: "{{ _cert_data.private_key }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.key"
     owner: root
-    group: root
-    mode: "0600"
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
+    mode: "0640"
 
 - name: "{{ _svc_config.key }} | Write .pem file (cert + key)"
   ansible.builtin.copy:
     content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n{{ _cert_data.private_key }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.pem"
     owner: root
-    group: root
-    mode: "0600"
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
+    mode: "0640"
 
 # --- Generate PFX (PKCS12) for Windows/Kestrel compatibility ---
 

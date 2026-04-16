@@ -41,52 +41,67 @@ cert_remote_dir: /etc/smartmessage/certs
 cert_default_ttl: "2160h"  # 90 days
 
 # --- Service-to-PKI-Role Mapping ---
-# Maps inventory group name -> { cert_name, vault_role }
-# cert_name: output file prefix (backward compatible with certificates role)
+# Maps inventory group name -> { cert_name, vault_role, cert_group }
+# cert_name:  output file prefix (backward compatible with certificates role)
 # vault_role: Vault PKI role to use for issuance
+# cert_group: OS group that service runs as (for file perms — .key / .pem readable)
 cert_service_map:
   postgresql:
     cert_name: postgresql
     vault_role: data-cluster-svr-cli
+    cert_group: postgres
   mongodb:
     cert_name: mongo
     vault_role: data-cluster-svr-cli
+    cert_group: mongod
   rabbitmq:
     cert_name: rabbit
     vault_role: data-cluster-svr-cli
+    cert_group: rabbitmq
   redis:
     cert_name: redis
     vault_role: data-cluster-svr-cli
+    cert_group: redis
   dragonfly:
     cert_name: dragonfly
     vault_role: data-cluster-svr-cli
+    cert_group: dragonfly
   seaweedfs:
     cert_name: seaweedfs
     vault_role: data-cluster-svr-cli
+    cert_group: seaweedfs
   elasticsearch:
     cert_name: elasticsearch
     vault_role: data-server-only
+    cert_group: elasticsearch
   oracle:
     cert_name: oracle
     vault_role: data-server-only
+    cert_group: oracle
   mssql:
     cert_name: mssql
     vault_role: data-server-only
+    cert_group: mssql
   nginx:
     cert_name: nginx
     vault_role: data-server-only
+    cert_group: nginx
   ibmmq:
     cert_name: ibmmq
     vault_role: data-server-only
+    cert_group: mqm
   kafka:
     cert_name: kafka
     vault_role: data-cluster-svr-cli
+    cert_group: kafka
   spark:
     cert_name: spark
     vault_role: data-cluster-svr-cli
+    cert_group: spark
   clickhouse:
     cert_name: clickhouse
     vault_role: data-cluster-svr-cli
+    cert_group: clickhouse
 
 # --- Nginx Frontend (wildcard) Certificate ---
 # Issued separately via ingress-tls role with wildcard domain
