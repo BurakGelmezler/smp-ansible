@@ -27,6 +27,7 @@
         return_content: true
       register: _approle_login
       delegate_to: localhost
+      become: false
       run_once: true
       no_log: true
 
@@ -43,5 +44,6 @@
       X-Vault-Token: "{{ _vault_token }}"
     status_code: 200
   delegate_to: localhost
+  become: false
   run_once: true
   no_log: true

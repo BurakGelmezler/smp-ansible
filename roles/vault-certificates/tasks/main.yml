@@ -29,6 +29,7 @@
     status_code: 200
   register: _ca_chain
   delegate_to: localhost
+  become: false
   run_once: true
 
 - name: Write CA certificate
@@ -98,6 +99,7 @@
     return_content: true
   register: _nginx_frontend_cert
   delegate_to: localhost
+  become: false
   no_log: true
   when:
     - cert_nginx_frontend_enabled

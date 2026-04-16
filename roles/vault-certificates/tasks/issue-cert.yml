@@ -59,6 +59,7 @@
     return_content: true
   register: _issued_cert
   delegate_to: localhost
+  become: false
   no_log: true
 
 - name: "{{ _svc_config.key }} | Parse Vault response"
