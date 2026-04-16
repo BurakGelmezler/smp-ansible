@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# Zurich Customer — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
+# =============================================================================
+
+env: prod
+customer: zurich
+deployment_mode: advanced
+
+# --- TLS / PKI ---
+tls_enabled: true
+tls_nossl_fallback: true
+cert_provider: "vault"
+vault_pki_addr: "http://192.168.74.17:30820"
+vault_pki_auth_method: "approle"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 192.168.74.10    # Zurich Domain Controller
+  - 1.1.1.1           # fallback
+dns_search: "zurich.local"
+
+# --- SSH ---
+ansible_user: root
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+# ansible_password and ansible_become_password in vault.yml
+
+# --- Firewall ---
+firewall_enabled: true
