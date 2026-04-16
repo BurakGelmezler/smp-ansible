@@ -3,6 +3,29 @@
 # Common Role - OS preparation for data layer hosts
 # =============================================================================
 
+- name: NetworkManager DNS yönetimini devre dışı bırak
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/99-no-dns.conf
+    content: |
+      [main]
+      dns=none
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart-networkmanager
+  when: ansible_os_family == "RedHat"
+
+- name: NetworkManager'ı yeniden başlat (DNS conf değiştiyse)
+  ansible.builtin.meta: flush_handlers
+
+- name: Configure DNS resolv.conf
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Set timezone
   community.general.timezone:
     name: "{{ common_timezone }}"
@@ -24,14 +47,6 @@
     name: chronyd
     enabled: true
     state: started
-
-- name: Configure DNS resolv.conf
-  ansible.builtin.template:
-    src: resolv.conf.j2
-    dest: /etc/resolv.conf
-    owner: root
-    group: root
-    mode: "0644"
 
 - name: Apply sysctl tuning
   ansible.posix.sysctl:
@@ -82,6 +97,13 @@
     owner: root
     group: root
     mode: "0755"
+
+- name: Ensure firewalld is started
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  when: common_firewall_enabled | bool
 
 - name: Open firewall ports
   ansible.posix.firewalld:

@@ -8,6 +8,12 @@
     path: /etc/kubernetes/admin.conf
   register: kube_admin_conf
 
+- name: Deploy kube-vip static pod (before kubeadm init)
+  ansible.builtin.include_tasks: kube-vip.yml
+  when:
+    - kube_vip_enabled | bool
+    - not kube_admin_conf.stat.exists
+
 - name: Deploy kubeadm init config
   ansible.builtin.template:
     src: kubeadm-init.yml.j2

@@ -18,6 +18,13 @@
   ansible.builtin.include_tasks: cluster.yml
   when: rabbitmq_cluster_enabled | bool
 
+- name: Ensure firewalld is started
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  when: firewall_enabled | default(true) | bool
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"
