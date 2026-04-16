@@ -68,7 +68,6 @@
     system: true
     shell: /sbin/nologin
     create_home: false
-    home: "{{ etcd_data_dir }}"
 
 - name: Create etcd directories
   ansible.builtin.file:
