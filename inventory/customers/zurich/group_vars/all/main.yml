@@ -19,8 +19,7 @@ vault_pki_auth_method: "approle"
 # --- OS ---
 timezone: "Europe/Istanbul"
 dns_servers:
-  - 192.168.74.10    # Zurich Domain Controller
-  - 1.1.1.1           # fallback
+  - 8.8.8.8
 dns_search: "zurich.local"
 
 # --- SSH ---
