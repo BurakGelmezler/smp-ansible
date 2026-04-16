@@ -20,6 +20,29 @@
   tags: [kubernetes, k8s, install]
 
 # --- Firewall: open ports BEFORE init/join ---
+# Pod/Service CIDR'ı trusted zone'a ekle (K8s pod-to-pod ve pod-to-service trafiği için)
+# Aynı subnet'teki node'lar arası Calico direkt routing yapar, firewalld bunu bilmez,
+# source CIDR tanımlanmadığı için paketler dropllanır.
+- name: Add pod CIDR to firewall trusted zone
+  ansible.posix.firewalld:
+    source: "{{ kube_pod_network_cidr }}"
+    zone: trusted
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool
+  tags: [kubernetes, k8s, firewall]
+
+- name: Add service CIDR to firewall trusted zone
+  ansible.posix.firewalld:
+    source: "{{ kube_service_cidr }}"
+    zone: trusted
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool
+  tags: [kubernetes, k8s, firewall]
+
 - name: Open firewall ports (master)
   ansible.posix.firewalld:
     port: "{{ item }}"
