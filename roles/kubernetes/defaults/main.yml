@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Kubernetes version (MAJOR.MINOR - patch auto-resolved)
-kube_version: "1.32"
+kube_version: "1.35"
 
 # Container runtime
 kube_container_runtime: containerd
@@ -99,3 +99,9 @@ kube_helm_version: "3.17"
 
 # Metrics server
 kube_metrics_server_enabled: true
+
+# NFS provisioner (dynamic PV)
+kube_nfs_provisioner_enabled: true
+kube_nfs_server: ""  # MUST be set in inventory (e.g., 192.168.74.35)
+kube_nfs_path: "/mnt/data/nfs"
+kube_nfs_storage_class: "nfs-client"
