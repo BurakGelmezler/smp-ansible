@@ -57,7 +57,7 @@ firewall_enabled: true
 # =============================================================================
 # Data Layer Versions (override per environment)
 # =============================================================================
-postgresql_version: "17"
+postgresql_version: "18"
 mongodb_version: "8.0"
 rabbitmq_version: "4.2"
 erlang_version: "27"
