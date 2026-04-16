@@ -43,19 +43,6 @@
   when: firewall_enabled | default(true) | bool
   tags: [kubernetes, k8s, firewall]
 
-# External clients (data layer VMs, admin workstations) need NodePort access.
-# Default zone 'public' drops unknown source connections to NodePort range.
-- name: Add external client CIDRs to firewall trusted zone (NodePort access)
-  ansible.posix.firewalld:
-    source: "{{ item }}"
-    zone: trusted
-    permanent: true
-    state: enabled
-    immediate: true
-  loop: "{{ kube_external_client_cidrs | default([]) }}"
-  when: firewall_enabled | default(true) | bool
-  tags: [kubernetes, k8s, firewall]
-
 - name: Open firewall ports (master)
   ansible.posix.firewalld:
     port: "{{ item }}"
