@@ -25,6 +25,14 @@
     - inventory_hostname == groups['kube_master'][0]
   tags: [kubernetes, k8s, master, init]
 
+- name: Deploy kube-vip on additional masters
+  ansible.builtin.include_tasks: kube-vip.yml
+  when:
+    - kube_vip_enabled | bool
+    - inventory_hostname in groups['kube_master']
+    - inventory_hostname != groups['kube_master'][0]
+  tags: [kubernetes, k8s, kube-vip, ha]
+
 - name: Join additional control plane nodes
   ansible.builtin.include_tasks: master-join.yml
   when:

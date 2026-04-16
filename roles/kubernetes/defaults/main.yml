@@ -29,6 +29,14 @@ kube_apiserver_advertise_address: "{{ ansible_host }}"
 kube_control_plane_endpoint: "{{ hostvars[groups['kube_master'][0]]['ansible_host'] }}:{{ kube_apiserver_port }}"
 kube_ha_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
 
+# kube-vip: L2 VIP for control plane HA (ARP mode)
+kube_vip_enabled: "{{ kube_ha_enabled | bool }}"
+kube_vip_version: "0.8.9"
+kube_vip_image: "ghcr.io/kube-vip/kube-vip:v{{ kube_vip_version }}"
+kube_vip_address: ""  # MUST be set in inventory when kube_vip_enabled
+kube_vip_interface: ""  # MUST be set in inventory (e.g., ens33, ens192)
+kube_vip_vrid: 51  # VRRP Virtual Router ID (1-255, unique per subnet)
+
 # NodePort range
 kube_nodeport_range: "30000-32767"
 

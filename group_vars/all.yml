@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Deployment mode: "basic" (single node) or "advanced" (cluster/HA)
-deployment_mode: basic
+deployment_mode: advanced
 
 # =============================================================================
 # TLS / Certificate Settings
@@ -38,8 +38,9 @@ tls_ca_key: "{{ tls_cert_dir }}/ca.key"
 # =============================================================================
 timezone: "Europe/Istanbul"
 dns_servers:
-  - 10.111.74.10
-dns_search: "smartmessage.com"
+  - 192.168.74.10
+  - 1.1.1.1
+dns_search: "zurich.local"
 selinux_state: permissive
 
 # System tuning

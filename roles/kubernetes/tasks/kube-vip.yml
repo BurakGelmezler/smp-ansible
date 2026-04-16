@@ -1,0 +1,40 @@
+---
+# =============================================================================
+# kube-vip: L2 VIP for Control Plane HA
+# =============================================================================
+# Deploys kube-vip as a static pod on ALL control plane nodes.
+# Uses ARP mode with leader election — only the leader holds the VIP.
+# =============================================================================
+
+- name: Validate kube-vip configuration
+  ansible.builtin.assert:
+    that:
+      - kube_vip_address | length > 0
+      - kube_vip_interface | length > 0
+    fail_msg: >
+      kube-vip is enabled but kube_vip_address or kube_vip_interface is not set.
+      Set these in your inventory when using multiple masters.
+
+- name: Pre-pull kube-vip image
+  ansible.builtin.command: >
+    ctr --namespace k8s.io image pull {{ kube_vip_image }}
+  register: kube_vip_pull
+  changed_when: "'resolved' in kube_vip_pull.stdout"
+  failed_when: false
+
+- name: Deploy kube-vip static pod manifest
+  ansible.builtin.template:
+    src: kube-vip.yml.j2
+    dest: /etc/kubernetes/manifests/kube-vip.yaml
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Open VRRP firewall port (multicast)
+  ansible.posix.firewalld:
+    protocol: vrrp
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool
+  failed_when: false
