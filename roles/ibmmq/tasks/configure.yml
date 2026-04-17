@@ -58,10 +58,14 @@
   become: true
   become_user: mqm
   register: ibmmq_qmgr_start
-  changed_when: "'already running' not in ibmmq_qmgr_start.stdout | default('')"
+  changed_when:
+    - ibmmq_qmgr_start.rc == 0
+    - "'already running' not in ((ibmmq_qmgr_start.stdout | default('')) ~ (ibmmq_qmgr_start.stderr | default('')))"
+    - "'queue manager running' not in ((ibmmq_qmgr_start.stdout | default('')) ~ (ibmmq_qmgr_start.stderr | default('')) | lower)"
   failed_when:
     - ibmmq_qmgr_start.rc != 0
-    - "'already running' not in ibmmq_qmgr_start.stdout | default('')"
+    - "'already running' not in ((ibmmq_qmgr_start.stdout | default('')) ~ (ibmmq_qmgr_start.stderr | default('')))"
+    - "'queue manager running' not in ((ibmmq_qmgr_start.stdout | default('')) ~ (ibmmq_qmgr_start.stderr | default('')) | lower)"
 
 - name: Deploy MQSC configuration
   ansible.builtin.template:
@@ -78,6 +82,11 @@
   become_user: mqm
   register: ibmmq_mqsc_result
   changed_when: true
+  # runmqsc returns non-zero if any command fails; accept warnings
+  # (AMQ8730W "already active", AMQ8877I idempotent re-apply, etc.)
+  failed_when:
+    - ibmmq_mqsc_result.rc != 0
+    - "'syntax error' in (ibmmq_mqsc_result.stdout | default('') | lower)"
 
 - name: Clean up MQSC temp file
   ansible.builtin.file:

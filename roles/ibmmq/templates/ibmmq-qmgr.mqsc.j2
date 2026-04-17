@@ -8,7 +8,10 @@ DEFINE LISTENER('{{ ibmmq_listener_name }}') +
   CONTROL(QMGR) +
   REPLACE
 
-START LISTENER('{{ ibmmq_listener_name }}')
+* START LISTENER is handled by CONTROL(QMGR) automatically when QM starts.
+* Manual START here causes AMQ8730W if already active (non-fatal warning).
+* Commented out to keep the playbook idempotent.
+* START LISTENER('{{ ibmmq_listener_name }}')
 
 * --- Queue Manager settings ---
 ALTER QMGR +

@@ -24,6 +24,11 @@ TimeoutStartSec=120
 TimeoutStopSec=120
 Restart=on-failure
 RestartSec=10
+# strmqm exit codes:
+#   0 = started
+#   5 = queue manager already running (idempotent restart)
+#   3 = AMQ7110: queue manager being started by another process
+SuccessExitStatus=5 3
 
 [Install]
 WantedBy=multi-user.target
