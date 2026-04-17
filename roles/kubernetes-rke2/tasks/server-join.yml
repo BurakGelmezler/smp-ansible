@@ -1,0 +1,45 @@
+---
+# Additional master — RKE2 server join
+
+- name: Render server config (join mode)
+  ansible.builtin.template:
+    src: server-config.yaml.j2
+    dest: "{{ rke2_config_dir }}/config.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Download RKE2 install script
+  ansible.builtin.get_url:
+    url: "{{ rke2_install_script_url }}"
+    dest: /tmp/rke2-install.sh
+    mode: "0755"
+
+- name: Run RKE2 install (server, joining)
+  ansible.builtin.command: /tmp/rke2-install.sh
+  environment:
+    INSTALL_RKE2_TYPE: "server"
+    INSTALL_RKE2_VERSION: "{{ rke2_version }}"
+  register: rke2_join
+  changed_when: "'Installing' in rke2_join.stdout or 'symlink' in rke2_join.stdout"
+
+- name: Enable and start rke2-server
+  ansible.builtin.systemd:
+    name: rke2-server
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for join to complete
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 6443
+    timeout: 300
+
+- name: Symlink kubectl
+  ansible.builtin.file:
+    src: "/var/lib/rancher/rke2/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: true
+  loop: [kubectl, crictl, ctr]

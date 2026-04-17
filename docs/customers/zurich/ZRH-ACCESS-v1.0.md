@@ -60,6 +60,15 @@ swfs_admin: tjyQ2Z48jDWgKVfzYNj3mJPmjpDRod
 swfs_app:   FmmY15vdU8iJAwGlZizqkfpYlSEvCp
 ```
 
+### RKE2 Cluster Token (shared secret for node registration)
+```
+Token: 5f1da65a9cfabf52f716eb262076870fcb9a46f7e59523c2
+```
+- Tüm server+agent node'lar `/etc/rancher/rke2/config.yaml` içinde bu token'ı kullanır
+- vault.yml: `vault_rke2_token`
+- Yeni node eklerken de aynı token
+- Dev cluster distribution: **RKE2**, Zurich de aynı standarda geçiyor (kubeadm → RKE2 migration)
+
 ### Data Layer Passwords (2026-04-17 rotate edildi)
 | Servis | User | Password |
 |--------|------|----------|
@@ -193,7 +202,10 @@ kubectl get nodes
 `ZRH-KUBM-01`'de kurulu: `helm version` → v3.20.2
 
 ### StorageClass
-- `nfs-client` (default) — NFS provisioner: 192.168.74.35:/data/nfs/k8s-pvc
+- `nfs-csi` (default) — CSI driver (`nfs.csi.k8s.io`, chart: `csi-driver-nfs` v4.11.0)
+  - Server: 192.168.74.35, path: /data/nfs/k8s-pvc
+  - Dev/UAT/PROD standart → hepsi aynı StorageClass adı
+  - Legacy `nfs-subdir-external-provisioner` (nfs-client) kaldırıldı (2026-04-17)
 
 ---
 

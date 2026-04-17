@@ -48,9 +48,19 @@
         - cert_provider | default('static') == 'vault'
 
 # --- Phase 3: Kubernetes Cluster ---
-- name: "Phase 3 - Kubernetes Cluster"
+# Distribution switch: kube_distribution = rke2 (dev standard) or kubeadm (legacy)
+- name: "Phase 3 - Kubernetes Cluster (RKE2)"
+  hosts: kube_master:kube_worker
+  become: true
+  roles:
+    - role: kubernetes-rke2
+      tags: [kubernetes, k8s, rke2]
+      when: kube_distribution | default('rke2') == 'rke2'
+
+- name: "Phase 3 - Kubernetes Cluster (kubeadm - legacy)"
   hosts: kube_master:kube_worker
   become: true
   roles:
     - role: kubernetes
-      tags: [kubernetes, k8s]
+      tags: [kubernetes, k8s, kubeadm]
+      when: kube_distribution | default('rke2') == 'kubeadm'
