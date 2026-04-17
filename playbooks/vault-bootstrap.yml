@@ -23,7 +23,6 @@
 - name: "Vault Bootstrap — init + unseal + PKI + AppRole"
   hosts: "{{ groups['kube_master'][0] }}"
   become: false
-  connection: local
   gather_facts: false
   vars:
     ansible_become: false                      # override inventory default
