@@ -30,12 +30,13 @@
   gather_facts: true
   serial: 5   # 5'er makinada paralel çalış
   vars:
-    domain_leave_domain: "{{ ad_domain | default('zurich.local') }}"
+    # AD domain parameters (override in inventory)
+    domain_leave_domain: "{{ ad_domain | default('example.local') }}"
     domain_leave_user: "{{ ad_leave_user | default('devops') }}"
     domain_leave_password: "{{ vault_ad_leave_password | default('') }}"
-    upstream_dns:
-      - "8.8.8.8"
-      - "8.8.4.4"
+    # DNS servers (mutlaka inventory'den ver — her müşteri farklı DC DNS kullanır)
+    # Inventory override yoksa Google public fallback'ı kullan.
+    upstream_dns: "{{ dns_servers | default(['8.8.8.8', '8.8.4.4']) }}"
 
   pre_tasks:
     - name: Fail if leave password missing

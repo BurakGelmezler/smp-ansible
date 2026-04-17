@@ -19,8 +19,13 @@ vault_pki_auth_method: "approle"
 # --- OS ---
 timezone: "Europe/Istanbul"
 dns_servers:
-  - 8.8.8.8
-dns_search: "zurich.local"
+  - 10.51.165.30                    # Bulutistan DC internal DNS (primary)
+  - 8.8.8.8                         # Google fallback
+  - 8.8.4.4                         # Google fallback
+dns_search: ""                      # AD left — search domain temizlendi
+
+# upstream_dns: domain-leave playbook'u buradan okur
+upstream_dns: "{{ dns_servers }}"
 
 # --- SSH ---
 # thor is the admin user (SSH key + passwordless sudo). Root SSH kept as fallback.
