@@ -73,23 +73,30 @@
         msg: "{{ inventory_hostname }} — in_domain={{ in_domain }}"
 
     # --- 2. realm leave ---
-    - name: Leave AD domain (realm leave)
+    # DC kaldırıldığı için password-less local cleanup kullanılır.
+    # `realm leave` varsayılan olarak DC'ye gitmez (local config + SSSD stop).
+    # `--remove` kullanmıyoruz çünkü DC'ye computer account silmeye ulaşamaz.
+    - name: Leave AD domain (local cleanup, no DC contact)
+      ansible.builtin.command:
+        cmd: "realm leave {{ domain_leave_domain }}"
+      when: in_domain | bool
+      register: _realm_leave
+      changed_when: _realm_leave.rc == 0
+      failed_when: false
+
+    # Password gerektiren leave denemesi (DC hala ayakta olsaydı):
+    - name: Leave AD domain — with user credentials (only if DC reachable)
       ansible.builtin.expect:
         command: "realm leave --user={{ domain_leave_user }} {{ domain_leave_domain }}"
         responses:
           "Password for .*:": "{{ domain_leave_password }}"
-        timeout: 60
-      when: in_domain | bool
-      register: _realm_leave
-      no_log: true
-
-    - name: Also run realm leave (non-interactive fallback)
-      ansible.builtin.command:
-        cmd: "realm leave {{ domain_leave_domain }}"
+        timeout: 30
       when:
         - in_domain | bool
-        - _realm_leave is failed
-      register: _realm_leave_fallback
+        - _realm_leave.rc != 0
+        - ad_require_dc_cleanup | default(false) | bool
+      register: _realm_leave_auth
+      no_log: true
       failed_when: false
 
     # --- 3. SSSD cleanup (leftover config files) ---
