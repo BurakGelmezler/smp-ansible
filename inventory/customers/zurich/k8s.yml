@@ -1,14 +1,40 @@
 ---
 # ============================================================================
-# Zurich — Kubernetes Cluster Inventory
+# Zurich — Kubernetes Cluster Inventory (RKE2 — dev standardı)
 # ============================================================================
 # Common config: group_vars/all/main.yml (env, TLS, DNS, SSH, timezone)
 # Credentials:   group_vars/all/vault.yml (ansible-vault)
+# Distribution:  RKE2 (matches dev cluster)
 # ============================================================================
 
 all:
   vars:
-    # K8s-specific settings
+    # --- Distribution switch ---
+    kube_distribution: "rke2"                   # rke2 (dev standard) | kubeadm (legacy)
+
+    # --- RKE2-specific settings (used by roles/kubernetes-rke2) ---
+    rke2_version: "v1.35.4+rke2r1"
+    rke2_channel: "stable"
+    rke2_cni: "canal"                           # dev standard
+    rke2_ingress_controller: "nginx"            # dev standard
+    rke2_cluster_cidr: "10.42.0.0/16"           # matches dev
+    rke2_service_cidr: "10.43.0.0/16"           # matches dev
+    rke2_cluster_dns: "10.43.0.10"
+    rke2_token: "{{ vault_rke2_token }}"        # from vault.yml
+
+    # Control plane HA (kube-vip ARP)
+    rke2_vip_address: "192.168.74.50"
+    rke2_vip_interface: "ens33"
+    rke2_vip_enabled: true
+
+    # NFS CSI (dev standard)
+    rke2_nfs_provisioner_enabled: true
+    rke2_nfs_server: "192.168.74.35"
+    rke2_nfs_path: "/data/nfs/k8s-pvc"
+    rke2_nfs_storage_class: "nfs-csi"
+    rke2_nfs_csi_version: "v4.11.0"
+
+    # --- Legacy kubeadm variables (kept for compat, not used when distribution=rke2) ---
     kube_version: "1.35"
     kube_cni_plugin: calico
     kube_pod_network_cidr: "10.244.0.0/16"
@@ -16,8 +42,6 @@ all:
     kube_nodeport_range: "30000-32767"
     kube_metrics_server_enabled: true
     kube_helm_enabled: true
-
-    # HA: kube-vip VIP for control plane
     kube_vip_address: "192.168.74.50"
     kube_vip_interface: "ens33"
     kube_control_plane_endpoint: "192.168.74.50:6443"
@@ -25,8 +49,6 @@ all:
       - "192.168.74.50"
       - "192.168.74.40"
       - "192.168.74.16"
-
-    # NFS provisioner
     kube_nfs_provisioner_enabled: true
     kube_nfs_server: "192.168.74.35"
     kube_nfs_path: "/data/nfs/k8s-pvc"
