@@ -1,0 +1,70 @@
+---
+# =============================================================================
+# Hostname Rename Playbook
+# =============================================================================
+# Inventory'deki hostname'leri OS seviyesinde uygular:
+#   - hostnamectl set-hostname  (canlı)
+#   - /etc/hostname             (persistent)
+#   - /etc/hosts                (127.0.1.1 ve 192.168.x mapping)
+#
+# UYARI:
+#   - Kubernetes node'ları için ek adım gerekli (bkz: k8s-node-rename.yml)
+#     sadece OS hostname değişirse kubelet kendini eski isimle register etmiş
+#     olabilir. Kubernetes node'larını bu playbook'tan ÇIKART — ayrı planla.
+#   - Patroni/MongoDB gibi clusterlar hostname'a bağlı config tutabilir.
+#     Rename sonrası data-layer.yml playbook'unu yeniden çalıştır.
+#
+# Kullanım:
+#   ansible-playbook -i inventory/customers/zurich/hosts.yml \
+#     playbooks/hostname-rename.yml --limit data_hosts \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+# =============================================================================
+
+- name: Apply inventory hostnames to OS
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 3
+
+  tasks:
+    - name: Show current vs desired hostname
+      ansible.builtin.debug:
+        msg:
+          current: "{{ ansible_hostname }}"
+          desired: "{{ inventory_hostname }}"
+
+    - name: Set system hostname (live)
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+        use: systemd
+      register: _hostname_set
+
+    - name: Write /etc/hostname
+      ansible.builtin.copy:
+        dest: /etc/hostname
+        content: "{{ inventory_hostname }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Ensure 127.0.1.1 mapping is present for new hostname
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s'
+        line: "127.0.1.1 {{ inventory_hostname }} {{ inventory_hostname.split('.')[0] }}"
+        state: present
+
+    - name: Remove stale 127.0.1.1 entries with old hostnames
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s.*(zrh-(apgw|kubm|kubw|psql|mong|rdis|rbmq|etcd|nfss|elk|sre)-\d+).*'
+        state: absent
+      failed_when: false
+
+    - name: Refresh facts after rename
+      ansible.builtin.setup:
+        filter: ansible_hostname
+
+    - name: Confirm new hostname
+      ansible.builtin.debug:
+        msg: "✓ {{ inventory_hostname }} (was: was) → OS hostname now {{ ansible_hostname }}"

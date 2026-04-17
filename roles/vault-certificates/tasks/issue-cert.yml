@@ -59,12 +59,30 @@
     return_content: true
   register: _issued_cert
   delegate_to: localhost
+  vars:
+    ansible_become: false
+    ansible_connection: local
   no_log: true
 
 - name: "{{ _svc_config.key }} | Parse Vault response"
   ansible.builtin.set_fact:
     _cert_data: "{{ (_issued_cert.content | from_json).data }}"
   no_log: true
+
+# --- Determine group owner (fallback to root if service group doesn't exist yet) ---
+- name: "{{ _svc_config.key }} | Check if cert_group exists"
+  ansible.builtin.getent:
+    database: group
+    key: "{{ _svc_config.value.cert_group | default('root') }}"
+    fail_key: false
+  register: _cert_group_check
+
+- name: "{{ _svc_config.key }} | Resolve effective cert group"
+  ansible.builtin.set_fact:
+    _effective_cert_group: >-
+      {{ _svc_config.value.cert_group
+         if (_cert_group_check.ansible_facts.getent_group[_svc_config.value.cert_group | default('root')] is defined)
+         else 'root' }}
 
 # --- Write certificate files (same naming as static certificates role) ---
 
@@ -73,7 +91,7 @@
     content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.crt"
     owner: root
-    group: root
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
     mode: "0644"
 
 - name: "{{ _svc_config.key }} | Write .key file"
@@ -81,16 +99,16 @@
     content: "{{ _cert_data.private_key }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.key"
     owner: root
-    group: root
-    mode: "0600"
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
+    mode: "0640"
 
 - name: "{{ _svc_config.key }} | Write .pem file (cert + key)"
   ansible.builtin.copy:
     content: "{{ _cert_data.certificate }}\n{{ _cert_data.issuing_ca }}\n{{ _cert_data.private_key }}\n"
     dest: "{{ cert_remote_dir }}/{{ _cert_name }}.pem"
     owner: root
-    group: root
-    mode: "0600"
+    group: "{{ _svc_config.value.cert_group | default('root') }}"
+    mode: "0640"
 
 # --- Generate PFX (PKCS12) for Windows/Kestrel compatibility ---
 

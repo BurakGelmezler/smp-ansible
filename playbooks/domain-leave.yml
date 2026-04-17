@@ -1,0 +1,199 @@
+---
+# =============================================================================
+# Domain Leave Playbook
+# =============================================================================
+# Zurich öncesinde makinalar 'zurich.local' AD domain'ine bağlıydı (realm join).
+# DC kaldırıldığı için Linux VM'leri domain'den çıkarıyoruz.
+#
+# Adımlar:
+#   1. realm leave --user=<domain_admin> <domain>        (domain'den ayrıl)
+#   2. /etc/resolv.conf'tan search domain'i çıkar
+#   3. DNS'i upstream'a (8.8.8.8) yönlendir
+#   4. Internet connectivity doğrula
+#
+# Değişkenler (inventory/group_vars veya vault'tan alınır):
+#   domain_leave_domain:  "zurich.local"
+#   domain_leave_user:    "devops"
+#   domain_leave_password: "{{ vault_domain_leave_password }}"  # vault'ta tut
+#   upstream_dns:         ["8.8.8.8", "8.8.4.4"]
+#
+# Kullanım:
+#   ansible-playbook -i inventory/customers/zurich/hosts.yml \
+#                    -i inventory/customers/zurich/k8s.yml   \
+#     playbooks/domain-leave.yml \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+# =============================================================================
+
+- name: Leave AD domain and clean DNS
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 5   # 5'er makinada paralel çalış
+  vars:
+    domain_leave_domain: "{{ ad_domain | default('zurich.local') }}"
+    domain_leave_user: "{{ ad_leave_user | default('devops') }}"
+    domain_leave_password: "{{ vault_ad_leave_password | default('') }}"
+    upstream_dns:
+      - "8.8.8.8"
+      - "8.8.4.4"
+
+  pre_tasks:
+    - name: Fail if leave password missing
+      ansible.builtin.fail:
+        msg: "vault_ad_leave_password vault.yml'e eklenmeli"
+      when: domain_leave_password | length == 0
+
+    - name: Ensure realmd / sssd packages are present (idempotent)
+      ansible.builtin.package:
+        name:
+          - realmd
+          - sssd
+          - oddjob
+          - oddjob-mkhomedir
+          - adcli
+          - samba-common-tools
+        state: present
+      when: ansible_os_family == "RedHat"
+
+  tasks:
+    # --- 1. AD membership check ---
+    - name: Check current realm membership
+      ansible.builtin.command:
+        cmd: realm list
+      register: _realm_list
+      changed_when: false
+      failed_when: false
+
+    - name: Set fact — in_domain
+      ansible.builtin.set_fact:
+        in_domain: "{{ domain_leave_domain in (_realm_list.stdout | lower) }}"
+
+    - name: Display domain status
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} — in_domain={{ in_domain }}"
+
+    # --- 2. realm leave ---
+    - name: Leave AD domain (realm leave)
+      ansible.builtin.expect:
+        command: "realm leave --user={{ domain_leave_user }} {{ domain_leave_domain }}"
+        responses:
+          "Password for .*:": "{{ domain_leave_password }}"
+        timeout: 60
+      when: in_domain | bool
+      register: _realm_leave
+      no_log: true
+
+    - name: Also run realm leave (non-interactive fallback)
+      ansible.builtin.command:
+        cmd: "realm leave {{ domain_leave_domain }}"
+      when:
+        - in_domain | bool
+        - _realm_leave is failed
+      register: _realm_leave_fallback
+      failed_when: false
+
+    # --- 3. SSSD cleanup (leftover config files) ---
+    - name: Stop sssd service
+      ansible.builtin.systemd:
+        name: sssd
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Remove SSSD DB caches
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/var/lib/sss/db"
+        - "/var/lib/sss/mc"
+        - "/etc/sssd/sssd.conf"
+      failed_when: false
+
+    - name: Remove domain-specific krb5 config (if generated)
+      ansible.builtin.file:
+        path: "/etc/krb5.conf.d/{{ domain_leave_domain }}"
+        state: absent
+      failed_when: false
+
+    # --- 4. DNS/resolv.conf cleanup ---
+    - name: Get primary NetworkManager connection name
+      ansible.builtin.shell: |
+        nmcli -t -f NAME,DEVICE c show --active | head -1 | cut -d: -f1
+      register: _nm_conn
+      changed_when: false
+
+    - name: Set NetworkManager DNS to upstream
+      ansible.builtin.command:
+        cmd: "nmcli con mod '{{ _nm_conn.stdout }}' ipv4.dns '{{ upstream_dns | join(' ') }}'"
+      when: _nm_conn.stdout | length > 0
+
+    - name: Clear NetworkManager DNS search domains
+      ansible.builtin.command:
+        cmd: "nmcli con mod '{{ _nm_conn.stdout }}' ipv4.dns-search ''"
+      when: _nm_conn.stdout | length > 0
+
+    - name: Clear ignore-auto-dns so static DNS wins
+      ansible.builtin.command:
+        cmd: "nmcli con mod '{{ _nm_conn.stdout }}' ipv4.ignore-auto-dns yes"
+      when: _nm_conn.stdout | length > 0
+
+    - name: Reactivate NetworkManager connection
+      ansible.builtin.command:
+        cmd: "nmcli con up '{{ _nm_conn.stdout }}'"
+      when: _nm_conn.stdout | length > 0
+      register: _nm_up
+      changed_when: "'successfully' in _nm_up.stdout"
+
+    - name: Override /etc/resolv.conf (fallback for systemd-resolved-less hosts)
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          # Managed by sm.ansible domain-leave.yml
+          {% for ns in upstream_dns %}
+          nameserver {{ ns }}
+          {% endfor %}
+        owner: root
+        group: root
+        mode: "0644"
+
+    # --- 5. Hostname sanity ---
+    - name: Ensure hostname is the short form (strip domain suffix)
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    # --- 6. Verify ---
+    - name: Verify realm leave
+      ansible.builtin.command:
+        cmd: realm list
+      register: _realm_after
+      changed_when: false
+
+    - name: Fail if still in domain
+      ansible.builtin.fail:
+        msg: "{{ inventory_hostname }} hala domain'de: {{ _realm_after.stdout }}"
+      when: domain_leave_domain in (_realm_after.stdout | lower)
+
+    - name: Verify internet (external DNS resolution)
+      ansible.builtin.command:
+        cmd: "getent hosts www.google.com"
+      register: _dns_check
+      changed_when: false
+      failed_when: _dns_check.rc != 0
+
+    - name: Verify internet (HTTPS reachability)
+      ansible.builtin.uri:
+        url: "https://www.google.com"
+        method: HEAD
+        status_code: [200, 301, 302]
+        timeout: 10
+      register: _http_check
+      failed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          - "✓ {{ inventory_hostname }} domain'den ayrıldı"
+          - "  DNS: {{ upstream_dns | join(', ') }}"
+          - "  Internet DNS: OK"
+          - "  HTTPS: {{ 'OK' if _http_check.status == 200 else 'DEGRADED (' ~ _http_check.status ~ ')' }}"

@@ -48,6 +48,13 @@
         - cert_provider | default('static') == 'vault'
 
 # --- Phase 3: Data Services ---
+- name: "Phase 3-pre - etcd Cluster (Patroni DCS)"
+  hosts: etcd
+  become: true
+  roles:
+    - role: etcd
+      tags: [etcd, dcs]
+
 - name: "Phase 3a - PostgreSQL"
   hosts: postgresql
   become: true

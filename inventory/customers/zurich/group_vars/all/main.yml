@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# Zurich Customer — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
+# =============================================================================
+
+env: prod
+customer: zurich
+deployment_mode: advanced
+
+# --- TLS / PKI ---
+tls_enabled: true
+tls_nossl_fallback: true
+cert_provider: "vault"
+vault_pki_addr: "http://192.168.74.17:30820"
+vault_pki_auth_method: "approle"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 8.8.8.8
+dns_search: "zurich.local"
+
+# --- SSH ---
+# thor is the admin user (SSH key + passwordless sudo). Root SSH kept as fallback.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/zurich_thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+# No become password - thor has NOPASSWD sudo
+
+# --- Firewall ---
+firewall_enabled: true

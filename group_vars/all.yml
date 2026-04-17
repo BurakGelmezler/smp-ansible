@@ -57,13 +57,15 @@ firewall_enabled: true
 # =============================================================================
 # Data Layer Versions (override per environment)
 # =============================================================================
-postgresql_version: "17"
-mongodb_version: "8.0"
-rabbitmq_version: "4.2"
-erlang_version: "27"
-redis_version: "8.0"
-redis_patch_version: "6"
-dragonfly_version: "1.37.2"
+# Major versions — used for package names / repo paths.
+# Exact dev versions (reference): PG 18.1, RMQ 4.2.4, Erlang 27.3.4.6, Redis 8.6.1, Dragonfly 1.37.0
+postgresql_version: "18"        # dev has 18.1, yum installs latest 18.x
+mongodb_version: "8.0"          # repo path: /mongodb-org/8.0/
+rabbitmq_version: "4.2"         # Erlang/RabbitMQ packagecloud repo, latest 4.2.x (dev: 4.2.4)
+erlang_version: "27"            # latest 27.x (dev: 27.3.4.6)
+redis_version: "8.6"            # github tarball prefix (dev: 8.6.1)
+redis_patch_version: "1"        # github tarball suffix → redis_version.redis_patch_version
+dragonfly_version: "1.37.0"     # github release tag (dev: 1.37.0)
 seaweedfs_version: "4.17"
 ibmmq_version: "9.4.5"
 kafka_version: "4.0.0"

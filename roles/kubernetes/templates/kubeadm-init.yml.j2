@@ -10,7 +10,7 @@ nodeRegistration:
 ---
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: ClusterConfiguration
-kubernetesVersion: "v{{ kube_version }}"
+kubernetesVersion: "v{{ kube_full_version | default(kube_version) }}"
 {% if kube_ha_enabled | bool %}
 controlPlaneEndpoint: "{{ kube_control_plane_endpoint }}"
 {% endif %}

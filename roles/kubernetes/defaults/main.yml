@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Kubernetes version (MAJOR.MINOR - patch auto-resolved)
-kube_version: "1.32"
+kube_version: "1.35"
 
 # Container runtime
 kube_container_runtime: containerd
@@ -87,11 +87,14 @@ kube_cni_firewall_ports:
 # Service
 kube_service_name: kubelet
 
-# Rancher (optional UI)
+# Rancher (optional cluster management UI)
 kube_rancher_enabled: false
-kube_rancher_version: "2.11"
-kube_rancher_hostname: ""
-kube_rancher_nodeport: 31880
+kube_rancher_version: "2.13.3"           # matches dev (v2.13.3)
+kube_rancher_hostname: ""                 # e.g. "rancher.zurich.local"; empty = rancher.cluster.local
+kube_rancher_nodeport: 31843              # default matches dev (31843)
+kube_rancher_replicas: 1
+kube_rancher_bootstrap_password: "admin"  # override per env (vault)
+kube_rancher_certmanager_version: "v1.14.4"
 
 # Helm
 kube_helm_enabled: true
@@ -99,3 +102,9 @@ kube_helm_version: "3.17"
 
 # Metrics server
 kube_metrics_server_enabled: true
+
+# NFS provisioner (dynamic PV)
+kube_nfs_provisioner_enabled: true
+kube_nfs_server: ""  # MUST be set in inventory (e.g., 192.168.74.35)
+kube_nfs_path: "/mnt/data/nfs"
+kube_nfs_storage_class: "nfs-client"
