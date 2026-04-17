@@ -149,7 +149,16 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 | Prometheus | ✅ Running | kube-prometheus-stack |
 | Alertmanager | ✅ Running | - |
 | APM Server | ✅ Running | NodePort 31200 |
-| OTel Collector | ⚠️ Config pending | SMP Helm deploy'da secret'lar gelecek |
+| OTel Collector | ✅ Running | NodePort gRPC 32417 / HTTP 32418 |
+| Heartbeat / Synthetics | ✅ Running | Uptime monitoring |
+
+**Not:** observability-chart template'leri ECK formatında `elasticsearch-es-elastic-user` secret'ını bekliyor, ama resmi `elastic/elasticsearch` Helm chart `elasticsearch-master-credentials` oluşturuyor. Bu manuel olarak oluşturuldu:
+```bash
+ES_PASS=$(kubectl get secret -n observability elasticsearch-master-credentials -o jsonpath='{.data.password}' | base64 -d)
+kubectl create secret generic elasticsearch-es-elastic-user -n observability \
+  --from-literal=elastic="$ES_PASS"
+```
+**TODO:** observability-chart template'leri refactor edilmeli — ya `elasticsearch-master-credentials` kullanacak şekilde, ya da ES deployment ECK operator'e geçirilecek.
 
 ### Grafana Login
 ```
