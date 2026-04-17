@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# etcd Role - Defaults
+# =============================================================================
+
+etcd_version: "3.5.21"
+etcd_user: etcd
+etcd_group: etcd
+
+# Paths
+etcd_data_dir: /var/lib/etcd
+etcd_config_dir: /etc/etcd
+etcd_bin_dir: /usr/local/bin
+
+# Network
+etcd_client_port: 2379
+etcd_peer_port: 2380
+etcd_listen_address: "{{ ansible_host }}"
+
+# Cluster
+etcd_cluster_token: "etcd-cluster-{{ env | default('prod') }}"
+etcd_initial_cluster_state: "new"  # new | existing
+
+# Security
+etcd_tls_enabled: false  # For Patroni DCS usually disabled on internal network
+etcd_client_cert_auth: false
+etcd_peer_cert_auth: false
+
+# Firewall
+etcd_firewall_ports:
+  - "{{ etcd_client_port }}/tcp"
+  - "{{ etcd_peer_port }}/tcp"

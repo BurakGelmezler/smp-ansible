@@ -6,6 +6,12 @@
 # Output file paths are identical to the static 'certificates' role.
 # =============================================================================
 
+# Skip entirely if cert_provider != vault (host-level override, e.g. DMZ nginx
+# with no route to Vault).
+- name: Skip vault-certificates if not using Vault PKI
+  ansible.builtin.meta: end_host
+  when: cert_provider | default('static') != 'vault'
+
 - name: Create cert directory on remote host
   ansible.builtin.file:
     path: "{{ cert_remote_dir }}"
@@ -19,19 +25,25 @@
   ansible.builtin.include_tasks: auth.yml
 
 # --- CA Certificate ---
-- name: Download CA chain from Vault
+# Use Vault's /ca_chain endpoint with Accept: application/pem-bundle header
+# which returns raw PEM (not JSON). Default is JSON wrapped response.
+- name: Download CA chain from Vault (PEM format)
   ansible.builtin.uri:
-    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/cert/ca_chain"
+    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/ca_chain"
     method: GET
     headers:
       X-Vault-Token: "{{ _vault_token }}"
+      Accept: "application/pem-bundle"
     return_content: true
     status_code: 200
   register: _ca_chain
   delegate_to: localhost
+  vars:
+    ansible_become: false
+    ansible_connection: local
   run_once: true
 
-- name: Write CA certificate
+- name: Write CA certificate (PEM bundle)
   ansible.builtin.copy:
     content: "{{ _ca_chain.content }}"
     dest: "{{ cert_remote_dir }}/ca.crt"
@@ -98,6 +110,9 @@
     return_content: true
   register: _nginx_frontend_cert
   delegate_to: localhost
+  vars:
+    ansible_become: false
+    ansible_connection: local
   no_log: true
   when:
     - cert_nginx_frontend_enabled

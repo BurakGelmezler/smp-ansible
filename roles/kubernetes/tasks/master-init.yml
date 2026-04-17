@@ -2,18 +2,60 @@
 # =============================================================================
 # Initialize First Control Plane Node
 # =============================================================================
+# Flow for kube-vip HA:
+#   1. Add VIP as temporary IP on first master (so kubeadm can reach it)
+#   2. Deploy kube-vip static pod manifest (will start after kubelet)
+#   3. Run kubeadm init (uses VIP as controlPlaneEndpoint)
+#   4. Remove temporary VIP (kube-vip takes over)
+# =============================================================================
 
 - name: Check if Kubernetes is already initialized
   ansible.builtin.stat:
     path: /etc/kubernetes/admin.conf
   register: kube_admin_conf
 
-- name: Deploy kube-vip static pod (before kubeadm init)
-  ansible.builtin.include_tasks: kube-vip.yml
+- name: Detect installed kubeadm version
+  ansible.builtin.command: kubeadm version -o short
+  register: kubeadm_version_raw
+  changed_when: false
+
+- name: Set full Kubernetes version
+  ansible.builtin.set_fact:
+    kube_full_version: "{{ kubeadm_version_raw.stdout | regex_replace('^v', '') }}"
+
+# --- kube-vip bootstrap (HA only, first init only) ---
+- name: Add VIP as temporary address for bootstrap
+  ansible.builtin.command: >
+    ip addr add {{ kube_vip_address }}/32 dev {{ kube_vip_interface }}
+  when:
+    - kube_vip_enabled | bool
+    - not kube_admin_conf.stat.exists
+  failed_when: false
+  changed_when: true
+
+- name: Deploy kube-vip static pod manifest
+  ansible.builtin.template:
+    src: kube-vip.yml.j2
+    dest: /etc/kubernetes/manifests/kube-vip.yaml
+    owner: root
+    group: root
+    mode: "0600"
   when:
     - kube_vip_enabled | bool
     - not kube_admin_conf.stat.exists
 
+- name: Open VRRP firewall protocol
+  ansible.posix.firewalld:
+    protocol: vrrp
+    permanent: true
+    state: enabled
+    immediate: true
+  when:
+    - kube_vip_enabled | bool
+    - firewall_enabled | default(true) | bool
+  failed_when: false
+
+# --- kubeadm init ---
 - name: Deploy kubeadm init config
   ansible.builtin.template:
     src: kubeadm-init.yml.j2
@@ -28,6 +70,16 @@
   register: kubeadm_init
   when: not kube_admin_conf.stat.exists
   changed_when: kubeadm_init.rc == 0
+
+# --- Post-init: remove temp VIP, kube-vip takes over ---
+- name: Remove temporary VIP (kube-vip manages it now)
+  ansible.builtin.command: >
+    ip addr del {{ kube_vip_address }}/32 dev {{ kube_vip_interface }}
+  when:
+    - kube_vip_enabled | bool
+    - kubeadm_init is changed
+  failed_when: false
+  changed_when: true
 
 - name: Create .kube directory for root
   ansible.builtin.file:
@@ -45,6 +97,17 @@
     owner: root
     group: root
     mode: "0600"
+
+- name: Wait for kube-vip to claim VIP
+  ansible.builtin.command: >
+    kubectl get pods -n kube-system -l app.kubernetes.io/name=kube-vip -o jsonpath='{.items[0].status.phase}'
+  register: kube_vip_status
+  retries: 12
+  delay: 5
+  until: kube_vip_status.rc == 0
+  changed_when: false
+  failed_when: false
+  when: kube_vip_enabled | bool
 
 - name: Generate join command for workers
   ansible.builtin.command: kubeadm token create --print-join-command

@@ -1,22 +1,15 @@
 ---
 # ============================================================================
-# PROD Environment — Kubernetes Cluster Inventory (Zurich)
+# Zurich — Kubernetes Cluster Inventory
+# ============================================================================
+# Common config: group_vars/all/main.yml (env, TLS, DNS, SSH, timezone)
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
 # ============================================================================
 
 all:
   vars:
-    env: prod
-    deployment_mode: advanced
-    tls_enabled: true
-    cert_provider: "static"
-    firewall_enabled: true
-    ansible_user: root
-    ansible_password: "Odc123456!"
-    ansible_become_password: "Odc123456!"
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
-
-    # Kubernetes
-    kube_version: "1.32"
+    # K8s-specific settings
+    kube_version: "1.35"
     kube_cni_plugin: calico
     kube_pod_network_cidr: "10.244.0.0/16"
     kube_service_cidr: "10.96.0.0/12"
@@ -33,18 +26,18 @@ all:
       - "192.168.74.40"
       - "192.168.74.16"
 
+    # NFS provisioner
+    kube_nfs_provisioner_enabled: true
+    kube_nfs_server: "192.168.74.35"
+    kube_nfs_path: "/data/nfs/k8s-pvc"
+
   children:
     kube_master:
       hosts:
-        zrh-km01:
-          ansible_host: 192.168.74.40
-        zrh-km02:
-          ansible_host: 192.168.74.16
+        zrh-y-kubm-01: { ansible_host: 192.168.74.40 }
+        zrh-y-kubm-02: { ansible_host: 192.168.74.16 }
     kube_worker:
       hosts:
-        zrh-kw01:
-          ansible_host: 192.168.74.17
-        zrh-kw02:
-          ansible_host: 192.168.74.18
-        zrh-kw03:
-          ansible_host: 192.168.74.19
+        zrh-y-kubw-01: { ansible_host: 192.168.74.17 }
+        zrh-y-kubw-02: { ansible_host: 192.168.74.18 }
+        zrh-y-kubw-03: { ansible_host: 192.168.74.19 }

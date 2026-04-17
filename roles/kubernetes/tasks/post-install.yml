@@ -22,6 +22,34 @@
   failed_when: false
   when: kube_metrics_server_enabled | bool
 
+# --- NFS Provisioner ---
+- name: Add NFS provisioner Helm repo
+  ansible.builtin.command: >
+    helm repo add nfs-subdir-external-provisioner
+    https://kubernetes-sigs.github.io/nfs-subdir-external-provisioner/
+  register: nfs_repo_add
+  changed_when: "'has been added' in nfs_repo_add.stdout"
+  failed_when: false
+  when:
+    - kube_nfs_provisioner_enabled | default(false) | bool
+    - kube_nfs_server | default('') | length > 0
+
+- name: Install NFS provisioner via Helm
+  ansible.builtin.command: >
+    helm upgrade --install nfs-provisioner
+    nfs-subdir-external-provisioner/nfs-subdir-external-provisioner
+    --namespace kube-system
+    --set nfs.server={{ kube_nfs_server }}
+    --set nfs.path={{ kube_nfs_path }}
+    --set storageClass.name={{ kube_nfs_storage_class }}
+    --set storageClass.defaultClass=true
+    --set storageClass.reclaimPolicy=Retain
+  register: nfs_provisioner_install
+  changed_when: "'STATUS: deployed' in nfs_provisioner_install.stdout"
+  when:
+    - kube_nfs_provisioner_enabled | default(false) | bool
+    - kube_nfs_server | default('') | length > 0
+
 # --- Verify cluster ---
 - name: Wait for all nodes to be Ready
   ansible.builtin.command: >

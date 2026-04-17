@@ -36,15 +36,12 @@
         - tls_enabled | default(true) | bool
         - cert_provider | default('static') == 'static'
 
-- name: "Phase 2 - TLS Certificates (Vault PKI)"
-  hosts: nginx
-  become: true
-  roles:
-    - role: vault-certificates
-      tags: [certificates, tls, vault-pki]
-      when:
-        - tls_enabled | default(true) | bool
-        - cert_provider | default('static') == 'vault'
+# NOTE: Vault PKI phase intentionally removed for gateway.yml.
+# APGW hosts are typically in DMZ without routable access to internal Vault.
+# Frontend cert: self-signed (via nginx role) veya customer-provided (nginx_tls_cert_src).
+# Backend trust: customer CA copied by nginx role (nginx_backend_tls_ca_src).
+# If Vault is reachable from DMZ in a future setup, re-add this phase with
+#   hosts: "nginx:&vault_pki_hosts" and create that inventory group.
 
 # --- Phase 3: Nginx API Gateway ---
 - name: "Phase 3 - Nginx API Gateway"
