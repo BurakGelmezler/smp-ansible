@@ -22,16 +22,15 @@
   no_log: true
 
 - name: Write pki-issue policy
+  # Policy is base64-encoded to survive YAML folding + shell quoting (heredoc breaks here)
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
-    sh -c 'cat > /tmp/pki-issue.hcl <<POL
-    {{ vault_bootstrap_approle_policy }}
-    POL
+    sh -c 'echo {{ vault_bootstrap_approle_policy | b64encode }} | base64 -d > /tmp/pki-issue.hcl;
     VAULT_TOKEN={{ vault_bootstrap_root_token }}
     VAULT_ADDR=http://127.0.0.1:8200 vault policy write
     {{ vault_bootstrap_approle_policy_name }} /tmp/pki-issue.hcl'
   changed_when: false
-  no_log: true
+  no_log: false
 
 - name: Create/update AppRole role
   ansible.builtin.shell: >

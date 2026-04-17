@@ -42,9 +42,10 @@
 
 - name: Decide whether to generate + sign intermediate
   ansible.builtin.set_fact:
+    # vault list -format=json returns a JSON array: ["uuid1","uuid2"] (or empty stdout if none)
     _int_needs_setup: >-
-      {{ _int_issuers.stdout | length == 0 or
-         (_int_issuers.stdout | from_json | default({}) | dict2items | selectattr('key', 'equalto', 'keys') | list | length == 0) }}
+      {{ (_int_issuers.stdout | default('') | trim | length == 0) or
+         ((_int_issuers.stdout | from_json | default([], true)) | length == 0) }}
 
 - name: Intermediate CA — full cycle in pod
   ansible.builtin.shell: >
