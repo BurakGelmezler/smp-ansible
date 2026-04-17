@@ -96,17 +96,39 @@ AppRole credentials vault.yml'de (`vault_pki_approle_role_id`, `vault_pki_approl
 
 ## 5. Data Layer Erişim
 
-| Servis | Endpoint | Port | Auth |
-|--------|----------|------|------|
-| PostgreSQL (Patroni leader) | 192.168.74.22 *(dynamic)* | 5432 | SCRAM-SHA-256 |
-| MongoDB | 192.168.74.23 (primary) | 27017 | SCRAM |
-| Redis Sentinel | 192.168.74.26-28 | 26379 | ACL |
-| Redis master | 192.168.74.26 | 6379 | ACL |
-| RabbitMQ AMQP | 192.168.74.29-31 | 5672 / 5671 (TLS) | PLAIN |
-| RabbitMQ mgmt | `http://<any>:15672` | 15672 | admin |
-| Etcd | 192.168.74.32-34 | 2379 | - |
+| Servis | Endpoint | Port | Auth | User | Password Var (vault.yml) |
+|--------|----------|------|------|------|--------------------------|
+| PostgreSQL (Patroni leader) | 192.168.74.20-22 *(dynamic)* | 5432 | SCRAM-SHA-256 | `postgres` | `vault_postgresql_admin_password` |
+| PostgreSQL replication | — | 5432 | SCRAM-SHA-256 | `replicator` | `vault_postgresql_replication_password` |
+| MongoDB ReplicaSet | 192.168.74.23-25 | 27017 | SCRAM-SHA-1 | `admin` | `vault_mongodb_admin_password` |
+| MongoDB keyfile | — | — | shared keyfile | — | `vault_mongodb_keyfile_content` |
+| Redis master | 192.168.74.26 | 6379 | AUTH | — | `vault_redis_password` |
+| Redis Sentinel | 192.168.74.26-28 | 26379 | AUTH | — | `vault_redis_password` (shared) |
+| RabbitMQ AMQP | 192.168.74.29-31 | 5672 (plain) / 5671 (TLS) | PLAIN | `admin` | `vault_rabbitmq_admin_password` |
+| RabbitMQ mgmt | `http://<host>:15672` | 15672 | HTTP Basic | `admin` | `vault_rabbitmq_admin_password` |
+| RabbitMQ Erlang cookie | — | — | cluster auth | — | `vault_rabbitmq_erlang_cookie` |
+| Etcd | 192.168.74.32-34 | 2379 | none (internal) | — | — |
 
-Servis credentials: Patroni/Mongo/Redis/RabbitMQ admin şifreleri vault.yml'de.
+### Şifreleri Okumak
+```bash
+ansible-vault view inventory/customers/zurich/group_vars/all/vault.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass
+```
+
+### Connection String Örnekleri
+```bash
+# PostgreSQL (via any Patroni node)
+PGPASSWORD="$PG_ADMIN" psql -h 192.168.74.20 -U postgres -d postgres
+
+# MongoDB
+mongosh "mongodb://admin:$MONGO_ADMIN@192.168.74.23:27017/admin?replicaSet=smp-rs-prod"
+
+# Redis (via Sentinel)
+redis-cli -h 192.168.74.26 -p 26379 -a "$REDIS_PASS" SENTINEL get-master-addr-by-name mymaster
+
+# RabbitMQ
+rabbitmqadmin -H 192.168.74.29 -u admin -p "$RMQ_ADMIN" list queues
+```
 
 ### TLS Certificates (Vault PKI'dan)
 - Cert'ler `/etc/smartmessage/certs/` dizininde her data sunucuda
@@ -129,7 +151,25 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 
 ---
 
-## 7. Kubernetes Workloads (Canlı)
+## 7. Kubernetes Namespaces & Workloads
+
+### Namespace Listesi
+
+| Namespace | İçerik | Kurulum |
+|-----------|--------|---------|
+| `kube-system` | K8s core + **kube-vip** (control plane HA) | kubeadm (static pods) |
+| `calico-system` / `tigera-operator` / `calico-apiserver` | Calico CNI | kubeadm + Operator |
+| `vault` | HashiCorp Vault HA (Raft) | Helm — hashicorp/vault |
+| `observability` | ES + Kibana + Jaeger + Grafana + Prometheus + APM + OTel | Helm — çoklu chart |
+| `sre` | SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli…) | Helm — sre-chart |
+| `cert-manager` | X.509 cert otomasyonu (Let's Encrypt / Vault PKI issuer) | Helm — jetstack/cert-manager |
+| `smp-ingress` | HAProxy Ingress Controller | Helm — haproxy-ingress |
+| `smp-delivery` | ArgoCD (GitOps — server, controller, repo-server, redis, dex, notifications, applicationset) | Helm — argo/argo-cd |
+| `smp-api` | SMP API servisleri | Helm (yarın deploy) |
+| `smp-ui` | SMP Web UI | Helm (yarın deploy) |
+| `smp-worker` | SMP background worker | Helm (yarın deploy) |
+
+> **Not:** Dev'de naming convention `smp-observability`, `smp-sre`, `smp-secret` şeklinde. Zurich'te ilk kurulumda `observability`, `sre`, `vault` kullanıldı. Rename (Vault Raft data + ES indeks migration gerektirir) sonraki sürüme bırakıldı. Yeni ortamlarda `inventory/customers/<name>/group_vars/all/main.yml` içinde namespace isimleri set edilmeli.
 
 ### smp-sre (namespace: sre)
 - SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli, rabbitmqadmin, vault CLI, helm, k9s, stern, jq, yq, tcpdump, curl…)
@@ -242,12 +282,92 @@ ansible-vault edit inventory/customers/zurich/group_vars/all/vault.yml \
 | 13 | Etcd Cluster | ✅ | 3 node (Patroni DCS) |
 | 14 | Nginx API Gateway | ✅ | 2 node + VIP (keepalived), self-signed cert |
 | 15 | smp-sre | ✅ | Helm deploy, 1 pod |
-| 16 | smp-observability | ✅ | ES + Kibana + Jaeger + Prometheus + Grafana + APM |
-| 17 | SMP ürün deploy | ⏳ | Yarın sabah |
+| 16 | smp-observability | ✅ | ES + Kibana + Jaeger + Prometheus + Grafana + APM (18/18 pod) |
+| 17 | Data layer re-deploy (güçlü şifrelerle) | ✅ | Default `changeme` → strong random (vault.yml) |
+| 18 | cert-manager | ✅ | 3/3 pod (webhook, cainjector, controller) |
+| 19 | smp-ingress (HAProxy) | ✅ | NodePort 30080/30443 |
+| 20 | smp-delivery (ArgoCD) | ✅ | 8 component (server, controller, repo, redis, dex, notifications, applicationset) |
+| 21 | SMP ürün deploy (api/ui/worker) | ⏳ | Yarın sabah |
 
 ---
 
-## 11. Post-Install Tasks
+## 11. Customer Action Items — DNS + SSL
+
+Zurich'in **müşteri tarafında** tanımlaması gereken kaynaklar. Kurulum tamamlanınca aşağıdaki bilgiler ayarlanmadan SMP dış dünyaya açılamaz.
+
+### 11.1 Public DNS Kayıtları
+
+Müşteri domain'i için placeholder: `<customer-domain>` (örn. `smp.zurich.ch`).
+
+Tüm kayıtlar APGW VIP'ine yönlendirilir. DMZ VIP public IP'ye NAT edilmiş olmalı.
+
+| Kayıt Türü | Hostname | Hedef | Kullanım |
+|-----------|----------|-------|----------|
+| **A / CNAME** | `api.<customer-domain>` | APGW VIP (public NAT → 10.12.9.50) | API gateway — SMP REST API |
+| **A / CNAME** | `app.<customer-domain>` | APGW VIP | SMP Web UI |
+| **A / CNAME** | `cdn.<customer-domain>` | APGW VIP | CDN / SeaweedFS |
+| **A / CNAME** | `r.<customer-domain>` | APGW VIP | Click/Open tracking (router) |
+| **A / CNAME** | `identity.<customer-domain>` | APGW VIP | Identity server / OIDC |
+
+Alternatif: Wildcard `*.<customer-domain>` → APGW VIP.
+
+### 11.2 SMTP Public DNS (MTA kullanılıyorsa — mevcut deploy'da YOK)
+| Kayıt | Değer |
+|-------|-------|
+| A | `mail.<customer-domain>` → APGW VIP |
+| MX | `<customer-domain>` → `mail.<customer-domain>` priority 10 |
+| SPF (TXT) | `v=spf1 ip4:<public-ip> -all` |
+| DKIM (TXT) | SMP runtime'dan key gelecek |
+| DMARC (TXT) | `v=DMARC1; p=quarantine; rua=mailto:dmarc@<customer-domain>` |
+
+### 11.3 SSL Wildcard Certificate (Müşteriden alınacak)
+
+APGW şu an **self-signed** `*.zurich.local` ile çalışıyor (browser uyarısı verir). Müşteri:
+
+1. `*.<customer-domain>` için wildcard TLS cert alsın (Let's Encrypt, DigiCert, GoDaddy vs.)
+2. 3 dosyayı versin:
+   - `wildcard.<customer-domain>.crt` (PEM)
+   - `wildcard.<customer-domain>.key` (PEM)
+   - `wildcard.<customer-domain>.ca.crt` (issuing CA chain)
+
+Kurulum (geldikten sonra bizden):
+```bash
+# certs/ klasörüne koy, inventory/customers/zurich/group_vars/nginx.yml içinde tanımla:
+nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard.<customer-domain>.crt"
+nginx_tls_key_src:  "{{ playbook_dir }}/../certs/wildcard.<customer-domain>.key"
+
+# Re-run gateway:
+ansible-playbook -i inventory/customers/zurich/hosts.yml playbooks/gateway.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass --tags tls
+```
+
+### 11.4 Network / Firewall
+
+Müşteri güvenlik duvarında açılması gereken:
+
+| Yön | Port | Protokol | Kaynak | Hedef | Neden |
+|-----|------|----------|--------|-------|-------|
+| **Inbound** | 443 | TCP (HTTPS) | 0.0.0.0/0 | APGW VIP | Web/API/CDN erişimi |
+| **Inbound** | 80 | TCP (HTTP) | 0.0.0.0/0 | APGW VIP | HTTP→HTTPS redirect |
+| **Outbound** | 443 | TCP | Tüm sunucular | Internet | Registry, Helm, Let's Encrypt |
+| **Outbound** | 53 | UDP | Tüm sunucular | 8.8.8.8 | DNS |
+
+### 11.5 Internal DNS (opsiyonel)
+
+Zurich internal DNS'inde (DC varsa) internal hostname'ler resolve edilebilir:
+
+| Internal Hostname | IP | Kullanım |
+|-------------------|-----|----------|
+| `api-internal.zurich.local` | 10.12.9.50 | VIP internal erişim |
+| `k8s.zurich.local` | 192.168.74.50 | K8s API (kube-vip) |
+| `vault.zurich.local` | `<kw01/02/03>:30820` | Vault UI |
+| `grafana.zurich.local` | `<kw*>:32080` | Grafana |
+
+Şu an DNS yerine `/etc/hosts` kullanılıyor (tüm sunucularda SMP cluster isimleri). DC'ye bu kayıtlar eklenirse dışarıdan isimsel erişim mümkün olur.
+
+---
+
+## 12. Post-Install Tasks
 
 ### Security
 - [ ] Root password rotation per-server (şu an tek shared password)
