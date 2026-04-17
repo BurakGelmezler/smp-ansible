@@ -18,6 +18,13 @@
   ansible.builtin.include_tasks: cluster.yml
   when: ibmmq_ha_enabled | bool
 
+- name: Check firewalld service status
+  ansible.builtin.systemd:
+    name: firewalld
+  register: firewalld_status
+  failed_when: false
+  changed_when: false
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"
@@ -25,4 +32,7 @@
     state: enabled
     immediate: true
   loop: "{{ ibmmq_firewall_ports }}"
-  when: firewall_enabled | default(true) | bool
+  when:
+    - firewall_enabled | default(true) | bool
+    - firewalld_status.status is defined
+    - firewalld_status.status.ActiveState | default('inactive') == 'active'

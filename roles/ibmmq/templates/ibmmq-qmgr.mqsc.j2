@@ -8,6 +8,10 @@ DEFINE LISTENER('{{ ibmmq_listener_name }}') +
   CONTROL(QMGR) +
   REPLACE
 
+* CONTROL(QMGR) ile listener QM restart'inda otomatik baslayacak.
+* Ilk kurulumda QM zaten calisiyor, manuel START gerekli.
+* Idempotent re-run'da AMQ8730W "already active" uyarisi verir — configure.yml
+* failed_when sadece "syntax error" ararsa bu warning gozardi edilir.
 START LISTENER('{{ ibmmq_listener_name }}')
 
 * --- Queue Manager settings ---
@@ -46,7 +50,7 @@ SET CHLAUTH('*') TYPE(ADDRESSMAP) ADDRESS('*') USERSRC(CHANNEL) ACTION(REPLACE)
 SET CHLAUTH('{{ channel.name }}') +
   TYPE(ADDRESSMAP) +
   ADDRESS('*') +
-  USERSRC(CHANNEL) +
+  USERSRC(MAP) +
   MCAUSER('{{ ibmmq_app_user }}') +
   ACTION(REPLACE)
 
