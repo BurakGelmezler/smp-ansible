@@ -18,24 +18,46 @@
 
   tasks:
     # --- RKE2 uninstall (if present) ---
-    - name: Check RKE2 uninstall script
-      ansible.builtin.stat:
-        path: /usr/local/bin/rke2-uninstall.sh
-      register: rke2_uninstall
-
-    - name: Run rke2-uninstall.sh
-      ansible.builtin.command: /usr/local/bin/rke2-uninstall.sh
-      when: rke2_uninstall.stat.exists
-      failed_when: false
-
-    - name: Check rke2-killall.sh (agent)
+    # Önce KILLALL (çalışan tüm containerd-shim, etcd, kube-proxy süreçlerini öldürür)
+    - name: Check rke2-killall.sh
       ansible.builtin.stat:
         path: /usr/local/bin/rke2-killall.sh
       register: rke2_killall
 
-    - name: Run rke2-killall.sh
+    - name: Run rke2-killall.sh (stop all containers + processes)
       ansible.builtin.command: /usr/local/bin/rke2-killall.sh
       when: rke2_killall.stat.exists
+      failed_when: false
+
+    - name: Check rke2-uninstall.sh
+      ansible.builtin.stat:
+        path: /usr/local/bin/rke2-uninstall.sh
+      register: rke2_uninstall
+
+    - name: Run rke2-uninstall.sh (purge package + data dirs)
+      ansible.builtin.command: /usr/local/bin/rke2-uninstall.sh
+      when: rke2_uninstall.stat.exists
+      failed_when: false
+
+    # RPM temizle (uninstall script her zaman başarılı olmuyorsa)
+    - name: Force remove RKE2 RPMs
+      ansible.builtin.dnf:
+        name:
+          - rke2-server
+          - rke2-agent
+          - rke2-common
+          - rke2-selinux
+        state: absent
+      failed_when: false
+
+    # Etcd data + rke2 state dizinlerini kesinlikle sil
+    - name: Force-kill any residual rke2/containerd/etcd processes
+      ansible.builtin.shell: |
+        pkill -9 -f 'rke2|containerd-shim|kubelet|kube-proxy|etcd' || true
+        sleep 2
+        # Mount'ları detach et (RKE2 /var/lib/kubelet altında tmpfs mount ediyor)
+        mount | awk '/\/var\/lib\/(kubelet|rancher)/ {print $3}' | xargs -r umount -lf 2>/dev/null || true
+      changed_when: false
       failed_when: false
 
     # --- kubeadm uninstall (if present) ---
