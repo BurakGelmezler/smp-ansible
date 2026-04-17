@@ -1,0 +1,8 @@
+# RKE2 Agent (worker) config
+# Managed by Ansible — do not edit manually
+server: "https://{{ rke2_vip_address if rke2_vip_address | length > 0 else hostvars[groups['kube_master'][0]]['ansible_host'] }}:9345"
+token: "{{ rke2_token }}"
+
+# Node labels
+node-label:
+  - "smartmessage.com/role=worker"

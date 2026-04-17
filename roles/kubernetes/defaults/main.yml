@@ -103,8 +103,11 @@ kube_helm_version: "3.17"
 # Metrics server
 kube_metrics_server_enabled: true
 
-# NFS provisioner (dynamic PV)
+# NFS CSI driver (dev standardı — csi-driver-nfs, provisioner: nfs.csi.k8s.io)
+# Chart values bu StorageClass adını "nfs-csi" olarak bekler.
+# Eski `nfs-subdir-external-provisioner` (nfs-client) deprecated, kullanılmıyor.
 kube_nfs_provisioner_enabled: true
-kube_nfs_server: ""  # MUST be set in inventory (e.g., 192.168.74.35)
+kube_nfs_server: ""                         # MUST be set in inventory (e.g., 192.168.74.35)
 kube_nfs_path: "/mnt/data/nfs"
-kube_nfs_storage_class: "nfs-client"
+kube_nfs_storage_class: "nfs-csi"           # StorageClass adı — dev ile aynı
+kube_nfs_csi_version: "v4.11.0"             # csi-driver-nfs Helm chart version
