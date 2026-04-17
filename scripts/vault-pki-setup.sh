@@ -206,7 +206,7 @@ setup_roles() {
         allow_glob_domains=true \
         allow_bare_domains=true \
         allow_localhost=true \
-        allow_ip_sans=false \
+        allow_ip_sans=true \
         server_flag=true \
         client_flag=false \
         key_type=rsa \
@@ -223,7 +223,7 @@ setup_roles() {
         allow_subdomains=true \
         allow_bare_domains=true \
         allow_localhost=false \
-        allow_ip_sans=false \
+        allow_ip_sans=true \
         server_flag=false \
         client_flag=true \
         key_type=rsa \
@@ -241,7 +241,7 @@ setup_roles() {
         allow_glob_domains=true \
         allow_bare_domains=true \
         allow_localhost=true \
-        allow_ip_sans=false \
+        allow_ip_sans=true \
         server_flag=true \
         client_flag=false \
         key_type=rsa \
@@ -259,7 +259,7 @@ setup_roles() {
         allow_glob_domains=true \
         allow_bare_domains=true \
         allow_localhost=false \
-        allow_ip_sans=false \
+        allow_ip_sans=true \
         server_flag=true \
         client_flag=false \
         key_type=rsa \

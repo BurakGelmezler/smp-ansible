@@ -60,5 +60,6 @@
       - ipvsadm
       - ipset
       - ebtables
+      - nfs-utils
     state: present
   when: ansible_os_family == "RedHat"

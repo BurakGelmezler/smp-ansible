@@ -1,0 +1,54 @@
+---
+# PKI Root CA — idempotent
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+- name: Check if pki engine is enabled
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets list -format=json'
+  register: _secrets_list_root
+  changed_when: false
+  no_log: true
+
+- name: Enable pki secrets engine (root)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets enable -path=pki pki'
+  when: "'pki/' not in (_secrets_list_root.stdout | from_json | dict2items | map(attribute='key') | list)"
+  no_log: true
+
+- name: Tune pki (root) max TTL
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets tune
+    -max-lease-ttl={{ vault_bootstrap_root_ttl }} pki'
+  changed_when: false
+  no_log: true
+
+- name: Check if root CA already generated
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault list pki/issuers 2>/dev/null | wc -l'
+  register: _root_ca_exists
+  changed_when: false
+  no_log: true
+
+- name: Generate Root CA (if not exists)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write -field=certificate
+    pki/root/generate/internal
+    common_name="{{ vault_bootstrap_root_cn }}"
+    ttl={{ vault_bootstrap_root_ttl }}
+    issuer_name={{ vault_bootstrap_root_issuer_name }}'
+  when: _root_ca_exists.stdout | int < 3
+  register: _root_ca_gen
+  changed_when: true
+  no_log: true

@@ -30,6 +30,13 @@
   args:
     creates: "{{ containerd_config_dir }}/config.toml"
 
+- name: Ensure CRI plugin is NOT disabled (containerd 2.x fix)
+  ansible.builtin.lineinfile:
+    path: "{{ containerd_config_dir }}/config.toml"
+    regexp: '^\s*disabled_plugins\s*=.*"cri"'
+    state: absent
+  notify: restart-containerd
+
 - name: Configure containerd to use systemd cgroup driver
   ansible.builtin.lineinfile:
     path: "{{ containerd_config_dir }}/config.toml"

@@ -45,6 +45,14 @@
 # --- Option 2: Use Vault-issued certificate ---
 # vault-certificates role already placed nginx.crt/key at cert_remote_dir
 # Copy (or symlink) to nginx ssl directory
+- name: Check for Vault-issued frontend certificate
+  ansible.builtin.stat:
+    path: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/nginx-frontend.crt"
+  register: _vault_nginx_cert
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') == 'vault'
+
 - name: Copy Vault-issued frontend certificate to nginx ssl dir
   ansible.builtin.copy:
     src: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/nginx-frontend.crt"
@@ -56,6 +64,7 @@
   when:
     - nginx_tls_cert_src is not defined
     - cert_provider | default('static') == 'vault'
+    - _vault_nginx_cert.stat.exists | default(false)
   notify: reload-nginx
 
 - name: Copy Vault-issued frontend key to nginx ssl dir
@@ -69,6 +78,7 @@
   when:
     - nginx_tls_cert_src is not defined
     - cert_provider | default('static') == 'vault'
+    - _vault_nginx_cert.stat.exists | default(false)
   notify: reload-nginx
 
 - name: Copy Vault CA chain for backend verification

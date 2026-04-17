@@ -22,7 +22,14 @@
   ansible.builtin.include_tasks: users.yml
   when: postgresql_databases | length > 0 or postgresql_users | length > 0
 
-- name: Configure firewall
+- name: Ensure firewalld is started
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  when: firewall_enabled | default(true) | bool
+
+- name: Configure firewall (PostgreSQL + Patroni ports)
   ansible.posix.firewalld:
     port: "{{ item }}"
     permanent: true
@@ -30,3 +37,16 @@
     immediate: true
   loop: "{{ postgresql_firewall_ports }}"
   when: firewall_enabled | default(true) | bool
+
+- name: Configure firewall (etcd ports for HA)
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop:
+    - "2379/tcp"
+    - "2380/tcp"
+  when:
+    - firewall_enabled | default(true) | bool
+    - postgresql_ha_enabled | bool

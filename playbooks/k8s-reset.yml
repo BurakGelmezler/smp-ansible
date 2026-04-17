@@ -1,0 +1,158 @@
+---
+# =============================================================================
+# Kubernetes Cluster RESET (destructive — use with care)
+# =============================================================================
+# Removes all Kubernetes traces (RKE2 or kubeadm) from target nodes.
+# Useful before re-installing with a different distribution.
+#
+# Usage:
+#   ansible-playbook -i inventory/customers/zurich/k8s.yml \
+#     playbooks/k8s-reset.yml \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+# =============================================================================
+
+- name: "K8s Reset — remove all prior installations"
+  hosts: kube_master:kube_worker
+  become: true
+  gather_facts: true
+
+  tasks:
+    # --- RKE2 uninstall (if present) ---
+    # Önce KILLALL (çalışan tüm containerd-shim, etcd, kube-proxy süreçlerini öldürür)
+    - name: Check rke2-killall.sh
+      ansible.builtin.stat:
+        path: /usr/local/bin/rke2-killall.sh
+      register: rke2_killall
+
+    - name: Run rke2-killall.sh (stop all containers + processes)
+      ansible.builtin.command: /usr/local/bin/rke2-killall.sh
+      when: rke2_killall.stat.exists
+      failed_when: false
+
+    - name: Check rke2-uninstall.sh
+      ansible.builtin.stat:
+        path: /usr/local/bin/rke2-uninstall.sh
+      register: rke2_uninstall
+
+    - name: Run rke2-uninstall.sh (purge package + data dirs)
+      ansible.builtin.command: /usr/local/bin/rke2-uninstall.sh
+      when: rke2_uninstall.stat.exists
+      failed_when: false
+
+    # RPM temizle (uninstall script her zaman başarılı olmuyorsa)
+    - name: Force remove RKE2 RPMs
+      ansible.builtin.dnf:
+        name:
+          - rke2-server
+          - rke2-agent
+          - rke2-common
+          - rke2-selinux
+        state: absent
+      failed_when: false
+
+    # Etcd data + rke2 state dizinlerini kesinlikle sil
+    - name: Force-kill any residual rke2/containerd/etcd processes
+      ansible.builtin.shell:
+        cmd: |
+          pkill -9 -f 'rke2|containerd-shim|kubelet|kube-proxy|etcd' || true
+          sleep 2
+          mount | awk '/\/var\/lib\/(kubelet|rancher)/ {print $3}' | xargs -r umount -lf 2>/dev/null || true
+      changed_when: false
+      failed_when: false
+
+    # --- kubeadm uninstall (if present) ---
+    - name: kubeadm reset
+      ansible.builtin.command: kubeadm reset -f
+      failed_when: false
+
+    - name: Stop + disable kubelet
+      ansible.builtin.systemd:
+        name: kubelet
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Remove kubeadm/kubelet/kubectl packages
+      ansible.builtin.dnf:
+        name:
+          - kubeadm
+          - kubelet
+          - kubectl
+          - cri-tools
+          - kubernetes-cni
+        state: absent
+      failed_when: false
+
+    # --- Common cleanup ---
+    - name: Stop + disable k8s/containerd services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - kubelet
+        - rke2-server
+        - rke2-agent
+        - containerd
+      failed_when: false
+
+    - name: Remove Kubernetes data directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/kubernetes
+        - /var/lib/kubelet
+        - /var/lib/etcd
+        - /var/lib/cni
+        - /etc/cni
+        - /opt/cni
+        - /var/lib/rancher
+        - /etc/rancher
+        - /var/lib/rook
+        - /run/flannel
+        - /run/calico
+        - /run/canal
+        - /var/log/pods
+        - /var/log/containers
+        - /usr/local/bin/rke2
+        - /usr/local/bin/rke2-uninstall.sh
+        - /usr/local/bin/rke2-killall.sh
+        - /etc/systemd/system/rke2-server.service
+        - /etc/systemd/system/rke2-agent.service
+
+    - name: Remove Kubernetes/RKE2 config drops
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/kubelet.service.d
+        - /etc/modules-load.d/k8s.conf
+        - /etc/modules-load.d/rke2.conf
+        - /etc/sysctl.d/99-kubernetes.conf
+        - /etc/sysctl.d/99-rke2.conf
+        - /etc/yum.repos.d/kubernetes.repo
+
+    - name: Flush iptables (kube chains)
+      ansible.builtin.shell: |
+        iptables -F || true
+        iptables -t nat -F || true
+        iptables -t mangle -F || true
+        iptables -X || true
+      changed_when: false
+      failed_when: false
+
+    - name: Remove CNI interfaces
+      ansible.builtin.shell: |
+        for iface in cni0 flannel.1 vxlan.calico tunl0 kube-bridge weave nodelocaldns; do
+          ip link delete $iface 2>/dev/null || true
+        done
+      changed_when: false
+
+    - name: systemd daemon-reload
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} — reset complete. Ready for fresh install."

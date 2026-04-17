@@ -20,3 +20,9 @@ certs/generated/
 .idea/
 .vscode/
 *.code-workspace
+
+# IDE
+.vs/
+# archives
+certs.zip
+inventory/customers/zurich/group_vars/all/vault.yml.lost-*.bak

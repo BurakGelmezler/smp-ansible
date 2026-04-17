@@ -1,0 +1,94 @@
+---
+# =============================================================================
+# Vault Bootstrap Role — Defaults
+# =============================================================================
+# Initializes a fresh HashiCorp Vault (HA Raft) deployed via helm:
+#   1. operator init (if not already initialized)
+#   2. unseal all pods + raft join
+#   3. PKI Root CA + Intermediate CA
+#   4. 5 PKI roles (data-server-only, data-cluster-svr-cli, data-client-only,
+#      ingress-tls, kestrel-app)
+#   5. AppRole auth + pki-issue policy + ansible-pki role
+#
+# Runs against an existing K8s cluster via kubectl exec. Run from a host that
+# has kubectl configured (first master works).
+#
+# Idempotent: re-run on existing Vault cluster is safe, detects existing
+# state and skips completed steps.
+# =============================================================================
+
+# --- Target cluster config ---
+vault_bootstrap_namespace: "smp-secret"
+vault_bootstrap_pods:
+  - vault-0
+  - vault-1
+  - vault-2
+vault_bootstrap_leader_pod: "vault-0"
+vault_bootstrap_raft_join_addr: "http://vault-0.vault-internal:8200"
+
+# --- kubectl binary path (cluster access) ---
+vault_bootstrap_kubectl: "kubectl"
+vault_bootstrap_kubeconfig: ""  # empty = use default (KUBECONFIG env / ~/.kube/config)
+
+# --- Init parameters ---
+vault_bootstrap_key_shares: 5
+vault_bootstrap_key_threshold: 3
+
+# --- If Vault already initialized, supply pre-existing keys/token here ---
+# (typical: these come from inventory vault.yml after first init)
+vault_bootstrap_root_token: "{{ vault_root_token | default('') }}"
+vault_bootstrap_unseal_keys: "{{ vault_unseal_keys | default([]) }}"
+
+# --- PKI CA params ---
+vault_bootstrap_root_cn: "SmartMessage Root CA"
+vault_bootstrap_root_ttl: "87600h"         # 10 years
+vault_bootstrap_root_issuer_name: "root-2026"
+
+vault_bootstrap_int_cn: "SmartMessage Intermediate CA"
+vault_bootstrap_int_ttl: "43800h"          # 5 years
+vault_bootstrap_int_issuer_name: "int-2026"
+
+vault_bootstrap_pki_urls_issuing: "http://vault.{{ vault_bootstrap_namespace }}.svc.cluster.local:8200/v1/pki_int/ca"
+vault_bootstrap_pki_urls_crl: "http://vault.{{ vault_bootstrap_namespace }}.svc.cluster.local:8200/v1/pki_int/crl"
+
+# --- PKI roles ---
+vault_bootstrap_pki_roles:
+  - name: data-server-only
+    server_flag: true
+    client_flag: false
+  - name: data-cluster-svr-cli
+    server_flag: true
+    client_flag: true
+  - name: data-client-only
+    server_flag: false
+    client_flag: true
+  - name: ingress-tls
+    server_flag: true
+    client_flag: false
+    allow_wildcard_certificates: true
+  - name: kestrel-app
+    server_flag: true
+    client_flag: true
+
+vault_bootstrap_pki_role_defaults:
+  allowed_domains: "smp,prod.smp,sandbox.smp,zurich.local,cluster.local,localhost"
+  allow_subdomains: "true"
+  allow_bare_domains: "true"
+  allow_any_name: "true"
+  allow_ip_sans: "true"
+  allow_localhost: "true"
+  enforce_hostnames: "false"
+  key_type: "rsa"
+  key_bits: "2048"
+  max_ttl: "2160h"                          # 90 days
+
+# --- AppRole ---
+vault_bootstrap_approle_role_name: "ansible-pki"
+vault_bootstrap_approle_policy_name: "pki-issue"
+vault_bootstrap_approle_token_ttl: "1h"
+vault_bootstrap_approle_token_max_ttl: "4h"
+vault_bootstrap_approle_policy: |
+  path "pki_int/issue/*" { capabilities = ["create", "update"] }
+  path "pki_int/ca_chain" { capabilities = ["read"] }
+  path "pki_int/ca" { capabilities = ["read"] }
+  path "pki_int/cert/ca" { capabilities = ["read"] }
