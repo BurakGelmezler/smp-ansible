@@ -19,12 +19,16 @@
   ansible.builtin.include_tasks: auth.yml
 
 # --- CA Certificate ---
-- name: Download CA chain from Vault
+# /ca_chain/pem returns raw PEM (intermediate + root chain)
+# /ca/pem returns only intermediate
+# Both are plain PEM text (no JSON wrapping)
+- name: Download CA chain from Vault (PEM format)
   ansible.builtin.uri:
-    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/cert/ca_chain"
+    url: "{{ vault_pki_addr }}/v1/{{ vault_pki_mount }}/ca_chain"
     method: GET
     headers:
       X-Vault-Token: "{{ _vault_token }}"
+      Accept: "application/pem-certificate-chain"
     return_content: true
     status_code: 200
   register: _ca_chain
