@@ -64,7 +64,7 @@ kubectl get nodes
 
 ```
 Chart:       hashicorp/vault (Helm)
-Namespace:   vault
+Namespace:   smp-secret
 Mode:        HA Raft (3 replica: vault-0/1/2)
 UI:          http://<worker-ip>:30820  (NodePort)
 Workers:     192.168.74.17 / .18 / .19
@@ -159,9 +159,9 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 |-----------|--------|---------|
 | `kube-system` | K8s core + **kube-vip** (control plane HA) | kubeadm (static pods) |
 | `calico-system` / `tigera-operator` / `calico-apiserver` | Calico CNI | kubeadm + Operator |
-| `vault` | HashiCorp Vault HA (Raft) | Helm — hashicorp/vault |
-| `observability` | ES + Kibana + Jaeger + Grafana + Prometheus + APM + OTel | Helm — çoklu chart |
-| `sre` | SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli…) | Helm — sre-chart |
+| `smp-secret` | HashiCorp Vault HA (Raft) | Helm — hashicorp/vault |
+| `smp-observability` | ES + Kibana + Jaeger + Grafana + Prometheus + APM + OTel | Helm — çoklu chart |
+| `smp-sre` | SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli…) | Helm — sre-chart |
 | `cert-manager` | X.509 cert otomasyonu (Let's Encrypt / Vault PKI issuer) | Helm — jetstack/cert-manager |
 | `smp-ingress` | HAProxy Ingress Controller | Helm — haproxy-ingress |
 | `smp-delivery` | ArgoCD (GitOps — server, controller, repo-server, redis, dex, notifications, applicationset) | Helm — argo/argo-cd |
@@ -169,20 +169,20 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 | `smp-ui` | SMP Web UI | Helm (yarın deploy) |
 | `smp-worker` | SMP background worker | Helm (yarın deploy) |
 
-> **Not:** Dev'de naming convention `smp-observability`, `smp-sre`, `smp-secret` şeklinde. Zurich'te ilk kurulumda `observability`, `sre`, `vault` kullanıldı. Rename (Vault Raft data + ES indeks migration gerektirir) sonraki sürüme bırakıldı. Yeni ortamlarda `inventory/customers/<name>/group_vars/all/main.yml` içinde namespace isimleri set edilmeli.
+> **Not:** Namespace isimlendirme dev konvansiyonuna (`smp-*`) uyumlu hale getirildi (2026-04-17). Vault yeniden kuruldu — unseal keys, root token ve AppRole credentials vault.yml'de güncel.
 
-### smp-sre (namespace: sre)
+### smp-sre (namespace: smp-sre)
 - SRE toolbox pod (ansible, kubectl, psql, mongosh, redis-cli, rabbitmqadmin, vault CLI, helm, k9s, stern, jq, yq, tcpdump, curl…)
 - Erişim:
   ```bash
-  kubectl -n sre exec -it deployment/sre -- bash
+  kubectl -n smp-sre exec -it deployment/sre -- bash
   ```
 - PVC: 5Gi NFS backed
 
-### Observability (namespace: observability)
+### Observability (namespace: smp-observability)
 | Bileşen | Durum | Erişim |
 |---------|-------|--------|
-| Elasticsearch | ✅ Running | `kubectl -n observability port-forward svc/elasticsearch-master 9200` |
+| Elasticsearch | ✅ Running | `kubectl -n smp-observability port-forward svc/elasticsearch-master 9200` |
 | Kibana | ✅ Running | NodePort (Helm default) |
 | Jaeger | ✅ Running | all-in-one, UI 16686 |
 | Grafana | ✅ Running | NodePort **32080** |
@@ -194,8 +194,8 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 
 **Not:** observability-chart template'leri ECK formatında `elasticsearch-es-elastic-user` secret'ını bekliyor, ama resmi `elastic/elasticsearch` Helm chart `elasticsearch-master-credentials` oluşturuyor. Bu manuel olarak oluşturuldu:
 ```bash
-ES_PASS=$(kubectl get secret -n observability elasticsearch-master-credentials -o jsonpath='{.data.password}' | base64 -d)
-kubectl create secret generic elasticsearch-es-elastic-user -n observability \
+ES_PASS=$(kubectl get secret -n smp-observability elasticsearch-master-credentials -o jsonpath='{.data.password}' | base64 -d)
+kubectl create secret generic elasticsearch-es-elastic-user -n smp-observability \
   --from-literal=elastic="$ES_PASS"
 ```
 **TODO:** observability-chart template'leri refactor edilmeli — ya `elasticsearch-master-credentials` kullanacak şekilde, ya da ES deployment ECK operator'e geçirilecek.
@@ -204,14 +204,14 @@ kubectl create secret generic elasticsearch-es-elastic-user -n observability \
 ```
 URL:  http://<worker-ip>:32080
 User: admin
-Pass: kubectl -n observability get secret kube-prometheus-grafana \
+Pass: kubectl -n smp-observability get secret kube-prometheus-grafana \
         -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
 ### Elasticsearch Login
 ```
 User: elastic
-Pass: kubectl -n observability get secret elasticsearch-master-credentials \
+Pass: kubectl -n smp-observability get secret elasticsearch-master-credentials \
         -o jsonpath='{.data.password}' | base64 -d
 ```
 
