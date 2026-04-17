@@ -19,10 +19,11 @@ vault_pki_auth_method: "approle"
 # --- OS ---
 timezone: "Europe/Istanbul"
 dns_servers:
-  - 10.51.165.30                    # Bulutistan DC internal DNS (primary)
-  - 8.8.8.8                         # Google fallback
-  - 8.8.4.4                         # Google fallback
+  - 1.1.1.1                         # Cloudflare (primary, hızlı ~15ms)
+  - 8.8.8.8                         # Google (secondary, redundant — farklı provider)
 dns_search: ""                      # AD left — search domain temizlendi
+# Not: Bulutistan internal DNS (10.51.165.30) Zurich subnet'inden erişilemez.
+# VM hostname resolution için /etc/hosts (roles/common tarafından yönetilir).
 
 # upstream_dns: domain-leave playbook'u buradan okur
 upstream_dns: "{{ dns_servers }}"
