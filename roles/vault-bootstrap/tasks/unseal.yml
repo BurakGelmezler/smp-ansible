@@ -1,77 +1,103 @@
 ---
-# Unseal all pods + raft join non-leader pods
+# Unseal flow (doğru sıra):
+#   1. Leader pod'u unseal et (raft ready olsun)
+#   2. Non-leader pod'lar raft join
+#   3. Non-leader pod'ları unseal et
 
 - name: Include kubectl helper
   ansible.builtin.include_tasks: _kubectl.yml
 
-- name: Check each pod seal + join status
+# --- 1. Leader pod seal status + unseal ---
+- name: Check leader pod seal status
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
+  register: _leader_status
+  changed_when: false
+
+- name: Unseal leader pod (3 keys)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item }}'
+  loop: "{{ vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold] }}"
+  loop_control:
+    label: "{{ vault_bootstrap_leader_pod }} (key {{ ansible_loop.index }})"
+  when:
+    - (_leader_status.stdout | from_json).initialized | default(false) | bool
+    - (_leader_status.stdout | from_json).sealed | default(true) | bool
+  changed_when: true
+  no_log: true
+
+- name: Wait for leader to become active (HA)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json'
+  register: _leader_active
+  changed_when: false
+  retries: 10
+  delay: 3
+  until: _leader_active.rc == 0 and not (_leader_active.stdout | from_json).sealed
+
+# --- 2. Non-leader pods: raft join ---
+- name: Check each non-leader pod status
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ item }} --
     sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
-  loop: "{{ vault_bootstrap_pods }}"
-  register: _pod_status
+  loop: "{{ vault_bootstrap_pods | difference([vault_bootstrap_leader_pod]) }}"
+  register: _follower_status
   changed_when: false
 
-- name: Raft join non-leader pods (if not already joined)
+- name: Raft join non-leader pods (if not initialized yet)
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ item.item }} --
     sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator raft join
-    {{ vault_bootstrap_raft_join_addr }} || true'
-  loop: "{{ _pod_status.results }}"
-  when:
-    - item.item != vault_bootstrap_leader_pod
-    - not (item.stdout | from_json).initialized | default(false)
+    {{ vault_bootstrap_raft_join_addr }}'
+  loop: "{{ _follower_status.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ((item.stdout | from_json).initialized | default(false) | bool)
   changed_when: true
 
-- name: Wait 3s after raft join for cluster sync
+- name: Wait 5s for raft cluster sync
   ansible.builtin.pause:
-    seconds: 3
-  when: _pod_status.results | map(attribute='stdout') | map('from_json') | map(attribute='initialized') | select('equalto', false) | list | length > 0
+    seconds: 5
 
-- name: Re-check seal status (after join)
+# --- 3. Non-leader pods: unseal ---
+- name: Re-check follower pod status
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ item }} --
     sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
-  loop: "{{ vault_bootstrap_pods }}"
-  register: _pod_status2
+  loop: "{{ vault_bootstrap_pods | difference([vault_bootstrap_leader_pod]) }}"
+  register: _follower_status2
   changed_when: false
 
-- name: Build sealed pods list
-  ansible.builtin.set_fact:
-    _sealed_pods: >-
-      {{
-        _pod_status2.results
-        | map(attribute='stdout')
-        | map('from_json')
-        | zip(_pod_status2.results | map(attribute='item'))
-        | selectattr('0.sealed', 'equalto', true)
-        | map(attribute='1')
-        | list
-      }}
-
-- name: Report sealed pods
-  ansible.builtin.debug:
-    msg: "Sealed pods to unseal: {{ _sealed_pods }}"
-
-- name: Unseal each sealed pod (3 keys per pod — tolerate 'already unsealed')
+- name: Unseal non-leader pods (3 keys each)
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ item.0 }} --
-    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item.1 }} 2>&1 || true'
-  loop: "{{ _sealed_pods | product(vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold]) | list }}"
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item.1 }}'
+  loop: >-
+    {{
+      _follower_status2.results
+      | selectattr('stdout', 'defined')
+      | map(attribute='item')
+      | list
+      | product(vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold])
+      | list
+    }}
   loop_control:
-    label: "{{ item.0 }} (key {{ ansible_loop.index0 % vault_bootstrap_key_threshold + 1 }}/{{ vault_bootstrap_key_threshold }})"
-  no_log: true
+    label: "{{ item.0 }} (key {{ (ansible_loop.index0 % vault_bootstrap_key_threshold) + 1 }}/{{ vault_bootstrap_key_threshold }})"
   changed_when: true
-  failed_when: false                # "already unsealed" / cluster not initialized etc. tolere edilir
+  no_log: true
 
-- name: Final status check
+# --- 4. Final verification ---
+- name: Final status check (all pods unsealed)
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ item }} --
     sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json'
   loop: "{{ vault_bootstrap_pods }}"
   register: _pod_final
   changed_when: false
-  retries: 5
+  retries: 10
   delay: 3
   until: _pod_final.rc == 0 and not (_pod_final.stdout | from_json).sealed
 
