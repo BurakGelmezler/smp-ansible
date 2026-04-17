@@ -1,0 +1,75 @@
+---
+# Unseal all pods + raft join non-leader pods
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+- name: Check each pod seal + join status
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
+  loop: "{{ vault_bootstrap_pods }}"
+  register: _pod_status
+  changed_when: false
+
+- name: Raft join non-leader pods (if not already joined)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item.item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator raft join
+    {{ vault_bootstrap_raft_join_addr }} || true'
+  loop: "{{ _pod_status.results }}"
+  when:
+    - item.item != vault_bootstrap_leader_pod
+    - not (item.stdout | from_json).initialized | default(false)
+  changed_when: true
+
+- name: Wait 3s after raft join for cluster sync
+  ansible.builtin.pause:
+    seconds: 3
+  when: _pod_status.results | map(attribute='stdout') | map('from_json') | map(attribute='initialized') | select('equalto', false) | list | length > 0
+
+- name: Re-check seal status (after join)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
+  loop: "{{ vault_bootstrap_pods }}"
+  register: _pod_status2
+  changed_when: false
+
+- name: Unseal each sealed pod (3 keys)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item.0.item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item.1 }}'
+  loop: >-
+    {{
+      _pod_status2.results
+      | selectattr('stdout', 'defined')
+      | selectattr('stdout', 'match', '.*sealed.*true.*|.*"sealed": true.*')
+      | product(vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold])
+      | list
+    }}
+  loop_control:
+    label: "{{ item.0.item }} (key index {{ ansible_loop.index0 % vault_bootstrap_key_threshold }})"
+  no_log: true
+  changed_when: true
+
+- name: Final status check
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json'
+  loop: "{{ vault_bootstrap_pods }}"
+  register: _pod_final
+  changed_when: false
+  retries: 5
+  delay: 3
+  until: _pod_final.rc == 0 and not (_pod_final.stdout | from_json).sealed
+
+- name: Report final state
+  ansible.builtin.debug:
+    msg: >
+      {{ item.item }}: initialized={{ (item.stdout | from_json).initialized }},
+      sealed={{ (item.stdout | from_json).sealed }},
+      ha_mode={{ (item.stdout | from_json).ha_mode | default('n/a') }}
+  loop: "{{ _pod_final.results }}"
+  loop_control:
+    label: "{{ item.item }}"

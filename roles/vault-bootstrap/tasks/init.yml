@@ -1,0 +1,69 @@
+---
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+# --- Check if already initialized ---
+- name: Check leader pod init status
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json || true'
+  register: _vault_status_raw
+  changed_when: false
+
+- name: Parse vault status
+  ansible.builtin.set_fact:
+    _vault_initialized: "{{ (_vault_status_raw.stdout | from_json).initialized | default(false) }}"
+  when: _vault_status_raw.stdout | length > 0
+
+- name: Report current state
+  ansible.builtin.debug:
+    msg: "Vault leader pod initialized={{ _vault_initialized | default(false) }}"
+
+# --- Initialize if not already ---
+- name: Run vault operator init (if not initialized)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator init
+    -key-shares={{ vault_bootstrap_key_shares }}
+    -key-threshold={{ vault_bootstrap_key_threshold }}
+    -format=json'
+  register: _vault_init_raw
+  when: not (_vault_initialized | default(false) | bool)
+  changed_when: _vault_init_raw.rc == 0
+  no_log: true
+
+- name: Parse init output (new cluster)
+  ansible.builtin.set_fact:
+    vault_bootstrap_root_token: "{{ (_vault_init_raw.stdout | from_json).root_token }}"
+    vault_bootstrap_unseal_keys: "{{ (_vault_init_raw.stdout | from_json).unseal_keys_b64 }}"
+  when:
+    - not (_vault_initialized | default(false) | bool)
+    - _vault_init_raw.stdout is defined
+
+- name: Display new keys (SAVE TO vault.yml IMMEDIATELY)
+  ansible.builtin.debug:
+    msg:
+      - "=========================================="
+      - "VAULT INITIALIZED — STORE THESE SECURELY!"
+      - "=========================================="
+      - "Root token:    {{ vault_bootstrap_root_token }}"
+      - "Unseal keys:   {{ vault_bootstrap_unseal_keys | join(' | ') }}"
+      - "------------------------------------------"
+      - "Add to inventory/<env>/group_vars/all/vault.yml:"
+      - "  vault_root_token: <token>"
+      - "  vault_unseal_keys:"
+      - "    - <key1> ... <key{{ vault_bootstrap_key_shares }}>"
+      - "Then ansible-vault encrypt vault.yml"
+  when:
+    - not (_vault_initialized | default(false) | bool)
+    - vault_bootstrap_root_token is defined
+
+- name: Fail if existing cluster but no pre-supplied token/keys
+  ansible.builtin.fail:
+    msg: |
+      Vault is initialized but no vault_root_token/vault_unseal_keys provided
+      in inventory. Set them in group_vars/all/vault.yml before running
+      vault-bootstrap.
+  when:
+    - _vault_initialized | default(false) | bool
+    - (vault_bootstrap_root_token | length == 0) or (vault_bootstrap_unseal_keys | length == 0)
