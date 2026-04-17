@@ -52,11 +52,11 @@
 
     # Etcd data + rke2 state dizinlerini kesinlikle sil
     - name: Force-kill any residual rke2/containerd/etcd processes
-      ansible.builtin.shell: |
-        pkill -9 -f 'rke2|containerd-shim|kubelet|kube-proxy|etcd' || true
-        sleep 2
-        # Mount'ları detach et (RKE2 /var/lib/kubelet altında tmpfs mount ediyor)
-        mount | awk '/\/var\/lib\/(kubelet|rancher)/ {print $3}' | xargs -r umount -lf 2>/dev/null || true
+      ansible.builtin.shell:
+        cmd: |
+          pkill -9 -f 'rke2|containerd-shim|kubelet|kube-proxy|etcd' || true
+          sleep 2
+          mount | awk '/\/var\/lib\/(kubelet|rancher)/ {print $3}' | xargs -r umount -lf 2>/dev/null || true
       changed_when: false
       failed_when: false
 
