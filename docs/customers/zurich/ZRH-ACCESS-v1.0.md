@@ -3,8 +3,106 @@
 **Customer:** Zurich
 **Environment:** PROD (Canlı Doğrulandı)
 **Last Updated:** 2026-04-17
+**DC:** Bulutistan (Y) — hostname standardı `ZRH-Y-<ROL>-NN`
 
-> 🔐 Tüm credentials `inventory/customers/zurich/group_vars/all/vault.yml` içinde ansible-vault ile şifreli. Vault password 1Password'de (`sm.ansible/zurich-vault-password`).
+---
+
+## 0. 🔐 Master Credentials (KAYIT ALTINA AL!)
+
+> Bu değerler 2026-04-17 tarihinde bizzat benim tarafımdan set edildi. Başka yerde yedeği YOKTUR — bu dosyadan sil, 1Password/KeePass/secure vault'a kaydet ve işi bitince bu bölümü çıkar.
+
+### Root SSH + thor Passwords — UNIQUE per-VM (2026-04-17)
+Her makinada **farklı** root ve thor password'u var. thor hem SSH key hem password ile girebilir (break-glass).
+
+| Hostname | IP | root | thor |
+|----------|-----|------|------|
+| ZRH-Y-APGW-01 | 10.12.9.10 | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
+| ZRH-Y-APGW-02 | 10.12.9.11 | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
+| ZRH-Y-KUBM-01 | 192.168.74.40 | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
+| ZRH-Y-KUBM-02 | 192.168.74.16 | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
+| ZRH-Y-KUBW-01 | 192.168.74.17 | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
+| ZRH-Y-KUBW-02 | 192.168.74.18 | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
+
+> **Not:** Tüm 24 VM için tablo aşağıda §2.1'de. vault ile `inventory/customers/zurich/host_vars/<hostname>.yml` altında encrypted olarak da saklanıyor.
+
+- Rotation tarihi: 2026-04-17 13:20 Istanbul
+- Root SSH key ile de erişim var: `ssh -i ~/.ssh/zurich_rsa root@<ip>`
+- thor SSH key: `ssh -i ~/.ssh/zurich_thor thor@<ip>` (passwordless + NOPASSWD sudo)
+- Password'ler konsol/break-glass amaçlı
+
+### Ansible-Vault Password
+```
+Password: mGJsZdccfP3A3JBC
+File:     ~/.config/ansible/zurich-vault-pass (local Mac'te, chmod 600)
+```
+- `inventory/customers/zurich/group_vars/all/vault.yml` bu şifreyle açılır
+- Yedek: 1Password → `sm.ansible/zurich-vault-password` entry'sine kaydet
+- Ansible komutlarına ekle: `--vault-password-file=~/.config/ansible/zurich-vault-pass`
+
+### AD Domain Leave (devops@zurich.local)
+```
+Password: Master.23
+```
+- `realm leave --user=devops zurich.local` komutu için
+- Müşteri verdi; DC kaldırıldıktan sonra Linux'lar AD'den ayrılacak
+
+### Rancher Bootstrap (cattle-system UI ilk login)
+```
+URL:       http://192.168.74.17:31843
+User:      admin
+Password:  3/q+Io19ETgiu6Ug5+kIFZDQjX97okhq
+```
+- İlk UI login'inde UI'dan değiştir, yeni şifreyi `vault_rancher_password` olarak vault'a kaydet
+
+### SeaweedFS S3 Keys (ZRH-Y-SWFS-01 @ 192.168.74.37:8333)
+```
+swfs_admin: tjyQ2Z48jDWgKVfzYNj3mJPmjpDRod
+swfs_app:   FmmY15vdU8iJAwGlZizqkfpYlSEvCp
+```
+
+### Data Layer Passwords (2026-04-17 rotate edildi)
+| Servis | User | Password |
+|--------|------|----------|
+| PostgreSQL (admin) | `postgres` | `xuW6H9HfEC7aLjSZSNr0DW5U` |
+| PostgreSQL (replication) | `replicator` | `FZ1LLZfQ4fTVvJ1CBfs7yyQl` |
+| MongoDB (admin) | `admin` | `20qmQLGlzzedIEWD5Rrm3LVN` |
+| Redis (shared — master+slave+sentinel) | — | `Z5KIWiynIp0dXNYaDBjRGw62` |
+| RabbitMQ (admin — guest silindi) | `admin` | `rhzpiRpAgXfvX1sL7HwExhDE` |
+| RabbitMQ Erlang Cookie | — | `NIUVCHTDRNDWDQTSIPMO` |
+
+### Vault Unseal Keys + Root Token (2026-04-17 RE-INIT)
+Önceki keys'ler kayıpti → vault sts ve PVC'ler silindi, temiz re-init yapıldı:
+
+```
+Root Token:  hvs.jX09hOecuoGIU6ykn9uwMhbe
+
+Unseal Keys (3 of 5 gerekli):
+  1) nh9OYGNXj0PU6+cSlezJp2fGCiya4iwNbONepwknFAz3
+  2) tkClNUdIeXoaPcPPAz+oxWuzQ9vt4TY3f89MoIpGg7N2
+  3) xPRn8qAN1mHDZI7ydOw2tEYfpbXfFeVwfT7av5+qjOzD
+  4) SCITWj3EA5aikWDvJGP7IaLiBQ80iFtcNmZKpVtm0XVU
+  5) 28K6yyz1U64tzV1Pj1YVzEUmOF2Ta4TshNHsQQjls9+4
+```
+
+vault.yml içinde `vault_root_token` + `vault_unseal_keys` olarak encrypted saklanıyor.
+
+**Unseal komutu (pod restart sonrası):**
+```bash
+kubectl exec -n smp-secret vault-0 -- vault operator unseal <key1>
+kubectl exec -n smp-secret vault-0 -- vault operator unseal <key2>
+kubectl exec -n smp-secret vault-0 -- vault operator unseal <key3>
+# vault-1 ve vault-2 için de tekrar et
+```
+
+**TODO (yeni vault'ta):**
+- [ ] PKI engine kur (Root CA + Intermediate CA)
+- [ ] AppRole auth backend
+- [ ] Data layer cert'leri rotate et (yeni CA ile)
+- [ ] vault.yml → `vault_pki_approle_role_id`, `vault_pki_approle_secret_id` güncelle
+
+---
+
+> 🔐 Tüm credentials `inventory/customers/zurich/group_vars/all/vault.yml` içinde ansible-vault ile şifreli. Vault password yukarıdaki §0 → Ansible-Vault Password bölümünde. Eski (kayıp password'lu) vault `.lost-2026-04-17.bak` olarak arşivlendi.
 
 ---
 
@@ -16,19 +114,58 @@ Zurich infra'ya erişim için **SSL VPN** bağlantısı zorunlu.
 
 ## 2. SSH Admin
 
-### thor (günlük ops)
+### thor (günlük ops — 24/24 VM'de kurulu, doğrulandı 2026-04-17)
 ```bash
 ssh -i ~/.ssh/zurich_thor thor@<ip>
-# Passwordless sudo otomatik
+# Passwordless sudo otomatik (NOPASSWD ALL via /etc/sudoers.d/thor)
 ```
 
-### root (break-glass)
+Özellikler:
+- `useradd -m -s /bin/bash thor` — home dir ile
+- `~/.ssh/authorized_keys` = `~/.ssh/zurich_thor.pub`
+- `/etc/sudoers.d/thor` = `thor ALL=(ALL) NOPASSWD:ALL` (mod 0440)
+
+### root (break-glass, key + password)
 ```bash
-ansible-vault view inventory/customers/zurich/group_vars/all/vault.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass | grep root_password
-
+# SSH key (önerilir):
 ssh -i ~/.ssh/zurich_rsa root@<ip>
+
+# Password (konsol / acil durum):
+# Her VM için farklı → §2.1 tablosu / vault.yml host_vars
 ```
+
+---
+
+## 2.1 Per-VM Credentials (TÜM 24 VM — 2026-04-17)
+
+Her VM için **unique** root ve thor password. Encrypted saklama: `inventory/customers/zurich/host_vars/<hostname>.yml` (`vault_host_root_password`, `vault_host_thor_password`).
+
+| Hostname | IP | root | thor |
+|----------|-----|------|------|
+| ZRH-Y-APGW-01 | 10.12.9.10 | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
+| ZRH-Y-APGW-02 | 10.12.9.11 | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
+| ZRH-Y-KUBM-01 | 192.168.74.40 | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
+| ZRH-Y-KUBM-02 | 192.168.74.16 | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
+| ZRH-Y-KUBW-01 | 192.168.74.17 | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
+| ZRH-Y-KUBW-02 | 192.168.74.18 | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
+| ZRH-Y-KUBW-03 | 192.168.74.19 | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
+| ZRH-Y-PSQL-01 | 192.168.74.20 | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
+| ZRH-Y-PSQL-02 | 192.168.74.21 | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
+| ZRH-Y-PSQL-03 | 192.168.74.22 | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
+| ZRH-Y-MONG-01 | 192.168.74.23 | `awLm7pX38djV27t1YU` | `FAfsbDIaxV94mbmSi1` |
+| ZRH-Y-MONG-02 | 192.168.74.24 | `dhqNMhEbi1RLwUxJ7W` | `YN5NObbvhdMaNuedRO` |
+| ZRH-Y-MONG-03 | 192.168.74.25 | `ODLSZ8B0HOuStgu4D4` | `z8zuQgCAim2wBYPHnO` |
+| ZRH-Y-RDIS-01 | 192.168.74.26 | `AabcYR49sG7zGvDxtG` | `BfpEdaqSdezCAZ5yOE` |
+| ZRH-Y-RDIS-02 | 192.168.74.27 | `Gqf8ACTfEkLQbSAOMe` | `6eCV2xuIw4kfXWRhPR` |
+| ZRH-Y-RDIS-03 | 192.168.74.28 | `1sId9HmPNzBEdhxyTa` | `Zx4DsO5Lln7I6gUBol` |
+| ZRH-Y-RBMQ-01 | 192.168.74.29 | `vr85jQuZh1cC3bnYCp` | `9Wav2kxEvncM3h5dQ1` |
+| ZRH-Y-RBMQ-02 | 192.168.74.30 | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
+| ZRH-Y-RBMQ-03 | 192.168.74.31 | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
+| ZRH-Y-ETCD-01 | 192.168.74.32 | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
+| ZRH-Y-ETCD-02 | 192.168.74.33 | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
+| ZRH-Y-ETCD-03 | 192.168.74.34 | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
+| ZRH-Y-NFSS-01 | 192.168.74.35 | `Mx4QbQBi6dhq3KoZ75` | `Bz5CYrnvTY42npWgph` |
+| ZRH-Y-SWFS-01 | 192.168.74.37 | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
 
 ---
 
@@ -108,6 +245,9 @@ AppRole credentials vault.yml'de (`vault_pki_approle_role_id`, `vault_pki_approl
 | RabbitMQ mgmt | `http://<host>:15672` | 15672 | HTTP Basic | `admin` | `vault_rabbitmq_admin_password` |
 | RabbitMQ Erlang cookie | — | — | cluster auth | — | `vault_rabbitmq_erlang_cookie` |
 | Etcd | 192.168.74.32-34 | 2379 | none (internal) | — | — |
+| SeaweedFS Master | 192.168.74.37 | 9333 | none | — | — |
+| SeaweedFS Filer | 192.168.74.37 | 8888 | none | — | — |
+| SeaweedFS S3 | 192.168.74.37 | 8333 | AWS SigV4 | `swfs_admin` / `swfs_app` | `vault_seaweedfs_admin_secret` / `vault_seaweedfs_app_secret` |
 
 ### Şifreleri Okumak
 ```bash
@@ -134,6 +274,59 @@ rabbitmqadmin -H 192.168.74.29 -u admin -p "$RMQ_ADMIN" list queues
 - Cert'ler `/etc/smartmessage/certs/` dizininde her data sunucuda
 - Issuer: `SmartMessage Production Intermediate CA`
 - Rotation: 90 gün (TTL)
+
+---
+
+## 5.1 SeaweedFS (S3-Compatible Object Storage)
+
+Zurich'te eski `ZRH-ELK-01` sunucusu yeniden tanımlandı → **`ZRH-Y-SWFS-01` (192.168.74.37)** SeaweedFS all-in-one node.
+
+```
+Role:         master + volume + filer + s3  (single-node)
+Version:      4.17
+Data dir:     /data/seaweedfs
+Ports:
+  Master UI: 9333
+  Volume:    8080
+  Filer:     8888
+  S3 API:    8333
+Replication:  "000" (single node, çoğaltma yok)
+TLS:          vault_seaweedfs_* secret'ları ile
+```
+
+### S3 Credentials
+vault.yml içinden:
+```yaml
+vault_seaweedfs_admin_secret: "<access-key>"  # user swfs_admin
+vault_seaweedfs_app_secret:   "<access-key>"  # user swfs_app
+```
+
+### Deploy
+```bash
+ansible-playbook -i inventory/customers/zurich/hosts.yml \
+  playbooks/seaweedfs.yml --limit seaweedfs \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass
+```
+
+### Test
+```bash
+# Master durumu
+curl -s http://192.168.74.37:9333/cluster/status | jq
+
+# S3 API (aws-cli ile)
+aws --endpoint-url http://192.168.74.37:8333 \
+    --profile zrh-swfs s3 ls
+```
+
+### SMP Entegrasyonu
+Platform UI/API `CDN` / medya asset'lerini bu S3 bucket'a yazacak. Config key:
+```
+Smp__Storage__Type           = "S3"
+Smp__Storage__S3__Endpoint   = "http://192.168.74.37:8333"
+Smp__Storage__S3__AccessKey  = swfs_app
+Smp__Storage__S3__SecretKey  = <vault_seaweedfs_app_secret>
+Smp__Storage__S3__Bucket     = smp-media
+```
 
 ---
 
@@ -168,6 +361,7 @@ Backend:     K8s NodePort (30443/30080) + internal data layer
 | `smp-api` | SMP API servisleri | Helm (yarın deploy) |
 | `smp-ui` | SMP Web UI | Helm (yarın deploy) |
 | `smp-worker` | SMP background worker | Helm (yarın deploy) |
+| `cattle-system` | **Rancher** cluster management UI | Helm — `smp-helm/rancher-chart` (umbrella) |
 
 > **Not:** Namespace isimlendirme dev konvansiyonuna (`smp-*`) uyumlu hale getirildi (2026-04-17). Vault yeniden kuruldu — unseal keys, root token ve AppRole credentials vault.yml'de güncel.
 
@@ -199,6 +393,38 @@ kubectl create secret generic elasticsearch-es-elastic-user -n smp-observability
   --from-literal=elastic="$ES_PASS"
 ```
 **TODO:** observability-chart template'leri refactor edilmeli — ya `elasticsearch-master-credentials` kullanacak şekilde, ya da ES deployment ECK operator'e geçirilecek.
+
+### Rancher (namespace: cattle-system) ✅
+```
+Chart:        smp-helm/rancher-chart (umbrella over rancher-stable/rancher 2.13.3)
+Hostname:     rancher.zurich.local
+Replicas:     3 (rancher-5b66f8c8d4-*)
+Access:       http://192.168.74.17:31843  → HTTPS redirect (:31443)
+Bootstrap:    admin / 3/q+Io19ETgiu6Ug5+kIFZDQjX97okhq
+              (vault_rancher_bootstrap_password → vault.yml'ye eklenecek;
+               ilk UI login'inde mutlaka değiştir, sonra vault'a kaydet)
+```
+
+**Yeniden kurulum / upgrade:**
+```bash
+helm upgrade --install rancher /tmp/rancher-chart \
+  -n cattle-system --create-namespace \
+  -f /tmp/rancher-chart/values-prod.yaml \
+  --set rancher.hostname=rancher.zurich.local \
+  --set rancher.bootstrapPassword="$(ansible-vault view ... | grep bootstrap)" \
+  --set cert-manager.enabled=false   # cert-manager zaten kurulu
+```
+
+**Ansible ile alternatif:**
+```yaml
+# group_vars/all/main.yml
+kube_rancher_enabled: true
+kube_rancher_hostname: "rancher.zurich.local"
+
+# vault.yml
+kube_rancher_bootstrap_password: "<strong-pass>"
+```
+`ansible-playbook -i inventory/customers/zurich/k8s.yml playbooks/kubernetes.yml --tags rancher`
 
 ### Grafana Login
 ```
@@ -287,7 +513,11 @@ ansible-vault edit inventory/customers/zurich/group_vars/all/vault.yml \
 | 18 | cert-manager | ✅ | 3/3 pod (webhook, cainjector, controller) |
 | 19 | smp-ingress (HAProxy) | ✅ | NodePort 30080/30443 |
 | 20 | smp-delivery (ArgoCD) | ✅ | 8 component (server, controller, repo, redis, dex, notifications, applicationset) |
-| 21 | SMP ürün deploy (api/ui/worker) | ⏳ | Yarın sabah |
+| 21 | Rancher (cattle-system) | ✅ | `smp-helm/rancher-chart` 2.13.3 — 3 replica + webhook, NodePort 31843 |
+| 22 | Hostname rename (ZRH-Y-XXXX) | ⏳ | `playbooks/hostname-rename.yml` — inventory güncel, OS uygulanacak |
+| 23 | Domain leave (zurich.local'den çıkış) | ⏳ | `playbooks/domain-leave.yml` — DC kaldırıldı, Linux'lar AD'den çıkar |
+| 24 | ZRH-Y-SWFS-01 (SeaweedFS) | ⏳ | Eski ELK-01 → SeaweedFS single-node, `playbooks/seaweedfs.yml` |
+| 25 | SMP ürün deploy (api/ui/worker) | ⏳ | Yarın sabah |
 
 ---
 
@@ -367,7 +597,68 @@ Zurich internal DNS'inde (DC varsa) internal hostname'ler resolve edilebilir:
 
 ---
 
-## 12. Post-Install Tasks
+## 12. Domain Leave (AD'den çıkış)
+
+DC kaldırıldığı için Linux VM'leri `zurich.local` domain'inden çıkıyor.
+
+**Manuel akış (tek makine için):**
+```bash
+ssh -i ~/.ssh/zurich_thor thor@<host>
+sudo realm leave --user=devops zurich.local
+# Password: Master.23
+
+# DNS & search domain temizle
+NIC=$(nmcli -t -f NAME c show --active | head -1)
+sudo nmcli con mod "$NIC" ipv4.dns "8.8.8.8 8.8.4.4"
+sudo nmcli con mod "$NIC" ipv4.dns-search ""
+sudo nmcli con mod "$NIC" ipv4.ignore-auto-dns yes
+sudo nmcli con up "$NIC"
+
+# Doğrula
+realm list          # boş olmalı
+getent hosts www.google.com
+curl -s -o /dev/null -w "%{http_code}\n" https://www.google.com
+```
+
+**Playbook ile toplu (önerilir):**
+```bash
+# Önce vault.yml'ye vault_ad_leave_password: "Master.23" ekle
+ansible-playbook -i inventory/customers/zurich/hosts.yml \
+                -i inventory/customers/zurich/k8s.yml \
+  playbooks/domain-leave.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass
+```
+
+Playbook adımları (`playbooks/domain-leave.yml`):
+1. `realm list` ile kontrol (idempotent)
+2. `realm leave --user=devops zurich.local` (expect ile parola)
+3. SSSD stop + `/var/lib/sss/db`, `/var/lib/sss/mc`, `/etc/sssd/sssd.conf` temizlik
+4. `/etc/krb5.conf.d/zurich.local` kaldır
+5. NetworkManager: DNS=8.8.8.8 & 8.8.4.4, dns-search='', ignore-auto-dns=yes
+6. `/etc/resolv.conf` fallback yaz
+7. Hostname short form'a çek
+8. Doğrula: realm list boş, getent, HTTPS reachability
+
+**Pilot test sırası:** `zrh-y-nfss-01` → sonuç iyi ise kalan 22 makine (`serial: 5`).
+
+---
+
+## 13. Hostname Rename (ZRH → ZRH-Y)
+
+Makina ismine `-Y-` (Bulutistan DC) eklemek için:
+```bash
+ansible-playbook -i inventory/customers/zurich/hosts.yml \
+                -i inventory/customers/zurich/k8s.yml \
+  playbooks/hostname-rename.yml \
+  --vault-password-file=~/.config/ansible/zurich-vault-pass
+```
+Playbook `hostnamectl set-hostname` + `/etc/hostname` + `/etc/hosts` mapping'i günceller.
+
+> ⚠️ **K8s node rename**: Sadece OS hostname değişirse kubelet eski isimle register kalır. Bu playbook K8s master/worker'larda **OS hostname** değiştirir, ama `kubectl get nodes` sonucu manuel drain/delete/rejoin ile uyumlu hale getirilmelidir. Bunu **ayrı bir sürdürme penceresinde** yap.
+
+---
+
+## 14. Post-Install Tasks
 
 ### Security
 - [ ] Root password rotation per-server (şu an tek shared password)

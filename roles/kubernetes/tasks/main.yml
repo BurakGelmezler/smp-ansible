@@ -108,6 +108,13 @@
     - inventory_hostname == groups['kube_master'][0]
   tags: [kubernetes, k8s, helm]
 
+- name: Install Rancher (optional cluster management UI)
+  ansible.builtin.include_tasks: rancher.yml
+  when:
+    - kube_rancher_enabled | bool
+    - inventory_hostname == groups['kube_master'][0]
+  tags: [kubernetes, k8s, rancher]
+
 - name: Post-install tasks
   ansible.builtin.include_tasks: post-install.yml
   when:

@@ -34,10 +34,10 @@ all:
   children:
     kube_master:
       hosts:
-        zrh-kubm-01: { ansible_host: 192.168.74.40 }
-        zrh-kubm-02: { ansible_host: 192.168.74.16 }
+        zrh-y-kubm-01: { ansible_host: 192.168.74.40 }
+        zrh-y-kubm-02: { ansible_host: 192.168.74.16 }
     kube_worker:
       hosts:
-        zrh-kubw-01: { ansible_host: 192.168.74.17 }
-        zrh-kubw-02: { ansible_host: 192.168.74.18 }
-        zrh-kubw-03: { ansible_host: 192.168.74.19 }
+        zrh-y-kubw-01: { ansible_host: 192.168.74.17 }
+        zrh-y-kubw-02: { ansible_host: 192.168.74.18 }
+        zrh-y-kubw-03: { ansible_host: 192.168.74.19 }

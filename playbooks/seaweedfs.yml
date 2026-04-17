@@ -1,0 +1,53 @@
+---
+# =============================================================================
+# SeaweedFS Playbook
+# =============================================================================
+# S3-compatible object storage.
+#
+# Modes:
+#   - single-node (Zurich: ZRH-Y-SWD-01) — master+volume+filer+s3 hepsi aynı node
+#   - distributed — inventory grubundaki host'lara dağıtılmış
+#
+# Usage:
+#   ansible-playbook -i inventory/customers/zurich/hosts.yml \
+#     playbooks/seaweedfs.yml --limit seaweedfs \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+# =============================================================================
+
+# --- Phase 1: OS Preparation ---
+- name: "Phase 1 - OS Preparation"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: common
+      tags: [common, always]
+
+# --- Phase 2: TLS Certificates (static) ---
+- name: "Phase 2 - TLS Certificates (static)"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: certificates
+      tags: [certificates, tls]
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'static'
+
+# --- Phase 2.5: Vault PKI certs (if cert_provider=vault) ---
+- name: "Phase 2.5 - Vault PKI certs"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: vault-certificates
+      tags: [vault-certs, tls]
+      when:
+        - tls_enabled | default(true) | bool
+        - cert_provider | default('static') == 'vault'
+
+# --- Phase 3: SeaweedFS ---
+- name: "Phase 3 - SeaweedFS"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: seaweedfs
+      tags: [seaweedfs, s3]
