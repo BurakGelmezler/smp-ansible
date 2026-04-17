@@ -25,5 +25,9 @@
   become: false
   connection: local
   gather_facts: false
+  vars:
+    ansible_become: false                      # override inventory default
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path | default('/etc/rancher/rke2/rke2.yaml') }}"
   roles:
     - role: vault-bootstrap
