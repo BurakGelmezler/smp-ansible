@@ -38,6 +38,9 @@
   retries: 3
   delay: 5
   when: not kafka_installed.stat.exists
+  # Apache downloads.apache.org eski versiyonlari archive'e tasidiginda 404 verir.
+  # Task'i burda fail ettirmeyip mirror fallback calissin.
+  failed_when: false
 
 - name: Download from mirror (fallback)
   ansible.builtin.get_url:
@@ -46,7 +49,7 @@
     mode: "0644"
   when:
     - not kafka_installed.stat.exists
-    - kafka_download is failed
+    - (kafka_download.status_code | default(0)) >= 400 or (kafka_download.dest is not defined)
 
 - name: Create Kafka installation directory
   ansible.builtin.file:
@@ -60,14 +63,12 @@
 - name: Extract Kafka tarball
   ansible.builtin.unarchive:
     src: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
-    dest: /opt/
+    dest: "/opt/kafka-{{ kafka_version }}"
     remote_src: true
     owner: "{{ kafka_user }}"
     group: "{{ kafka_group }}"
     extra_opts:
       - --strip-components=1
-      - -C
-      - "/opt/kafka-{{ kafka_version }}"
   when: not kafka_installed.stat.exists
 
 - name: Create symlink /opt/kafka

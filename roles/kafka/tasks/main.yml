@@ -18,6 +18,15 @@
   ansible.builtin.include_tasks: cluster.yml
   when: kafka_cluster_enabled | bool
 
+# firewalld her VM'de aktif degil (dev'de bazi host'larda kapali). Servis
+# calismiyorsa task komple skip — portlar default permit kabul.
+- name: Check firewalld status
+  ansible.builtin.systemd:
+    name: firewalld
+  register: _firewalld_status
+  failed_when: false
+  changed_when: false
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"
@@ -25,4 +34,6 @@
     state: enabled
     immediate: true
   loop: "{{ kafka_firewall_ports }}"
-  when: firewall_enabled | default(true) | bool
+  when:
+    - firewall_enabled | default(true) | bool
+    - _firewalld_status.status.ActiveState | default('inactive') == 'active'
