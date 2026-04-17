@@ -14,3 +14,11 @@
     name: ibmmq
     state: restarted
     daemon_reload: true
+
+- name: restart-mqweb
+  ansible.builtin.shell: |
+    {{ ibmmq_install_dir }}/bin/endmqweb || true
+    {{ ibmmq_install_dir }}/bin/strmqweb
+  become: true
+  become_user: mqm
+  when: ibmmq_web_console_enabled | default(true) | bool

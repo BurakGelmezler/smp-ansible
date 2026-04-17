@@ -17,12 +17,49 @@
     - not _oracle_free_rpm.stat.exists
   register: _oracle_free_download
 
-- name: Install Oracle Free 23ai RPM
+# RPM ile install — rpm -V sonrasi dosya eksik kaliyorsa force reinstall.
+# Oracle RPM postinstall scriptlet bazi ortamlarda sessizce fail ediyor, dosyalar
+# extract olmuyor ama package database "installed" goruyor. Fix: dbca binary'i
+# check + eksikse `rpm -ivh --force --replacepkgs` ile zorla extract.
+- name: Check if Oracle dbca binary exists
+  ansible.builtin.stat:
+    path: "{{ oracle_home }}/bin/dbca"
+  register: _oracle_dbca
+  when: oracle_edition == "free"
+
+- name: Install Oracle Free 23ai RPM (dnf)
   ansible.builtin.dnf:
     name: "{{ oracle_free_rpm_path }}"
     state: present
     disable_gpg_check: true
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca.stat.exists
+
+- name: Force reinstall Oracle Free 23ai RPM (rpm -ivh --force) if binaries missing
+  ansible.builtin.command:
+    cmd: "rpm -ivh --force --replacepkgs --nodeps {{ oracle_free_rpm_path }}"
+  register: _oracle_force_install
+  changed_when: _oracle_force_install.rc == 0
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca.stat.exists
+
+- name: Verify dbca binary after install
+  ansible.builtin.stat:
+    path: "{{ oracle_home }}/bin/dbca"
+  register: _oracle_dbca_check
   when: oracle_edition == "free"
+
+- name: Fail if Oracle binaries still missing after install
+  ansible.builtin.fail:
+    msg: >-
+      Oracle binaries eksik kaldi ({{ oracle_home }}/bin/dbca yok).
+      RPM postinstall scriptlet fail. Manuel mudahale gerekli:
+      rpm2cpio {{ oracle_free_rpm_path }} | cpio -idmv -D /
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca_check.stat.exists
 
 # ── Oracle XE Installation ──
 - name: Check if Oracle XE RPM exists

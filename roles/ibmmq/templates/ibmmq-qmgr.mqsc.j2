@@ -8,10 +8,11 @@ DEFINE LISTENER('{{ ibmmq_listener_name }}') +
   CONTROL(QMGR) +
   REPLACE
 
-* START LISTENER is handled by CONTROL(QMGR) automatically when QM starts.
-* Manual START here causes AMQ8730W if already active (non-fatal warning).
-* Commented out to keep the playbook idempotent.
-* START LISTENER('{{ ibmmq_listener_name }}')
+* CONTROL(QMGR) ile listener QM restart'inda otomatik baslayacak.
+* Ilk kurulumda QM zaten calisiyor, manuel START gerekli.
+* Idempotent re-run'da AMQ8730W "already active" uyarisi verir — configure.yml
+* failed_when sadece "syntax error" ararsa bu warning gozardi edilir.
+START LISTENER('{{ ibmmq_listener_name }}')
 
 * --- Queue Manager settings ---
 ALTER QMGR +

@@ -82,16 +82,30 @@
   become_user: mqm
   register: ibmmq_mqsc_result
   changed_when: true
-  # runmqsc returns non-zero if any command fails; accept warnings
-  # (AMQ8730W "already active", AMQ8877I idempotent re-apply, etc.)
-  failed_when:
-    - ibmmq_mqsc_result.rc != 0
-    - "'syntax error' in (ibmmq_mqsc_result.stdout | default('') | lower)"
+  # IBM MQ mesaj kodlari:
+  #   AMQ####I = info (OK)
+  #   AMQ####W = warning (idempotent re-run: AMQ8730W "already active" vs.)
+  #   AMQ####E = error (gercek fail)
+  # runmqsc hem uyari hem idempotent skip'te rc!=0 donebiliyor.
+  # Sadece AMQ...E: pattern'i stdout/stderr'de varsa fail say.
+  failed_when: >-
+    (ibmmq_mqsc_result.stdout | default('') ~ ibmmq_mqsc_result.stderr | default(''))
+    | regex_search('AMQ[0-9]+E:')
 
 - name: Clean up MQSC temp file
   ansible.builtin.file:
     path: /tmp/qmgr-config.mqsc
     state: absent
+
+- name: Deploy mqwebuser.xml (external bind + admin user)
+  ansible.builtin.template:
+    src: mqwebuser.xml.j2
+    dest: /var/mqm/web/installations/Installation1/servers/mqweb/mqwebuser.xml
+    owner: mqm
+    group: mqm
+    mode: "0640"
+  when: ibmmq_web_console_enabled | bool
+  notify: restart-mqweb
 
 - name: Start web console
   ansible.builtin.command:
