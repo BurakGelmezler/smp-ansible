@@ -13,8 +13,10 @@ all:
     kube_distribution: "rke2"                   # rke2 (dev standard) | kubeadm (legacy)
 
     # --- RKE2-specific settings (used by roles/kubernetes-rke2) ---
-    rke2_version: "v1.35.4+rke2r1"
-    rke2_channel: "stable"
+    # rke2_version boş bırakılırsa channel'ın latest'i kurulur.
+    # Eski patch sürümleri repo'dan silindiği için explicit pin kullanmıyoruz.
+    rke2_version: ""
+    rke2_channel: "v1.35"                       # minor pin (patch otomatik)
     rke2_cni: "canal"                           # dev standard
     rke2_ingress_controller: "nginx"            # dev standard
     rke2_cluster_cidr: "10.42.0.0/16"           # matches dev
