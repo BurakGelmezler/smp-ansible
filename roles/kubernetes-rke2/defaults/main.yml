@@ -47,8 +47,10 @@ rke2_token: ""                               # MUST be set in vault.yml (vault_r
 # Paths
 rke2_install_dir: /usr/local/bin
 rke2_config_dir: /etc/rancher/rke2
-rke2_data_dir: /var/lib/rancher/rke2
-rke2_manifests_dir: /var/lib/rancher/rke2/server/manifests
+# data-dir → OS disk küçük ise /mnt/data'ya al. Tüm state (etcd, containerd
+# images, kubelet, log) bu yolda saklanır.
+rke2_data_dir: /mnt/data/rancher/rke2
+rke2_manifests_dir: "{{ rke2_data_dir }}/server/manifests"
 
 # Kubeconfig
 rke2_kubeconfig_mode: "0644"                 # readable by thor user

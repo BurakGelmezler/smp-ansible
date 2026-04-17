@@ -42,5 +42,5 @@
 
 - name: Wait for kubelet to register
   ansible.builtin.wait_for:
-    path: /var/lib/rancher/rke2/agent/kubelet.kubeconfig
+    path: "{{ rke2_data_dir }}/agent/kubelet.kubeconfig"
     timeout: 300

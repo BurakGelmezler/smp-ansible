@@ -7,6 +7,9 @@ server: "https://{{ rke2_vip_address }}:9345"
 
 write-kubeconfig-mode: "{{ rke2_kubeconfig_mode }}"
 
+# data-dir — tüm state (etcd, containerd, kubelet) bu yolda
+data-dir: "{{ rke2_data_dir }}"
+
 # Networking
 cluster-cidr: "{{ rke2_cluster_cidr }}"
 service-cidr: "{{ rke2_service_cidr }}"

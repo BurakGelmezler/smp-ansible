@@ -109,6 +109,7 @@
         - /opt/cni
         - /var/lib/rancher
         - /etc/rancher
+        - /mnt/data/rancher              # custom data-dir (if used)
         - /var/lib/rook
         - /run/flannel
         - /run/calico

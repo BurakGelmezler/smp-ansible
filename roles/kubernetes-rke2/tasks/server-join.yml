@@ -48,7 +48,7 @@
 
 - name: Symlink kubectl
   ansible.builtin.file:
-    src: "/var/lib/rancher/rke2/bin/{{ item }}"
+    src: "{{ rke2_data_dir }}/bin/{{ item }}"
     dest: "/usr/local/bin/{{ item }}"
     state: link
     force: true
