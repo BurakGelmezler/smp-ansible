@@ -1,5 +1,33 @@
 ---
 # First master — RKE2 server bootstrap
+#
+# CRITICAL: kube-vip static pod manifest MUST be deployed BEFORE rke2-server starts.
+# Reason: RKE2 reads /var/lib/rancher/rke2/server/manifests/ at bootstrap and loads
+#         all static pods into the embedded containerd. If the manifest is created
+#         AFTER kube-apiserver is up, kube-vip still works (kubelet picks up the
+#         file), ama additional masters VIP'i hemen arayacağı için race olur.
+
+- name: Ensure manifests directory (static pods)
+  ansible.builtin.file:
+    path: "{{ rke2_manifests_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - rke2_vip_enabled | bool
+    - rke2_vip_address | length > 0
+
+- name: Pre-deploy kube-vip static pod manifest (control-plane VIP)
+  ansible.builtin.template:
+    src: kube-vip.yml.j2
+    dest: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - rke2_vip_enabled | bool
+    - rke2_vip_address | length > 0
 
 - name: Render first-master config
   ansible.builtin.template:
