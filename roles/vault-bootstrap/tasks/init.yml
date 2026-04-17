@@ -58,6 +58,24 @@
     - not (_vault_initialized | default(false) | bool)
     - vault_bootstrap_root_token is defined
 
+- name: Save init output to local file (for safety — copy into vault.yml)
+  ansible.builtin.copy:
+    content: |
+      # Vault bootstrap output — {{ ansible_date_time.iso8601 | default('') }}
+      # IMPORTANT: Copy root_token + unseal_keys to inventory vault.yml, then delete this file.
+      vault_root_token: "{{ vault_bootstrap_root_token }}"
+      vault_unseal_keys:
+      {% for k in vault_bootstrap_unseal_keys %}
+        - "{{ k }}"
+      {% endfor %}
+    dest: /tmp/vault-bootstrap-keys.yml
+    mode: "0600"
+  delegate_to: localhost
+  when:
+    - not (_vault_initialized | default(false) | bool)
+    - vault_bootstrap_root_token is defined
+  no_log: true
+
 - name: Fail if existing cluster but no pre-supplied token/keys
   ansible.builtin.fail:
     msg: |
