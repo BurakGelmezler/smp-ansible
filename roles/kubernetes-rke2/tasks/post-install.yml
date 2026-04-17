@@ -26,6 +26,7 @@
     https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:/var/lib/rancher/rke2/bin:/usr/bin:/bin"
   register: nfs_csi_repo
   changed_when: "'has been added' in nfs_csi_repo.stdout"
   failed_when: false
@@ -35,6 +36,7 @@
   ansible.builtin.command: helm repo update csi-driver-nfs
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:/var/lib/rancher/rke2/bin:/usr/bin:/bin"
   changed_when: false
   failed_when: false
   when: rke2_nfs_provisioner_enabled | bool
@@ -45,6 +47,7 @@
     --namespace kube-system --version {{ rke2_nfs_csi_version }}
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:/var/lib/rancher/rke2/bin:/usr/bin:/bin"
   register: nfs_csi_install
   changed_when: "'STATUS: deployed' in nfs_csi_install.stdout"
   when: rke2_nfs_provisioner_enabled | bool
@@ -76,6 +79,7 @@
   ansible.builtin.command: kubectl apply -f /tmp/nfs-csi-sc.yaml
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:/var/lib/rancher/rke2/bin:/usr/bin:/bin"
   register: sc_apply
   changed_when: "'created' in sc_apply.stdout or 'configured' in sc_apply.stdout"
   when:
@@ -86,6 +90,7 @@
   ansible.builtin.command: kubectl get nodes -o wide
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:/var/lib/rancher/rke2/bin:/usr/bin:/bin"
   register: cluster_info
   changed_when: false
 

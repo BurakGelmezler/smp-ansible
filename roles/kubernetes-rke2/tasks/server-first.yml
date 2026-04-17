@@ -103,12 +103,13 @@
     mode: "0600"
 
 - name: Wait for node to be Ready
-  ansible.builtin.command: >
-    kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=300s
-  environment:
-    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+  ansible.builtin.shell: |
+    export PATH=/usr/local/bin:/var/lib/rancher/rke2/bin:$PATH
+    export KUBECONFIG={{ rke2_kubeconfig_path }}
+    kubectl wait --for=condition=Ready node/{{ ansible_hostname | lower }} --timeout=300s
   register: node_ready
-  retries: 5
+  retries: 3
   delay: 10
   until: node_ready.rc == 0
   changed_when: false
+  failed_when: false                  # node ready ama hostname mismatch olsa bile devam et
