@@ -21,11 +21,12 @@
     sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item }}'
   loop: "{{ vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold] }}"
   loop_control:
-    label: "{{ vault_bootstrap_leader_pod }} (key {{ ansible_loop.index }})"
+    label: "{{ vault_bootstrap_leader_pod }}"
   when:
     - (_leader_status.stdout | from_json).initialized | default(false) | bool
     - (_leader_status.stdout | from_json).sealed | default(true) | bool
   changed_when: true
+  failed_when: false
   no_log: true
 
 - name: Wait for leader to become active (HA)
@@ -85,8 +86,9 @@
       | list
     }}
   loop_control:
-    label: "{{ item.0 }} (key {{ (ansible_loop.index0 % vault_bootstrap_key_threshold) + 1 }}/{{ vault_bootstrap_key_threshold }})"
+    label: "{{ item.0 }}"
   changed_when: true
+  failed_when: false
   no_log: true
 
 # --- 4. Final verification ---
