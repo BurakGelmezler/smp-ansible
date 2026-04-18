@@ -61,17 +61,6 @@
   loop: "{{ _host_cert_services }}"
   when: _host_cert_services | length > 0
 
-# --- Elasticsearch Client Cert (if ES host) ---
-- name: Copy ES client cert
-  ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/elasticsearch-client/elasticsearch-client.{{ cert_env }}.smp.{{ item }}"
-    dest: "{{ cert_remote_dir }}/elasticsearch-client.{{ item }}"
-    owner: root
-    group: root
-    mode: "{{ '0600' if item == 'key' else '0644' }}"
-  loop: [crt, key, pem, pfx]
-  when: "'elasticsearch' in group_names"
-
 # --- SeaweedFS compatibility (public.crt/private.key) — S3 subfolder ---
 - name: Copy SeaweedFS S3 compat certs
   ansible.builtin.copy:

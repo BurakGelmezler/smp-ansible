@@ -26,6 +26,11 @@ cert_source_dir: "{{ playbook_dir }}/../certs"
 cert_remote_dir: /etc/smartmessage/certs
 
 # Service-to-cert name mapping (inventory group → cert file prefix)
+# Only data layer infra services. Application-level certs
+# (smp-api / smp-worker / Kestrel / Identity / SMTP router) come from
+# Vault PKI role `kestrel-app` at pod startup (Vault Agent sidecar pattern),
+# not from this static certs/ dir.
+# Elasticsearch runs as ECK in K8s (observability namespace) — out of scope here.
 cert_service_map:
   postgresql: postgresql
   mongodb: mongo
@@ -33,9 +38,8 @@ cert_service_map:
   redis: redis
   dragonfly: dragonfly
   seaweedfs: seaweedfs
-  elasticsearch: elasticsearch
+  etcd: etcd
   oracle: oracle
   mssql: mssql
-  nginx: nginx
   ibmmq: ibmmq
   kafka: kafka
