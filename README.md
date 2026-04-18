@@ -3,7 +3,7 @@
 SmartMessage platformunun tum altyapi katmanlarini kuran Ansible projesidir:
 - **Data Layer**: PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse
 - **API Gateway**: Nginx reverse proxy (basic + HA/Keepalived)
-- **Kubernetes**: kubeadm tabanli K8s cluster (N master + X worker) veya RKE2
+- **Kubernetes**: RKE2 (CNCF certified K8s)
 - **TLS/PKI**: Static sertifika + HashiCorp Vault PKI entegrasyonu
 - **Monitoring**: Prometheus exporter'lar (node, PG, Mongo, Redis, RMQ, vs.)
 
@@ -114,7 +114,9 @@ SM.Ansible/
 ├── requirements.yml         # Galaxy collection'lar
 ├── server_ips.json          # Inventory jeneratoru kaynagi
 ├── group_vars/
-│   ├── all.yml              # Global degiskenler (versiyonlar, TLS, tuning)
+│   ├── all/
+│   │   ├── main.yml         # Global degiskenler (TLS, tuning, timezone)
+│   │   └── versions.yml     # Pinned component versions (single source of truth)
 │   ├── basic.yml            # Single instance per service defaults
 │   └── advanced.yml         # HA cluster per service defaults
 ├── inventory/
@@ -146,7 +148,7 @@ SM.Ansible/
 │   ├── bigdata.yml          # Spark + ClickHouse (+ exporters)
 │   ├── site.yml             # Hepsi (sql+mq+nosql+storage+bigdata import)
 │   ├── apigateway.yml       # Nginx API Gateway (+ Keepalived)
-│   ├── kubernetes.yml       # K8s cluster (kubeadm/RKE2)
+│   ├── kubernetes.yml       # K8s cluster (RKE2)
 │   ├── exporters.yml        # Sadece exporter'lar (service'lere dokunmadan)
 │   ├── vault-certificates.yml  # Vault PKI sertifika issue
 │   ├── vault-bootstrap.yml  # Vault init/unseal/PKI setup
@@ -169,7 +171,7 @@ SM.Ansible/
     ├── vault-certificates/  # Vault PKI sertifika issue
     ├── vault-bootstrap/     # Vault init + PKI setup
     ├── kubernetes/          # kubeadm cluster
-    ├── kubernetes-rke2/     # RKE2 cluster (alternatif)
+    ├── # (kubeadm role deleted — RKE2 only)
     ├── nginx/               # API Gateway + CDN + Stream proxy + HA
     ├── postgresql/          # Single + Patroni HA
     ├── mongodb/             # Single + ReplicaSet
@@ -233,7 +235,7 @@ SM.Ansible/
 
 | Ozellik | Aciklama |
 |---------|----------|
-| Kurulum | kubeadm veya RKE2 |
+| Kurulum | RKE2 |
 | Runtime | containerd (systemd cgroup) |
 | CNI | Calico (default), Cilium, Flannel |
 | Topoloji | Basic: 1M + 3W, Advanced: 3M + 3+W |

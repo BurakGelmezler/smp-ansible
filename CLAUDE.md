@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository purpose
 
-Ansible automation for the SmartMessage platform infrastructure: data layer (PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse, NFS), Nginx API gateway (basic + Keepalived HA), Kubernetes (kubeadm or RKE2), TLS/PKI (static certs or Vault-issued), and Prometheus exporters. Targets Rocky Linux / RHEL 9.x, SSH as root. See [README.md](README.md) for the canonical feature matrix.
+Ansible automation for the SmartMessage platform infrastructure: data layer (PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse, NFS), Nginx API gateway (basic + Keepalived HA), Kubernetes (RKE2), TLS/PKI (static certs or Vault-issued), and Prometheus exporters. Targets Rocky Linux / RHEL 9.x, SSH as root. See [README.md](README.md) for the canonical feature matrix.
 
 ## Common commands
 
@@ -97,7 +97,7 @@ Guard: `tls_enabled | default(true)` and `cert_provider | default('static')` —
 - Role tasks split by concern: `install.yml`, `configure.yml`, `tls.yml`, `users.yml`, plus mode-specific files (e.g. `patroni.yml` for PG HA). Put new logic in the matching file; don't stuff everything into `main.yml`.
 - Every service role has a matching exporter role wired into its category playbook. New data roles should follow the same pattern.
 - `become: true` at play level, root via sudo ([ansible.cfg](ansible.cfg)). Pipelining + ControlMaster are enabled — fact caching goes to `/tmp/ansible_facts`.
-- Kubernetes: two parallel role trees — [roles/kubernetes](roles/kubernetes) (kubeadm) and [roles/kubernetes-rke2](roles/kubernetes-rke2) (RKE2). Choose via playbook, not mixed in one run.
+- Kubernetes: RKE2 only ([roles/kubernetes](roles/kubernetes)). kubeadm support removed — DEV/UAT/PROD all standardized on RKE2.
 - Most comments, task names, and docs are Turkish. Match the existing language of the file you edit.
 - API Gateway **orchestration layer** naming = `apigateway` (playbook, inventory file, inventory group). **Software** = `nginx` (role dir, role variable prefix, OS daemon user/group). **Host short code** = `apgw` (4-char, used in inventory host keys).
 

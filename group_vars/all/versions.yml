@@ -52,18 +52,16 @@ versions:
   spark_mssql_jdbc: "12.8.1.jre11"
   spark_oracle_jdbc: "23.5.0.24.07"       # ojdbc11
 
-  # ---------- Kubernetes stack ----------
-  kube: "1.35"                            # matches RKE2 live (1.35.3+rke2r3)
+  # ---------- Kubernetes stack (RKE2 only — kubeadm removed) ----------
+  kube: "1.35"                            # K8s minor (matches RKE2 live)
   rke2: "v1.35.3+rke2r3"                  # DEV live 2026-04-18
-  containerd: "2.1"                       # RKE2 bundled 2.1.5-k3s1
-  cilium: "1.19"                          # DEV live v1.19.2
-  calico: "3.29"                          # fallback CNI
-  kube_vip: "0.8.9"
+  # containerd: RKE2 bundled (2.1.5-k3s1 in rke2r3), not managed here
+  cilium: "1.19"                          # DEV live v1.19.2 — RKE2 CNI override
+  kube_vip: "0.8.9"                       # control-plane HA VIP (RKE2 multi-master)
   helm: "3.17"
   nfs_csi: "v4.12.0"                      # UAT live
   rancher: "2.13.3"                       # DEV live
   cert_manager: "v1.14.4"
-  flannel: ""                             # unused by default, fill if needed
   metrics_server: "0.8.1"                 # DEV live
 
   # ---------- Observability (K8s-side, consumed by smp-helm not sm.ansible) ----------
