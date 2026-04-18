@@ -3,9 +3,20 @@
   ansible.builtin.command: exportfs -ra
   changed_when: true
   listen: reload nfs exports
+  # HA mode: sadece nfs-server aktif olan node'da — Pacemaker master
+  when: >
+    not (nfs_ha_enabled | default(false) | bool) or
+    inventory_hostname == groups['nfs'][0]
 
-- name: Restart nfs-server
+- name: Restart nfs-server (basic mode only — HA'da Pacemaker yönetir)
   ansible.builtin.systemd:
     name: nfs-server
     state: restarted
   listen: restart nfs-server
+  when: not (nfs_ha_enabled | default(false) | bool)
+
+- name: Restart DRBD (HA only)
+  ansible.builtin.command: "drbdadm adjust {{ nfs_ha_drbd_resource }}"
+  changed_when: true
+  listen: reload drbd config
+  when: nfs_ha_enabled | default(false) | bool

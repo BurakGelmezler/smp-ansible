@@ -14,10 +14,11 @@
 
 clickhouse_repo_url: "https://packages.clickhouse.com/rpm/lts"
 
-# Version pinning (optional)
-# Empty string = install latest from LTS repo (recommended for dev/staging).
-# Pin to a specific version for reproducible prod builds, e.g. "26.3.4.11".
-clickhouse_version: ""
+# Version pinning — REQUIRED for deterministic releases.
+# Empty string = install whatever the repo has → breaks v2.x.y release determinism.
+# LTS line: https://packages.clickhouse.com/rpm/lts/
+# Live on DEV-X-CLCH-01 (2026-04-18): 26.3.4.
+clickhouse_version: "26.3.4"
 
 # Packages — version suffix added only when clickhouse_version is non-empty
 clickhouse_packages:

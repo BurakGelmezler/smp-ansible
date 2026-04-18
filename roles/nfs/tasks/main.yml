@@ -1,61 +1,44 @@
 ---
 # =============================================================================
-# NFS Server - K8s PVC Storage
+# NFS Server - entry point
+# =============================================================================
+# Branches on nfs_ha_enabled:
+#   false → basic single-node (dev)
+#   true  → advanced 2-node HA: DRBD + Pacemaker + managed VIP (uat/prod)
 # =============================================================================
 
-- name: Install NFS server packages
-  ansible.builtin.dnf:
-    name:
-      - nfs-utils
-      - nfs4-acl-tools
-    state: present
+- name: Assert HA preconditions (advanced mode only)
+  ansible.builtin.assert:
+    that:
+      - groups['nfs'] | length == 2
+      - nfs_ha_vip | length > 0
+      - nfs_ha_hacluster_password | length > 0
+    fail_msg: >-
+      NFS advanced (HA) mode requires: exactly 2 hosts in the 'nfs' group,
+      a non-empty nfs_ha_vip, and nfs_ha_hacluster_password (from vault).
+  when: nfs_ha_enabled | bool
+  run_once: true
 
-- name: Create NFS export root directory
-  ansible.builtin.file:
-    path: "{{ nfs_export_root }}"
-    state: directory
-    owner: root
-    group: root
-    mode: '0755'
+- name: Install NFS packages (+ HA stack if enabled)
+  ansible.builtin.include_tasks: install.yml
 
-- name: Create NFS export directories
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: directory
-    owner: nobody
-    group: nobody
-    mode: '0777'
-  loop: "{{ nfs_exports }}"
+- name: Configure NFS daemon and exports
+  ansible.builtin.include_tasks: configure.yml
 
-- name: Configure /etc/exports
-  ansible.builtin.template:
-    src: exports.j2
-    dest: /etc/exports
-    owner: root
-    group: root
-    mode: '0644'
-  notify: reload nfs exports
+- name: "[HA] DRBD block replication setup"
+  ansible.builtin.include_tasks: drbd.yml
+  when: nfs_ha_enabled | bool
 
-- name: Configure NFS daemon ports (rpcbind, lockd)
-  ansible.builtin.template:
-    src: nfs.conf.j2
-    dest: /etc/nfs.conf
-    owner: root
-    group: root
-    mode: '0644'
-  notify: restart nfs-server
+- name: "[HA] Pacemaker cluster resources"
+  ansible.builtin.include_tasks: pacemaker.yml
+  when: nfs_ha_enabled | bool
 
-- name: Enable and start rpcbind
-  ansible.builtin.systemd:
-    name: rpcbind
-    enabled: true
-    state: started
-
-- name: Enable and start NFS server
+- name: "[basic] Start NFS server directly (non-HA)"
   ansible.builtin.systemd:
     name: nfs-server
     enabled: true
     state: started
+  when: not (nfs_ha_enabled | bool)
 
 - name: Open NFS firewall services
   ansible.posix.firewalld:
@@ -66,11 +49,15 @@
   loop: "{{ nfs_firewall_services }}"
   when: firewall_enabled | default(true) | bool
 
-- name: Verify NFS exports are active
+- name: Verify NFS exports (only where nfs-server is running)
   ansible.builtin.command: exportfs -v
   register: nfs_exports_output
   changed_when: false
+  failed_when: false
+  when: >
+    not (nfs_ha_enabled | bool) or
+    (nfs_ha_enabled | bool and inventory_hostname == groups['nfs'][0])
 
 - name: Show active NFS exports
   ansible.builtin.debug:
-    msg: "{{ nfs_exports_output.stdout_lines }}"
+    msg: "{{ nfs_exports_output.stdout_lines | default(['(nfs-server passive on this host — HA standby node)']) }}"

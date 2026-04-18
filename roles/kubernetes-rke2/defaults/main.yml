@@ -7,11 +7,11 @@
 # Matches dev cluster (dev-x-kubm-01 .. uses RKE2).
 # =============================================================================
 
-# RKE2 version — boş bırakılırsa channel'ın latest'i kurulur
-# Explicit override için: "v1.35.3+rke2r3" (yum paket adı: rke2-server-1.35.3~rke2r3)
-# Ancak repo'da eski patch sürümleri silinebilir → channel üzerinden dinamik çekmek güvenli
-rke2_version: ""
-rke2_channel: "latest"                # channel: stable (v1.34) | latest (v1.35) | vX.YY (minor pin)
+# RKE2 version — explicit pin REQUIRED for deterministic releases.
+# Live on DEV (2026-04-18): v1.35.3+rke2r3 (rolling update from v1.35.2).
+# Channel boş bırakıldı; version explicit verildi.
+rke2_version: "v1.35.3+rke2r3"
+rke2_channel: ""                       # empty → use explicit version
 
 # Install method
 rke2_install_script_url: "https://get.rke2.io"

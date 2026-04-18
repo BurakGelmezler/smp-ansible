@@ -1,0 +1,19 @@
+#
+# DRBD resource {{ nfs_ha_drbd_resource }} — Ansible tarafından yönetilir — ELLE DÜZENLEMEYİN
+#
+resource {{ nfs_ha_drbd_resource }} {
+    device    {{ nfs_ha_drbd_device }};
+    disk      {{ nfs_ha_drbd_backing_disk }};
+    meta-disk internal;
+
+{% for host in groups['nfs'] %}
+    on {{ hostvars[host].inventory_hostname }} {
+        address   {{ hostvars[host].ansible_host }}:{{ nfs_ha_drbd_port }};
+        node-id   {{ loop.index0 }};
+    }
+{% endfor %}
+
+    connection-mesh {
+        hosts {{ groups['nfs'] | join(' ') }};
+    }
+}

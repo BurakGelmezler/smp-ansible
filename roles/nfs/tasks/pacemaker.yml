@@ -1,0 +1,189 @@
+---
+# =============================================================================
+# [HA] Pacemaker cluster + resources
+# =============================================================================
+# Sadece primary node'da çalışır (delegate_to yerine run_once + bootstrap host).
+# Cluster'ı kurar, DRBD/Filesystem/NFS/VIP resource'larını tanımlar,
+# colocation + order constraint'lerini bağlar.
+# =============================================================================
+
+- name: Run Pacemaker setup on bootstrap node only
+  when: inventory_hostname == groups['nfs'][0]
+  block:
+    # --- Cluster authentication + setup ---
+
+    - name: Authenticate pcsd to both nodes
+      ansible.builtin.command: >
+        pcs host auth
+        {{ groups['nfs'] | join(' ') }}
+        -u hacluster -p {{ nfs_ha_hacluster_password }}
+      register: _pcs_auth
+      changed_when: "'Already authorized' not in (_pcs_auth.stdout | default(''))"
+      failed_when:
+        - _pcs_auth.rc != 0
+        - "'Already authorized' not in (_pcs_auth.stdout | default(''))"
+      no_log: true
+
+    - name: Check if cluster already configured
+      ansible.builtin.command: pcs cluster status
+      register: _pcs_status
+      changed_when: false
+      failed_when: false
+
+    - name: Setup cluster (first-time only)
+      ansible.builtin.command: >
+        pcs cluster setup {{ nfs_ha_cluster_name }}
+        {{ groups['nfs'] | join(' ') }}
+        --force
+      when: "'Cluster name:' not in (_pcs_status.stdout | default(''))"
+
+    - name: Start cluster on all nodes
+      ansible.builtin.command: pcs cluster start --all
+      register: _pcs_start
+      changed_when: "'Starting Cluster' in (_pcs_start.stdout | default(''))"
+      failed_when:
+        - _pcs_start.rc != 0
+        - "'already' not in (_pcs_start.stderr | default(''))"
+
+    - name: Enable cluster on boot
+      ansible.builtin.command: pcs cluster enable --all
+      register: _pcs_enable
+      changed_when: "'Cluster Enabled' in (_pcs_enable.stdout | default(''))"
+      failed_when: false
+
+    # --- Cluster-wide properties ---
+
+    - name: Disable STONITH (simple setup)
+      ansible.builtin.command: pcs property set stonith-enabled=false
+      when: not (nfs_ha_stonith_enabled | bool)
+      changed_when: true
+
+    - name: Set no-quorum-policy to ignore (2-node specific)
+      ansible.builtin.command: pcs property set no-quorum-policy=ignore
+      changed_when: true
+
+    # --- Resource: DRBD (Master/Slave) ---
+
+    - name: Check if DRBD resource already defined
+      ansible.builtin.shell: "pcs resource config drbd-{{ nfs_ha_drbd_resource }} 2>/dev/null || true"
+      register: _res_drbd
+      changed_when: false
+
+    - name: Create DRBD resource (primitive + promotable master/slave)
+      when: "'Resource:' not in (_res_drbd.stdout | default(''))"
+      block:
+        - name: pcs resource create drbd primitive
+          ansible.builtin.command: >
+            pcs resource create drbd-{{ nfs_ha_drbd_resource }}
+            ocf:linbit:drbd drbd_resource={{ nfs_ha_drbd_resource }}
+            op monitor interval=29s role=Master
+            op monitor interval=31s role=Slave
+          changed_when: true
+
+        - name: Promote DRBD to master/slave set
+          ansible.builtin.command: >
+            pcs resource promotable drbd-{{ nfs_ha_drbd_resource }}
+            promoted-max=1 promoted-node-max=1
+            clone-max=2 clone-node-max=1
+            notify=true
+          changed_when: true
+
+    # --- Resource: Filesystem mount on DRBD ---
+
+    - name: Check if Filesystem resource exists
+      ansible.builtin.shell: "pcs resource config drbd-fs 2>/dev/null || true"
+      register: _res_fs
+      changed_when: false
+
+    - name: Create Filesystem resource (mount DRBD device)
+      ansible.builtin.command: >
+        pcs resource create drbd-fs Filesystem
+        device={{ nfs_ha_drbd_device }}
+        directory={{ nfs_ha_drbd_mount_point }}
+        fstype={{ nfs_ha_drbd_filesystem }}
+        op monitor interval=20s
+      when: "'Resource:' not in (_res_fs.stdout | default(''))"
+      changed_when: true
+
+    # --- Resource: NFS daemon ---
+
+    - name: Check if nfs-daemon resource exists
+      ansible.builtin.shell: "pcs resource config nfs-daemon 2>/dev/null || true"
+      register: _res_nfs
+      changed_when: false
+
+    - name: Create nfs-server systemd resource
+      ansible.builtin.command: >
+        pcs resource create nfs-daemon systemd:nfs-server
+        op monitor interval=20s
+      when: "'Resource:' not in (_res_nfs.stdout | default(''))"
+      changed_when: true
+
+    # --- Resource: Virtual IP ---
+
+    - name: Check if nfs-vip resource exists
+      ansible.builtin.shell: "pcs resource config nfs-vip 2>/dev/null || true"
+      register: _res_vip
+      changed_when: false
+
+    - name: Create VIP resource (IPaddr2)
+      ansible.builtin.command: >
+        pcs resource create nfs-vip ocf:heartbeat:IPaddr2
+        ip={{ nfs_ha_vip }}
+        cidr_netmask={{ nfs_ha_vip_cidr }}
+        nic={{ nfs_ha_vip_nic }}
+        op monitor interval=10s
+      when: "'Resource:' not in (_res_vip.stdout | default(''))"
+      changed_when: true
+
+    # --- Constraints ---
+
+    - name: Constraint — drbd-fs co-located with DRBD master
+      ansible.builtin.command: >
+        pcs constraint colocation add drbd-fs with Master drbd-{{ nfs_ha_drbd_resource }}-clone INFINITY
+      register: _c1
+      changed_when: _c1.rc == 0
+      failed_when:
+        - _c1.rc != 0
+        - "'already exists' not in (_c1.stderr | default(''))"
+
+    - name: Constraint — nfs-daemon co-located with drbd-fs
+      ansible.builtin.command: >
+        pcs constraint colocation add nfs-daemon with drbd-fs INFINITY
+      register: _c2
+      changed_when: _c2.rc == 0
+      failed_when:
+        - _c2.rc != 0
+        - "'already exists' not in (_c2.stderr | default(''))"
+
+    - name: Constraint — nfs-vip co-located with nfs-daemon
+      ansible.builtin.command: >
+        pcs constraint colocation add nfs-vip with nfs-daemon INFINITY
+      register: _c3
+      changed_when: _c3.rc == 0
+      failed_when:
+        - _c3.rc != 0
+        - "'already exists' not in (_c3.stderr | default(''))"
+
+    - name: Constraint — order DRBD promote → fs → nfs → vip
+      ansible.builtin.shell: |
+        set -e
+        pcs constraint order promote drbd-{{ nfs_ha_drbd_resource }}-clone then start drbd-fs 2>&1 | grep -v 'already exists' || true
+        pcs constraint order drbd-fs then nfs-daemon 2>&1 | grep -v 'already exists' || true
+        pcs constraint order nfs-daemon then nfs-vip 2>&1 | grep -v 'already exists' || true
+      changed_when: true
+
+    # --- Final status ---
+
+    - name: Cleanup failed resource state
+      ansible.builtin.command: pcs resource cleanup
+      changed_when: true
+
+    - name: Show cluster status
+      ansible.builtin.command: pcs status
+      register: _pcs_final
+      changed_when: false
+
+    - name: Display cluster status
+      ansible.builtin.debug:
+        msg: "{{ _pcs_final.stdout_lines }}"
