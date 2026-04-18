@@ -18,6 +18,11 @@
   ansible.builtin.include_tasks: cluster.yml
   when: kafka_cluster_enabled | bool
 
+- name: Include Kafka UI tasks
+  ansible.builtin.include_tasks: ui.yml
+  when: kafka_ui_enabled | default(true) | bool
+  tags: [kafka-ui]
+
 # firewalld her VM'de aktif degil (dev'de bazi host'larda kapali). Servis
 # calismiyorsa task komple skip — portlar default permit kabul.
 - name: Check firewalld status

@@ -42,9 +42,12 @@
     - not kafka_storage_formatted.stat.exists
     - kafka_cluster_id | default('') == ''
 
+# Storage zaten formatli ise kafka_generated_cluster_id skip olmus, .stdout yok.
+# O durumda fact set etmeye gerek yok (Format storage task zaten atlar).
 - name: Set cluster ID fact
   ansible.builtin.set_fact:
-    kafka_effective_cluster_id: "{{ kafka_cluster_id if kafka_cluster_id | default('') != '' else kafka_generated_cluster_id.stdout | trim }}"
+    kafka_effective_cluster_id: "{{ kafka_cluster_id if kafka_cluster_id | default('') != '' else (kafka_generated_cluster_id.stdout | default('') | trim) }}"
+  when: not kafka_storage_formatted.stat.exists
 
 - name: Deploy server.properties
   ansible.builtin.template:
