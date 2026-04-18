@@ -1,158 +1,126 @@
-# ZRH VM Inventory v1.0
+# ZRH VM Inventory
 
-**Customer:** Zurich
-**Environment:** PROD (Canlı Doğrulandı)
-**Last Updated:** 2026-04-17
-**DC:** Bulutistan (Y)
-**Toplam:** 22 Linux (aktif SMP) + 1 Linux SeaweedFS
+**Version:** 1.0 | **Tarih:** 2026-04-18 | **Customer:** Zurich | **Ortam:** PROD | **DC:** Bulutistan (Y)
 
-**Hostname Standardı:** `ZRH-Y-<ROL>-NN`
-- `ZRH` = Zurich müşterisi
-- `Y` = **Bulutistan** DC (X = Doruk Net, Y = Bulutistan)
-- `<ROL>` = 4 karakterli rol kodu (APGW, KUBM, KUBW, PSQL, MONG, RDIS, RBMQ, ETCD, NFSS, SWFS)
-- `NN` = sıra (01, 02, 03...)
-
-Not: DC kaldırıldığı için Linux VM'leri `zurich.local` domain'inden `realm leave` ile çıkarılacak. (Bkz: Section 12 — Domain Leave)
+> **Uygulama / servis credential'ları** icin `ZRH-ACCESS-v1.0.md` dosyasina bakiniz.
+> Bu dosya sadece **VM envanteri + OS-level erisim** icindir.
 
 ---
 
-## 1. Network
+## Adlandirma Standardi
+
+- **VM Name (vCenter):** `ZRH-Y-{ROL}-{NUMARA}` (UPPERCASE)
+- **OS Hostname:** `zrh-y-{rol}-{numara}` (lowercase)
+- **Suffix `-Y`:** Bulutistan DC (vs `-X` = Doruk Net)
+- **`<ROL>`** = 4 karakter (APGW, KUBM, KUBW, PSQL, MONG, RDIS, RBMQ, ETCD, NFSS, SWFS)
+
+> Müşteri AD kaldırıldı — Linux'lar `zurich.local` domain'inden `realm leave` ile çıkarıldı.
+
+---
+
+## Network
 
 | Zone | CIDR | Açıklama |
 |------|------|----------|
-| DMZ | `10.12.9.0/24` | Nginx API Gateway (dışa açık) |
+| DMZ | `10.12.9.0/24` | Nginx API Gateway (dışa açık, keepalived VIP `10.12.9.50`) |
 | PROD | `192.168.74.0/24` | İç sunucular (K8s, data layer, NFS, SeaweedFS) |
-| K8s Pod | `10.244.0.0/16` | Calico VXLAN |
-| K8s Service | `10.96.0.0/12` | ClusterIP range |
-| **K8s VIP** | `192.168.74.50` | kube-vip (control plane HA) |
-| **GW VIP** | `10.12.9.50` | Keepalived (Nginx A/P) |
+| K8s Pod | `10.42.0.0/16` | Canal VXLAN (RKE2 default) |
+| K8s Service | `10.43.0.0/16` | ClusterIP range |
+| K8s VIP | `192.168.74.50` | kube-vip (control plane HA, `ens33`) |
 
-**DNS:** Upstream `8.8.8.8` / `8.8.4.4` (domain-leave sonrası).
-**Search domain:** Kaldırıldı (eski `zurich.local` temizlendi).
-**VPN:** SSL VPN gerekli.
+**DNS:** 1.1.1.1 (Cloudflare) + 8.8.8.8 (Google) — domain-leave sonrası.
+**VPN:** SSL VPN gerekli (customer provides).
 
 ---
 
-## 2. SSH Credentials
+## 1. K8s Cluster Node'lari
 
-### thor (Günlük kullanım — passwordless sudo)
-```
-User:        thor
-SSH key:     ~/.ssh/zurich_thor
-Sudo:        NOPASSWFS ALL (via /etc/sudoers.d/thor)
-```
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|-----|------|----------|----------|
+| ZRH-Y-KUBM-01 | zrh-y-kubm-01 | 192.168.74.40 | 8 | 32 GB | 32G | 81G | Rocky 9.7 | control-plane | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
+| ZRH-Y-KUBM-02 | zrh-y-kubm-02 | 192.168.74.16 | 8 | 32 GB | 37G | 97G | Rocky 9.7 | control-plane | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
+| ZRH-Y-KUBW-01 | zrh-y-kubw-01 | 192.168.74.17 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
+| ZRH-Y-KUBW-02 | zrh-y-kubw-02 | 192.168.74.18 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
+| ZRH-Y-KUBW-03 | zrh-y-kubw-03 | 192.168.74.19 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
 
-```bash
-ssh -i ~/.ssh/zurich_thor thor@<ip>
-ssh -i ~/.ssh/zurich_thor thor@<ip> "sudo <command>"
-```
-
-### root (Break-glass)
-```
-User:        root
-Password:    ansible-vault encrypted in
-             customers/zurich/group_vars/all/vault.yml
-SSH key:     ~/.ssh/zurich_rsa (smp-zurich-admin)
-```
-
-### Domain admin (realm leave için)
-```
-User:        devops@zurich.local
-Password:    Master.23
-Kullanım:    realm leave --user=devops zurich.local
-             (vault.yml → vault_ad_leave_password)
-```
+**Control Plane VIP:** `192.168.74.50` (kube-vip, `ens33`)
 
 ---
 
-## 3. Sunucu Listesi
+## 2. Data Layer VM'leri
 
-### 3.1 DMZ — Nginx API Gateway
-| Hostname | IP | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|-----|---------|-----------|
-| ZRH-Y-APGW-01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G |
-| ZRH-Y-APGW-02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G |
+### 2.1 PostgreSQL Patroni Cluster
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-PSQL-01 | zrh-y-psql-01 | 192.168.74.20 | 16 | 96 GB | 37G | 983G | replica | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
+| ZRH-Y-PSQL-02 | zrh-y-psql-02 | 192.168.74.21 | 16 | 96 GB | 37G | 983G | **leader** | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
+| ZRH-Y-PSQL-03 | zrh-y-psql-03 | 192.168.74.22 | 16 | 96 GB | 37G | 983G | replica | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
 
-**VIP:** `10.12.9.50` (keepalived active/passive, ens33)
+> Patroni leader dinamik — `patronictl list` ile kontrol et. DCS: etcd (§2.6).
 
-### 3.2 Kubernetes Cluster
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-KUBM-01 | 192.168.74.40 | Control Plane | 8 | 32 GB | 32G | 81G |
-| ZRH-Y-KUBM-02 | 192.168.74.16 | Control Plane | 8 | 32 GB | 37G | 97G |
-| ZRH-Y-KUBW-01 | 192.168.74.17 | Worker | 32 | 128 GB | 37G | 196G |
-| ZRH-Y-KUBW-02 | 192.168.74.18 | Worker | 32 | 128 GB | 37G | 196G |
-| ZRH-Y-KUBW-03 | 192.168.74.19 | Worker | 32 | 128 GB | 37G | 196G |
+### 2.2 MongoDB ReplicaSet (smp-rs-prod)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-MONG-01 | zrh-y-mong-01 | 192.168.74.23 | 16 | 64 GB | 37G | 196G | primary | `awLm7pX38djV27t1YU` | `FAfsbDIaxV94mbmSi1` |
+| ZRH-Y-MONG-02 | zrh-y-mong-02 | 192.168.74.24 | 16 | 64 GB | 37G | 196G | secondary | `dhqNMhEbi1RLwUxJ7W` | `YN5NObbvhdMaNuedRO` |
+| ZRH-Y-MONG-03 | zrh-y-mong-03 | 192.168.74.25 | 16 | 64 GB | 37G | 196G | secondary | `ODLSZ8B0HOuStgu4D4` | `z8zuQgCAim2wBYPHnO` |
 
-**Control Plane VIP:** `192.168.74.50` (kube-vip, ens33)
+### 2.3 Redis Sentinel (smp-redis)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-RDIS-01 | zrh-y-rdis-01 | 192.168.74.26 | 8 | 32 GB | 37G | 97G | master + sentinel | `AabcYR49sG7zGvDxtG` | `BfpEdaqSdezCAZ5yOE` |
+| ZRH-Y-RDIS-02 | zrh-y-rdis-02 | 192.168.74.27 | 8 | 32 GB | 37G | 97G | slave + sentinel | `Gqf8ACTfEkLQbSAOMe` | `6eCV2xuIw4kfXWRhPR` |
+| ZRH-Y-RDIS-03 | zrh-y-rdis-03 | 192.168.74.28 | 8 | 32 GB | 37G | 97G | slave + sentinel | `1sId9HmPNzBEdhxyTa` | `Zx4DsO5Lln7I6gUBol` |
 
-### 3.3 PostgreSQL Patroni
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-PSQL-01 | 192.168.74.20 | Patroni primary | 16 | 96 GB | 37G | 983G |
-| ZRH-Y-PSQL-02 | 192.168.74.21 | Replica | 16 | 96 GB | 37G | 983G |
-| ZRH-Y-PSQL-03 | 192.168.74.22 | Replica | 16 | 96 GB | 37G | 983G |
+### 2.4 RabbitMQ Cluster (smp-rmq-prod)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-RBMQ-01 | zrh-y-rbmq-01 | 192.168.74.29 | 8 | 32 GB | 37G | 196G | disc | `vr85jQuZh1cC3bnYCp` | `9Wav2kxEvncM3h5dQ1` |
+| ZRH-Y-RBMQ-02 | zrh-y-rbmq-02 | 192.168.74.30 | 8 | 32 GB | 37G | 196G | disc | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
+| ZRH-Y-RBMQ-03 | zrh-y-rbmq-03 | 192.168.74.31 | 8 | 32 GB | 37G | 196G | disc | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
 
-### 3.4 MongoDB ReplicaSet
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-MONG-01 | 192.168.74.23 | Primary | 16 | 64 GB | 37G | 196G |
-| ZRH-Y-MONG-02 | 192.168.74.24 | Secondary | 16 | 64 GB | 37G | 196G |
-| ZRH-Y-MONG-03 | 192.168.74.25 | Secondary | 16 | 64 GB | 37G | 196G |
+### 2.5 Etcd Cluster (Patroni DCS)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|----------|----------|
+| ZRH-Y-ETCD-01 | zrh-y-etcd-01 | 192.168.74.32 | 8 | 16 GB | 37G | 97G | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
+| ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 8 | 16 GB | 37G | 97G | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
+| ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 8 | 16 GB | 37G | 97G | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
 
-### 3.5 Redis Sentinel
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-RDIS-01 | 192.168.74.26 | Master + Sentinel | 8 | 32 GB | 37G | 97G |
-| ZRH-Y-RDIS-02 | 192.168.74.27 | Slave + Sentinel | 8 | 32 GB | 37G | 97G |
-| ZRH-Y-RDIS-03 | 192.168.74.28 | Slave + Sentinel | 8 | 32 GB | 37G | 97G |
-
-### 3.6 RabbitMQ Cluster
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-RBMQ-01 | 192.168.74.29 | disc | 8 | 32 GB | 37G | 196G |
-| ZRH-Y-RBMQ-02 | 192.168.74.30 | disc | 8 | 32 GB | 37G | 196G |
-| ZRH-Y-RBMQ-03 | 192.168.74.31 | disc | 8 | 32 GB | 37G | 196G |
-
-### 3.7 Etcd Cluster (Patroni DCS)
-| Hostname | IP | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|-----|---------|-----------|
-| ZRH-Y-ETCD-01 | 192.168.74.32 | 8 | 16 GB | 37G | 97G |
-| ZRH-Y-ETCD-02 | 192.168.74.33 | 8 | 16 GB | 37G | 97G |
-| ZRH-Y-ETCD-03 | 192.168.74.34 | 8 | 16 GB | 37G | 97G |
-
-### 3.8 NFS Server
-| Hostname | IP | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|-----|---------|-----------|
-| ZRH-Y-NFSS-01 | 192.168.74.35 | 8 | 32 GB | 37G | 196G |
+### 2.6 NFS Server (K8s PVC)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|----------|----------|
+| ZRH-Y-NFSS-01 | zrh-y-nfss-01 | 192.168.74.35 | 8 | 32 GB | 37G | 196G | `Mx4QbQBi6dhq3KoZ75` | `Bz5CYrnvTY42npWgph` |
 
 **Export:** `/data/nfs/k8s-pvc` → `192.168.0.0/16`
-**K8s StorageClass:** `nfs-client` (default, provisioner yüklü)
+**K8s StorageClass:** `nfs-csi` (CSI driver via Helm, default)
 
-### 3.9 SeaweedFS (S3-compatible Object Storage)
-| Hostname | IP | Role | vCPU | RAM | OS Disk | /mnt/data |
-|----------|-----|------|------|-----|---------|-----------|
-| ZRH-Y-SWFS-01 | 192.168.74.37 | master + volume + filer + s3 (single-node) | 8 | 16 GB | 37G | 196G |
+### 2.7 SeaweedFS (S3-Compatible Object Storage)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 8 | 16 GB | 37G | 196G | master + volume + filer + s3 (single-node) | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
 
-**Önceki durum:** Bu VM eski `ZRH-ELK-01 (artık ZRH-Y-SWFS-01)` idi. Elasticsearch için kullanılacaktı; ECK operator K8s'e geçince rolü değişti.
-**Yeni rol:** SeaweedFS all-in-one node — Ansible role `seaweedfs`, distributed=false, replication=000.
-**Portlar:**
-- Master: 9333 (cluster coordination)
-- Volume: 8080 (raw chunks)
-- Filer: 8888 (POSIX-like FS API)
-- **S3: 8333** (S3 API — SMP media uploads vs. için)
+**Portlar:** Master 9333, Volume 8080, Filer 8888, **S3 8333** (SMP media uploads).
+**Önceki rol:** Bu VM eski `ZRH-ELK-01` idi; ECK operator K8s'e geçince SeaweedFS'e dönüştürüldü.
 
-**Deploy:**
-```bash
-ansible-playbook -i customers/zurich/data.yml \
-  playbooks/seaweedfs.yml --limit seaweedfs \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
-```
+---
 
-### 3.10 Kullanımdan Kaldırılanlar
+## 3. DMZ — Nginx API Gateway
+
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-APGW-01 | zrh-y-apgw-01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G | active | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
+| ZRH-Y-APGW-02 | zrh-y-apgw-02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G | passive | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
+
+**VIP:** `10.12.9.50` (keepalived active/passive, `ens33`).
+**Public NAT:** customer-side, `<customer-domain>` kayıtları APGW VIP'ine çözülür.
+
+---
+
+## 4. Kullanımdan Kaldırılanlar
+
 | Önceki Hostname | IP | Durum | Neden |
 |-----------------|-----|-------|-------|
-| ~~ZRH-ELK-01 (artık ZRH-Y-SWFS-01)~~ | 192.168.74.37 | → **ZRH-Y-SWFS-01** | SeaweedFS olarak yeniden tanımlandı |
+| ~~ZRH-ELK-01~~ | 192.168.74.37 | → `ZRH-Y-SWFS-01` | SeaweedFS olarak yeniden tanımlandı |
 | ~~ZRH-ELK-02~~ | 192.168.74.38 | Kaldırılacak | ECK operator K8s'te (smp-observability) |
 | ~~ZRH-ELK-03~~ | 192.168.74.39 | Kaldırılacak | ECK operator K8s'te |
 | ~~ZRH-SRE-01~~ | 192.168.74.36 | Kaldırılacak | smp-sre namespace'i K8s'te |
@@ -160,20 +128,54 @@ ansible-playbook -i customers/zurich/data.yml \
 
 ---
 
-## 4. OS / Kernel
+## 5. OS / Kernel
 
 - **OS:** Rocky Linux 9.7 (Blue Onyx)
 - **Kernel:** 5.14.0-611.47.1.el9_7.x86_64
-- **Containerd:** 2.2.3
+- **Containerd:** 2.2.3 (K8s node'larda)
 - **Swap:** K8s node'larda kapalı
 - **SELinux:** Permissive
 - **Chrony:** Active (NTP)
-- **Firewall:** Firewalld aktif, K8s pod/service CIDR trusted zone'da
-- **Domain:** Linux'lar `zurich.local`'den çıkarıldı (Section 12)
+- **Firewall:** Firewalld aktif; K8s pod/service CIDR trusted zone'da
+- **Domain:** Linux'lar `zurich.local`'den çıkarıldı (`realm leave`)
 
 ---
 
-## 5. Ansible Inventory
+## 6. SSH Erişim
+
+### thor (Günlük ops)
+```
+User:        thor
+SSH key:     ~/.ssh/zurich_thor
+Sudo:        NOPASSWD ALL (via /etc/sudoers.d/thor)
+```
+```bash
+ssh -i ~/.ssh/zurich_thor thor@<ip>
+ssh -i ~/.ssh/zurich_thor thor@<ip> "sudo <command>"
+```
+
+### root (Break-glass — password yukarıdaki tablolarda, hem tabloda hem encrypted host_vars'ta)
+```
+User:        root
+SSH key:     ~/.ssh/zurich_rsa (smp-zurich-admin)
+Password:    per-VM unique (yukarıdaki tablolar)
+Encrypted:   customers/zurich/host_vars/<hostname>.yml
+               → vault_host_root_password, vault_host_thor_password
+```
+```bash
+ssh -i ~/.ssh/zurich_rsa root@<ip>
+```
+
+### Domain admin (historical — realm leave için kullanıldı, AD devre dışı)
+```
+User:        devops@zurich.local
+Password:    Master.23   (vault.yml → vault_ad_leave_password)
+Kullanım:    realm leave --user=devops zurich.local
+```
+
+---
+
+## 7. Ansible Inventory
 
 ```
 customers/zurich/
@@ -181,8 +183,8 @@ customers/zurich/
 ├── k8s.yml          # K8s cluster              (zrh-y-kubm/kubw)
 └── group_vars/
     ├── all/
-    │   ├── main.yml    # Non-sensitive (DNS, timezone, TLS mode, rancher.enabled)
-    │   └── vault.yml   # ansible-vault encrypted (passwords, tokens, unseal keys)
+    │   ├── main.yml    # Non-sensitive (DNS, timezone, TLS, HA flags, rancher)
+    │   └── vault.yml   # ansible-vault encrypted (passwords, tokens, unseal keys, SMP creds)
     └── nginx.yml       # APGW override (cert_provider=static, VIP)
 ```
 
@@ -192,45 +194,35 @@ customers/zurich/
 ansible-playbook -i customers/zurich/k8s.yml playbooks/kubernetes.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 
-# Data layer (etcd + PSQL + MONG + RDIS + RBMQ)
-ansible-playbook -i customers/zurich/data.yml playbooks/site.yml \
+# Data layer (etcd + PSQL + MONG + RDIS + RBMQ + NFS)
+ansible-playbook -i customers/zurich/hosts.yml playbooks/data-layer.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 
-# NFS
-ansible-playbook -i customers/zurich/data.yml playbooks/nfs.yml \
+# SeaweedFS
+ansible-playbook -i customers/zurich/hosts.yml playbooks/seaweedfs.yml --limit seaweedfs \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 
-# SeaweedFS (YENİ)
-ansible-playbook -i customers/zurich/data.yml playbooks/seaweedfs.yml \
-  --limit seaweedfs \
+# Vault-certificates (PKI'dan cert issue) — data katmanında rotation için
+ansible-playbook -i customers/zurich/hosts.yml playbooks/vault-certificates.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 
 # Nginx API Gateway
-ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml \
+ansible-playbook -i customers/zurich/hosts.yml playbooks/apigateway.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 
-# Domain leave (AD'den çıkarma — 23 Linux VM için)
-ansible-playbook -i customers/zurich/data.yml \
-                -i customers/zurich/k8s.yml \
-  playbooks/domain-leave.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
-
-# Hostname rename (inventory ile OS'ta senkron)
-ansible-playbook -i customers/zurich/data.yml \
-                -i customers/zurich/k8s.yml \
-  playbooks/hostname-rename.yml \
+# Vault bootstrap (K8s içi Vault — init + unseal + PKI + AppRole)
+ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 ```
 
 ---
 
-## 6. Toplam Kaynak
+## 8. Toplam Kaynak
 
 | Metrik | Değer |
 |--------|-------|
+| Toplam VM | 24 (aktif) + 4 (kaldırılacak) |
 | Toplam vCPU | 244 |
 | Toplam RAM | 896 GB |
 | Toplam OS Disk | ~840 GB |
 | Toplam /mnt/data | ~4.7 TB |
-| Aktif Sunucu | 23 (Linux) = 22 SMP + 1 SeaweedFS |
-| Kaldırıldı | ELK-02, ELK-03, SRE-01, DC-01 |

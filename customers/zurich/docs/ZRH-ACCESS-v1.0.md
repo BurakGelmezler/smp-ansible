@@ -7,28 +7,10 @@
 
 ---
 
-## 0. 🔐 Master Credentials (KAYIT ALTINA AL!)
+## 0. 🔐 Master Credentials
 
-> Bu değerler 2026-04-17 tarihinde bizzat benim tarafımdan set edildi. Başka yerde yedeği YOKTUR — bu dosyadan sil, 1Password/KeePass/secure vault'a kaydet ve işi bitince bu bölümü çıkar.
-
-### Root SSH + thor Passwords — UNIQUE per-VM (2026-04-17)
-Her makinada **farklı** root ve thor password'u var. thor hem SSH key hem password ile girebilir (break-glass).
-
-| Hostname | IP | root | thor |
-|----------|-----|------|------|
-| ZRH-Y-APGW-01 | 10.12.9.10 | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
-| ZRH-Y-APGW-02 | 10.12.9.11 | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
-| ZRH-Y-KUBM-01 | 192.168.74.40 | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
-| ZRH-Y-KUBM-02 | 192.168.74.16 | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
-| ZRH-Y-KUBW-01 | 192.168.74.17 | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
-| ZRH-Y-KUBW-02 | 192.168.74.18 | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
-
-> **Not:** Tüm 24 VM için tablo aşağıda §2.1'de. vault ile `customers/zurich/host_vars/<hostname>.yml` altında encrypted olarak da saklanıyor.
-
-- Rotation tarihi: 2026-04-17 13:20 Istanbul
-- Root SSH key ile de erişim var: `ssh -i ~/.ssh/zurich_rsa root@<ip>`
-- thor SSH key: `ssh -i ~/.ssh/zurich_thor thor@<ip>` (passwordless + NOPASSWD sudo)
-- Password'ler konsol/break-glass amaçlı
+> **VM root/thor şifreleri, OS hostname'ler ve SSH erişim** için `ZRH-VM-INVENTORY-v1.0.md` dosyasına bak.
+> Bu dosya sadece **uygulama / servis credential'larını** tutar.
 
 ### Ansible-Vault Password
 ```
@@ -123,89 +105,54 @@ Zurich infra'ya erişim için **SSL VPN** bağlantısı zorunlu.
 
 ## 2. SSH Admin
 
-### thor (günlük ops — 24/24 VM'de kurulu, doğrulandı 2026-04-17)
-```bash
-ssh -i ~/.ssh/zurich_thor thor@<ip>
-# Passwordless sudo otomatik (NOPASSWD ALL via /etc/sudoers.d/thor)
-```
-
-Özellikler:
-- `useradd -m -s /bin/bash thor` — home dir ile
-- `~/.ssh/authorized_keys` = `~/.ssh/zurich_thor.pub`
-- `/etc/sudoers.d/thor` = `thor ALL=(ALL) NOPASSWD:ALL` (mod 0440)
-
-### root (break-glass, key + password)
-```bash
-# SSH key (önerilir):
-ssh -i ~/.ssh/zurich_rsa root@<ip>
-
-# Password (konsol / acil durum):
-# Her VM için farklı → §2.1 tablosu / vault.yml host_vars
-```
-
----
-
-## 2.1 Per-VM Credentials (TÜM 24 VM — 2026-04-17)
-
-Her VM için **unique** root ve thor password. Encrypted saklama: `customers/zurich/host_vars/<hostname>.yml` (`vault_host_root_password`, `vault_host_thor_password`).
-
-| Hostname | IP | root | thor |
-|----------|-----|------|------|
-| ZRH-Y-APGW-01 | 10.12.9.10 | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
-| ZRH-Y-APGW-02 | 10.12.9.11 | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
-| ZRH-Y-KUBM-01 | 192.168.74.40 | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
-| ZRH-Y-KUBM-02 | 192.168.74.16 | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
-| ZRH-Y-KUBW-01 | 192.168.74.17 | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
-| ZRH-Y-KUBW-02 | 192.168.74.18 | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
-| ZRH-Y-KUBW-03 | 192.168.74.19 | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
-| ZRH-Y-PSQL-01 | 192.168.74.20 | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
-| ZRH-Y-PSQL-02 | 192.168.74.21 | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
-| ZRH-Y-PSQL-03 | 192.168.74.22 | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
-| ZRH-Y-MONG-01 | 192.168.74.23 | `awLm7pX38djV27t1YU` | `FAfsbDIaxV94mbmSi1` |
-| ZRH-Y-MONG-02 | 192.168.74.24 | `dhqNMhEbi1RLwUxJ7W` | `YN5NObbvhdMaNuedRO` |
-| ZRH-Y-MONG-03 | 192.168.74.25 | `ODLSZ8B0HOuStgu4D4` | `z8zuQgCAim2wBYPHnO` |
-| ZRH-Y-RDIS-01 | 192.168.74.26 | `AabcYR49sG7zGvDxtG` | `BfpEdaqSdezCAZ5yOE` |
-| ZRH-Y-RDIS-02 | 192.168.74.27 | `Gqf8ACTfEkLQbSAOMe` | `6eCV2xuIw4kfXWRhPR` |
-| ZRH-Y-RDIS-03 | 192.168.74.28 | `1sId9HmPNzBEdhxyTa` | `Zx4DsO5Lln7I6gUBol` |
-| ZRH-Y-RBMQ-01 | 192.168.74.29 | `vr85jQuZh1cC3bnYCp` | `9Wav2kxEvncM3h5dQ1` |
-| ZRH-Y-RBMQ-02 | 192.168.74.30 | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
-| ZRH-Y-RBMQ-03 | 192.168.74.31 | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
-| ZRH-Y-ETCD-01 | 192.168.74.32 | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
-| ZRH-Y-ETCD-02 | 192.168.74.33 | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
-| ZRH-Y-ETCD-03 | 192.168.74.34 | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
-| ZRH-Y-NFSS-01 | 192.168.74.35 | `Mx4QbQBi6dhq3KoZ75` | `Bz5CYrnvTY42npWgph` |
-| ZRH-Y-SWFS-01 | 192.168.74.37 | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
+> Per-VM SSH passwords, OS hostname'ler ve sudo ayarları için **ZRH-VM-INVENTORY-v1.0.md §1-3** bak.
+> Günlük ops: `ssh -i ~/.ssh/zurich_thor thor@<ip>` (passwordless NOPASSWD sudo).
 
 ---
 
 ## 3. Kubernetes
 
-```
-Cluster:  Kubeadm 1.35.4
-CNI:      Calico v3.29.3 (VXLANCrossSubnet)
-Runtime:  containerd 2.2.3
-Pod CIDR: 10.244.0.0/16
-Svc CIDR: 10.96.0.0/12
-VIP:      192.168.74.50:6443 (kube-vip ARP)
-```
+### Cluster Info
+
+| Key | Value |
+|-----|-------|
+| Distribution | **RKE2** v1.35.3+rke2r3 |
+| Container Runtime | containerd (RKE2-bundled) |
+| CNI | **Canal** (RKE2 default) |
+| Ingress | ingress-nginx (RKE2 embedded) |
+| Pod CIDR | `10.42.0.0/16` |
+| Service CIDR | `10.43.0.0/16` |
+| API Server | `https://192.168.74.50:6443` (kube-vip VIP) |
+| Data dir | `/mnt/data/rancher/rke2` (OS disk 37G yetersiz) |
+
+### Nodes
+> VM root/thor şifreleri için `ZRH-VM-INVENTORY-v1.0.md §1`.
+
+| VM | IP | Role |
+|----|-----|------|
+| ZRH-Y-KUBM-01 | 192.168.74.40 | control-plane |
+| ZRH-Y-KUBM-02 | 192.168.74.16 | control-plane |
+| ZRH-Y-KUBW-01 | 192.168.74.17 | worker |
+| ZRH-Y-KUBW-02 | 192.168.74.18 | worker |
+| ZRH-Y-KUBW-03 | 192.168.74.19 | worker |
 
 ### Kubeconfig
-Her master'da `/etc/kubernetes/admin.conf`. Mac'e çekmek için:
+Her master'da `/etc/rancher/rke2/rke2.yaml`. Mac'e çekmek için:
 ```bash
-ssh -i ~/.ssh/zurich_thor thor@192.168.74.40 "sudo cat /etc/kubernetes/admin.conf" > ~/.kube/zurich
+ssh -i ~/.ssh/zurich_thor thor@192.168.74.40 "sudo cat /etc/rancher/rke2/rke2.yaml" \
+  | sed 's|127.0.0.1|192.168.74.50|' > ~/.kube/zurich
 export KUBECONFIG=~/.kube/zurich
-# VIP 192.168.74.50 VPN'den erişim
 kubectl get nodes
 ```
 
 ### Helm
-`ZRH-KUBM-01`'de kurulu: `helm version` → v3.20.2
+Master'da kurulu: `/usr/local/bin/helm v3.20.2`.
+Repo list: elastic, rancher-stable, hashicorp, prometheus-community, jaegertracing, open-telemetry, jetstack.
 
 ### StorageClass
-- `nfs-csi` (default) — CSI driver (`nfs.csi.k8s.io`, chart: `csi-driver-nfs` v4.11.0)
-  - Server: 192.168.74.35, path: /data/nfs/k8s-pvc
-  - Dev/UAT/PROD standart → hepsi aynı StorageClass adı
-  - Legacy `nfs-subdir-external-provisioner` (nfs-client) kaldırıldı (2026-04-17)
+- **`nfs-csi`** (default) — CSI driver (`nfs.csi.k8s.io`, chart: `csi-driver-nfs`)
+  - Server: `192.168.74.35`, path: `/data/nfs/k8s-pvc`
+  - Legacy `nfs-subdir-external-provisioner` (nfs-client) kaldırıldı
 
 ---
 
