@@ -132,12 +132,14 @@ File:     ~/.config/ansible/zurich-vault-pass (local Mac, chmod 600)
 
 ### 6.1 Platform & API
 
-| Component | External URL | K8s URL | User | Password |
-|-----------|--------------|---------|------|----------|
-| Platform UI | `https://<customer-domain>/ui/account/login` (TBD) | `smp-ui.smp-ui:8080` | - | - |
-| Router UI | `https://<customer-domain>/router` (TBD) | `smp-router-ui.smp-ui:8080` | - | - |
-| Common Swagger | `https://<customer-domain>/common/swagger/index.html` (TBD) | `smp-common-api.smp-api:5036` | - | - |
-| Identity (OIDC) | `https://<customer-domain>/identity` (TBD) | `smp-identityserver-api.smp-api:5016` | - | - |
+| Component | External URL (temp) | Customer URL (after DNS) | K8s URL | User | Password |
+|-----------|---------------------|---------------------------|---------|------|----------|
+| **Platform UI** | `http://192.168.74.50:32200` | `https://app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
+| **Router UI** | `http://192.168.74.50:32201` | `https://r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
+| Common Swagger | - (cluster-internal until API Gateway) | `https://api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
+| Identity (OIDC) | - | `https://identity.<customer-domain>` | `smp-identityserver-api.smp-api:5016` | - | - |
+
+> **Temp NodePorts 32200 / 32201** are a stop-gap until Customer DNS + wildcard TLS are wired to APGW (§11). Remove after migration: `kubectl -n smp-ui patch svc smp-ui --type=json -p='[{"op":"replace","path":"/spec/type","value":"ClusterIP"}]'`.
 
 ### 6.2 K8s Management
 

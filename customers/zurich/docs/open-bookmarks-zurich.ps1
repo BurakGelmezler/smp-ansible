@@ -18,12 +18,14 @@ $NodeIP = "192.168.74.50"   # kube-vip control-plane VIP (NodePort services reac
 $GwVIP  = "10.12.9.50"      # Nginx API Gateway VIP (DMZ, customer-public-facing)
 
 $services = @(
-    # Platform & API (via Nginx API Gateway — musteri DNS kayitlari hazir olunca
-    # https://<customer-domain>/... altina tasinacak)
-    @{ name = "Platform UI";      url = "https://$GwVIP/ui/account/login" }
-    @{ name = "Common Swagger";   url = "https://$GwVIP/common/swagger/index.html" }
-    @{ name = "Router UI";        url = "https://$GwVIP/router" }
-    @{ name = "CDN";              url = "https://$GwVIP/cdn" }
+    # Platform & API — TEMP via NodePort on kube-vip VIP (customer DNS hazir degil)
+    # Musteri DNS tamamlaninca https://<customer-domain>/... altina tasinacak
+    @{ name = "Platform UI";      url = "http://$NodeIP`:32200" }           # smp-ui:8080 NodePort
+    @{ name = "Router UI";        url = "http://$NodeIP`:32201" }           # smp-router-ui:8080 NodePort
+    # Post-DNS (disabled until customer DNS + wildcard TLS wired):
+    # @{ name = "Platform UI (prod)";    url = "https://app.<customer-domain>/ui/account/login" }
+    # @{ name = "Common Swagger (prod)"; url = "https://api.<customer-domain>/common/swagger/index.html" }
+    # @{ name = "CDN";                   url = "https://cdn.<customer-domain>" }
     # K8s Management
     @{ name = "Rancher";          url = "http://$NodeIP`:31843" }                 # cattle-system
     # Observability
