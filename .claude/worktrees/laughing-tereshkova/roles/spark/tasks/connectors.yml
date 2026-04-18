@@ -1,0 +1,36 @@
+---
+# =============================================================================
+# Apache Spark - Data Source Connectors (JARs)
+# =============================================================================
+# Downloads connector JARs into $SPARK_HOME/jars so they are automatically
+# on the Spark classpath for drivers, executors, and spark-shell.
+#
+# Toggle individual connectors via spark_connectors_* flags in defaults.
+# =============================================================================
+
+- name: Ensure jars directory exists
+  ansible.builtin.file:
+    path: "{{ spark_home_dir }}/jars"
+    state: directory
+    owner: "{{ spark_user }}"
+    group: "{{ spark_group }}"
+    mode: "0755"
+
+- name: Download connector JARs
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ spark_home_dir }}/jars/{{ item.name }}"
+    owner: "{{ spark_user }}"
+    group: "{{ spark_group }}"
+    mode: "0644"
+  loop: "{{ spark_connector_jars | selectattr('enabled', 'equalto', true) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: spark_connector_download
+  until: spark_connector_download is succeeded
+  retries: 3
+  delay: 5
+  notify:
+    - restart-spark-master
+    - restart-spark-worker
+    - restart-spark-history

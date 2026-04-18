@@ -1,0 +1,97 @@
+---
+# =============================================================================
+# Apache Kafka - TLS Configuration (JKS Keystore)
+# =============================================================================
+# Kafka uses JKS keystores. Flow: PEM → PKCS12 → JKS
+# =============================================================================
+
+- name: Create SSL directory
+  ansible.builtin.file:
+    path: "{{ kafka_keystore_dir }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0750"
+
+- name: Set certificate file ownership
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ kafka_tls_cert }}", mode: "0644" }
+    - { path: "{{ kafka_tls_key }}", mode: "0600" }
+    - { path: "{{ kafka_tls_ca }}", mode: "0644" }
+
+- name: Convert PEM to PKCS12
+  ansible.builtin.command:
+    cmd: >
+      openssl pkcs12 -export
+      -in {{ kafka_tls_cert }}
+      -inkey {{ kafka_tls_key }}
+      -out {{ kafka_keystore_dir }}/kafka.p12
+      -name kafka
+      -CAfile {{ kafka_tls_ca }}
+      -caname root
+      -password pass:{{ kafka_keystore_password }}
+  become: true
+  become_user: "{{ kafka_user }}"
+  changed_when: true
+  no_log: true
+
+- name: Remove existing keystore
+  ansible.builtin.file:
+    path: "{{ kafka_keystore_path }}"
+    state: absent
+
+- name: Create JKS keystore from PKCS12
+  ansible.builtin.command:
+    cmd: >
+      keytool -importkeystore
+      -srckeystore {{ kafka_keystore_dir }}/kafka.p12
+      -srcstoretype PKCS12
+      -srcstorepass {{ kafka_keystore_password }}
+      -destkeystore {{ kafka_keystore_path }}
+      -deststoretype JKS
+      -deststorepass {{ kafka_keystore_password }}
+      -destkeypass {{ kafka_key_password }}
+      -noprompt
+  become: true
+  become_user: "{{ kafka_user }}"
+  changed_when: true
+  no_log: true
+
+- name: Remove existing truststore
+  ansible.builtin.file:
+    path: "{{ kafka_truststore_path }}"
+    state: absent
+
+- name: Create JKS truststore with CA cert
+  ansible.builtin.command:
+    cmd: >
+      keytool -import -trustcacerts
+      -alias ca-root
+      -file {{ kafka_tls_ca }}
+      -keystore {{ kafka_truststore_path }}
+      -storepass {{ kafka_truststore_password }}
+      -noprompt
+  become: true
+  become_user: "{{ kafka_user }}"
+  changed_when: true
+  no_log: true
+
+- name: Set keystore/truststore permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: "0600"
+  loop:
+    - "{{ kafka_keystore_path }}"
+    - "{{ kafka_truststore_path }}"
+
+- name: Clean up temporary PKCS12
+  ansible.builtin.file:
+    path: "{{ kafka_keystore_dir }}/kafka.p12"
+    state: absent

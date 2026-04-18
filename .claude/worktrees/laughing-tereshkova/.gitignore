@@ -1,0 +1,33 @@
+# Ansible
+*.retry
+/tmp/
+/fact_cache/
+
+# Certs (generated)
+certs/generated/
+
+# Vault password
+.vault_password
+
+# OS
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+
+# IDE
+.idea/
+.vscode/
+*.code-workspace
+
+# IDE
+.vs/
+# archives
+certs.zip
+customers/zurich/group_vars/all/vault.yml.lost-*.bak
+
+# Claude Code worktrees (created inside .claude/ by git worktree)
+.claude/worktrees/
+.claude/scheduled-tasks/
+.claude/session/

@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+[Unit]
+Description=SeaweedFS Master
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=seaweedfs
+Group=seaweedfs
+ExecStart={{ seaweedfs_install_dir }}/weed \
+  -logdir={{ seaweedfs_log_dir }} \
+  master \
+  -mdir={{ seaweedfs_data_dir }}/master \
+  -port={{ seaweedfs_master_port }} \
+  -ip={{ ansible_default_ipv4.address }} \
+  -defaultReplication={{ seaweedfs_replication }} \
+  -volumeSizeLimitMB={{ seaweedfs_volume_size_limit_mb }} \
+{% if seaweedfs_distributed | bool and seaweedfs_master_peers | length > 0 %}
+  -peers={{ seaweedfs_master_peers }} \
+{% endif %}
+  -metricsPort=9321
+
+LimitNOFILE=65535
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

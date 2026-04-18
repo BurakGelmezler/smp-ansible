@@ -1,0 +1,34 @@
+---
+# =============================================================================
+# Dragonfly - TLS Configuration
+# =============================================================================
+
+- name: Verify TLS certificate files exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: _dragonfly_tls_files
+  loop:
+    - "{{ dragonfly_tls_cert }}"
+    - "{{ dragonfly_tls_key }}"
+    - "{{ dragonfly_tls_ca }}"
+
+- name: Fail if TLS certificate files are missing
+  ansible.builtin.fail:
+    msg: "TLS certificate file not found: {{ item.item }}"
+  loop: "{{ _dragonfly_tls_files.results }}"
+  when: not item.stat.exists
+
+- name: Set correct ownership on TLS key file
+  ansible.builtin.file:
+    path: "{{ dragonfly_tls_key }}"
+    owner: root
+    group: dfly
+    mode: "0640"
+
+- name: Add TLS port to firewall
+  ansible.posix.firewalld:
+    port: "{{ dragonfly_tls_port }}/tcp"
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool

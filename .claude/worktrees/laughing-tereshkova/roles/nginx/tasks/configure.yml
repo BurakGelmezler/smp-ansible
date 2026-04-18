@@ -1,0 +1,86 @@
+---
+# =============================================================================
+# Nginx Configuration
+# =============================================================================
+
+- name: Remove stale config files from conf.d
+  ansible.builtin.shell: |
+    find {{ nginx_config_dir }}/conf.d -name '*.conf' -not -name 'default.conf' -not -name 'upstreams.conf' -exec rm -f {} \;
+    find {{ nginx_config_dir }}/conf.d -name '*.bak' -exec rm -f {} \;
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Remove legacy systemd overrides
+  ansible.builtin.file:
+    path: /etc/systemd/system/nginx.service.d/override.conf
+    state: absent
+  notify: daemon-reload
+
+- name: Deploy nginx.conf
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ nginx_config_dir }}/nginx.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "nginx -t -c %s"
+  notify: reload-nginx
+
+- name: Deploy default server block
+  ansible.builtin.template:
+    src: default.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/default.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload-nginx
+
+- name: Deploy upstream definitions
+  ansible.builtin.template:
+    src: upstreams.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/upstreams.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_upstreams | length > 0
+  notify: reload-nginx
+
+- name: Deploy virtual host configurations
+  ansible.builtin.template:
+    src: vhost.conf.j2
+    dest: "{{ nginx_config_dir }}/conf.d/{{ item.server_name | replace('.', '_') | replace('*', 'wildcard') }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ nginx_vhosts }}"
+  loop_control:
+    label: "{{ item.server_name }}"
+  when: nginx_vhosts | length > 0
+  notify: reload-nginx
+
+- name: Deploy stream proxy configurations
+  ansible.builtin.template:
+    src: stream.conf.j2
+    dest: "{{ nginx_config_dir }}/stream.d/proxies.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_stream_enabled | default(false) | bool and nginx_stream_proxies | length > 0
+  notify: reload-nginx
+
+- name: Remove default Nginx welcome page
+  ansible.builtin.file:
+    path: /usr/share/nginx/html/index.html
+    state: absent
+
+- name: Enable and start Nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Wait for Nginx to be ready
+  ansible.builtin.wait_for:
+    port: "{{ nginx_https_port if nginx_tls_enabled | bool else nginx_http_port }}"
+    timeout: 30

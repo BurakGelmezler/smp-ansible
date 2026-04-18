@@ -1,0 +1,96 @@
+---
+# =============================================================================
+# Kubernetes (RKE2) Role - Defaults
+# =============================================================================
+# RKE2 = Rancher's Kubernetes distribution (CNCF certified).
+# Comes with sensible defaults: containerd, canal CNI, ingress-nginx, CoreDNS.
+# Matches dev cluster (dev-x-kubm-01 .. uses RKE2).
+# =============================================================================
+
+# RKE2 version — boş bırakılırsa channel'ın latest'i kurulur
+# Explicit override için: "v1.35.3+rke2r3" (yum paket adı: rke2-server-1.35.3~rke2r3)
+# Ancak repo'da eski patch sürümleri silinebilir → channel üzerinden dinamik çekmek güvenli
+rke2_version: ""
+rke2_channel: "latest"                # channel: stable (v1.34) | latest (v1.35) | vX.YY (minor pin)
+
+# Install method
+rke2_install_script_url: "https://get.rke2.io"
+
+# Cluster networking
+rke2_cluster_cidr: "10.42.0.0/16"            # pod CIDR (matches dev)
+rke2_service_cidr: "10.43.0.0/16"            # service CIDR (matches dev)
+rke2_cluster_dns: "10.43.0.10"               # CoreDNS ClusterIP (within service CIDR)
+rke2_cluster_domain: "cluster.local"
+
+# CNI plugin: canal (default, matches dev), cilium, calico, flannel
+rke2_cni: "canal"
+
+# Ingress controller: nginx (RKE2 default), traefik, haproxy, none
+rke2_ingress_controller: "nginx"
+
+# Container runtime (RKE2 ships containerd embedded)
+rke2_container_runtime_endpoint: "unix:///run/k3s/containerd/containerd.sock"
+
+# TLS SANs (additional hostnames/IPs for kube-apiserver cert)
+# Populated from inventory: kube_vip_address + all master IPs
+rke2_tls_san: []
+
+# Control plane HA via kube-vip (ARP L2)
+rke2_vip_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
+rke2_vip_address: ""                         # MUST be set in inventory
+rke2_vip_interface: ""                       # MUST be set in inventory
+rke2_vip_version: "v0.8.9"
+
+# Cluster token (shared secret between all nodes — auto-generated if empty, store in vault)
+rke2_token: ""                               # MUST be set in vault.yml (vault_rke2_token)
+
+# Paths
+rke2_install_dir: /usr/local/bin
+rke2_config_dir: /etc/rancher/rke2
+# data-dir → OS disk küçük ise /mnt/data'ya al. Tüm state (etcd, containerd
+# images, kubelet, log) bu yolda saklanır.
+rke2_data_dir: /mnt/data/rancher/rke2
+rke2_manifests_dir: "{{ rke2_data_dir }}/server/manifests"
+
+# Kubeconfig
+rke2_kubeconfig_mode: "0644"                 # readable by thor user
+rke2_kubeconfig_path: /etc/rancher/rke2/rke2.yaml
+
+# Firewall ports
+rke2_server_firewall_ports:
+  - "6443/tcp"         # kube-apiserver
+  - "9345/tcp"         # RKE2 supervisor (node registration)
+  - "10250/tcp"        # kubelet metrics
+  - "2379/tcp"         # etcd client
+  - "2380/tcp"         # etcd peer
+  - "2381/tcp"         # etcd metrics
+
+rke2_agent_firewall_ports:
+  - "10250/tcp"        # kubelet
+  - "30000-32767/tcp"  # NodePort services
+
+rke2_cni_firewall_ports:
+  - "8472/udp"         # VXLAN (canal/flannel)
+  - "51820/udp"        # WireGuard (cilium optional)
+  - "51821/udp"        # WireGuard IPv6
+  - "4240/tcp"         # Cilium health check
+
+# Helm (RKE2 ships helm support, ama client tool ayrıca kurulur)
+rke2_helm_enabled: true
+rke2_helm_version: "3.17"
+
+# NFS CSI driver (same as kubeadm, via Helm)
+rke2_nfs_provisioner_enabled: true
+rke2_nfs_server: ""
+rke2_nfs_path: "/data/nfs/k8s-pvc"
+rke2_nfs_storage_class: "nfs-csi"
+rke2_nfs_csi_version: "v4.11.0"
+
+# Rancher (optional)
+rke2_rancher_enabled: false
+rke2_rancher_version: "2.13.3"
+rke2_rancher_hostname: ""
+rke2_rancher_bootstrap_password: "admin"
+
+# Registries mirrors (optional — for air-gapped or private mirror)
+rke2_registries_config: {}

@@ -1,0 +1,125 @@
+---
+- name: Add Oracle Linux 9 repo for preinstall package
+  ansible.builtin.yum_repository:
+    name: ol9_appstream
+    description: "Oracle Linux 9 AppStream"
+    baseurl: "https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/"
+    gpgcheck: true
+    gpgkey: "https://yum.oracle.com/RPM-GPG-KEY-oracle-ol9"
+    enabled: true
+  when: oracle_edition == "free"
+
+- name: Install Oracle Database preinstall package
+  ansible.builtin.dnf:
+    name: "oracle-database-preinstall-23ai"
+    state: present
+    disable_gpg_check: true
+  when: oracle_edition == "free"
+  register: _oracle_preinstall
+
+- name: Install Oracle XE preinstall RPM (legacy)
+  ansible.builtin.dnf:
+    name: "https://yum.oracle.com/repo/OracleLinux/OL{{ ansible_distribution_major_version }}/appstream/x86_64/getPackage/oracle-database-preinstall-21c-1.0-1.el{{ ansible_distribution_major_version }}.x86_64.rpm"
+    state: present
+    disable_gpg_check: true
+  when: oracle_edition == "xe"
+  failed_when: false
+  register: _oracle_preinstall
+
+- name: Disable OL9 appstream repo after preinstall (prevents package conflicts)
+  ansible.builtin.command:
+    cmd: dnf config-manager --set-disabled ol9_appstream
+  changed_when: true
+  when: oracle_edition == "free"
+
+- name: Install required packages for Oracle
+  ansible.builtin.dnf:
+    name:
+      - bc
+      - binutils
+      - compat-openssl11
+      - glibc
+      - glibc-devel
+      - ksh
+      - libaio
+      - libaio-devel
+      - libgcc
+      - libnsl
+      - libstdc++
+      - libstdc++-devel
+      - libxcrypt-compat
+      - make
+      - sysstat
+      - unzip
+      - net-tools
+      - expect
+    state: present
+
+- name: Set kernel parameters for Oracle
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop:
+    - { key: "fs.file-max", value: "6815744" }
+    - { key: "kernel.sem", value: "250 32000 100 128" }
+    - { key: "kernel.shmmni", value: "4096" }
+    - { key: "kernel.shmmax", value: "4398046511104" }
+    - { key: "kernel.shmall", value: "1073741824" }
+    - { key: "net.core.rmem_default", value: "262144" }
+    - { key: "net.core.rmem_max", value: "4194304" }
+    - { key: "net.core.wmem_default", value: "262144" }
+    - { key: "net.core.wmem_max", value: "1048576" }
+    - { key: "net.ipv4.ip_local_port_range", value: "9000 65500" }
+    - { key: "fs.aio-max-nr", value: "1048576" }
+
+- name: Configure security limits for oracle user
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/oracle-database.conf
+    content: |
+      oracle soft nproc  16384
+      oracle hard nproc  16384
+      oracle soft nofile 65536
+      oracle hard nofile 65536
+      oracle soft memlock unlimited
+      oracle hard memlock unlimited
+      oracle soft stack  32768
+      oracle hard stack  32768
+    mode: "0644"
+
+- name: Create oracle system group
+  ansible.builtin.group:
+    name: "{{ item }}"
+    system: true
+    state: present
+  loop:
+    - oinstall
+    - dba
+    - oper
+    - backupdba
+    - dgdba
+    - kmdba
+
+- name: Create oracle system user
+  ansible.builtin.user:
+    name: oracle
+    group: oinstall
+    groups: dba,oper,backupdba,dgdba,kmdba
+    home: /home/oracle
+    shell: /bin/bash
+    system: true
+    state: present
+
+- name: Create Oracle directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: oracle
+    group: oinstall
+    mode: "0755"
+  loop:
+    - "{{ oracle_base }}"
+    - "{{ oracle_inventory }}"
+    - "{{ oracle_data_dir }}"

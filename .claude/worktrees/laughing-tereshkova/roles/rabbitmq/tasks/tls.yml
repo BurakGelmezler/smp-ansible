@@ -1,0 +1,17 @@
+---
+# =============================================================================
+# RabbitMQ Role - TLS Certificate Ownership
+# =============================================================================
+
+- name: Set certificate file ownership to rabbitmq
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ rabbitmq_tls_cert }}", mode: "0644" }
+    - { path: "{{ rabbitmq_tls_key }}", mode: "0600" }
+    - { path: "{{ rabbitmq_tls_ca }}", mode: "0644" }
+  loop_control:
+    label: "{{ item.path }}"

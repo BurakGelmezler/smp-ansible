@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- {{ ansible_managed }} -->
+<clickhouse>
+    <listen_host>{{ clickhouse_listen_host }}</listen_host>
+
+    <tcp_port>{{ clickhouse_tcp_port }}</tcp_port>
+    <http_port>{{ clickhouse_http_port }}</http_port>
+    <interserver_http_port>{{ clickhouse_interserver_http_port }}</interserver_http_port>
+{% if clickhouse_tls_enabled | bool %}
+    <tcp_port_secure>{{ clickhouse_tcp_port_secure }}</tcp_port_secure>
+    <https_port>{{ clickhouse_https_port }}</https_port>
+    <interserver_https_port>{{ clickhouse_interserver_https_port }}</interserver_https_port>
+{% endif %}
+
+    <max_connections>{{ clickhouse_max_connections }}</max_connections>
+
+    <interserver_http_host>{{ ansible_host | default(inventory_hostname) }}</interserver_http_host>
+</clickhouse>

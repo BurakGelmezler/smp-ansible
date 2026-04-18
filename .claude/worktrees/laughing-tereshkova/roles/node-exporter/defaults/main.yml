@@ -1,0 +1,20 @@
+---
+node_exporter_version: "1.10.2"
+node_exporter_port: 9100
+node_exporter_user: node_exporter
+node_exporter_group: node_exporter
+node_exporter_install_dir: /usr/local/bin
+node_exporter_textfile_dir: /var/lib/node_exporter/textfile_collector
+
+node_exporter_enabled_collectors:
+  - systemd
+  - textfile
+  - filesystem
+  - diskstats
+  - netdev
+  - meminfo
+  - cpu
+  - loadavg
+
+node_exporter_firewall_ports:
+  - "{{ node_exporter_port }}/tcp"

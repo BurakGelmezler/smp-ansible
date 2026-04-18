@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# SeaweedFS Filer Configuration
+# https://github.com/seaweedfs/seaweedfs/wiki/Filer-Stores
+
+[leveldb2]
+enabled = true
+dir = "{{ seaweedfs_data_dir }}/filer-leveldb2"

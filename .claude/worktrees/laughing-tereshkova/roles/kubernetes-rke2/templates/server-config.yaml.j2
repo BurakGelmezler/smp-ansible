@@ -1,0 +1,49 @@
+# RKE2 Server (control-plane) config
+# Managed by Ansible — do not edit manually
+token: "{{ rke2_token }}"
+{% if inventory_hostname != groups['kube_master'][0] %}
+server: "https://{{ rke2_vip_address }}:9345"
+{% endif %}
+
+write-kubeconfig-mode: "{{ rke2_kubeconfig_mode }}"
+
+# data-dir — tüm state (etcd, containerd, kubelet) bu yolda
+data-dir: "{{ rke2_data_dir }}"
+
+# Networking
+cluster-cidr: "{{ rke2_cluster_cidr }}"
+service-cidr: "{{ rke2_service_cidr }}"
+cluster-dns: "{{ rke2_cluster_dns }}"
+cluster-domain: "{{ rke2_cluster_domain }}"
+
+# CNI (canal is RKE2 default, matches dev)
+cni:
+  - "{{ rke2_cni }}"
+
+# TLS SANs — API server cert includes VIP, all master IPs, kubernetes.default, localhost
+tls-san:
+{% if rke2_vip_address | length > 0 %}
+  - "{{ rke2_vip_address }}"
+{% endif %}
+{% for host in groups['kube_master'] %}
+  - "{{ hostvars[host]['ansible_host'] }}"
+  - "{{ host }}"
+{% endfor %}
+  - "kubernetes.default.svc"
+  - "kubernetes.default"
+  - "kubernetes"
+  - "localhost"
+
+# Disable bundled components we don't want (RKE2 includes these by default)
+{% if rke2_ingress_controller != "nginx" %}
+disable:
+  - rke2-ingress-nginx
+{% endif %}
+
+# Node labels (optional)
+node-label:
+  - "smartmessage.com/role=control-plane"
+
+# etcd snapshot
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 10

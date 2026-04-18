@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+# Apache Spark defaults
+
+spark.master                      spark://{{ spark_master_host }}:{{ spark_master_port }}
+spark.driver.memory               {{ spark_driver_memory }}
+spark.executor.memory             {{ spark_executor_memory }}
+spark.executor.cores              {{ spark_executor_cores }}
+
+spark.driver.port                 {{ spark_driver_port }}
+spark.blockManager.port           {{ spark_blockmanager_port }}
+
+{% if spark_eventlog_enabled | bool %}
+spark.eventLog.enabled            true
+spark.eventLog.dir                file://{{ spark_history_dir }}
+spark.history.fs.logDirectory     file://{{ spark_history_dir }}
+spark.history.ui.port             {{ spark_history_port }}
+{% endif %}
+
+{% if spark_authenticate | bool %}
+spark.authenticate                true
+spark.authenticate.secret         {{ spark_auth_secret }}
+spark.network.crypto.enabled      true
+spark.io.encryption.enabled       true
+{% endif %}
+
+{% if spark_tls_enabled | bool %}
+# --- TLS / SSL ---
+spark.ssl.enabled                 true
+spark.ssl.protocol                TLSv1.2
+spark.ssl.keyStore                {{ spark_keystore_path }}
+spark.ssl.keyStorePassword        {{ spark_keystore_password }}
+spark.ssl.keyPassword             {{ spark_key_password }}
+spark.ssl.trustStore              {{ spark_truststore_path }}
+spark.ssl.trustStorePassword      {{ spark_truststore_password }}
+spark.ssl.needClientAuth          false
+
+spark.ssl.historyServer.enabled   true
+spark.ssl.ui.enabled              true
+{% endif %}

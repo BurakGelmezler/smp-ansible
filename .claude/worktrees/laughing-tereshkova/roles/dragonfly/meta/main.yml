@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: dragonfly
+  author: SmartMessage DevOps
+  description: Install and configure Dragonfly in-memory datastore (Redis-compatible)
+  license: proprietary
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+
+dependencies:
+  - role: certificates
+    when: dragonfly_tls_enabled | default(true) | bool

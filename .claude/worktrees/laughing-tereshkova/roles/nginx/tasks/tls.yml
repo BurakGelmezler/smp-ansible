@@ -1,0 +1,175 @@
+---
+# =============================================================================
+# Nginx TLS Certificate Setup
+# =============================================================================
+# Frontend cert strategy (evaluated in order):
+#   1. nginx_tls_cert_src defined      → copy provided cert file (static)
+#   2. cert_provider == "vault"        → use Vault-issued cert from cert_remote_dir
+#   3. Neither                         → generate self-signed wildcard (on-prem fallback)
+#
+# Backend cert:
+#   cert_provider == "vault"  → CA already at cert_remote_dir/ca.crt (via vault-certificates role)
+#   cert_provider == "static" → copy from nginx_backend_tls_ca_src
+# =============================================================================
+
+# --- Option 1: Copy provided certificate files (static) ---
+- name: Copy frontend TLS certificate
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_cert_src }}"
+    dest: "{{ nginx_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_tls_cert_src is defined
+  notify: reload-nginx
+
+- name: Copy frontend TLS key
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_key_src }}"
+    dest: "{{ nginx_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: nginx_tls_key_src is defined
+  notify: reload-nginx
+
+- name: Copy frontend CA chain (if provided)
+  ansible.builtin.copy:
+    src: "{{ nginx_tls_ca_src }}"
+    dest: "{{ nginx_tls_ca }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: nginx_tls_ca_src is defined
+
+# --- Option 2: Use Vault-issued certificate ---
+# vault-certificates role already placed nginx.crt/key at cert_remote_dir
+# Copy (or symlink) to nginx ssl directory
+- name: Check for Vault-issued frontend certificate
+  ansible.builtin.stat:
+    path: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/nginx-frontend.crt"
+  register: _vault_nginx_cert
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') == 'vault'
+
+- name: Copy Vault-issued frontend certificate to nginx ssl dir
+  ansible.builtin.copy:
+    src: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/nginx-frontend.crt"
+    dest: "{{ nginx_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') == 'vault'
+    - _vault_nginx_cert.stat.exists | default(false)
+  notify: reload-nginx
+
+- name: Copy Vault-issued frontend key to nginx ssl dir
+  ansible.builtin.copy:
+    src: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/nginx-frontend.key"
+    dest: "{{ nginx_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+    remote_src: true
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') == 'vault'
+    - _vault_nginx_cert.stat.exists | default(false)
+  notify: reload-nginx
+
+- name: Copy Vault CA chain for backend verification
+  ansible.builtin.copy:
+    src: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+    dest: "{{ nginx_backend_tls_ca }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  when: cert_provider | default('static') == 'vault'
+
+# --- Option 3: Generate self-signed wildcard certificate (on-prem fallback) ---
+- name: Generate self-signed private key
+  ansible.builtin.command:
+    cmd: >
+      openssl genrsa -out {{ nginx_tls_key }} 4096
+    creates: "{{ nginx_tls_key }}"
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') != 'vault'
+  notify: reload-nginx
+
+- name: Set self-signed key permissions
+  ansible.builtin.file:
+    path: "{{ nginx_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') != 'vault'
+
+- name: Generate self-signed wildcard certificate
+  ansible.builtin.command:
+    cmd: >
+      openssl req -new -x509
+      -key {{ nginx_tls_key }}
+      -out {{ nginx_tls_cert }}
+      -days {{ nginx_tls_self_signed_days }}
+      -subj "/C=TR/O={{ nginx_tls_self_signed_org }}/CN={{ nginx_tls_self_signed_domain }}"
+      -addext "subjectAltName=DNS:{{ nginx_tls_self_signed_domain }},DNS:{{ nginx_tls_self_signed_domain | regex_replace('^\\*\\.', '') }}"
+    creates: "{{ nginx_tls_cert }}"
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') != 'vault'
+  notify: reload-nginx
+
+- name: Set self-signed cert permissions
+  ansible.builtin.file:
+    path: "{{ nginx_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') != 'vault'
+
+- name: Display self-signed cert warning
+  ansible.builtin.debug:
+    msg: >
+      WARNING: Self-signed wildcard certificate generated for {{ nginx_tls_self_signed_domain }}.
+      This is a temporary certificate. Replace with a real certificate by setting
+      nginx_tls_cert_src and nginx_tls_key_src in your inventory, or switch to
+      Vault PKI with cert_provider=vault.
+  when:
+    - nginx_tls_cert_src is not defined
+    - cert_provider | default('static') != 'vault'
+
+# --- Backend TLS (static only - vault handled above) ---
+- name: Copy internal CA for backend verification (static)
+  ansible.builtin.copy:
+    src: "{{ nginx_backend_tls_ca_src | default(omit) }}"
+    dest: "{{ nginx_backend_tls_ca }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - nginx_backend_tls_ca_src is defined
+    - cert_provider | default('static') != 'vault'
+
+# --- DH Parameters ---
+- name: Generate DH parameters (2048-bit)
+  ansible.builtin.command:
+    cmd: openssl dhparam -out {{ nginx_ssl_dir }}/dhparam.pem 2048
+    creates: "{{ nginx_ssl_dir }}/dhparam.pem"
+  notify: reload-nginx
+
+- name: Set DH params permissions
+  ansible.builtin.file:
+    path: "{{ nginx_ssl_dir }}/dhparam.pem"
+    owner: root
+    group: root
+    mode: "0600"

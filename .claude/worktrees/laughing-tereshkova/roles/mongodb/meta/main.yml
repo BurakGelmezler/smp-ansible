@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: mongodb
+  author: SmartMessage DevOps
+  description: Install and configure MongoDB 7.0 (standalone or ReplicaSet) with TLS support
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions: [9]
+
+dependencies:
+  - role: certificates
+    when: tls_enabled | default(true) | bool

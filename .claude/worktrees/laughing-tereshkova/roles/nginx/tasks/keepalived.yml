@@ -1,0 +1,70 @@
+---
+# =============================================================================
+# Keepalived - Active/Passive HA for Nginx
+# =============================================================================
+# Node 1 (first in inventory): MASTER (priority 100)
+# Node 2 (second in inventory): BACKUP (priority 90)
+# Virtual IP floats between nodes based on health check
+# =============================================================================
+
+- name: Install keepalived
+  ansible.builtin.dnf:
+    name: keepalived
+    state: present
+
+- name: Set keepalived role fact
+  ansible.builtin.set_fact:
+    _keepalived_state: "{{ 'MASTER' if inventory_hostname == groups['apigateway'][0] else 'BACKUP' }}"
+    _keepalived_priority: "{{ 100 if inventory_hostname == groups['apigateway'][0] else 90 }}"
+
+- name: Deploy keepalived configuration
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart-keepalived
+
+- name: Deploy Nginx health check script
+  ansible.builtin.copy:
+    content: |
+      #!/bin/bash
+      # Check if nginx master process is running and responding
+      if ! pidof nginx > /dev/null 2>&1; then
+        exit 1
+      fi
+      # Check if nginx is serving (port check)
+      if ! curl -sf -o /dev/null --max-time 3 http://127.0.0.1:{{ nginx_status_port }}/health 2>/dev/null; then
+        # Fallback: just check if port is open
+        if ! ss -tlnp | grep -q ':{{ nginx_https_port if nginx_tls_enabled | bool else nginx_http_port }}'; then
+          exit 1
+        fi
+      fi
+      exit 0
+    dest: /etc/keepalived/check_nginx.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow keepalived to bind to non-local IP
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_nonlocal_bind
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Enable and start keepalived
+  ansible.builtin.systemd:
+    name: keepalived
+    state: started
+    enabled: true
+
+- name: Open VRRP firewall rule
+  ansible.posix.firewalld:
+    rich_rule: "rule protocol value='vrrp' accept"
+    permanent: true
+    state: enabled
+    immediate: true
+  when: firewall_enabled | default(true) | bool

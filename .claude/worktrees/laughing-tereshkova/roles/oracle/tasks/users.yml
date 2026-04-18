@@ -1,0 +1,57 @@
+---
+- name: Wait for Oracle to be ready
+  ansible.builtin.shell: |
+    echo "SELECT 1 FROM DUAL;" | {{ oracle_home }}/bin/sqlplus -S / as sysdba
+  become: true
+  become_user: oracle
+  register: _oracle_ready
+  until: _oracle_ready.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Create PDBs
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/sqlplus -S / as sysdba << EOF
+    DECLARE
+      v_count NUMBER;
+    BEGIN
+      SELECT COUNT(*) INTO v_count FROM dba_pdbs WHERE pdb_name = '{{ item.name }}';
+      IF v_count = 0 THEN
+        EXECUTE IMMEDIATE 'CREATE PLUGGABLE DATABASE {{ item.name }} ADMIN USER {{ item.admin_user | default("pdbadmin") }} IDENTIFIED BY "{{ item.admin_password | default(oracle_sys_password) }}" FILE_NAME_CONVERT = (''{{ oracle_base }}/oradata/{{ oracle_sid }}/pdbseed'', ''{{ oracle_data_dir }}/{{ item.name }}'')';
+        EXECUTE IMMEDIATE 'ALTER PLUGGABLE DATABASE {{ item.name }} OPEN';
+        EXECUTE IMMEDIATE 'ALTER PLUGGABLE DATABASE {{ item.name }} SAVE STATE';
+      END IF;
+    END;
+    /
+    EOF
+  become: true
+  become_user: oracle
+  loop: "{{ oracle_pdbs }}"
+  no_log: true
+  register: _pdb_create
+  changed_when: "'already exists' not in _pdb_create.stdout | default('')"
+
+- name: Create users in PDBs
+  ansible.builtin.shell: |
+    {{ oracle_home }}/bin/sqlplus -S / as sysdba << EOF
+    ALTER SESSION SET CONTAINER = {{ item.pdb | default(oracle_pdb_name) }};
+    DECLARE
+      v_count NUMBER;
+    BEGIN
+      SELECT COUNT(*) INTO v_count FROM dba_users WHERE username = UPPER('{{ item.name }}');
+      IF v_count = 0 THEN
+        EXECUTE IMMEDIATE 'CREATE USER {{ item.name }} IDENTIFIED BY "{{ item.password }}" DEFAULT TABLESPACE {{ item.default_tablespace | default("USERS") }}';
+        {% for grant in item.grants | default(["CONNECT", "RESOURCE"]) %}
+        EXECUTE IMMEDIATE 'GRANT {{ grant }} TO {{ item.name }}';
+        {% endfor %}
+      END IF;
+    END;
+    /
+    EOF
+  become: true
+  become_user: oracle
+  loop: "{{ oracle_users }}"
+  no_log: true
+  register: _user_create
+  changed_when: "'already exists' not in _user_create.stdout | default('')"

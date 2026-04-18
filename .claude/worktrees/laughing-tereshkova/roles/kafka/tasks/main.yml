@@ -1,0 +1,44 @@
+---
+# =============================================================================
+# Apache Kafka Role - Main Task Dispatcher
+# =============================================================================
+
+- name: Include install tasks
+  ansible.builtin.include_tasks: install.yml
+
+- name: Include TLS tasks
+  ansible.builtin.include_tasks: tls.yml
+  when: kafka_tls_enabled | bool
+
+- name: Include configure tasks (single broker)
+  ansible.builtin.include_tasks: configure.yml
+  when: not (kafka_cluster_enabled | bool)
+
+- name: Include cluster tasks (KRaft cluster)
+  ansible.builtin.include_tasks: cluster.yml
+  when: kafka_cluster_enabled | bool
+
+- name: Include Kafka UI tasks
+  ansible.builtin.include_tasks: ui.yml
+  when: kafka_ui_enabled | default(true) | bool
+  tags: [kafka-ui]
+
+# firewalld her VM'de aktif degil (dev'de bazi host'larda kapali). Servis
+# calismiyorsa task komple skip — portlar default permit kabul.
+- name: Check firewalld status
+  ansible.builtin.systemd:
+    name: firewalld
+  register: _firewalld_status
+  failed_when: false
+  changed_when: false
+
+- name: Open firewall ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ kafka_firewall_ports }}"
+  when:
+    - firewall_enabled | default(true) | bool
+    - _firewalld_status.status.ActiveState | default('inactive') == 'active'

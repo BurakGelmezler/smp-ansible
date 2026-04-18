@@ -1,0 +1,15 @@
+---
+redis_exporter_version: "1.82.0"
+redis_exporter_port: 9121
+redis_exporter_user: redis_exporter
+redis_exporter_group: redis_exporter
+redis_exporter_install_dir: /usr/local/bin
+
+# Connection (works for both Redis and Dragonfly)
+redis_exporter_addr: "redis://localhost:{{ redis_port | default(6379) }}"
+redis_exporter_password: "{{ redis_password | default(dragonfly_password | default('changeme')) }}"
+redis_exporter_tls_enabled: "{{ tls_enabled | default(true) }}"
+redis_exporter_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+
+redis_exporter_firewall_ports:
+  - "{{ redis_exporter_port }}/tcp"

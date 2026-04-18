@@ -1,0 +1,54 @@
+---
+# =============================================================================
+# ClickHouse - Users & Databases
+# =============================================================================
+
+- name: Generate SHA256 for admin password
+  ansible.builtin.set_fact:
+    clickhouse_admin_password_sha256: "{{ clickhouse_admin_password | hash('sha256') }}"
+
+- name: Generate SHA256 for default user password (if set)
+  ansible.builtin.set_fact:
+    clickhouse_default_password_sha256: "{{ clickhouse_default_user_password | hash('sha256') }}"
+  when: clickhouse_default_user_password | length > 0
+
+- name: Deploy admin user drop-in
+  ansible.builtin.template:
+    src: users.d/admin.xml.j2
+    dest: "{{ clickhouse_users_d_dir }}/admin.xml"
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0640"
+  notify: restart-clickhouse
+
+- name: Deploy default user password drop-in
+  ansible.builtin.template:
+    src: users.d/default.xml.j2
+    dest: "{{ clickhouse_users_d_dir }}/default.xml"
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0640"
+  when: clickhouse_default_user_password | length > 0
+  notify: restart-clickhouse
+
+- name: Flush handlers before DB creation
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for ClickHouse to be ready
+  ansible.builtin.wait_for:
+    port: "{{ clickhouse_tcp_port }}"
+    timeout: 60
+
+- name: Create databases
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client
+      --host 127.0.0.1
+      --port {{ clickhouse_tcp_port }}
+      --user {{ clickhouse_admin_user }}
+      --password {{ clickhouse_admin_password }}
+      --query "CREATE DATABASE IF NOT EXISTS {{ item }}"
+  loop: "{{ clickhouse_databases }}"
+  when: clickhouse_databases | length > 0
+  changed_when: true
+  no_log: true

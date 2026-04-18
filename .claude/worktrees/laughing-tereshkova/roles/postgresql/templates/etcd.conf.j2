@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# etcd configuration for Patroni DCS
+
+ETCD_NAME="{{ inventory_hostname }}"
+ETCD_DATA_DIR="/var/lib/etcd/{{ patroni_scope }}"
+
+ETCD_LISTEN_PEER_URLS="http://0.0.0.0:2380"
+ETCD_LISTEN_CLIENT_URLS="http://0.0.0.0:2379"
+
+ETCD_INITIAL_ADVERTISE_PEER_URLS="http://{{ ansible_default_ipv4.address }}:2380"
+ETCD_ADVERTISE_CLIENT_URLS="http://{{ ansible_default_ipv4.address }}:2379"
+
+{% set etcd_members = groups[postgresql_ha_group | default('postgresql')] %}
+{% if etcd_members | length > 1 %}
+{% set cluster_members = [] %}
+{% for host in etcd_members %}
+{% set _ = cluster_members.append(host ~ '=http://' ~ hostvars[host]['ansible_host'] ~ ':2380') %}
+{% endfor %}
+ETCD_INITIAL_CLUSTER="{{ cluster_members | join(',') }}"
+ETCD_INITIAL_CLUSTER_STATE="new"
+ETCD_INITIAL_CLUSTER_TOKEN="{{ patroni_scope | default(patroni_cluster_name | default('pg')) }}-etcd"
+{% endif %}
+
+ETCD_ENABLE_V2="true"

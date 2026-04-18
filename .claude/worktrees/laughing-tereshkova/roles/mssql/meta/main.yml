@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  author: SmartMessage DevOps
+  description: Microsoft SQL Server 2022 on Linux with TLS support
+  company: SmartMessage
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - mssql
+    - sqlserver
+    - database
+    - tls
+
+dependencies: []

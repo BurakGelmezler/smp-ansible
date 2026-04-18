@@ -1,0 +1,92 @@
+---
+- name: Create sql_exporter group
+  ansible.builtin.group:
+    name: "{{ mssql_exporter_group }}"
+    system: true
+
+- name: Create sql_exporter user
+  ansible.builtin.user:
+    name: "{{ mssql_exporter_user }}"
+    group: "{{ mssql_exporter_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create config directory
+  ansible.builtin.file:
+    path: "{{ mssql_exporter_config_dir }}"
+    state: directory
+    owner: "{{ mssql_exporter_user }}"
+    group: "{{ mssql_exporter_group }}"
+    mode: "0750"
+
+- name: Download sql_exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/burningalchemist/sql_exporter/releases/download/{{ mssql_exporter_version }}/sql_exporter-{{ mssql_exporter_version }}.linux-amd64.tar.gz"
+    dest: /tmp/sql_exporter.tar.gz
+    mode: "0644"
+
+- name: Extract sql_exporter
+  ansible.builtin.unarchive:
+    src: /tmp/sql_exporter.tar.gz
+    dest: /tmp/
+    remote_src: true
+
+- name: Install sql_exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/sql_exporter-{{ mssql_exporter_version }}.linux-amd64/sql_exporter"
+    dest: "{{ mssql_exporter_install_dir }}/sql_exporter"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart-mssql-exporter
+
+- name: Template sql_exporter config
+  ansible.builtin.template:
+    src: sql_exporter.yml.j2
+    dest: "{{ mssql_exporter_config_dir }}/sql_exporter.yml"
+    owner: "{{ mssql_exporter_user }}"
+    group: "{{ mssql_exporter_group }}"
+    mode: "0640"
+  notify: restart-mssql-exporter
+
+- name: Template MSSQL collector
+  ansible.builtin.template:
+    src: mssql_standard.collector.yml.j2
+    dest: "{{ mssql_exporter_config_dir }}/mssql_standard.collector.yml"
+    owner: "{{ mssql_exporter_user }}"
+    group: "{{ mssql_exporter_group }}"
+    mode: "0640"
+  notify: restart-mssql-exporter
+
+- name: Template systemd service
+  ansible.builtin.template:
+    src: mssql_exporter.service.j2
+    dest: /etc/systemd/system/mssql_exporter.service
+    mode: "0644"
+  notify: restart-mssql-exporter
+
+- name: Enable and start mssql_exporter
+  ansible.builtin.systemd:
+    name: mssql_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Open firewall port
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ mssql_exporter_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/sql_exporter.tar.gz
+    - "/tmp/sql_exporter-{{ mssql_exporter_version }}.linux-amd64"

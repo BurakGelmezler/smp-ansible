@@ -1,0 +1,19 @@
+---
+galaxy_info:
+  author: SmartMessage DevOps
+  description: PostgreSQL {{ postgresql_version }} with optional Patroni HA cluster
+  company: SmartMessage
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - postgresql
+    - database
+    - patroni
+    - ha
+    - ssl
+
+dependencies: []

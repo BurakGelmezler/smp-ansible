@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+[Unit]
+Description=SeaweedFS S3 Gateway
+After=network-online.target weed-filer.service
+Wants=network-online.target
+{% if not seaweedfs_distributed | bool %}
+Requires=weed-filer.service
+{% endif %}
+
+[Service]
+Type=simple
+User=seaweedfs
+Group=seaweedfs
+ExecStart={{ seaweedfs_install_dir }}/weed \
+  -logdir={{ seaweedfs_log_dir }} \
+  s3 \
+  -port={{ seaweedfs_s3_port }} \
+  -filer={{ ansible_default_ipv4.address }}:{{ seaweedfs_filer_port }} \
+  -config={{ seaweedfs_config_dir }}/s3.json \
+{% if seaweedfs_tls_enabled | bool and not (seaweedfs_tls_nossl_fallback | bool) %}
+  -cert.file={{ seaweedfs_tls_cert }} \
+  -key.file={{ seaweedfs_tls_key }} \
+{% endif %}
+  -metricsPort=9324
+
+LimitNOFILE=65535
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,48 @@
+# =============================================================================
+# Keepalived Configuration - Managed by Ansible
+# =============================================================================
+# State:    {{ _keepalived_state }}
+# Priority: {{ _keepalived_priority }}
+# VIP:      {{ nginx_vip }}/{{ nginx_vip_mask }}
+# =============================================================================
+
+global_defs {
+    router_id nginx_{{ inventory_hostname | replace('-', '_') }}
+    enable_script_security
+    script_user root
+}
+
+vrrp_script check_nginx {
+    script "/etc/keepalived/check_nginx.sh"
+    interval 2
+    weight -20
+    fall 3
+    rise 2
+}
+
+vrrp_instance NGINX_VIP {
+    state {{ _keepalived_state }}
+    interface {{ nginx_vip_interface }}
+    virtual_router_id 51
+    priority {{ _keepalived_priority }}
+    advert_int 1
+
+    authentication {
+        auth_type PASS
+        auth_pass smpnginx
+    }
+
+    virtual_ipaddress {
+        {{ nginx_vip }}/{{ nginx_vip_mask }}
+    }
+
+    track_script {
+        check_nginx
+    }
+
+{% if _keepalived_state == 'MASTER' %}
+    notify_master "/bin/bash -c 'logger -t keepalived MASTER on {{ inventory_hostname }}'"
+    notify_backup "/bin/bash -c 'logger -t keepalived BACKUP on {{ inventory_hostname }}'"
+    notify_fault  "/bin/bash -c 'logger -t keepalived FAULT on {{ inventory_hostname }}'"
+{% endif %}
+}

@@ -1,0 +1,115 @@
+---
+# =============================================================================
+# Common Role - OS preparation for data layer hosts
+# =============================================================================
+
+- name: NetworkManager DNS yönetimini devre dışı bırak
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/99-no-dns.conf
+    content: |
+      [main]
+      dns=none
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart-networkmanager
+  when: ansible_os_family == "RedHat"
+
+- name: NetworkManager'ı yeniden başlat (DNS conf değiştiyse)
+  ansible.builtin.meta: flush_handlers
+
+- name: Configure DNS resolv.conf
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+
+- name: Set SELinux to permissive
+  ansible.posix.selinux:
+    state: "{{ common_selinux_state }}"
+    policy: targeted
+  when: ansible_os_family == "RedHat"
+
+- name: Install base packages
+  ansible.builtin.dnf:
+    name: "{{ common_packages }}"
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Enable and start chrony
+  ansible.builtin.systemd:
+    name: chronyd
+    enabled: true
+    state: started
+
+- name: Apply sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ common_sysctl | dict2items }}"
+
+- name: Configure ulimits
+  ansible.builtin.template:
+    src: limits.conf.j2
+    dest: /etc/security/limits.d/99-smartmessage.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Disable transparent hugepages (runtime)
+  ansible.builtin.shell: |
+    echo never > /sys/kernel/mm/transparent_hugepage/enabled
+    echo never > /sys/kernel/mm/transparent_hugepage/defrag
+  changed_when: false
+
+- name: Disable THP on boot (systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/disable-thp.service
+    content: |
+      [Unit]
+      Description=Disable Transparent Huge Pages
+      DefaultDependencies=no
+      After=sysinit.target local-fs.target
+      Before=basic.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled && echo never > /sys/kernel/mm/transparent_hugepage/defrag'
+
+      [Install]
+      WantedBy=basic.target
+    mode: "0644"
+  notify: enable-disable-thp
+
+- name: Ensure base data directory exists
+  ansible.builtin.file:
+    path: /data
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ensure firewalld is started
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  when: common_firewall_enabled | bool
+
+- name: Open firewall ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ firewall_ports | default([]) }}"
+  when: common_firewall_enabled | bool

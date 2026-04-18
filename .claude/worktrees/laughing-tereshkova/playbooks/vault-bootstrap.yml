@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# Vault Bootstrap Playbook
+# =============================================================================
+# Initializes HashiCorp Vault HA (deployed via hashicorp/vault helm chart):
+#   - operator init → unseal keys + root token
+#   - unseal all 3 pods + raft join
+#   - PKI Root CA + Intermediate CA (sign-intermediate workflow)
+#   - 5 PKI roles (data-server-only, data-cluster-svr-cli, data-client-only,
+#     ingress-tls, kestrel-app)
+#   - AppRole auth + pki-issue policy + ansible-pki role
+#
+# Usage (first install — generates new keys, prints them to stdout):
+#   ansible-playbook -i inventory/customers/<env>/k8s.yml \
+#     playbooks/vault-bootstrap.yml \
+#     --vault-password-file=~/.config/ansible/<env>-vault-pass
+#
+# IMPORTANT: After first run, copy root_token + unseal_keys output to
+#            inventory/customers/<env>/group_vars/all/vault.yml and encrypt.
+#            Subsequent runs read from vault.yml and are idempotent.
+# =============================================================================
+
+- name: "Vault Bootstrap — init + unseal + PKI + AppRole"
+  hosts: "{{ groups['kube_master'][0] }}"
+  become: false
+  gather_facts: false
+  vars:
+    ansible_become: false                      # override inventory default
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path | default('/etc/rancher/rke2/rke2.yaml') }}"
+  roles:
+    - role: vault-bootstrap

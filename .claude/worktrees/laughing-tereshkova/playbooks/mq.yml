@@ -1,0 +1,64 @@
+---
+# =============================================================================
+# Messaging Queue Playbook
+# =============================================================================
+# Installs RabbitMQ, IBM MQ, Kafka and their exporters.
+# IBM MQ + Kafka are OPT-IN: only installed if groups are defined in inventory.
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/mq.yml
+#   ansible-playbook -i inventory/prod/data.yml playbooks/mq.yml --tags rabbitmq --limit rabbitmq
+# =============================================================================
+
+- import_playbook: common.yml
+- import_playbook: certificates.yml
+
+- name: "RabbitMQ"
+  hosts: rabbitmq
+  become: true
+  roles:
+    - role: rabbitmq
+      tags: [rabbitmq, mq, queue]
+
+- name: "IBM MQ"
+  hosts: ibmmq
+  become: true
+  roles:
+    - role: ibmmq
+      tags: [ibmmq, mq, queue]
+
+- name: "Kafka"
+  hosts: kafka
+  become: true
+  roles:
+    - role: kafka
+      tags: [kafka, mq, streaming]
+
+# --- Exporters ---
+- name: "node_exporter (MQ hosts)"
+  hosts: rabbitmq:ibmmq:kafka
+  become: true
+  tags: [exporters, monitoring]
+  roles:
+    - role: node-exporter
+
+- name: "RabbitMQ Prometheus Plugin"
+  hosts: rabbitmq
+  become: true
+  tags: [exporters, monitoring, rabbitmq-exporter]
+  roles:
+    - role: rabbitmq-exporter
+
+- name: "IBM MQ Exporter"
+  hosts: ibmmq
+  become: true
+  tags: [exporters, monitoring, ibmmq-exporter]
+  roles:
+    - role: ibmmq-exporter
+
+- name: "Kafka JMX Exporter"
+  hosts: kafka
+  become: true
+  tags: [exporters, monitoring, kafka-exporter]
+  roles:
+    - role: kafka-exporter

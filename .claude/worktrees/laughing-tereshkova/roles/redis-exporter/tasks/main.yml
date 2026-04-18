@@ -1,0 +1,66 @@
+---
+- name: Create redis_exporter group
+  ansible.builtin.group:
+    name: "{{ redis_exporter_group }}"
+    system: true
+
+- name: Create redis_exporter user
+  ansible.builtin.user:
+    name: "{{ redis_exporter_user }}"
+    group: "{{ redis_exporter_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+
+- name: Download redis_exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/oliver006/redis_exporter/releases/download/v{{ redis_exporter_version }}/redis_exporter-v{{ redis_exporter_version }}.linux-amd64.tar.gz"
+    dest: /tmp/redis_exporter.tar.gz
+    mode: "0644"
+
+- name: Extract redis_exporter
+  ansible.builtin.unarchive:
+    src: /tmp/redis_exporter.tar.gz
+    dest: /tmp/
+    remote_src: true
+
+- name: Install redis_exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/redis_exporter-v{{ redis_exporter_version }}.linux-amd64/redis_exporter"
+    dest: "{{ redis_exporter_install_dir }}/redis_exporter"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart-redis-exporter
+
+- name: Template systemd service
+  ansible.builtin.template:
+    src: redis_exporter.service.j2
+    dest: /etc/systemd/system/redis_exporter.service
+    mode: "0644"
+  notify: restart-redis-exporter
+
+- name: Enable and start redis_exporter
+  ansible.builtin.systemd:
+    name: redis_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Open firewall port
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ redis_exporter_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/redis_exporter.tar.gz
+    - "/tmp/redis_exporter-v{{ redis_exporter_version }}.linux-amd64"

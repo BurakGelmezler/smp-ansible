@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n \"pip\\\\|python\\\\|pandas\\\\|pymongo\" /Users/oguzkucukbarak/Documents/source/repos/devops-team/sm.ansible/.claude/worktrees/laughing-tereshkova/roles/spark/defaults/main.yml /Users/oguzkucukbarak/Documents/source/repos/devops-team/sm.ansible/.claude/worktrees/laughing-tereshkova/roles/spark/tasks/*.yml)",
+      "Bash(git mv:*)",
+      "Bash(git rm:*)",
+      "Bash(scripts/inject-inventory.sh prod:*)",
+      "Bash(grep -v ':$')",
+      "Bash(grep -vE '^\\\\.|^$')",
+      "Bash(ls -d certs/*/)",
+      "Bash(git add:*)",
+      "Bash(git commit -m ':*)",
+      "Bash(git push:*)",
+      "Bash(git fetch:*)",
+      "Bash(git rebase:*)"
+    ]
+  }
+}

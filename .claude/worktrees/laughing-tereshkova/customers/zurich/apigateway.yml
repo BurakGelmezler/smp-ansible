@@ -1,0 +1,29 @@
+---
+# ============================================================================
+# Zurich — API Gateway Inventory (Nginx + Keepalived HA)
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# APGW-specific overrides: group_vars/apigateway.yml
+# Credentials: group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname: ZRH-Y-APGW-NN (Y = Bulutistan DC)
+#
+# Usage:
+#   ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  children:
+    apigateway:
+      vars:
+        # APGW DMZ'de (10.12.9.x), Vault PROD subnet'te (192.168.74.x) → no route.
+        # Müşteri cert gelene kadar self-signed wildcard.
+        cert_provider: "static"
+        nginx_vip: "10.12.9.50"
+        nginx_vip_interface: "ens33"
+        nginx_tls_self_signed_domain: "*.zurich.local"
+        nginx_tls_self_signed_org: "Zurich"
+        nginx_tls_self_signed_days: 3650
+      hosts:
+        zrh-y-apgw-01: { ansible_host: 10.12.9.10 }
+        zrh-y-apgw-02: { ansible_host: 10.12.9.11 }

@@ -1,0 +1,76 @@
+---
+# Intermediate PKI: enable + generate CSR + sign by root + install + URLs
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+- name: Check if pki_int engine is enabled
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets list -format=json'
+  register: _secrets_list_int
+  changed_when: false
+  no_log: true
+
+- name: Enable pki_int secrets engine
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets enable -path=pki_int pki'
+  when: "'pki_int/' not in (_secrets_list_int.stdout | from_json | dict2items | map(attribute='key') | list)"
+  no_log: true
+
+- name: Tune pki_int max TTL
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault secrets tune
+    -max-lease-ttl={{ vault_bootstrap_int_ttl }} pki_int'
+  changed_when: false
+  no_log: true
+
+- name: Check if intermediate CA already signed (has issuer)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault list -format=json pki_int/issuers 2>/dev/null'
+  register: _int_issuers
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Decide whether to generate + sign intermediate
+  ansible.builtin.set_fact:
+    # vault list -format=json returns a JSON array: ["uuid1","uuid2"] (or empty stdout if none)
+    _int_needs_setup: >-
+      {{ (_int_issuers.stdout | default('') | trim | length == 0) or
+         ((_int_issuers.stdout | from_json | default([], true)) | length == 0) }}
+
+- name: Intermediate CA — full cycle in pod
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'set -e;
+    export VAULT_TOKEN={{ vault_bootstrap_root_token }};
+    export VAULT_ADDR=http://127.0.0.1:8200;
+    vault write -field=csr pki_int/intermediate/generate/internal
+      common_name="{{ vault_bootstrap_int_cn }}"
+      issuer_name={{ vault_bootstrap_int_issuer_name }} > /tmp/int.csr;
+    vault write -field=certificate pki/root/sign-intermediate
+      csr=@/tmp/int.csr format=pem_bundle
+      ttl={{ vault_bootstrap_int_ttl }} > /tmp/int-signed.pem;
+    vault write pki_int/intermediate/set-signed certificate=@/tmp/int-signed.pem'
+  when: _int_needs_setup | bool
+  register: _int_sign
+  changed_when: true
+  no_log: true
+
+- name: Configure PKI URLs
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write pki_int/config/urls
+    issuing_certificates="{{ vault_bootstrap_pki_urls_issuing }}"
+    crl_distribution_points="{{ vault_bootstrap_pki_urls_crl }}"'
+  changed_when: false
+  no_log: true

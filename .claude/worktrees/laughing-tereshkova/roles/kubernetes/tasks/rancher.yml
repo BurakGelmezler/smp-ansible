@@ -1,0 +1,112 @@
+---
+# =============================================================================
+# Kubernetes Role - Rancher (optional cluster management UI)
+# =============================================================================
+# Installs Rancher via official rancher-stable Helm repo.
+# Only runs on the first control plane node and when kube_rancher_enabled=true.
+#
+# Pre-reqs:
+#   - Helm installed (kube_helm_enabled)
+#   - cert-manager installed (Rancher requirement) — installed below if missing
+# =============================================================================
+
+- name: Ensure kubeconfig available for root
+  ansible.builtin.file:
+    path: /root/.kube
+    state: directory
+    mode: "0700"
+
+- name: Copy admin.conf to root kubeconfig
+  ansible.builtin.copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: true
+    mode: "0600"
+
+# --- cert-manager (Rancher dependency) ---
+- name: Check cert-manager namespace
+  ansible.builtin.command:
+    cmd: kubectl get ns cert-manager
+  register: _cm_ns
+  changed_when: false
+  failed_when: false
+  environment:
+    KUBECONFIG: /root/.kube/config
+
+- name: Add jetstack helm repo
+  ansible.builtin.command:
+    cmd: helm repo add jetstack https://charts.jetstack.io
+  register: _jetstack_add
+  changed_when: "'has been added' in _jetstack_add.stdout"
+  failed_when: false
+
+- name: Install cert-manager (if missing)
+  ansible.builtin.command:
+    cmd: >
+      helm upgrade --install cert-manager jetstack/cert-manager
+      --namespace cert-manager --create-namespace
+      --version {{ kube_rancher_certmanager_version | default('v1.14.4') }}
+      --set installCRDs=true
+  environment:
+    KUBECONFIG: /root/.kube/config
+  when: _cm_ns.rc != 0
+  register: _cm_install
+  changed_when: "'STATUS: deployed' in _cm_install.stdout or 'has been upgraded' in _cm_install.stdout"
+
+# --- Rancher install ---
+- name: Add rancher-stable helm repo
+  ansible.builtin.command:
+    cmd: helm repo add rancher-stable https://releases.rancher.com/server-charts/stable
+  register: _rancher_add
+  changed_when: "'has been added' in _rancher_add.stdout"
+  failed_when: false
+
+- name: Update helm repos
+  ansible.builtin.command:
+    cmd: helm repo update
+
+- name: Create cattle-system namespace
+  ansible.builtin.command:
+    cmd: kubectl create namespace cattle-system
+  environment:
+    KUBECONFIG: /root/.kube/config
+  register: _cattle_ns
+  changed_when: _cattle_ns.rc == 0
+  failed_when:
+    - _cattle_ns.rc != 0
+    - "'AlreadyExists' not in _cattle_ns.stderr"
+
+- name: Install/upgrade Rancher (helm)
+  ansible.builtin.command:
+    cmd: >
+      helm upgrade --install rancher rancher-stable/rancher
+      --namespace cattle-system
+      --version {{ kube_rancher_version }}
+      --set hostname={{ kube_rancher_hostname | default('rancher.' + (kube_cluster_name | default('cluster.local'))) }}
+      --set bootstrapPassword={{ kube_rancher_bootstrap_password | default('admin') }}
+      --set replicas={{ kube_rancher_replicas | default(1) }}
+      --set ingress.enabled=false
+  environment:
+    KUBECONFIG: /root/.kube/config
+  register: _rancher_install
+  changed_when: "'STATUS: deployed' in _rancher_install.stdout or 'has been upgraded' in _rancher_install.stdout"
+
+- name: Expose Rancher via NodePort (patch service)
+  ansible.builtin.command:
+    cmd: >
+      kubectl -n cattle-system patch svc rancher
+      -p '{"spec":{"type":"NodePort","ports":[{"port":80,"targetPort":80,"nodePort":{{ kube_rancher_nodeport }}}]}}'
+  environment:
+    KUBECONFIG: /root/.kube/config
+  register: _rancher_patch
+  changed_when: "'patched' in _rancher_patch.stdout"
+  failed_when:
+    - _rancher_patch.rc != 0
+    - "'no change' not in _rancher_patch.stderr"
+
+- name: Rancher info
+  ansible.builtin.debug:
+    msg:
+      - "Rancher deployed in cattle-system namespace"
+      - "URL: http://<node-ip>:{{ kube_rancher_nodeport }}"
+      - "Bootstrap password: (from kube_rancher_bootstrap_password)"

@@ -1,0 +1,103 @@
+---
+# =============================================================================
+# MongoDB Role - Standalone Configuration
+# =============================================================================
+
+- name: Template mongod.conf (standalone)
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    owner: mongod
+    group: mongod
+    mode: "0644"
+  notify: restart-mongod
+
+- name: Enable and start mongod
+  ansible.builtin.systemd:
+    name: mongod
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for MongoDB to accept connections
+  ansible.builtin.wait_for:
+    port: "{{ mongodb_port }}"
+    host: 127.0.0.1
+    delay: 3
+    timeout: 60
+
+# --- Admin user creation ---
+# Strategy: try auth first (idempotent re-run), then localhost exception (fresh install)
+- name: Check if admin auth works (re-run detection)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "print('AUTH_OK')"
+  register: _admin_auth
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Create admin user (fresh install — localhost exception)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      db.getSiblingDB('admin').createUser({
+        user: '{{ mongodb_admin_user }}',
+        pwd: '{{ mongodb_admin_password }}',
+        roles: [
+          { role: 'root', db: 'admin' },
+          { role: 'userAdminAnyDatabase', db: 'admin' },
+          { role: 'dbAdminAnyDatabase', db: 'admin' },
+          { role: 'readWriteAnyDatabase', db: 'admin' },
+          { role: 'clusterAdmin', db: 'admin' }
+        ]
+      });
+      print('ADMIN_CREATED');
+    "
+  when: "'AUTH_OK' not in (_admin_auth.stdout | default(''))"
+  no_log: true
+  register: _admin_create
+
+- name: Verify admin auth after creation
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "print('AUTH_VERIFIED')"
+  register: _admin_verify
+  changed_when: false
+  failed_when: "'AUTH_VERIFIED' not in (_admin_verify.stdout | default(''))"
+  no_log: true
+
+- name: Create application users
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      var u = db.getSiblingDB('{{ item.db }}').getUser('{{ item.user }}');
+      if (!u) {
+        db.getSiblingDB('{{ item.db }}').createUser({
+          user: '{{ item.user }}',
+          pwd: '{{ item.password }}',
+          roles: {{ item.roles | default(['readWrite']) | to_json }}
+            .map(function(r) { return typeof r === 'string' ? {role: r, db: '{{ item.db }}'} : r; })
+        });
+        print('CREATED');
+      } else {
+        print('EXISTS');
+      }
+    "
+  loop: "{{ mongodb_users }}"
+  loop_control:
+    label: "{{ item.user }}@{{ item.db }}"
+  no_log: true
+  register: _app_users
+  changed_when: "'CREATED' in (_app_users.stdout | default(''))"
+  when: mongodb_users | length > 0

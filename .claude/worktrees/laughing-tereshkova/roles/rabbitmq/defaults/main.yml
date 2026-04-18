@@ -1,0 +1,118 @@
+---
+# =============================================================================
+# RabbitMQ Role - Defaults
+# =============================================================================
+# Supports two deployment modes:
+#   basic    (rabbitmq_cluster_enabled: false) - single node
+#   advanced (rabbitmq_cluster_enabled: true)  - clustered HA
+#
+# Both modes support simultaneous SSL + noSSL listeners.
+# =============================================================================
+
+rabbitmq_version: "4.2"
+erlang_version: "27"
+
+# Ports
+rabbitmq_port: 5672
+rabbitmq_ssl_port: 5671
+rabbitmq_mgmt_port: 15672
+rabbitmq_mgmt_ssl_port: 15671
+
+# Directories
+rabbitmq_data_dir: /data/rabbitmq
+rabbitmq_log_dir: /var/log/rabbitmq
+rabbitmq_config_dir: /etc/rabbitmq
+
+# Memory & Disk
+rabbitmq_memory_high_watermark: 0.7
+rabbitmq_disk_free_limit: "10GB"
+
+# Message limits
+rabbitmq_max_message_size: 209715200  # 200 MB (default: 16 MB)
+rabbitmq_consumer_timeout: 1800000    # 30 min
+
+# Logging
+rabbitmq_log_level: warning
+rabbitmq_log_file_size: 1073741824   # 1 GB
+rabbitmq_log_file_count: 2
+
+# TLS
+rabbitmq_tls_enabled: "{{ tls_enabled | default(true) }}"
+rabbitmq_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
+rabbitmq_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.crt"
+rabbitmq_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/rabbit.key"
+rabbitmq_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+rabbitmq_tls_verify: verify_none
+rabbitmq_tls_fail_if_no_peer_cert: false
+rabbitmq_tls_versions:
+  - "tlsv1.3"
+  - "tlsv1.2"
+
+# Auth
+rabbitmq_admin_user: admin
+rabbitmq_admin_password: "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+rabbitmq_vhost: smp
+
+# Cluster
+rabbitmq_cluster_enabled: false
+rabbitmq_cluster_name: "smp-rmq"
+rabbitmq_erlang_cookie: "{{ vault_rabbitmq_erlang_cookie | default('SMARTMESSAGECOOKIE') }}"
+
+# HA Policy (cluster mode)
+rabbitmq_ha_policy_pattern: ".*"
+rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
+
+# Plugins
+# Implicit (auto-enabled): management_agent, web_dispatch, peer_discovery_common
+rabbitmq_plugins:
+  # Core management & monitoring
+  - rabbitmq_management
+  - rabbitmq_prometheus
+  - rabbitmq_top
+  # Delayed message (69+ exchange aktif kullanımda)
+  - rabbitmq_delayed_message_exchange
+  # Shovel (queue arası aktarım)
+  - rabbitmq_shovel
+  - rabbitmq_shovel_management
+  # rabbitmq_shovel_prometheus — requires RabbitMQ 4.x+
+  # Exchange types
+  - rabbitmq_consistent_hash_exchange
+  - rabbitmq_random_exchange
+  - rabbitmq_recent_history_exchange
+  - rabbitmq_event_exchange
+  # Sharding & Streams
+  - rabbitmq_sharding
+  - rabbitmq_stream
+  - rabbitmq_stream_management
+  # Security & Auth
+  # rabbitmq_trust_store — disabled: forces verify_peer + fail_if_no_peer_cert, breaks one-way TLS
+  - rabbitmq_auth_mechanism_ssl
+  # Discovery
+  - rabbitmq_peer_discovery_k8s
+  # Debug
+  - rabbitmq_tracing
+
+# Sysctl tuning (from old proven playbooks)
+rabbitmq_sysctl_params:
+  net.ipv4.ip_local_port_range: "30000 65535"
+  net.ipv4.tcp_keepalive_time: "60"
+  net.ipv4.tcp_keepalive_intvl: "10"
+  net.ipv4.tcp_keepalive_probes: "4"
+  net.ipv4.tcp_tw_reuse: "1"
+  net.ipv4.tcp_max_syn_backlog: "4096"
+  net.ipv4.tcp_fin_timeout: "15"
+  net.core.somaxconn: "65535"
+  net.core.netdev_max_backlog: "2500"
+  vm.swappiness: "1"
+  fs.file-max: "100000"
+
+# Systemd limits
+rabbitmq_nofile_limit: 100000
+
+# Firewall
+rabbitmq_firewall_ports:
+  - "{{ rabbitmq_port }}/tcp"
+  - "{{ rabbitmq_ssl_port }}/tcp"
+  - "{{ rabbitmq_mgmt_port }}/tcp"
+  - "4369/tcp"      # epmd
+  - "25672/tcp"     # inter-node communication

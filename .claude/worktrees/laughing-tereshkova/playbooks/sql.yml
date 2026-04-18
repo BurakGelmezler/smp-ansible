@@ -1,0 +1,71 @@
+---
+# =============================================================================
+# SQL Databases Playbook
+# =============================================================================
+# Installs PostgreSQL (+ etcd for Patroni), Oracle, MSSQL and their exporters.
+# Oracle + MSSQL are OPT-IN: only installed if their groups are defined in inventory.
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/sql.yml
+#   ansible-playbook -i inventory/prod/data.yml playbooks/sql.yml --tags postgresql --limit postgresql
+# =============================================================================
+
+- import_playbook: common.yml
+- import_playbook: certificates.yml
+
+- name: "etcd Cluster (Patroni DCS)"
+  hosts: etcd
+  become: true
+  roles:
+    - role: etcd
+      tags: [etcd, sql, dcs]
+
+- name: "PostgreSQL"
+  hosts: postgresql
+  become: true
+  roles:
+    - role: postgresql
+      tags: [postgresql, sql, db]
+
+- name: "Oracle"
+  hosts: oracle
+  become: true
+  roles:
+    - role: oracle
+      tags: [oracle, sql, db]
+
+- name: "MSSQL"
+  hosts: mssql
+  become: true
+  roles:
+    - role: mssql
+      tags: [mssql, sql, db]
+
+# --- Exporters ---
+- name: "node_exporter (SQL hosts)"
+  hosts: postgresql:oracle:mssql:etcd
+  become: true
+  tags: [exporters, monitoring]
+  roles:
+    - role: node-exporter
+
+- name: "postgres_exporter"
+  hosts: postgresql
+  become: true
+  tags: [exporters, monitoring, postgres-exporter]
+  roles:
+    - role: postgres-exporter
+
+- name: "oracle_exporter"
+  hosts: oracle
+  become: true
+  tags: [exporters, monitoring, oracle-exporter]
+  roles:
+    - role: oracle-exporter
+
+- name: "mssql_exporter"
+  hosts: mssql
+  become: true
+  tags: [exporters, monitoring, mssql-exporter]
+  roles:
+    - role: mssql-exporter

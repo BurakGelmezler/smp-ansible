@@ -1,0 +1,169 @@
+---
+# =============================================================================
+# Nginx API Gateway Role - Defaults
+# =============================================================================
+# Deployment modes:
+#   basic    → single node reverse proxy
+#   advanced → 2-node active/passive with keepalived (virtual IP)
+#
+# TLS:
+#   Frontend: real wildcard cert (*.smartmessage.com, *.customer.com)
+#   Backend:  self-signed internal certs (/etc/smartmessage/certs/)
+# =============================================================================
+
+nginx_version: "mainline"  # latest mainline from nginx.org repo
+
+# --- Ports ---
+nginx_http_port: 80
+nginx_https_port: 443
+nginx_status_port: 8081
+
+# --- Directories ---
+nginx_config_dir: /etc/nginx
+nginx_ssl_dir: /etc/nginx/ssl
+nginx_log_dir: /var/log/nginx
+nginx_cache_dir: /var/cache/nginx
+
+# --- Worker tuning ---
+nginx_worker_processes: auto
+nginx_worker_connections: 65535
+nginx_worker_rlimit_nofile: 131072
+nginx_multi_accept: "on"
+
+# --- Keepalive ---
+nginx_keepalive_timeout: 65
+nginx_keepalive_requests: 10000
+
+# --- Proxy defaults ---
+nginx_proxy_connect_timeout: 30
+nginx_proxy_read_timeout: 300
+nginx_proxy_send_timeout: 300
+nginx_proxy_buffering: "on"
+nginx_proxy_buffer_size: "16k"
+nginx_proxy_buffers: "4 32k"
+nginx_proxy_busy_buffers_size: "64k"
+
+# --- Rate limiting ---
+nginx_rate_limit_enabled: true
+nginx_rate_limit_zone: "api_limit"
+nginx_rate_limit_rate: "100r/s"
+nginx_rate_limit_burst: 200
+
+# --- Logging ---
+nginx_access_log_format: main
+nginx_log_level: warn
+
+# --- TLS Frontend ---
+# Cert source strategy:
+#   1. If nginx_tls_cert_src / nginx_tls_key_src defined → copy provided cert
+#   2. If not defined → generate self-signed wildcard for nginx_tls_self_signed_domain
+#
+# SmartMessage environments:
+#   prod → *.smartmessage.com (real wildcard cert, set nginx_tls_cert_src in inventory)
+#   test → *.aka.sm           (real wildcard cert, set nginx_tls_cert_src in inventory)
+#
+# On-prem customer deployments:
+#   Set nginx_tls_self_signed_domain to customer domain (e.g. "*.customer.com")
+#   Ansible generates self-signed cert → customer replaces with their own cert later
+#   Or customer provides cert files via nginx_tls_cert_src / nginx_tls_key_src
+nginx_tls_enabled: true
+nginx_tls_cert: "{{ nginx_ssl_dir }}/server.crt"
+nginx_tls_key: "{{ nginx_ssl_dir }}/server.key"
+nginx_tls_ca: "{{ nginx_ssl_dir }}/ca.crt"
+nginx_tls_self_signed_domain: "*.smartmessage.com"
+nginx_tls_self_signed_org: "SmartMessage"
+nginx_tls_self_signed_days: 365
+nginx_tls_protocols: "TLSv1.2 TLSv1.3"
+nginx_tls_ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
+nginx_tls_prefer_server_ciphers: "on"
+nginx_tls_session_cache: "shared:SSL:50m"
+nginx_tls_session_timeout: "1d"
+nginx_tls_stapling: false
+
+# --- TLS Backend (self-signed internal) ---
+nginx_backend_tls_enabled: "{{ tls_enabled | default(true) }}"
+nginx_backend_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+nginx_backend_tls_verify: false
+
+# --- HTTP to HTTPS redirect ---
+nginx_http_redirect: true
+
+# --- Keepalived HA (advanced mode) ---
+nginx_ha_enabled: "{{ true if deployment_mode | default('basic') == 'advanced' else false }}"
+nginx_vip: ""
+nginx_vip_interface: "eth0"
+nginx_vip_mask: 24
+
+# --- Upstream backends ---
+# Define in inventory per environment, example:
+# nginx_upstreams:
+#   - name: smp-api
+#     servers:
+#       - { host: "10.0.1.10", port: 8080, weight: 5 }
+#       - { host: "10.0.1.11", port: 8080, weight: 5 }
+#     lb_method: least_conn
+#     keepalive: 32
+#     tls: true
+#
+#   - name: smp-web
+#     servers:
+#       - { host: "10.0.1.20", port: 3000 }
+#     lb_method: ""
+#     keepalive: 16
+#     tls: false
+nginx_upstreams: []
+
+# --- Virtual hosts / server blocks ---
+# Define in inventory per environment, example:
+# nginx_vhosts:
+#   - server_name: "api.smartmessage.com"
+#     upstream: smp-api
+#     locations:
+#       - path: /
+#         proxy_pass: "https://smp-api"
+#       - path: /health
+#         return: "200 'OK'"
+#     ssl_cert: /etc/nginx/ssl/wildcard.smartmessage.com.crt
+#     ssl_key: /etc/nginx/ssl/wildcard.smartmessage.com.key
+#     rate_limit: true
+#     client_max_body_size: "100m"
+nginx_vhosts: []
+
+# --- Default server (catch-all) ---
+nginx_default_server_enabled: true
+
+# --- Firewall ---
+nginx_firewall_ports:
+  - "{{ nginx_http_port }}/tcp"
+  - "{{ nginx_https_port }}/tcp"
+
+# --- Stream proxy (TCP/SMTP) ---
+nginx_stream_enabled: false
+# nginx_stream_proxies:
+#   - name: smtp-25
+#     listen_port: 25
+#     tls: false
+#     servers:
+#       - { host: "10.111.46.61", port: 30806 }
+#       - { host: "10.111.46.62", port: 30806 }
+#       - { host: "10.111.46.63", port: 30806 }
+#   - name: smtps-465
+#     listen_port: 465
+#     tls: true
+#     servers:
+#       - { host: "10.111.46.61", port: 30816 }
+nginx_stream_proxies: []
+
+# --- Sysctl tuning ---
+nginx_sysctl_params:
+  net.core.somaxconn: "65535"
+  net.core.netdev_max_backlog: "65535"
+  net.ipv4.tcp_max_syn_backlog: "65535"
+  net.ipv4.ip_local_port_range: "1024 65535"
+  net.ipv4.tcp_tw_reuse: "1"
+  net.ipv4.tcp_fin_timeout: "15"
+  net.ipv4.tcp_keepalive_time: "60"
+  net.ipv4.tcp_keepalive_intvl: "10"
+  net.ipv4.tcp_keepalive_probes: "6"
+  net.core.rmem_max: "16777216"
+  net.core.wmem_max: "16777216"

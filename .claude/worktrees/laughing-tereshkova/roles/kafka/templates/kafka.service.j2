@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Apache Kafka {{ kafka_version }} systemd unit
+
+[Unit]
+Description=Apache Kafka {{ kafka_version }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ kafka_user }}
+Group={{ kafka_group }}
+Environment="KAFKA_HEAP_OPTS={{ kafka_heap_opts }}"
+Environment="KAFKA_JMX_OPTS={{ kafka_jmx_opts }}"
+Environment="KAFKA_LOG4J_OPTS=-Dlog4j.configuration=file:{{ kafka_home_dir }}/config/log4j.properties"
+Environment="LOG_DIR={{ kafka_log_dir }}"
+ExecStart={{ kafka_home_dir }}/bin/kafka-server-start.sh {{ kafka_config_dir }}/server.properties
+ExecStop={{ kafka_home_dir }}/bin/kafka-server-stop.sh
+LimitNOFILE={{ kafka_nofile_limit }}
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

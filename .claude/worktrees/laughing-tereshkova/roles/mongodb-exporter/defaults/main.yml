@@ -1,0 +1,12 @@
+---
+mongodb_exporter_version: "0.49.0"
+mongodb_exporter_port: 9216
+mongodb_exporter_user: mongodb_exporter
+mongodb_exporter_group: mongodb_exporter
+mongodb_exporter_install_dir: /usr/local/bin
+
+# Connection
+mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user | default('admin') }}:{{ mongodb_admin_password | default('changeme') }}@localhost:{{ mongodb_port | default(27017) }}/admin?{{ 'tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt' if tls_enabled | default(true) else '' }}"
+
+mongodb_exporter_firewall_ports:
+  - "{{ mongodb_exporter_port }}/tcp"

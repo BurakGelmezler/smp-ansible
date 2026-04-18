@@ -1,0 +1,83 @@
+---
+# =============================================================================
+# Advanced Mode - HA Cluster per Service (UAT / PROD / Customer prod)
+# =============================================================================
+# Each data service runs as an HA cluster:
+#   PostgreSQL: Patroni + etcd DCS, Mongo: ReplicaSet, RMQ: cluster,
+#   Redis: Sentinel, Nginx: 2-node + Keepalived VIP.
+# K8s topology (if used): 3 master (stacked etcd) + 3+ worker.
+# =============================================================================
+deployment_mode: advanced
+
+# PostgreSQL (Patroni HA)
+postgresql_ha_enabled: true
+patroni_cluster_name: "smp-pg"
+patroni_dcs: etcd  # etcd embedded with patroni
+postgresql_max_connections: 500
+postgresql_shared_buffers: "4GB"
+postgresql_effective_cache_size: "12GB"
+postgresql_work_mem: "64MB"
+postgresql_replication_slots: 3
+postgresql_synchronous_commit: "on"
+
+# MongoDB (ReplicaSet)
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs"
+mongodb_wiredtiger_cache_gb: 4
+mongodb_oplog_size_mb: 4096
+
+# RabbitMQ (Cluster)
+rabbitmq_cluster_enabled: true
+rabbitmq_cluster_name: "smp-rmq"
+rabbitmq_memory_high_watermark: 0.6
+rabbitmq_ha_policy_pattern: ".*"
+rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
+
+# Redis (Sentinel)
+redis_sentinel_enabled: true
+redis_sentinel_quorum: 2
+redis_maxmemory: "8gb"
+redis_maxmemory_policy: "allkeys-lru"
+
+# Dragonfly
+dragonfly_maxmemory: "24gb"
+dragonfly_proactor_threads: 4
+
+# SeaweedFS
+seaweedfs_distributed: true
+seaweedfs_replication: "001"  # 1 replica on different rack
+seaweedfs_volume_max: 500
+
+# IBM MQ (Multi-instance HA)
+ibmmq_ha_enabled: true
+ibmmq_ha_mode: "multi_instance"
+
+# Kafka (KRaft cluster)
+kafka_cluster_enabled: true
+kafka_num_partitions: 6
+kafka_default_replication_factor: 3
+kafka_min_insync_replicas: 2
+kafka_heap_opts: "-Xmx4G -Xms4G"
+
+# Oracle (single — Free Edition supports only single)
+oracle_ha_enabled: false
+oracle_sga_target: "4G"
+oracle_pga_aggregate_target: "2G"
+
+# MSSQL (single — cluster requires Enterprise, paid)
+mssql_ha_enabled: false
+mssql_memory_limit_mb: 8192
+
+# Spark (standalone cluster: 1 master + N workers)
+spark_cluster_enabled: true
+spark_worker_cores: 16
+spark_worker_memory: "48g"
+spark_driver_memory: "4g"
+spark_executor_memory: "8g"
+
+# ClickHouse (distributed cluster — 2 shards x 2 replicas)
+clickhouse_cluster_enabled: true
+clickhouse_shards: 2
+clickhouse_replicas: 2
+clickhouse_max_memory_usage: 16000000000       # 16 GB per query
+clickhouse_max_memory_usage_for_user: 32000000000  # 32 GB per user

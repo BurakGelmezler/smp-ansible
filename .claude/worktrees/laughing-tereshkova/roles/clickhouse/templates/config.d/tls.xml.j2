@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- {{ ansible_managed }} -->
+<clickhouse>
+    <openSSL>
+        <server>
+            <certificateFile>{{ clickhouse_tls_cert }}</certificateFile>
+            <privateKeyFile>{{ clickhouse_tls_key }}</privateKeyFile>
+            <dhParamsFile>{{ clickhouse_tls_dhparams }}</dhParamsFile>
+            <verificationMode>{{ clickhouse_tls_verify_mode }}</verificationMode>
+            <loadDefaultCAFile>true</loadDefaultCAFile>
+            <caConfig>{{ clickhouse_tls_ca }}</caConfig>
+            <cacheSessions>true</cacheSessions>
+            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+            <preferServerCiphers>true</preferServerCiphers>
+        </server>
+        <client>
+            <loadDefaultCAFile>true</loadDefaultCAFile>
+            <caConfig>{{ clickhouse_tls_ca }}</caConfig>
+            <cacheSessions>true</cacheSessions>
+            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+            <preferServerCiphers>true</preferServerCiphers>
+            <verificationMode>{{ clickhouse_tls_verify_mode }}</verificationMode>
+            <invalidCertificateHandler>
+                <name>{{ 'RejectCertificateHandler' if clickhouse_tls_verify_mode == 'strict' else 'AcceptCertificateHandler' }}</name>
+            </invalidCertificateHandler>
+        </client>
+    </openSSL>
+</clickhouse>

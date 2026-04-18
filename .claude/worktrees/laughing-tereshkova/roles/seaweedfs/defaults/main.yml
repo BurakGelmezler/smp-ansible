@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# SeaweedFS Role - Defaults
+# =============================================================================
+# S3-compatible object storage.
+# Modes: single node (all-in-one) or distributed (master/volume/filer/s3).
+# =============================================================================
+
+seaweedfs_version: "4.17"
+seaweedfs_install_dir: /usr/local/bin
+seaweedfs_data_dir: /data/seaweedfs
+seaweedfs_log_dir: /var/log/seaweedfs
+seaweedfs_config_dir: /etc/seaweedfs
+
+# Ports
+seaweedfs_master_port: 9333
+seaweedfs_volume_port: 8080
+seaweedfs_filer_port: 8888
+seaweedfs_s3_port: 8333
+
+# Config
+seaweedfs_distributed: false
+seaweedfs_replication: "000"  # no replication for single node
+seaweedfs_volume_max: 100
+seaweedfs_volume_size_limit_mb: 30000
+
+# Master peers (for distributed mode, auto-computed from inventory)
+# Override with explicit list: "10.0.0.1:9333,10.0.0.2:9333"
+seaweedfs_master_peers: >-
+  {% if seaweedfs_distributed | default(false) | bool %}{% set masters = [] %}{% for h in groups.get('seaweedfs', []) %}{% if 'master' in hostvars[h].get('seaweedfs_roles', ['master', 'volume', 'filer', 's3']) %}{% set _ = masters.append(hostvars[h]['ansible_host'] ~ ':' ~ seaweedfs_master_port) %}{% endif %}{% endfor %}{{ masters | join(',') }}{% endif %}
+
+# TLS
+seaweedfs_tls_enabled: "{{ tls_enabled | default(true) }}"
+seaweedfs_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
+seaweedfs_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/seaweedfs.crt"
+seaweedfs_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/seaweedfs.key"
+seaweedfs_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+
+# S3 Auth
+seaweedfs_s3_admin_access_key: "swfs_admin"
+seaweedfs_s3_admin_secret_key: "{{ vault_seaweedfs_admin_secret | default('changeme') }}"
+seaweedfs_s3_app_access_key: "swfs_app"
+seaweedfs_s3_app_secret_key: "{{ vault_seaweedfs_app_secret | default('changeme') }}"
+
+# Roles per host (for distributed mode)
+# Possible values: master, volume, filer, s3
+seaweedfs_roles:
+  - master
+  - volume
+  - filer
+  - s3
+
+# Firewall
+seaweedfs_firewall_ports:
+  - "{{ seaweedfs_master_port }}/tcp"
+  - "{{ seaweedfs_volume_port }}/tcp"
+  - "{{ seaweedfs_filer_port }}/tcp"
+  - "{{ seaweedfs_s3_port }}/tcp"

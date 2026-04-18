@@ -1,0 +1,109 @@
+---
+# =============================================================================
+# SeaweedFS - Install
+# =============================================================================
+
+- name: Check if SeaweedFS is already installed
+  ansible.builtin.stat:
+    path: "{{ seaweedfs_install_dir }}/weed"
+  register: _weed_binary
+
+- name: Get installed SeaweedFS version
+  ansible.builtin.command:
+    cmd: "{{ seaweedfs_install_dir }}/weed version"
+  register: _weed_installed_version
+  changed_when: false
+  failed_when: false
+  when: _weed_binary.stat.exists
+
+- name: Set version needs update fact
+  ansible.builtin.set_fact:
+    _weed_needs_install: >-
+      {{
+        not _weed_binary.stat.exists or
+        (seaweedfs_version not in (_weed_installed_version.stdout | default('')))
+      }}
+
+- name: Download SeaweedFS binary
+  ansible.builtin.get_url:
+    url: "https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/linux_amd64_full.tar.gz"
+    dest: "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
+    mode: "0644"
+  when: _weed_needs_install | bool
+
+- name: Create temp extract directory
+  ansible.builtin.file:
+    path: /tmp/seaweedfs-extract
+    state: directory
+    mode: "0755"
+  when: _weed_needs_install | bool
+
+- name: Extract SeaweedFS binary
+  ansible.builtin.unarchive:
+    src: "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
+    dest: /tmp/seaweedfs-extract
+    remote_src: true
+  when: _weed_needs_install | bool
+
+- name: Install SeaweedFS binary
+  ansible.builtin.copy:
+    src: /tmp/seaweedfs-extract/weed
+    dest: "{{ seaweedfs_install_dir }}/weed"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when: _weed_needs_install | bool
+  notify:
+    - restart-seaweedfs-master
+    - restart-seaweedfs-volume
+    - restart-seaweedfs-filer
+    - restart-seaweedfs-s3
+
+- name: Clean up download artifacts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
+    - /tmp/seaweedfs-extract
+  when: _weed_needs_install | bool
+
+- name: Ensure seaweedfs system group exists
+  ansible.builtin.group:
+    name: seaweedfs
+    system: true
+    state: present
+
+- name: Ensure seaweedfs system user exists
+  ansible.builtin.user:
+    name: seaweedfs
+    group: seaweedfs
+    home: "{{ seaweedfs_data_dir }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    state: present
+
+- name: Create SeaweedFS directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: seaweedfs
+    group: seaweedfs
+    mode: "0750"
+  loop:
+    - "{{ seaweedfs_data_dir }}"
+    - "{{ seaweedfs_data_dir }}/master"
+    - "{{ seaweedfs_data_dir }}/volume"
+    - "{{ seaweedfs_data_dir }}/filer"
+    - "{{ seaweedfs_data_dir }}/filer-leveldb2"
+    - "{{ seaweedfs_log_dir }}"
+
+- name: Create SeaweedFS config directory
+  ansible.builtin.file:
+    path: "{{ seaweedfs_config_dir }}"
+    state: directory
+    owner: root
+    group: seaweedfs
+    mode: "0750"

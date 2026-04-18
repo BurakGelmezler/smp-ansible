@@ -1,0 +1,143 @@
+---
+# =============================================================================
+# IBM MQ - TLS Configuration (GSKit Keystore)
+# =============================================================================
+# IBM MQ uses GSKit keystore (.kdb) format, not PEM directly.
+# Flow: PEM cert+key → PKCS12 → GSKit KDB
+# =============================================================================
+
+- name: Create SSL directory
+  ansible.builtin.file:
+    path: "{{ ibmmq_ssl_dir }}"
+    state: directory
+    owner: mqm
+    group: mqm
+    mode: "0750"
+
+- name: Set certificate file ownership
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: mqm
+    group: mqm
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ ibmmq_tls_cert }}", mode: "0644" }
+    - { path: "{{ ibmmq_tls_key }}", mode: "0600" }
+    - { path: "{{ ibmmq_tls_ca }}", mode: "0644" }
+
+- name: Check if keystore already exists
+  ansible.builtin.stat:
+    path: "{{ ibmmq_keystore_path }}"
+  register: ibmmq_kdb_exists
+
+- name: Create GSKit keystore (.kdb)
+  ansible.builtin.command:
+    cmd: >
+      {{ ibmmq_install_dir }}/bin/runmqakm -keydb -create
+      -db {{ ibmmq_keystore_path }}
+      -pw {{ ibmmq_keystore_password }}
+      -type cms
+      -stash
+  become: true
+  become_user: mqm
+  when: not ibmmq_kdb_exists.stat.exists
+  no_log: true
+
+- name: Import CA certificate into keystore
+  ansible.builtin.command:
+    cmd: >
+      {{ ibmmq_install_dir }}/bin/runmqakm -cert -add
+      -db {{ ibmmq_keystore_path }}
+      -pw {{ ibmmq_keystore_password }}
+      -label "ca-cert"
+      -file {{ ibmmq_tls_ca }}
+      -format ascii
+  become: true
+  become_user: mqm
+  register: ibmmq_ca_import
+  changed_when: ibmmq_ca_import.rc == 0
+  failed_when:
+    - ibmmq_ca_import.rc != 0
+    - "'already exists' not in (ibmmq_ca_import.stdout | default('')) ~ (ibmmq_ca_import.stderr | default(''))"
+    - "'duplicate' not in (ibmmq_ca_import.stdout | default('')) | lower"
+  no_log: true
+
+# Extract server cert ONLY (no CA chain) for PKCS12 export.
+# The .crt file from Vault includes: server cert + intermediate CA chain.
+# GSKit already has CA imported above; including it in PKCS12 causes "duplicate"
+# errors during import.
+- name: Extract server cert (first PEM block only, no CA chain)
+  ansible.builtin.shell: |
+    set -e
+    python3 - <<'PYEOF' > {{ ibmmq_ssl_dir }}/ibmmq-server-only.crt
+    with open('{{ ibmmq_tls_cert }}') as f:
+        data = f.read()
+    begin = '-----BEGIN CERTIFICATE-----'
+    end = '-----END CERTIFICATE-----'
+    i = data.find(begin)
+    j = data.find(end, i) + len(end)
+    print(data[i:j])
+    PYEOF
+  become: true
+  become_user: mqm
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+- name: Verify server-only cert extracted
+  ansible.builtin.command:
+    cmd: "openssl x509 -in {{ ibmmq_ssl_dir }}/ibmmq-server-only.crt -noout -subject"
+  become: true
+  become_user: mqm
+  register: _srv_cert_subject
+  changed_when: false
+
+- name: Convert server PEM+key to PKCS12 (without CA chain)
+  ansible.builtin.command:
+    cmd: >
+      openssl pkcs12 -export
+      -in {{ ibmmq_ssl_dir }}/ibmmq-server-only.crt
+      -inkey {{ ibmmq_tls_key }}
+      -out {{ ibmmq_ssl_dir }}/ibmmq.p12
+      -name {{ ibmmq_cert_label }}
+      -password pass:{{ ibmmq_keystore_password }}
+  become: true
+  become_user: mqm
+  changed_when: true
+  no_log: true
+
+- name: Import PKCS12 into GSKit keystore
+  ansible.builtin.command:
+    cmd: >
+      {{ ibmmq_install_dir }}/bin/runmqakm -cert -import
+      -file {{ ibmmq_ssl_dir }}/ibmmq.p12
+      -pw {{ ibmmq_keystore_password }}
+      -type pkcs12
+      -target {{ ibmmq_keystore_path }}
+      -target_pw {{ ibmmq_keystore_password }}
+      -target_type cms
+      -new_label {{ ibmmq_cert_label }}
+  become: true
+  become_user: mqm
+  register: ibmmq_cert_import
+  changed_when: ibmmq_cert_import.rc == 0
+  failed_when:
+    - ibmmq_cert_import.rc != 0
+    - "'already exists' not in (ibmmq_cert_import.stdout | default('')) ~ (ibmmq_cert_import.stderr | default(''))"
+    - "'duplicate' not in (ibmmq_cert_import.stdout | default('')) | lower"
+  no_log: true
+
+- name: Set keystore file permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: mqm
+    group: mqm
+    mode: "0600"
+  loop:
+    - "{{ ibmmq_keystore_path }}"
+    - "{{ ibmmq_keystore_stash }}"
+
+- name: Clean up temporary PKCS12
+  ansible.builtin.file:
+    path: "{{ ibmmq_ssl_dir }}/ibmmq.p12"
+    state: absent

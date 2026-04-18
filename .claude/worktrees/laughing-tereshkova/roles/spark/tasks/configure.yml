@@ -1,0 +1,85 @@
+---
+# =============================================================================
+# Apache Spark - Single Node Configuration
+# =============================================================================
+# basic mode: master + worker + history server co-located on the same host.
+# =============================================================================
+
+- name: Set spark role fact (single node runs everything)
+  ansible.builtin.set_fact:
+    spark_is_master: true
+    spark_is_worker: true
+
+- name: Deploy spark-env.sh
+  ansible.builtin.template:
+    src: spark-env.sh.j2
+    dest: "{{ spark_config_dir }}/spark-env.sh"
+    owner: "{{ spark_user }}"
+    group: "{{ spark_group }}"
+    mode: "0750"
+  notify:
+    - restart-spark-master
+    - restart-spark-worker
+    - restart-spark-history
+
+- name: Deploy spark-defaults.conf
+  ansible.builtin.template:
+    src: spark-defaults.conf.j2
+    dest: "{{ spark_config_dir }}/spark-defaults.conf"
+    owner: "{{ spark_user }}"
+    group: "{{ spark_group }}"
+    mode: "0640"
+  notify:
+    - restart-spark-master
+    - restart-spark-worker
+    - restart-spark-history
+
+- name: Deploy master systemd unit
+  ansible.builtin.template:
+    src: spark-master.service.j2
+    dest: /etc/systemd/system/spark-master.service
+    mode: "0644"
+  notify: restart-spark-master
+
+- name: Deploy worker systemd unit
+  ansible.builtin.template:
+    src: spark-worker.service.j2
+    dest: /etc/systemd/system/spark-worker.service
+    mode: "0644"
+  notify: restart-spark-worker
+
+- name: Deploy history systemd unit
+  ansible.builtin.template:
+    src: spark-history.service.j2
+    dest: /etc/systemd/system/spark-history-server.service
+    mode: "0644"
+  when: spark_history_enabled | bool
+  notify: restart-spark-history
+
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Enable and start Spark master
+  ansible.builtin.systemd:
+    name: spark-master
+    enabled: true
+    state: started
+
+- name: Wait for master port
+  ansible.builtin.wait_for:
+    port: "{{ spark_master_port }}"
+    timeout: 60
+
+- name: Enable and start Spark worker
+  ansible.builtin.systemd:
+    name: spark-worker
+    enabled: true
+    state: started
+
+- name: Enable and start Spark history server
+  ansible.builtin.systemd:
+    name: spark-history-server
+    enabled: true
+    state: started
+  when: spark_history_enabled | bool

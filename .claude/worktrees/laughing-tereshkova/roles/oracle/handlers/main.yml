@@ -1,0 +1,26 @@
+---
+- name: restart-listener
+  ansible.builtin.shell: |
+    export ORACLE_HOME={{ oracle_home }}
+    export ORACLE_SID={{ oracle_sid }}
+    export TNS_ADMIN=$ORACLE_HOME/network/admin
+    export PATH=$ORACLE_HOME/bin:$PATH
+    export LD_LIBRARY_PATH=$ORACLE_HOME/lib:$LD_LIBRARY_PATH
+    $ORACLE_HOME/bin/lsnrctl stop {{ oracle_listener_name }} || true
+    $ORACLE_HOME/bin/lsnrctl start {{ oracle_listener_name }}
+  become: true
+  become_user: oracle
+  # listener.ora yoksa veya DB henuz hazir degilse "TNS-XXXX Message not found"
+  # gibi cosmetic hatalar olabiliyor. Listener gercekten basliyor mu sonradan
+  # verify task'i kontrol ediyor.
+  failed_when: false
+
+- name: restart-oracle
+  ansible.builtin.systemd:
+    name: "{{ oracle_service_name }}"
+    state: restarted
+  failed_when: false
+
+- name: reload-systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

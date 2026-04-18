@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Nginx API Gateway - Task Dispatcher
+# =============================================================================
+
+- name: Install Nginx
+  ansible.builtin.include_tasks: install.yml
+
+- name: Configure TLS certificates
+  ansible.builtin.include_tasks: tls.yml
+  when: nginx_tls_enabled | bool
+
+- name: Configure Nginx
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Configure Keepalived HA
+  ansible.builtin.include_tasks: keepalived.yml
+  when: nginx_ha_enabled | bool
+
+- name: Open firewall ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ nginx_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool

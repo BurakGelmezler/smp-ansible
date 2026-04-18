@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# Storage Playbook
+# =============================================================================
+# Installs SeaweedFS (S3-compatible object storage) and NFS server.
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/storage.yml
+#   ansible-playbook -i inventory/prod/data.yml playbooks/storage.yml --tags seaweedfs --limit seaweedfs
+# =============================================================================
+
+- import_playbook: common.yml
+- import_playbook: certificates.yml
+
+- name: "SeaweedFS"
+  hosts: seaweedfs
+  become: true
+  roles:
+    - role: seaweedfs
+      tags: [seaweedfs, storage]
+
+- name: "NFS Server"
+  hosts: nfs
+  become: true
+  roles:
+    - role: nfs
+      tags: [nfs, storage]
+
+# --- Exporters ---
+- name: "node_exporter (Storage hosts)"
+  hosts: seaweedfs:nfs
+  become: true
+  tags: [exporters, monitoring]
+  roles:
+    - role: node-exporter

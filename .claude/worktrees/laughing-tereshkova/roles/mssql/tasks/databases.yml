@@ -1,0 +1,40 @@
+---
+- name: Wait for SQL Server to be ready
+  ansible.builtin.command:
+    cmd: /opt/mssql-tools18/bin/sqlcmd -S localhost,{{ mssql_port }} -U SA -P '{{ mssql_sa_password }}' -C -Q "SELECT 1"
+  register: _mssql_ready
+  until: _mssql_ready.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+  no_log: true
+
+- name: Create databases
+  ansible.builtin.command:
+    cmd: >
+      /opt/mssql-tools18/bin/sqlcmd -S localhost,{{ mssql_port }} -U SA -P '{{ mssql_sa_password }}' -C -Q
+      "IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = '{{ item.name }}')
+       CREATE DATABASE [{{ item.name }}]{% if item.collation is defined %} COLLATE {{ item.collation }}{% endif %}"
+  loop: "{{ mssql_databases }}"
+  no_log: true
+  register: _db_create
+  changed_when: "'already exists' not in _db_create.stderr | default('')"
+
+- name: Create logins and database users
+  ansible.builtin.command:
+    cmd: >
+      /opt/mssql-tools18/bin/sqlcmd -S localhost,{{ mssql_port }} -U SA -P '{{ mssql_sa_password }}' -C -Q
+      "IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = '{{ item.name }}')
+       CREATE LOGIN [{{ item.name }}] WITH PASSWORD = '{{ item.password }}'{% if item.default_database is defined %}, DEFAULT_DATABASE = [{{ item.default_database }}]{% endif %};
+       {% if item.default_database is defined %}
+       USE [{{ item.default_database }}];
+       IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = '{{ item.name }}')
+         CREATE USER [{{ item.name }}] FOR LOGIN [{{ item.name }}];
+       {% for role in item.roles | default([]) %}
+       ALTER ROLE [{{ role }}] ADD MEMBER [{{ item.name }}];
+       {% endfor %}
+       {% endif %}"
+  loop: "{{ mssql_logins }}"
+  no_log: true
+  register: _login_create
+  changed_when: "'already exists' not in _login_create.stderr | default('')"

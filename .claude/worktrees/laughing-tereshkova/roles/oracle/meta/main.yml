@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  author: SmartMessage DevOps
+  description: Oracle Database XE/EE installation with TLS support
+  company: SmartMessage
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - oracle
+    - database
+    - tls
+
+dependencies: []

@@ -1,0 +1,235 @@
+---
+# =============================================================================
+# RabbitMQ Role - Cluster Configuration (Advanced Mode)
+# =============================================================================
+# Expects inventory group 'rabbitmq' with all cluster nodes.
+# First node in the group is the seed node (others join it).
+# =============================================================================
+
+# --- Hostname resolution (required for Erlang distribution) ---
+
+- name: Add cluster node hostnames to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ hostvars[item]['ansible_host'] }} {{ hostvars[item]['ansible_hostname'] | default(item) }}"
+    state: present
+  loop: "{{ groups['rabbitmq'] }}"
+
+# --- Erlang Cookie (must be identical on all nodes) ---
+
+- name: Stop RabbitMQ service for cookie setup
+  ansible.builtin.systemd:
+    name: rabbitmq-server
+    state: stopped
+
+- name: Set Erlang cookie
+  ansible.builtin.copy:
+    content: "{{ rabbitmq_erlang_cookie }}"
+    dest: /var/lib/rabbitmq/.erlang.cookie
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0400"
+
+# --- Configuration ---
+
+- name: Deploy rabbitmq.conf (cluster mode)
+  ansible.builtin.template:
+    src: rabbitmq.conf.j2
+    dest: "{{ rabbitmq_config_dir }}/rabbitmq.conf"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0644"
+
+- name: Write enabled_plugins file
+  ansible.builtin.copy:
+    content: "[{{ rabbitmq_plugins | join(',') }}].\n"
+    dest: "{{ rabbitmq_config_dir }}/enabled_plugins"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0644"
+
+# --- Ensure TLS key is readable by rabbitmq user ---
+
+- name: Fix TLS key ownership for rabbitmq
+  ansible.builtin.file:
+    path: "{{ rabbitmq_tls_key }}"
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0600"
+  when: rabbitmq_tls_enabled | bool
+
+# --- Clear stale Mnesia/cluster data (idempotent fresh cluster formation) ---
+# RabbitMQ stores data under RABBITMQ_MNESIA_BASE as rabbit@HOSTNAME directories
+
+- name: Clear all RabbitMQ data (Mnesia, quorum, feature flags)
+  ansible.builtin.shell: "rm -rf {{ rabbitmq_data_dir }}/rabbit@* {{ rabbitmq_data_dir }}/mnesia 2>/dev/null; rm -rf /var/lib/rabbitmq/mnesia/rabbit@* 2>/dev/null; true"
+  changed_when: true
+
+- name: Ensure data directory has correct ownership
+  ansible.builtin.file:
+    path: "{{ rabbitmq_data_dir }}"
+    state: directory
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0750"
+
+# --- Start seed node FIRST (avoids Mnesia deadlock with classic_config) ---
+
+- name: Enable and start RabbitMQ on seed node
+  ansible.builtin.systemd:
+    name: rabbitmq-server
+    enabled: true
+    state: started
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+- name: Wait for seed node to be ready
+  ansible.builtin.wait_for:
+    port: "{{ rabbitmq_port if (rabbitmq_tls_nossl_fallback | bool or not (rabbitmq_tls_enabled | bool)) else rabbitmq_ssl_port }}"
+    host: 127.0.0.1
+    delay: 5
+    timeout: 120
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+# Force reset seed to clear any stale cluster references from previous runs
+- name: Stop app on seed node (pre-reset)
+  ansible.builtin.command: rabbitmqctl stop_app
+  when: inventory_hostname == groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Force reset seed node (clears stale cluster references)
+  ansible.builtin.command: rabbitmqctl force_reset
+  when: inventory_hostname == groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Start app on seed node (post-reset)
+  ansible.builtin.command: rabbitmqctl start_app
+  when: inventory_hostname == groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Ensure management plugin is enabled on seed
+  ansible.builtin.command: rabbitmq-plugins enable rabbitmq_management
+  register: _rmq_mgmt_seed
+  changed_when: "'enabled' in (_rmq_mgmt_seed.stdout | default(''))"
+  failed_when: false
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+# --- Start non-seed nodes and join cluster ---
+
+- name: Enable and start RabbitMQ on non-seed nodes
+  ansible.builtin.systemd:
+    name: rabbitmq-server
+    enabled: true
+    state: started
+  when: inventory_hostname != groups['rabbitmq'][0]
+
+- name: Wait for RabbitMQ to be ready on non-seed nodes
+  ansible.builtin.wait_for:
+    port: "{{ rabbitmq_port if (rabbitmq_tls_nossl_fallback | bool or not (rabbitmq_tls_enabled | bool)) else rabbitmq_ssl_port }}"
+    host: 127.0.0.1
+    delay: 5
+    timeout: 120
+  when: inventory_hostname != groups['rabbitmq'][0]
+
+# --- Join cluster (non-seed nodes only) ---
+
+- name: Stop RabbitMQ app on non-seed nodes
+  ansible.builtin.command: rabbitmqctl stop_app
+  when: inventory_hostname != groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Force reset non-seed nodes (clears stale Mnesia state)
+  ansible.builtin.command: rabbitmqctl force_reset
+  when: inventory_hostname != groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Join cluster on non-seed nodes
+  ansible.builtin.command: >
+    rabbitmqctl join_cluster rabbit@{{ hostvars[groups['rabbitmq'][0]]['ansible_hostname'] }}
+  when: inventory_hostname != groups['rabbitmq'][0]
+  changed_when: true
+  register: _rmq_join
+  retries: 3
+  delay: 5
+  until: _rmq_join.rc == 0 or 'already_member' in (_rmq_join.stderr | default(''))
+  failed_when:
+    - _rmq_join.rc != 0
+    - "'already_member' not in (_rmq_join.stderr | default(''))"
+
+- name: Start RabbitMQ app on non-seed nodes
+  ansible.builtin.command: rabbitmqctl start_app
+  when: inventory_hostname != groups['rabbitmq'][0]
+  changed_when: true
+
+- name: Wait for all nodes to be ready after join
+  ansible.builtin.pause:
+    seconds: 5
+
+# --- Set cluster name (seed node only) ---
+
+- name: Set cluster name
+  ansible.builtin.command: "rabbitmqctl set_cluster_name {{ rabbitmq_cluster_name }}"
+  when: inventory_hostname == groups['rabbitmq'][0]
+  changed_when: true
+
+# --- Users & VHost FIRST, then HA Policy (seed node only) ---
+
+- name: Remove default guest user
+  community.rabbitmq.rabbitmq_user:
+    user: guest
+    state: absent
+  when: inventory_hostname == groups['rabbitmq'][0]
+  ignore_errors: true
+
+- name: Create admin user
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ rabbitmq_admin_user }}"
+    password: "{{ rabbitmq_admin_password }}"
+    tags: administrator
+    vhost: /
+    configure_priv: ".*"
+    read_priv: ".*"
+    write_priv: ".*"
+    state: present
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+- name: Create application vhost
+  community.rabbitmq.rabbitmq_vhost:
+    name: "{{ rabbitmq_vhost }}"
+    state: present
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+- name: Set admin permissions on application vhost
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ rabbitmq_admin_user }}"
+    password: "{{ rabbitmq_admin_password }}"
+    tags: administrator
+    vhost: "{{ rabbitmq_vhost }}"
+    configure_priv: ".*"
+    read_priv: ".*"
+    write_priv: ".*"
+    state: present
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+- name: Set HA policy on all queues
+  community.rabbitmq.rabbitmq_policy:
+    name: ha-all
+    pattern: "{{ rabbitmq_ha_policy_pattern }}"
+    tags: "{{ rabbitmq_ha_policy_definition }}"
+    vhost: "{{ rabbitmq_vhost }}"
+    state: present
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+# --- Verify cluster status ---
+
+- name: Verify cluster status
+  ansible.builtin.command: rabbitmqctl cluster_status
+  register: _rmq_cluster_status
+  changed_when: false
+  when: inventory_hostname == groups['rabbitmq'][0]
+
+- name: Display cluster status
+  ansible.builtin.debug:
+    var: _rmq_cluster_status.stdout_lines
+  when:
+    - inventory_hostname == groups['rabbitmq'][0]
+    - _rmq_cluster_status is defined

@@ -1,0 +1,12 @@
+---
+postgres_exporter_version: "0.19.1"
+postgres_exporter_port: 9187
+postgres_exporter_user: postgres_exporter
+postgres_exporter_group: postgres_exporter
+postgres_exporter_install_dir: /usr/local/bin
+
+# Connection
+postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@localhost:{{ postgresql_port | default(5432) }}/postgres?sslmode={{ 'require' if tls_enabled | default(true) else 'disable' }}"
+
+postgres_exporter_firewall_ports:
+  - "{{ postgres_exporter_port }}/tcp"

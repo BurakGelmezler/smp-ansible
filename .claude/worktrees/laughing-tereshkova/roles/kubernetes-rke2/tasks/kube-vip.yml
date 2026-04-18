@@ -1,0 +1,18 @@
+---
+# kube-vip static pod for control plane HA
+
+- name: Create manifests directory (RKE2 auto-deploys from here)
+  ansible.builtin.file:
+    path: "{{ rke2_manifests_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render kube-vip static pod manifest
+  ansible.builtin.template:
+    src: kube-vip.yml.j2
+    dest: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    owner: root
+    group: root
+    mode: "0644"

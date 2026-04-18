@@ -1,0 +1,22 @@
+---
+# =============================================================================
+# Site Playbook — Install Everything
+# =============================================================================
+# Master playbook: imports all category playbooks in canonical order.
+# Each imported playbook is self-contained (includes common + certificates).
+# Duplicate imports of common/certs are idempotent.
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml       playbooks/site.yml     # data layer only
+#
+# For full environment (data + apigateway + k8s), run three commands:
+#   ansible-playbook -i inventory/dev/data.yml       playbooks/site.yml
+#   ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
+#   ansible-playbook -i inventory/dev/k8s.yml        playbooks/kubernetes.yml
+# =============================================================================
+
+- import_playbook: sql.yml
+- import_playbook: mq.yml
+- import_playbook: nosql.yml
+- import_playbook: storage.yml
+- import_playbook: bigdata.yml

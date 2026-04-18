@@ -1,0 +1,123 @@
+---
+# =============================================================================
+# MongoDB Role - Install
+# =============================================================================
+
+- name: Add MongoDB {{ mongodb_version }} repository
+  ansible.builtin.yum_repository:
+    name: "mongodb-org-{{ mongodb_version }}"
+    description: "MongoDB Repository"
+    baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/"
+    gpgcheck: true
+    enabled: true
+    gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_version }}.asc"
+
+- name: Install mongodb-org packages
+  ansible.builtin.dnf:
+    name:
+      - mongodb-org
+      - mongodb-mongosh
+    state: present
+
+- name: Create data directory
+  ansible.builtin.file:
+    path: "{{ mongodb_data_dir }}"
+    state: directory
+    owner: mongod
+    group: mongod
+    mode: "0755"
+
+- name: Create log directory
+  ansible.builtin.file:
+    path: "{{ mongodb_log_dir }}"
+    state: directory
+    owner: mongod
+    group: mongod
+    mode: "0755"
+
+- name: Stop and disable default mongod service (will be configured next)
+  ansible.builtin.systemd:
+    name: mongod
+    state: stopped
+    enabled: false
+  ignore_errors: true
+
+# --- System tuning (from proven old playbooks) ---
+- name: Disable transparent hugepages (runtime)
+  ansible.builtin.shell: |
+    echo never > /sys/kernel/mm/transparent_hugepage/enabled
+    echo never > /sys/kernel/mm/transparent_hugepage/defrag
+  changed_when: false
+
+- name: Disable transparent hugepages on boot (systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/disable-thp.service
+    content: |
+      [Unit]
+      Description=Disable Transparent Huge Pages
+      DefaultDependencies=no
+      After=sysinit.target local-fs.target
+      Before=mongod.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled && echo never > /sys/kernel/mm/transparent_hugepage/defrag'
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+
+- name: Enable disable-thp service
+  ansible.builtin.systemd:
+    name: disable-thp
+    enabled: true
+    daemon_reload: true
+
+- name: Apply MongoDB sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop:
+    - { key: "vm.swappiness", value: "1" }
+    - { key: "vm.zone_reclaim_mode", value: "0" }
+    - { key: "net.core.somaxconn", value: "65535" }
+    - { key: "net.ipv4.tcp_keepalive_time", value: "120" }
+    - { key: "net.ipv4.tcp_keepalive_intvl", value: "10" }
+    - { key: "net.ipv4.tcp_keepalive_probes", value: "9" }
+    - { key: "vm.max_map_count", value: "262144" }
+    - { key: "fs.file-max", value: "98000" }
+
+# --- Systemd LimitNOFILE override ---
+- name: Create systemd override directory for mongod
+  ansible.builtin.file:
+    path: /etc/systemd/system/mongod.service.d
+    state: directory
+    mode: "0755"
+
+- name: Set systemd LimitNOFILE override for mongod
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      LimitNOFILE=64000
+      LimitNPROC=64000
+    dest: /etc/systemd/system/mongod.service.d/limits.conf
+    mode: "0644"
+
+# --- Logrotate ---
+- name: Configure MongoDB logrotate
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/mongodb
+    content: |
+      {{ mongodb_log_dir }}/*.log {
+          weekly
+          rotate 12
+          compress
+          delaycompress
+          missingok
+          notifempty
+          copytruncate
+      }
+    mode: "0644"

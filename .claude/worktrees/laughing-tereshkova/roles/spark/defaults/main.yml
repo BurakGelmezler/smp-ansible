@@ -1,0 +1,151 @@
+---
+# =============================================================================
+# Apache Spark Role - Defaults
+# =============================================================================
+# Supports two deployment modes:
+#   basic    (spark_cluster_enabled: false) - single node (master+worker+history)
+#   advanced (spark_cluster_enabled: true)  - multi-node standalone cluster
+#                                             (first host = master, rest = workers)
+# =============================================================================
+
+spark_version: "3.5.8"
+spark_hadoop_version: "3"
+spark_scala_version: "2.13"
+
+# --- Data Source Connector JARs ---
+# Dropped into $SPARK_HOME/jars/ so they auto-load on classpath.
+spark_mongo_connector_version: "10.4.0"
+spark_postgresql_jdbc_version: "42.7.4"
+spark_mssql_jdbc_version: "12.8.1.jre11"
+spark_oracle_jdbc_version: "23.5.0.24.07"
+spark_bson_version: "5.2.1"
+spark_mongo_driver_version: "5.2.1"
+
+spark_connector_jars:
+  - name: "mongo-spark-connector_{{ spark_scala_version }}-{{ spark_mongo_connector_version }}.jar"
+    url: "https://repo1.maven.org/maven2/org/mongodb/spark/mongo-spark-connector_{{ spark_scala_version }}/{{ spark_mongo_connector_version }}/mongo-spark-connector_{{ spark_scala_version }}-{{ spark_mongo_connector_version }}.jar"
+    enabled: "{{ spark_connectors_mongodb | default(true) }}"
+  - name: "mongodb-driver-sync-{{ spark_mongo_driver_version }}.jar"
+    url: "https://repo1.maven.org/maven2/org/mongodb/mongodb-driver-sync/{{ spark_mongo_driver_version }}/mongodb-driver-sync-{{ spark_mongo_driver_version }}.jar"
+    enabled: "{{ spark_connectors_mongodb | default(true) }}"
+  - name: "mongodb-driver-core-{{ spark_mongo_driver_version }}.jar"
+    url: "https://repo1.maven.org/maven2/org/mongodb/mongodb-driver-core/{{ spark_mongo_driver_version }}/mongodb-driver-core-{{ spark_mongo_driver_version }}.jar"
+    enabled: "{{ spark_connectors_mongodb | default(true) }}"
+  - name: "bson-{{ spark_bson_version }}.jar"
+    url: "https://repo1.maven.org/maven2/org/mongodb/bson/{{ spark_bson_version }}/bson-{{ spark_bson_version }}.jar"
+    enabled: "{{ spark_connectors_mongodb | default(true) }}"
+  - name: "postgresql-{{ spark_postgresql_jdbc_version }}.jar"
+    url: "https://repo1.maven.org/maven2/org/postgresql/postgresql/{{ spark_postgresql_jdbc_version }}/postgresql-{{ spark_postgresql_jdbc_version }}.jar"
+    enabled: "{{ spark_connectors_postgresql | default(true) }}"
+  - name: "mssql-jdbc-{{ spark_mssql_jdbc_version }}.jar"
+    url: "https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/{{ spark_mssql_jdbc_version }}/mssql-jdbc-{{ spark_mssql_jdbc_version }}.jar"
+    enabled: "{{ spark_connectors_mssql | default(true) }}"
+  - name: "ojdbc11-{{ spark_oracle_jdbc_version }}.jar"
+    url: "https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc11/{{ spark_oracle_jdbc_version }}/ojdbc11-{{ spark_oracle_jdbc_version }}.jar"
+    enabled: "{{ spark_connectors_oracle | default(true) }}"
+
+spark_connectors_mongodb: true
+spark_connectors_postgresql: true
+spark_connectors_mssql: true
+spark_connectors_oracle: true
+
+# Directories
+spark_home_dir: /opt/spark
+spark_data_dir: /data/spark
+spark_log_dir: /var/log/spark
+spark_config_dir: /etc/spark
+spark_work_dir: "{{ spark_data_dir }}/work"
+spark_history_dir: "{{ spark_data_dir }}/history"
+spark_pid_dir: /var/run/spark
+
+# User/Group
+spark_user: spark
+spark_group: spark
+
+# Java
+spark_java_package: "java-17-openjdk-headless"
+
+# Python / NumPy (required by Spark MLlib and PySpark)
+spark_numpy_version: ""  # "" = latest from pip; pin e.g. "1.26.4" if needed
+
+# Extra pip packages needed by jobs that run on this Spark cluster. Each
+# Spark executor imports whatever the job ships in its closure (pymongo,
+# phonenumbers, bson, pandas, ...), so these have to be pre-installed on
+# every node or `ModuleNotFoundError` bubbles out of `mapPartitions`. Keep
+# the default empty so non-CDP Spark clusters aren't forced to pull CDP
+# dependencies; set this per-inventory.
+#
+# Example (inventory/prod/group_vars/spark.yml):
+#   spark_pip_packages:
+#     - "pymongo==4.16.0"
+#     - "phonenumbers==9.0.28"
+#     - "pandas==2.3.3"
+spark_pip_packages: []
+
+# Download
+spark_tarball_name: "spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}-scala{{ spark_scala_version }}.tgz"
+spark_download_url: "https://downloads.apache.org/spark/spark-{{ spark_version }}/{{ spark_tarball_name }}"
+spark_download_mirror: "https://archive.apache.org/dist/spark/spark-{{ spark_version }}/{{ spark_tarball_name }}"
+
+# Cluster
+spark_cluster_enabled: false
+# In advanced mode, the first host in the 'spark' group is the master.
+spark_master_host: >-
+  {{ hostvars[groups['spark'][0]]['ansible_host'] | default(groups['spark'][0])
+     if (groups['spark'] is defined and groups['spark'] | length > 0)
+     else ansible_host | default('127.0.0.1') }}
+
+# Ports
+spark_master_port: 7077
+spark_master_rest_port: 6066
+spark_master_webui_port: 8080
+spark_worker_port: 7078
+spark_worker_webui_port: 8081
+spark_history_port: 18080
+spark_blockmanager_port: 7079
+spark_driver_port: 7090
+
+# Worker resources (override per-host in inventory)
+spark_worker_cores: "{{ ansible_processor_vcpus | default(2) }}"
+spark_worker_memory: "4g"
+
+# Memory tuning (jobs)
+spark_driver_memory: "1g"
+spark_executor_memory: "2g"
+spark_executor_cores: 2
+
+# History server
+spark_history_enabled: true
+spark_eventlog_enabled: true
+
+# TLS / SSL (Spark uses JKS keystores — same pipeline as Kafka)
+spark_tls_enabled: "{{ tls_enabled | default(true) }}"
+spark_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/spark.crt"
+spark_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/spark.key"
+spark_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
+spark_ssl_dir: "{{ spark_config_dir }}/ssl"
+spark_keystore_path: "{{ spark_ssl_dir }}/spark.keystore.jks"
+spark_truststore_path: "{{ spark_ssl_dir }}/spark.truststore.jks"
+spark_keystore_password: "{{ vault_spark_keystore_password | default('changeme') }}"
+spark_truststore_password: "{{ vault_spark_truststore_password | default('changeme') }}"
+spark_key_password: "{{ vault_spark_key_password | default('changeme') }}"
+
+# Authentication (shared secret between master/workers/drivers)
+spark_authenticate: "{{ spark_tls_enabled | bool }}"
+spark_auth_secret: "{{ vault_spark_auth_secret | default('changeme-spark-secret') }}"
+
+# JVM
+spark_daemon_heap: "1g"
+
+# Sysctl / limits
+spark_nofile_limit: 65536
+
+# Firewall
+spark_firewall_ports:
+  - "{{ spark_master_port }}/tcp"
+  - "{{ spark_master_webui_port }}/tcp"
+  - "{{ spark_master_rest_port }}/tcp"
+  - "{{ spark_worker_port }}/tcp"
+  - "{{ spark_worker_webui_port }}/tcp"
+  - "{{ spark_history_port }}/tcp"
+  - "{{ spark_blockmanager_port }}/tcp"

@@ -1,0 +1,102 @@
+---
+# ── Oracle Free 23ai Installation ──
+- name: Check if Oracle Free RPM exists
+  ansible.builtin.stat:
+    path: "{{ oracle_free_rpm_path }}"
+  register: _oracle_free_rpm
+  when: oracle_edition == "free"
+
+- name: Download Oracle Free 23ai RPM
+  ansible.builtin.get_url:
+    url: "{{ oracle_free_rpm_url }}"
+    dest: "{{ oracle_free_rpm_path }}"
+    mode: "0644"
+    timeout: 300
+  when:
+    - oracle_edition == "free"
+    - not _oracle_free_rpm.stat.exists
+  register: _oracle_free_download
+
+# RPM ile install — rpm -V sonrasi dosya eksik kaliyorsa force reinstall.
+# Oracle RPM postinstall scriptlet bazi ortamlarda sessizce fail ediyor, dosyalar
+# extract olmuyor ama package database "installed" goruyor. Fix: dbca binary'i
+# check + eksikse `rpm -ivh --force --replacepkgs` ile zorla extract.
+- name: Check if Oracle dbca binary exists
+  ansible.builtin.stat:
+    path: "{{ oracle_home }}/bin/dbca"
+  register: _oracle_dbca
+  when: oracle_edition == "free"
+
+- name: Install Oracle Free 23ai RPM (dnf)
+  ansible.builtin.dnf:
+    name: "{{ oracle_free_rpm_path }}"
+    state: present
+    disable_gpg_check: true
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca.stat.exists
+
+- name: Force reinstall Oracle Free 23ai RPM (rpm -ivh --force) if binaries missing
+  ansible.builtin.command:
+    cmd: "rpm -ivh --force --replacepkgs --nodeps {{ oracle_free_rpm_path }}"
+  register: _oracle_force_install
+  changed_when: _oracle_force_install.rc == 0
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca.stat.exists
+
+- name: Verify dbca binary after install
+  ansible.builtin.stat:
+    path: "{{ oracle_home }}/bin/dbca"
+  register: _oracle_dbca_check
+  when: oracle_edition == "free"
+
+- name: Fail if Oracle binaries still missing after install
+  ansible.builtin.fail:
+    msg: >-
+      Oracle binaries eksik kaldi ({{ oracle_home }}/bin/dbca yok).
+      RPM postinstall scriptlet fail. Manuel mudahale gerekli:
+      rpm2cpio {{ oracle_free_rpm_path }} | cpio -idmv -D /
+  when:
+    - oracle_edition == "free"
+    - not _oracle_dbca_check.stat.exists
+
+# ── Oracle XE Installation ──
+- name: Check if Oracle XE RPM exists
+  ansible.builtin.stat:
+    path: "{{ oracle_xe_rpm_path }}"
+  register: _oracle_rpm
+  when: oracle_edition == "xe"
+
+- name: Download Oracle XE RPM (if URL provided)
+  ansible.builtin.get_url:
+    url: "{{ oracle_xe_rpm_url }}"
+    dest: "{{ oracle_xe_rpm_path }}"
+    mode: "0644"
+  when:
+    - oracle_edition == "xe"
+    - oracle_xe_rpm_url | length > 0
+    - not _oracle_rpm.stat.exists
+
+- name: Install Oracle XE RPM
+  ansible.builtin.dnf:
+    name: "{{ oracle_xe_rpm_path }}"
+    state: present
+    disable_gpg_check: true
+  when: oracle_edition == "xe"
+
+# ── Oracle EE Installation ──
+- name: Verify Oracle EE installer exists
+  ansible.builtin.stat:
+    path: "{{ oracle_ee_installer_path }}"
+  register: _oracle_ee_installer
+  when: oracle_edition == "ee"
+
+- name: Fail if Oracle EE installer not found
+  ansible.builtin.fail:
+    msg: >
+      Oracle EE installer not found at {{ oracle_ee_installer_path }}.
+      Download from Oracle and place the installer on the target host.
+  when:
+    - oracle_edition == "ee"
+    - not _oracle_ee_installer.stat.exists

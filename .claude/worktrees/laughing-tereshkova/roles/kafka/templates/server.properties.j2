@@ -1,0 +1,86 @@
+# {{ ansible_managed }}
+# Apache Kafka {{ kafka_version }} - KRaft Configuration
+
+# =============================================================================
+# KRaft Settings
+# =============================================================================
+process.roles={{ kafka_process_roles }}
+node.id={{ kafka_node_id }}
+{% if kafka_cluster_enabled | bool %}
+controller.quorum.voters={{ kafka_quorum_voters | trim }}
+{% else %}
+controller.quorum.voters={{ kafka_node_id }}@localhost:{{ kafka_controller_port }}
+{% endif %}
+
+# =============================================================================
+# Listeners
+# =============================================================================
+{% if kafka_tls_enabled | bool %}
+listeners=PLAINTEXT://:{{ kafka_port }},SSL://:{{ kafka_ssl_port }},CONTROLLER://:{{ kafka_controller_port }}
+advertised.listeners=PLAINTEXT://{{ ansible_host | default(inventory_hostname) }}:{{ kafka_port }},SSL://{{ ansible_host | default(inventory_hostname) }}:{{ kafka_ssl_port }}
+inter.broker.listener.name={{ kafka_inter_broker_protocol }}
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL
+{% else %}
+listeners=PLAINTEXT://:{{ kafka_port }},CONTROLLER://:{{ kafka_controller_port }}
+advertised.listeners=PLAINTEXT://{{ ansible_host | default(inventory_hostname) }}:{{ kafka_port }}
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+{% endif %}
+
+# =============================================================================
+# Log / Data Directories
+# =============================================================================
+log.dirs={{ kafka_data_dir }}
+
+# =============================================================================
+# Topic Defaults
+# =============================================================================
+num.partitions={{ kafka_num_partitions }}
+default.replication.factor={{ kafka_default_replication_factor }}
+min.insync.replicas={{ kafka_min_insync_replicas }}
+
+# =============================================================================
+# Log Retention
+# =============================================================================
+log.retention.hours={{ kafka_log_retention_hours }}
+log.retention.bytes={{ kafka_log_retention_bytes }}
+log.segment.bytes={{ kafka_log_segment_bytes }}
+log.retention.check.interval.ms=300000
+
+# =============================================================================
+# Message Limits
+# =============================================================================
+message.max.bytes={{ kafka_message_max_bytes }}
+
+# =============================================================================
+# Network / IO Threads
+# =============================================================================
+num.network.threads={{ kafka_num_network_threads }}
+num.io.threads={{ kafka_num_io_threads }}
+socket.send.buffer.bytes={{ kafka_socket_send_buffer_bytes }}
+socket.receive.buffer.bytes={{ kafka_socket_receive_buffer_bytes }}
+socket.request.max.bytes={{ kafka_socket_request_max_bytes }}
+
+# =============================================================================
+# Group Coordinator
+# =============================================================================
+offsets.topic.replication.factor={{ [kafka_default_replication_factor, 3] | min }}
+transaction.state.log.replication.factor={{ [kafka_default_replication_factor, 3] | min }}
+transaction.state.log.min.isr={{ [kafka_min_insync_replicas, 2] | min }}
+
+{% if kafka_tls_enabled | bool %}
+# =============================================================================
+# SSL Configuration
+# =============================================================================
+ssl.keystore.type=JKS
+ssl.keystore.location={{ kafka_keystore_path }}
+ssl.keystore.password={{ kafka_keystore_password }}
+ssl.key.password={{ kafka_key_password }}
+ssl.truststore.type=JKS
+ssl.truststore.location={{ kafka_truststore_path }}
+ssl.truststore.password={{ kafka_truststore_password }}
+ssl.enabled.protocols=TLSv1.3,TLSv1.2
+ssl.endpoint.identification.algorithm=
+{% endif %}

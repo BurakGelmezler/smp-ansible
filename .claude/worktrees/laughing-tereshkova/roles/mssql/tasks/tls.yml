@@ -1,0 +1,66 @@
+---
+- name: Ensure cert directory exists
+  ansible.builtin.file:
+    path: "{{ mssql_tls_cert | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set ownership on TLS certificate
+  ansible.builtin.file:
+    path: "{{ mssql_tls_cert }}"
+    owner: mssql
+    group: mssql
+    mode: "0644"
+
+- name: Set ownership on TLS private key
+  ansible.builtin.file:
+    path: "{{ mssql_tls_key }}"
+    owner: mssql
+    group: mssql
+    mode: "0600"
+
+- name: Set ownership on CA certificate
+  ansible.builtin.file:
+    path: "{{ mssql_tls_ca }}"
+    owner: mssql
+    group: mssql
+    mode: "0644"
+
+- name: Configure TLS certificate path
+  ansible.builtin.command:
+    cmd: /opt/mssql/bin/mssql-conf set network.tlscert {{ mssql_tls_cert }}
+  register: _mssql_tls_cert
+  changed_when: "'changed' in _mssql_tls_cert.stdout | default('')"
+  notify: restart-mssql
+
+- name: Configure TLS private key path
+  ansible.builtin.command:
+    cmd: /opt/mssql/bin/mssql-conf set network.tlskey {{ mssql_tls_key }}
+  register: _mssql_tls_key
+  changed_when: "'changed' in _mssql_tls_key.stdout | default('')"
+  notify: restart-mssql
+
+- name: Configure TLS protocols (TLS 1.2+)
+  ansible.builtin.command:
+    cmd: /opt/mssql/bin/mssql-conf set network.tlsprotocols 1.2
+  register: _mssql_tls_proto
+  changed_when: "'changed' in _mssql_tls_proto.stdout | default('')"
+  notify: restart-mssql
+
+- name: Force encryption
+  ansible.builtin.command:
+    cmd: /opt/mssql/bin/mssql-conf set network.forceencryption {{ '1' if mssql_tls_force_encryption else '0' }}
+  register: _mssql_force_enc
+  changed_when: "'changed' in _mssql_force_enc.stdout | default('')"
+  notify: restart-mssql
+
+- name: Verify TLS certificate matches private key
+  ansible.builtin.shell: |
+    cert_mod=$(openssl x509 -noout -modulus -in {{ mssql_tls_cert }} | openssl md5)
+    key_mod=$(openssl rsa -noout -modulus -in {{ mssql_tls_key }} | openssl md5)
+    [ "$cert_mod" = "$key_mod" ]
+  changed_when: false
+  register: _tls_verify
+  failed_when: _tls_verify.rc != 0

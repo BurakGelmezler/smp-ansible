@@ -1,0 +1,16 @@
+---
+# =============================================================================
+# Apache Kafka Role - Handlers
+# =============================================================================
+
+- name: restart-kafka
+  ansible.builtin.systemd:
+    name: kafka
+    state: restarted
+    daemon_reload: true
+
+- name: reload-kafka
+  ansible.builtin.systemd:
+    name: kafka
+    state: reloaded
+    daemon_reload: true

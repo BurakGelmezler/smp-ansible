@@ -1,0 +1,19 @@
+---
+# =============================================================================
+# MongoDB Role - Handlers
+# =============================================================================
+
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: restart-mongod
+  ansible.builtin.systemd:
+    name: mongod
+    state: restarted
+    daemon_reload: true
+
+- name: reload-mongod
+  ansible.builtin.systemd:
+    name: mongod
+    state: reloaded

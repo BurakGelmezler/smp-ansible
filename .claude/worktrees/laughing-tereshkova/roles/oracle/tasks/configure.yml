@@ -1,0 +1,86 @@
+---
+# ── Oracle Free 23ai Configuration ──
+- name: Create Oracle configure expect script
+  ansible.builtin.template:
+    src: configure-oracle.exp.j2
+    dest: /tmp/configure-oracle.exp
+    mode: "0700"
+  when: oracle_edition in ["free", "xe"]
+  no_log: true
+
+# RPM postinstall /opt/oracle/oradata/{SID} dizinini bos olarak yaratiyor,
+# onun icin "creates:" oradata/SID yerine /etc/oratab.configured-{SID}
+# sentinel dosyasi kullaniyoruz (DB gercekten olusturulduktan sonra taniniyor).
+- name: Check Oracle Free 23ai configure sentinel
+  ansible.builtin.stat:
+    path: "/etc/oratab.configured-{{ oracle_sid }}"
+  register: _oracle_configured_sentinel
+
+- name: Configure Oracle Free 23ai
+  ansible.builtin.command:
+    cmd: expect /tmp/configure-oracle.exp
+  become: true
+  timeout: 3600
+  no_log: true
+  when:
+    - oracle_edition == "free"
+    - not _oracle_configured_sentinel.stat.exists
+
+- name: Configure Oracle XE
+  ansible.builtin.command:
+    cmd: expect /tmp/configure-oracle.exp
+  become: true
+  timeout: 3600
+  no_log: true
+  when:
+    - oracle_edition == "xe"
+    - not _oracle_configured_sentinel.stat.exists
+
+# Configure script bazi durumlarda /etc/oratab'a satir eklemiyor (dbca tamam
+# ama init.d post-step atliyor). Explicit olarak ekle (idempotent).
+- name: Ensure {{ oracle_sid }} entry in /etc/oratab
+  ansible.builtin.lineinfile:
+    path: /etc/oratab
+    regexp: "^{{ oracle_sid }}:"
+    line: "{{ oracle_sid }}:{{ oracle_home }}:Y"
+    create: true
+    owner: oracle
+    group: oinstall
+    mode: "0664"
+  when: oracle_edition in ["free", "xe"]
+
+- name: Drop Oracle configure sentinel
+  ansible.builtin.file:
+    path: "/etc/oratab.configured-{{ oracle_sid }}"
+    state: touch
+    mode: "0644"
+  when: oracle_edition in ["free", "xe"]
+  changed_when: false
+
+- name: Remove configure expect script
+  ansible.builtin.file:
+    path: /tmp/configure-oracle.exp
+    state: absent
+
+# ── Common Oracle Configuration ──
+- name: Set Oracle environment in oracle profile
+  ansible.builtin.blockinfile:
+    path: /home/oracle/.bash_profile
+    create: true
+    owner: oracle
+    group: oinstall
+    mode: "0644"
+    marker: "# {mark} ORACLE ENVIRONMENT"
+    block: |
+      export ORACLE_BASE={{ oracle_base }}
+      export ORACLE_HOME={{ oracle_home }}
+      export ORACLE_SID={{ oracle_sid }}
+      export PATH=$ORACLE_HOME/bin:$PATH
+      export LD_LIBRARY_PATH=$ORACLE_HOME/lib:$LD_LIBRARY_PATH
+
+- name: Enable and start Oracle service
+  ansible.builtin.systemd:
+    name: "{{ oracle_service_name }}"
+    state: started
+    enabled: true
+  failed_when: false

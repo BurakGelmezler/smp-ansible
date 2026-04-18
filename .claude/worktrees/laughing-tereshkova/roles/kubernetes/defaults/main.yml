@@ -1,0 +1,113 @@
+---
+# =============================================================================
+# Kubernetes Role - Defaults
+# =============================================================================
+
+# Kubernetes version (MAJOR.MINOR - patch auto-resolved)
+kube_version: "1.35"
+
+# Container runtime
+kube_container_runtime: containerd
+containerd_version: "2.0"
+
+# CNI plugin: calico, cilium, flannel
+kube_cni_plugin: calico
+kube_calico_version: "3.29"
+kube_cilium_version: "1.17"
+
+# Cluster networking
+kube_pod_network_cidr: "10.244.0.0/16"
+kube_service_cidr: "10.96.0.0/12"
+kube_dns_domain: "cluster.local"
+
+# API server
+kube_apiserver_port: 6443
+kube_apiserver_advertise_address: "{{ ansible_host }}"
+
+# Control plane HA (multiple masters)
+# Set kube_control_plane_endpoint to a VIP or LB address for HA
+kube_control_plane_endpoint: "{{ hostvars[groups['kube_master'][0]]['ansible_host'] }}:{{ kube_apiserver_port }}"
+kube_ha_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
+
+# kube-vip: L2 VIP for control plane HA (ARP mode)
+kube_vip_enabled: "{{ kube_ha_enabled | bool }}"
+kube_vip_version: "0.8.9"
+kube_vip_image: "ghcr.io/kube-vip/kube-vip:v{{ kube_vip_version }}"
+kube_vip_address: ""  # MUST be set in inventory when kube_vip_enabled
+kube_vip_interface: ""  # MUST be set in inventory (e.g., ens33, ens192)
+kube_vip_vrid: 51  # VRRP Virtual Router ID (1-255, unique per subnet)
+
+# NodePort range
+kube_nodeport_range: "30000-32767"
+
+# Paths
+kube_config_dir: /etc/kubernetes
+kube_data_dir: /var/lib/kubelet
+kube_cni_dir: /opt/cni/bin
+kubelet_config_dir: /var/lib/kubelet
+
+# Admin kubeconfig
+kube_admin_config: /etc/kubernetes/admin.conf
+kube_user_config_dir: /root/.kube
+
+# Containerd
+containerd_config_dir: /etc/containerd
+containerd_socket: /run/containerd/containerd.sock
+
+# Kernel modules required
+kube_kernel_modules:
+  - overlay
+  - br_netfilter
+
+# Sysctl settings for K8s
+kube_sysctl_params:
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  net.ipv4.ip_forward: 1
+
+# Firewall ports (master)
+kube_master_firewall_ports:
+  - "{{ kube_apiserver_port }}/tcp"    # API server
+  - "2379-2380/tcp"                     # etcd
+  - "10250/tcp"                         # kubelet
+  - "10259/tcp"                         # kube-scheduler
+  - "10257/tcp"                         # kube-controller-manager
+
+# Firewall ports (worker)
+kube_worker_firewall_ports:
+  - "10250/tcp"                         # kubelet
+  - "{{ kube_nodeport_range }}/tcp"     # NodePort services
+
+# Firewall ports (VRRP for calico)
+kube_cni_firewall_ports:
+  - "179/tcp"                           # BGP (Calico)
+  - "4789/udp"                          # VXLAN
+  - "5473/tcp"                          # Calico Typha
+
+# Service
+kube_service_name: kubelet
+
+# Rancher (optional cluster management UI)
+kube_rancher_enabled: false
+kube_rancher_version: "2.13.3"           # matches dev (v2.13.3)
+kube_rancher_hostname: ""                 # e.g. "rancher.zurich.local"; empty = rancher.cluster.local
+kube_rancher_nodeport: 31843              # default matches dev (31843)
+kube_rancher_replicas: 1
+kube_rancher_bootstrap_password: "admin"  # override per env (vault)
+kube_rancher_certmanager_version: "v1.14.4"
+
+# Helm
+kube_helm_enabled: true
+kube_helm_version: "3.17"
+
+# Metrics server
+kube_metrics_server_enabled: true
+
+# NFS CSI driver (dev standardı — csi-driver-nfs, provisioner: nfs.csi.k8s.io)
+# Chart values bu StorageClass adını "nfs-csi" olarak bekler.
+# Eski `nfs-subdir-external-provisioner` (nfs-client) deprecated, kullanılmıyor.
+kube_nfs_provisioner_enabled: true
+kube_nfs_server: ""                         # MUST be set in inventory (e.g., 192.168.74.35)
+kube_nfs_path: "/mnt/data/nfs"
+kube_nfs_storage_class: "nfs-csi"           # StorageClass adı — dev ile aynı
+kube_nfs_csi_version: "v4.11.0"             # csi-driver-nfs Helm chart version
