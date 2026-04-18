@@ -7,10 +7,10 @@
   ansible.builtin.yum_repository:
     name: "mongodb-org-{{ mongodb_version }}"
     description: "MongoDB Repository"
-    baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/"
+    baseurl: "{{ mongodb_repo_baseurl }}"
     gpgcheck: true
     enabled: true
-    gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_version }}.asc"
+    gpgkey: "{{ mongodb_repo_gpgkey }}"
 
 - name: Install mongodb-org packages
   ansible.builtin.dnf:

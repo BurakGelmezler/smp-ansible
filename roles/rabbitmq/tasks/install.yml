@@ -8,17 +8,17 @@
     key: "{{ item }}"
     state: present
   loop:
-    - https://github.com/rabbitmq/signing-keys/releases/download/3.0/rabbitmq-release-signing-key.asc
-    - https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
-    - https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
+    - "{{ rabbitmq_signing_key_release_url }}"
+    - "{{ rabbitmq_signing_key_erlang_url }}"
+    - "{{ rabbitmq_signing_key_server_url }}"
 
 - name: Add Erlang repository
   ansible.builtin.yum_repository:
     name: rabbitmq_erlang
     description: "RabbitMQ Erlang {{ erlang_version }}.x"
-    baseurl: "https://packagecloud.io/rabbitmq/erlang/el/{{ ansible_distribution_major_version }}/$basearch"
+    baseurl: "{{ rabbitmq_erlang_repo_baseurl }}"
     gpgcheck: true
-    gpgkey: https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
+    gpgkey: "{{ rabbitmq_signing_key_erlang_url }}"
     repo_gpgcheck: false
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
@@ -28,9 +28,9 @@
   ansible.builtin.yum_repository:
     name: rabbitmq_server
     description: "RabbitMQ Server {{ rabbitmq_version }}.x"
-    baseurl: "https://packagecloud.io/rabbitmq/rabbitmq-server/el/{{ ansible_distribution_major_version }}/$basearch"
+    baseurl: "{{ rabbitmq_server_repo_baseurl }}"
     gpgcheck: true
-    gpgkey: https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
+    gpgkey: "{{ rabbitmq_signing_key_server_url }}"
     repo_gpgcheck: false
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
@@ -84,9 +84,10 @@
 
 - name: Download rabbitmq_delayed_message_exchange plugin
   ansible.builtin.get_url:
-    url: "https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v4.0.2/rabbitmq_delayed_message_exchange-4.0.2.ez"
-    dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-4.0.2.ez"
+    url: "{{ rabbitmq_delayed_plugin_url }}"
+    dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
     mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 
 - name: Configure RabbitMQ environment (MNESIA_BASE, LOG_BASE)

@@ -30,9 +30,20 @@ kafka_group: kafka
 # Java
 kafka_java_package: "java-17-openjdk-headless"
 
-# Download
-kafka_download_url: "https://downloads.apache.org/kafka/{{ kafka_version }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
-kafka_download_mirror: "https://archive.apache.org/dist/kafka/{{ kafka_version }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+# Download — branches on use_internal_mirror (group_vars/all/registries.yml)
+kafka_tarball: "kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+kafka_download_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ apache_mirror_base }}/kafka/{{ kafka_version }}/{{ kafka_tarball }}
+  {%- else -%}
+  https://downloads.apache.org/kafka/{{ kafka_version }}/{{ kafka_tarball }}
+  {%- endif -%}
+kafka_download_mirror: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ apache_mirror_base }}/kafka/{{ kafka_version }}/{{ kafka_tarball }}
+  {%- else -%}
+  https://archive.apache.org/dist/kafka/{{ kafka_version }}/{{ kafka_tarball }}
+  {%- endif -%}
 
 # KRaft Configuration
 kafka_cluster_id: ""               # Auto-generated if empty

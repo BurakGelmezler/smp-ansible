@@ -3,6 +3,26 @@
 # 2025 is the latest (RTM-CU3, 17.0.4025.3)
 mssql_version: "{{ versions.mssql | default('2025') }}"
 
+# Repo URLs — branches on use_internal_mirror (group_vars/all/registries.yml)
+mssql_server_repo_baseurl: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/mssql-server-{{ mssql_version }}/el{{ ansible_distribution_major_version }}
+  {%- else -%}
+  https://packages.microsoft.com/rhel/{{ ansible_distribution_major_version }}/mssql-server-{{ mssql_version }}/
+  {%- endif -%}
+mssql_prod_repo_baseurl: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/microsoft-prod/el{{ ansible_distribution_major_version }}
+  {%- else -%}
+  https://packages.microsoft.com/rhel/{{ ansible_distribution_major_version }}/prod/
+  {%- endif -%}
+mssql_repo_gpgkey: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/keys/microsoft.asc
+  {%- else -%}
+  https://packages.microsoft.com/keys/microsoft.asc
+  {%- endif -%}
+
 # Edition: Evaluation, Developer, Express, Standard, Enterprise, Web
 mssql_edition: "Developer"
 

@@ -34,6 +34,14 @@ image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
 # PyPI Package Registry (Spark pip deps: pymongo, phonenumbers, pandas)
 pypi_index_url: "https://gitlab.com/api/v4/projects/<PROJECT_ID>/packages/pypi/simple"
 
+# Yum/RPM mirror base — müşteri Pulp/Nexus/Satellite yum repo'su için.
+# sm.ansible'da yum_repository entries buraya yönelir (mongodb, mssql, oracle repos,
+# rabbitmq packagecloud, elrepo). Bos biraksan artifact_base_url + /yum varsayilir.
+yum_mirror_base: "{{ artifact_base_url }}/yum"
+
+# Apache tarball mirror (Kafka, Spark) — Maven Central benzer bir mirror'a denk gelir
+apache_mirror_base: "{{ artifact_base_url }}/apache"
+
 # --- Auth ---
 # Private repo icin deploy token. CI'de env var, local'de vault'tan.
 gitlab_deploy_token: "{{ lookup('env', 'GITLAB_DEPLOY_TOKEN') | default('', true) }}"

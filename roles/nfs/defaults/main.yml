@@ -70,8 +70,13 @@ nfs_ha_drbd_sync_rate: "100M"
 nfs_ha_drbd_mount_point: "{{ nfs_export_root }}"
 nfs_ha_drbd_filesystem: "ext4"
 
-# ELRepo repo for DRBD DKMS kernel module
-nfs_ha_elrepo_rpm: "https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm"
+# ELRepo repo for DRBD DKMS kernel module — branches on use_internal_mirror
+nfs_ha_elrepo_rpm: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/rpms/elrepo-release-9.el9.elrepo.noarch.rpm
+  {%- else -%}
+  https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
+  {%- endif -%}
 
 # STONITH / fencing — production'da SBD veya iLO/iDRAC fencing önerilir
 # Basit setup'ta kapalı (quorum 2-node policy ile yetinir)

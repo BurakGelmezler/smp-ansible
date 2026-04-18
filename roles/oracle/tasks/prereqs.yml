@@ -3,9 +3,9 @@
   ansible.builtin.yum_repository:
     name: ol9_appstream
     description: "Oracle Linux 9 AppStream"
-    baseurl: "https://yum.oracle.com/repo/OracleLinux/OL9/appstream/x86_64/"
+    baseurl: "{{ oracle_ol9_appstream_baseurl }}"
     gpgcheck: true
-    gpgkey: "https://yum.oracle.com/RPM-GPG-KEY-oracle-ol9"
+    gpgkey: "{{ oracle_ol9_gpgkey }}"
     enabled: true
   when: oracle_edition == "free"
 
@@ -19,7 +19,7 @@
 
 - name: Install Oracle XE preinstall RPM (legacy)
   ansible.builtin.dnf:
-    name: "https://yum.oracle.com/repo/OracleLinux/OL{{ ansible_distribution_major_version }}/appstream/x86_64/getPackage/oracle-database-preinstall-21c-1.0-1.el{{ ansible_distribution_major_version }}.x86_64.rpm"
+    name: "{{ oracle_xe_preinstall_rpm_url }}"
     state: present
     disable_gpg_check: true
   when: oracle_edition == "xe"

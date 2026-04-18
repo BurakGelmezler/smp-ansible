@@ -13,8 +13,13 @@
 rke2_version: "{{ versions.rke2 | default('v1.35.3+rke2r3') }}"
 rke2_channel: ""                       # empty → use explicit version
 
-# Install method
-rke2_install_script_url: "https://get.rke2.io"
+# Install method — branches on use_internal_mirror
+rke2_install_script_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/scripts/rke2-install.sh
+  {%- else -%}
+  https://get.rke2.io
+  {%- endif -%}
 
 # Cluster networking
 rke2_cluster_cidr: "10.42.0.0/16"            # pod CIDR (matches dev)

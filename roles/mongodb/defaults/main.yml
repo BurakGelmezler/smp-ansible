@@ -10,6 +10,21 @@
 # =============================================================================
 
 mongodb_version: "{{ versions.mongodb | default('8.0') }}"
+
+# Repo URLs — branches on use_internal_mirror (group_vars/all/registries.yml)
+mongodb_repo_baseurl: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/mongodb-{{ mongodb_version }}/el{{ ansible_distribution_major_version }}/x86_64
+  {%- else -%}
+  https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/
+  {%- endif -%}
+mongodb_repo_gpgkey: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/keys/mongodb-server-{{ mongodb_version }}.asc
+  {%- else -%}
+  https://pgp.mongodb.com/server-{{ mongodb_version }}.asc
+  {%- endif -%}
+
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb

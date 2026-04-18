@@ -37,9 +37,10 @@
 
 - name: Download Redis {{ redis_version }} source
   ansible.builtin.get_url:
-    url: "https://github.com/redis/redis/archive/{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz"
+    url: "{{ redis_source_url }}"
     dest: "/tmp/redis-{{ redis_version }}.tar.gz"
     mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: _redis_needs_install | bool
 
 - name: Extract Redis source
