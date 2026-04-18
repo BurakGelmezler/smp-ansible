@@ -400,8 +400,8 @@ Musteriden beklenen: `*.<customer-domain>` icin PEM dosyalari:
 
 Nginx APGW `group_vars/nginx.yml` uzerinden configure:
 ```yaml
-nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard.<customer-domain>.crt"
-nginx_tls_key_src:  "{{ playbook_dir }}/../certs/wildcard.<customer-domain>.key"
+nginx_tls_cert_src: "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.crt"
+nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 ```
 
 ---

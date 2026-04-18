@@ -12,8 +12,11 @@ deployment_mode: advanced
 tls_enabled: true
 tls_nossl_fallback: true  # Allow non-SSL connections alongside SSL
 
-# Certificate provider: "static" (copy from certs/) or "vault" (issue from Vault PKI)
-cert_provider: "static"
+# Certificate provider — STANDARD: "vault" (Vault PKI tüm infra icin).
+# Ansible controller Vault API'ye erisir, delegate_to: localhost ile cert issue
+# eder ve target'a kopyalar. Target host'un Vault erisimi gerekmez.
+# Override: "static" sadece edge case'lerde (controller Vault'a ulasamiyor vs).
+cert_provider: "vault"
 
 # Self-signed CA (used when cert_provider=static)
 tls_ca_cn: "SmartMessage Internal CA"
