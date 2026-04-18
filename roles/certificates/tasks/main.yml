@@ -14,7 +14,7 @@
 # --- CA Certificate (all hosts) ---
 - name: Copy CA certificate
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/ca.crt"
+    src: "{{ cert_source_dir }}/ca/ca.crt"
     dest: "{{ cert_remote_dir }}/ca.crt"
     owner: root
     group: root
@@ -22,7 +22,7 @@
 
 - name: Add CA to system trust store (RHEL/Rocky)
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/ca.crt"
+    src: "{{ cert_source_dir }}/ca/ca.crt"
     dest: /etc/pki/ca-trust/source/anchors/smartmessage-ca.crt
     mode: "0644"
   notify: update-ca-trust
