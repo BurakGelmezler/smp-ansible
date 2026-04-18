@@ -110,3 +110,9 @@ kafka_firewall_ports:
   - "{{ kafka_ssl_port }}/tcp"
   - "{{ kafka_controller_port }}/tcp"
   - "{{ kafka_jmx_port }}/tcp"
+
+# Kafka UI (Provectus) — optional web UI as podman container
+kafka_ui_enabled: true
+kafka_ui_image: "docker.io/provectuslabs/kafka-ui:latest"
+kafka_ui_port: 8080
+kafka_ui_cluster_name: "{{ env | default('dev') }}-kafka"
