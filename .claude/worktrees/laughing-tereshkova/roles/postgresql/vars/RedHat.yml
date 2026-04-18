@@ -1,8 +1,0 @@
----
-# RedHat/Rocky Linux specific variables
-postgresql_pgdg_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
-postgresql_packages:
-  - "postgresql{{ postgresql_version }}-server"
-  - "postgresql{{ postgresql_version }}-contrib"
-  - "postgresql{{ postgresql_version }}-libs"
-  - python3-psycopg2

@@ -1,5 +1,0 @@
----
-# =============================================================================
-# MongoDB Role - Internal variables (do not override)
-# =============================================================================
-# All user-configurable variables are in defaults/main.yml

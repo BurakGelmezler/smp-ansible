@@ -1,6 +1,0 @@
----
-# RedHat/Rocky Linux specific variables
-mssql_packages:
-  - mssql-server
-  - mssql-tools18
-  - unixODBC-devel

@@ -1,6 +1,0 @@
----
-- name: restart-mssql-exporter
-  ansible.builtin.systemd:
-    name: mssql_exporter
-    state: restarted
-    daemon_reload: true

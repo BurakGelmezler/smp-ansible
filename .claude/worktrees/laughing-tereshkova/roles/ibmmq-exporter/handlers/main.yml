@@ -1,6 +1,0 @@
----
-- name: restart-ibmmq-exporter
-  ansible.builtin.systemd:
-    name: ibmmq-exporter
-    state: restarted
-    daemon_reload: true

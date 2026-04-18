@@ -1,9 +1,0 @@
----
-- name: restart-mssql
-  ansible.builtin.systemd:
-    name: "{{ mssql_service_name }}"
-    state: restarted
-
-- name: reload-systemd
-  ansible.builtin.systemd:
-    daemon_reload: true
