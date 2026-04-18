@@ -8,23 +8,54 @@
   when: oracle_edition in ["free", "xe"]
   no_log: true
 
+# RPM postinstall /opt/oracle/oradata/{SID} dizinini bos olarak yaratiyor,
+# onun icin "creates:" oradata/SID yerine /etc/oratab.configured-{SID}
+# sentinel dosyasi kullaniyoruz (DB gercekten olusturulduktan sonra taniniyor).
+- name: Check Oracle Free 23ai configure sentinel
+  ansible.builtin.stat:
+    path: "/etc/oratab.configured-{{ oracle_sid }}"
+  register: _oracle_configured_sentinel
+
 - name: Configure Oracle Free 23ai
   ansible.builtin.command:
     cmd: expect /tmp/configure-oracle.exp
-    creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
   become: true
   timeout: 3600
   no_log: true
-  when: oracle_edition == "free"
+  when:
+    - oracle_edition == "free"
+    - not _oracle_configured_sentinel.stat.exists
 
 - name: Configure Oracle XE
   ansible.builtin.command:
     cmd: expect /tmp/configure-oracle.exp
-    creates: "{{ oracle_base }}/oradata/{{ oracle_sid }}"
   become: true
   timeout: 3600
   no_log: true
-  when: oracle_edition == "xe"
+  when:
+    - oracle_edition == "xe"
+    - not _oracle_configured_sentinel.stat.exists
+
+# Configure script bazi durumlarda /etc/oratab'a satir eklemiyor (dbca tamam
+# ama init.d post-step atliyor). Explicit olarak ekle (idempotent).
+- name: Ensure {{ oracle_sid }} entry in /etc/oratab
+  ansible.builtin.lineinfile:
+    path: /etc/oratab
+    regexp: "^{{ oracle_sid }}:"
+    line: "{{ oracle_sid }}:{{ oracle_home }}:Y"
+    create: true
+    owner: oracle
+    group: oinstall
+    mode: "0664"
+  when: oracle_edition in ["free", "xe"]
+
+- name: Drop Oracle configure sentinel
+  ansible.builtin.file:
+    path: "/etc/oratab.configured-{{ oracle_sid }}"
+    state: touch
+    mode: "0644"
+  when: oracle_edition in ["free", "xe"]
+  changed_when: false
 
 - name: Remove configure expect script
   ansible.builtin.file:
