@@ -88,6 +88,8 @@ redis_firewall_ports:
   - "{{ redis_port }}/tcp"
   - "{{ redis_tls_port }}/tcp"
   - "{{ redis_sentinel_port }}/tcp"
+  # Sentinel TLS port = redis_sentinel_port + 1 (per sentinel.conf.j2 fallback mode)
+  - "{{ (redis_sentinel_port | int + 1) }}/tcp"
 
 # Service
 redis_service_name: "redis"
