@@ -1,0 +1,49 @@
+---
+# =============================================================================
+# UAT Environment - API Gateway (Nginx + Keepalived HA)
+# =============================================================================
+# 2 node + VIP (advanced mode). Active/passive failover via keepalived.
+#
+# Usage:
+#   ansible-playbook -i inventory/uat/apigateway.yml playbooks/apigateway.yml
+# =============================================================================
+
+all:
+  vars:
+    env: uat
+    deployment_mode: advanced
+    tls_enabled: true
+    tls_nossl_fallback: true
+    firewall_enabled: true
+
+    # SSH — thor (NOPASSWD sudo + ed25519 key). root SSH disabled.
+    ansible_user: thor
+    ansible_ssh_private_key_file: "~/.ssh/uat-thor"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+    ansible_become: true
+    ansible_become_method: sudo
+
+    dns_servers:
+      - "10.111.74.10"
+      - "1.1.1.1"
+
+  children:
+    apigateway:
+      vars:
+        # APGW VLAN 425 (10.111.68.x). VIP planlanan.
+        nginx_vip: "10.111.68.85"
+        nginx_vip_interface: "ens192"
+
+        # TLS — DEV ile ayni wildcard cert (UAT kendi cert'ine gecinceye kadar)
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.crt"
+        nginx_tls_key_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.key"
+
+        # CDN
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "uat-cdn.aka.sm"
+
+      hosts:
+        uat-x-apgw-01:
+          ansible_host: 10.111.68.83
+        uat-x-apgw-02:
+          ansible_host: 10.111.68.84
