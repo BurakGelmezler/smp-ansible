@@ -9,6 +9,11 @@ env: prod
 customer: zurich
 deployment_mode: advanced
 
+# --- HA cluster flags (deployment_mode=advanced implies these) ---
+# Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true

@@ -114,10 +114,12 @@
     - restart-redis
 
 - name: Configure replicaof on slave nodes
+  # With tls-replication yes, slave must connect to master TLS port (6380), not plain 6379.
+  # Otherwise SSL handshake against the plain port fails: "unexpected eof while reading".
   ansible.builtin.lineinfile:
     path: "{{ redis_conf_dir }}/redis.conf"
     regexp: "^replicaof "
-    line: "replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_port) }}"
+    line: "replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_tls_port if (redis_tls_enabled | bool) else redis_port) }}"
     state: present
   when:
     - redis_sentinel_enabled | bool

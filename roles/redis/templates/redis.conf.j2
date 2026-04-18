@@ -83,7 +83,8 @@ masterauth {{ redis_masterauth }}
 # Replication
 # -----------------------------------------------------------------------------
 {% if redis_sentinel_enabled | bool and redis_role | default('master') == 'slave' %}
-replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_port) }}
+# When tls-replication is on, replica connects to master TLS port (6380), not plain 6379
+replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_tls_port if (redis_tls_enabled | bool) else redis_port) }}
 {% endif %}
 replica-serve-stale-data yes
 replica-read-only yes
