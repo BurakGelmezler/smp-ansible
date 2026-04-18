@@ -529,7 +529,47 @@ ansible-vault edit customers/zurich/group_vars/all/vault.yml \
 | 22 | Hostname rename (ZRH-Y-XXXX) | ⏳ | `playbooks/hostname-rename.yml` — inventory güncel, OS uygulanacak |
 | 23 | Domain leave (zurich.local'den çıkış) | ⏳ | `playbooks/domain-leave.yml` — DC kaldırıldı, Linux'lar AD'den çıkar |
 | 24 | ZRH-Y-SWFS-01 (SeaweedFS) | ⏳ | Eski ELK-01 → SeaweedFS single-node, `playbooks/seaweedfs.yml` |
-| 25 | SMP ürün deploy (api/ui/worker) | ⏳ | Yarın sabah |
+| 25 | SMP ürün deploy (api/ui/worker) | ✅ | Detay §13 |
+| 26 | Vault re-init (new Root+Intermediate CA) | ✅ | root token `hvs.Sx8xPGIzjBbDIs7cKaT4XUXF`, AppRole role_id `e562e5e0-5f0c-bd5f-0a1e-b8db860b3063` (vault.yml'de) |
+| 27 | Data layer cert rotate (new CA, localhost removed from SAN) | ✅ | 15 node yeni cert, tüm servisler restart (PG/Mongo/Redis/RMQ) |
+| 28 | smp-ingress HAProxy (PG Patroni + RMQ routing) | ✅ | `haproxy.smp-ingress.svc.cluster.local:5002/5003/5671/5672` |
+
+---
+
+## 13. SMP Product Deploy (final state)
+
+**Deployed:** `smp-api` + `smp-worker` + `smp-ui` namespaces (helm install from `smp-helm` main)
+
+| Chart | Namespace | Values | Pod Sayısı | Not |
+|-------|-----------|--------|-----------|-----|
+| smp-api-chart | smp-api | `values-postgre-prod.yaml` + `values-postgre-zurich.yaml` | 12 | 11 Running, 1 ImagePullBackOff (smp-conversation-api image `sm.conversation-repo:dev-8e31d439` yok/yetkisiz) |
+| smp-worker-chart | smp-worker | same | 16 | 13 Running, 2 ImagePullBackOff (conversation-wrk, journeybuilder-wrk), 1 CreateContainerConfigError (common-wrk) |
+| smp-ui-chart | smp-ui | same | 2 | **2/2 Ready** (router-ui, ui) |
+
+**Zurich-specific config (commit `smp-helm/e4549e6`):**
+- `smp-api-chart/values-postgre-zurich.yaml`
+- `smp-worker-chart/values-postgre-zurich.yaml`
+- `smp-ui-chart/values-postgre-zurich.yaml`
+
+Key overrides:
+- `vaultTokenBase64`: Zurich root token (base64)
+- `redisConfigIp`: 192.168.74.26:26379 (Sentinel)
+- `mongoConfigIP` + replica: 192.168.74.23-25
+- `sqlDbName.*`: `smp_zurich_prod_*` (7 DB)
+- `rabbitmqConfigIP.virtualHost`: `smp_zurich_prod`
+- `MetricsAllowedSubnets`: includes 192.168.74.0/24
+
+**Bootstrap artefaktları (bu deploy'da elle oluşturuldu, sonraki müşteri deploy'larında Ansible role'ü yazılmalı):**
+- PG user `odc` + 7 DB (`smp_zurich_prod_{campaign,common,content,identity,journey,otp,conversation}`) on `zrh-y-psql-02` (Patroni leader)
+- RMQ user `smartmessage` + vhost `smp_zurich_prod` on `zrh-y-rbmq-01`
+- K8s secret `vault-token-secret` (key `token`) in smp-api/worker/ui
+- K8s secret `gitlab-imagepull` (docker-registry) in smp-api/worker/ui
+- Passwords in `customers/zurich/group_vars/all/vault.yml`: `vault_smp_pg_odc_password`, `vault_smp_rmq_smartmessage_password`
+
+**Known gaps (post-deploy):**
+1. Çoğu API/Worker pod CrashLoopBackOff — uygulama Vault'tan secret çekmeye çalışıyor ama `smp/data/*` path'leri populate edilmedi. Migration scriptleri de koşmadı (tablolar yok).
+2. `conversation` servis image'ı registry'de yok — GitLab CI pipeline'ı ya çalıştırılmamış ya da repo path farklı. Doğru tag kontrol edilmeli.
+3. `identityConfig.authority` iç servis URL'ine yönlendirilmiş (`http://smp-identityserver-api.smp-api.svc.cluster.local:5016`). Public DNS hazır olunca müşteri domain'iyle (`identity.<customer-domain>`) güncellenecek.
 
 ---
 
