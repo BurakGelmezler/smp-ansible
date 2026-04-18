@@ -21,6 +21,13 @@
     state: present
     executable: pip3
 
+- name: Install extra pip packages needed by Spark jobs
+  ansible.builtin.pip:
+    name: "{{ spark_pip_packages }}"
+    state: present
+    executable: pip3
+  when: spark_pip_packages | length > 0
+
 - name: Create spark group
   ansible.builtin.group:
     name: "{{ spark_group }}"
