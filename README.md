@@ -1,18 +1,20 @@
 # SM.Ansible - SmartMessage Infrastructure Automation
 
 SmartMessage platformunun tum altyapi katmanlarini kuran Ansible projesidir:
-- **Data Layer**: PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL
+- **Data Layer**: PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse
 - **API Gateway**: Nginx reverse proxy (basic + HA/Keepalived)
-- **Kubernetes**: kubeadm tabanli K8s cluster (N master + X worker)
+- **Kubernetes**: kubeadm tabanli K8s cluster (N master + X worker) veya RKE2
 - **TLS/PKI**: Static sertifika + HashiCorp Vault PKI entegrasyonu
-- **Monitoring**: Prometheus exporter'lar (node, PG, Mongo, Redis, RMQ)
+- **Monitoring**: Prometheus exporter'lar (node, PG, Mongo, Redis, RMQ, vs.)
 
 ## Deployment Modlari
 
 | Mod | Ortam | Aciklama |
 |-----|-------|----------|
-| **Basic** | Dev, Test | Tek node, tum servisler ayni makinede |
-| **Advanced** | UAT, Prod | Cluster/HA: Patroni, ReplicaSet, RMQ Cluster, Sentinel, Keepalived |
+| **Basic** | Dev, kucuk deployment | Her servis tek instance (cluster/HA yok). VM sayisi mode ile ilgili degil — servisler ayri veya ortak VM'lerde olabilir. K8s: 1 master + 3 worker. |
+| **Advanced** | UAT, Prod, customer prod | Her servis HA cluster (Patroni, ReplicaSet, RMQ Cluster, Sentinel, Keepalived). K8s: 3 master + 3+ worker. |
+
+**Opsiyonel servisler** (Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse): inventory'de ilgili grup tanimliysa kurulur, tanimli degilse atlanir. Musteri/ortam neyi kullaniyorsa o grubu inventory'ye yazar.
 
 ## TLS / Sertifika Yonetimi
 
@@ -34,29 +36,29 @@ Mevcut wildcard sertifikalar (GoDaddy):
 ansible-galaxy collection install -r requirements.yml
 
 # 2. Preflight check (baglanti/ortam testi)
-ansible-playbook -i inventory/dev/hosts.yml playbooks/preflight.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/preflight.yml
 
-# 3. Data katmani (PG, Mongo, RMQ, Redis, Dragonfly, SeaweedFS)
-ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml
+# 3. Data katmani (PG, Mongo, RMQ, Redis, Dragonfly, SeaweedFS ... + opsiyonel Oracle/MSSQL/...)
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
 
-# 4. Oracle + MSSQL (STG)
-ansible-playbook -i inventory/stg/hosts.yml playbooks/data-layer.yml --tags oracle
-ansible-playbook -i inventory/stg/hosts.yml playbooks/data-layer.yml --tags mssql
+# 4. Opsiyonel servisler (inventory'de grup varsa)
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags oracle --limit oracle
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags mssql  --limit mssql
 
-# 5. Nginx API Gateway
-ansible-playbook -i inventory/dev/hosts.yml playbooks/gateway.yml
+# 5. API Gateway
+ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
 
-# 6. Nginx HA (UAT - 2 node active/passive + VIP)
-ansible-playbook -i inventory/uat-gw/hosts.yml playbooks/gateway.yml
+# 6. API Gateway HA (musteri prod - 2 node active/passive + VIP)
+ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
 
 # 7. Kubernetes cluster
-ansible-playbook -i inventory/dev-k8s/hosts.yml playbooks/kubernetes.yml
+ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
 
 # 8. Sadece exporter'lar
-ansible-playbook -i inventory/dev/hosts.yml playbooks/exporters.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/exporters.yml
 
 # 9. Sadece sertifika dagitimi
-ansible-playbook -i inventory/dev/hosts.yml playbooks/certificates.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/certificates.yml
 ```
 
 ## Secici Calistirma (Tags)
@@ -68,14 +70,19 @@ ansible-playbook -i inventory/dev/hosts.yml playbooks/certificates.yml
 --tags rabbitmq            # Sadece RabbitMQ
 --tags cache               # Redis + Dragonfly
 --tags seaweedfs           # SeaweedFS
---tags oracle              # Oracle 23ai
---tags mssql               # MSSQL 2025
+--tags oracle              # Oracle 23ai (opsiyonel)
+--tags mssql               # MSSQL 2025 (opsiyonel)
+--tags ibmmq               # IBM MQ (opsiyonel)
+--tags kafka               # Apache Kafka (opsiyonel)
+--tags spark               # Apache Spark (opsiyonel)
+--tags clickhouse          # ClickHouse (opsiyonel)
 --tags exporters           # Sadece exporter'lar
 --tags certificates,tls    # Sadece sertifikalar
 
-# Gateway
+# API Gateway
 --tags nginx               # Nginx kurulumu + config
---tags keepalived          # Keepalived HA
+--tags apigateway          # Gateway rolu
+--tags keepalived          # Keepalived HA (advanced mode)
 
 # Kubernetes
 --tags prereqs             # OS hazirlik (swap off, kernel modules)
@@ -86,24 +93,37 @@ ansible-playbook -i inventory/dev/hosts.yml playbooks/certificates.yml
 --tags helm                # Helm kurulumu
 ```
 
+## Adlandirma Konvansiyonu
+
+**Inventory host key formati:** `<env>-<dc>-<role>-<nn>` (lowercase)
+
+- `env`: `dev`, `uat`, `prd`, veya musteri kodu (`zrh` ...)
+- `dc`: 1 harf DC kodu — `x` = SmartMessage internal DC, `y` = SM PROD DC, musteri kendi DC'si (zurich: `y`)
+- `role` (4 harf): `psql`, `mong`, `rbmq`, `rdis`, `drgf`, `swfs`, `nfss`, `etcd`, `kubm`, `kubw`, `msql`, `orcl`, `ibmq`, `kfka`, `sprk`, `clch`, `apgw`, `sftp`
+- `nn`: iki haneli sira numarasi
+
+Ornek: `dev-x-psql-01`, `uat-x-apgw-02`, `prd-y-kubm-03`, `zrh-y-mong-01`
+
+VM'in gercek hostname'i (vCenter'da) farkli olabilir; inventory key sadece Ansible icin.
+
 ## Proje Yapisi
 
 ```
 SM.Ansible/
 ├── ansible.cfg              # Ansible konfigurasyon
 ├── requirements.yml         # Galaxy collection'lar
+├── server_ips.json          # Inventory jeneratoru kaynagi
 ├── group_vars/
 │   ├── all.yml              # Global degiskenler (versiyonlar, TLS, tuning)
-│   ├── basic.yml            # Single node defaults
-│   └── advanced.yml         # Cluster/HA defaults
+│   ├── basic.yml            # Single instance per service defaults
+│   └── advanced.yml         # HA cluster per service defaults
 ├── inventory/
-│   ├── dev/hosts.yml        # Dev data layer (basic)
-│   ├── dev-k8s/hosts.yml    # Dev K8s cluster (1M + 3W)
-│   ├── stg/hosts.yml        # STG - Oracle + MSSQL
-│   ├── uat/hosts.yml        # UAT data layer (advanced)
-│   ├── uat-gw/hosts.yml     # UAT API Gateway (HA, VIP)
-│   ├── prod/hosts.yml       # Prod data layer (advanced)
-│   └── prod-k8s/hosts.yml   # Prod K8s cluster (3M + NW, HA)
+│   └── dev/                 # Dev ortami (basic — SM internal)
+│       ├── data.yml         # Data layer (+ opsiyonel Oracle/MSSQL/...)
+│       ├── apigateway.yml   # Nginx gateway (tek node)
+│       └── k8s.yml          # K8s 1M + 3W
+│       # UAT ve PROD inventory'leri hazir olunca buraya eklenir (inventory/uat/, inventory/prod/)
+│       # Musteri ortamlari customers/<name>/ altinda
 ├── certs/
 │   ├── wildcard.aka.sm.*             # GoDaddy *.aka.sm
 │   ├── wildcard.smartmessage.com.*   # GoDaddy *.smartmessage.com
@@ -111,20 +131,45 @@ SM.Ansible/
 │   ├── ca.crt / ca.key              # Internal Root CA
 │   └── {service}.{env}.smp.*        # Servis bazli sertifikalar
 ├── scripts/
-│   └── vault-pki-setup.sh   # Vault PKI two-tier CA kurulum scripti
+│   ├── inject-inventory.sh   # server_ips.json → inventory/ jeneratoru
+│   ├── vault-pki-setup.sh    # Vault PKI two-tier CA kurulum
+│   ├── validate-basic.sh     # Basic mode servis dogrulama
+│   ├── validate-advanced.sh  # Advanced (cluster) mode dogrulama
+│   └── generate-local-certs.sh
 ├── playbooks/
-│   ├── data-layer.yml       # Data katmani (8 servis)
-│   ├── gateway.yml          # Nginx API Gateway
-│   ├── kubernetes.yml       # K8s cluster (kubeadm)
-│   ├── exporters.yml        # Prometheus exporter'lar
-│   ├── certificates.yml     # Static sertifika dagitimi
-│   ├── vault-certificates.yml  # Vault PKI sertifika
-│   └── preflight.yml        # Baglanti/ortam testi
+│   ├── common.yml           # OS hazirlik (tum host'lar)
+│   ├── certificates.yml     # TLS sertifika dagitimi (static/vault)
+│   ├── sql.yml              # PostgreSQL + Oracle + MSSQL (+ exporters)
+│   ├── mq.yml               # RabbitMQ + IBM MQ + Kafka (+ exporters)
+│   ├── nosql.yml            # MongoDB + Redis + Dragonfly (+ exporters)
+│   ├── storage.yml          # SeaweedFS + NFS
+│   ├── bigdata.yml          # Spark + ClickHouse (+ exporters)
+│   ├── site.yml             # Hepsi (sql+mq+nosql+storage+bigdata import)
+│   ├── apigateway.yml       # Nginx API Gateway (+ Keepalived)
+│   ├── kubernetes.yml       # K8s cluster (kubeadm/RKE2)
+│   ├── exporters.yml        # Sadece exporter'lar (service'lere dokunmadan)
+│   ├── vault-certificates.yml  # Vault PKI sertifika issue
+│   ├── vault-bootstrap.yml  # Vault init/unseal/PKI setup
+│   ├── preflight.yml        # Baglanti/ortam testi
+│   └── hostname-rename.yml  # Host adi degistirme
+├── docs/
+│   └── reference/
+│       └── apigateway/      # Eski/arsiv Nginx snapshot'lari
+├── customers/
+│   └── zurich/              # Musteri ortami
+│       ├── data.yml         # inventory
+│       ├── apigateway.yml
+│       ├── k8s.yml
+│       ├── group_vars/
+│       ├── host_vars/
+│       └── docs/            # Musteri dokumantasyonu (ZRH-*.md)
 └── roles/
     ├── common/              # OS tuning, firewall, NTP, DNS
     ├── certificates/        # Static TLS sertifika dagitimi
     ├── vault-certificates/  # Vault PKI sertifika issue
-    ├── kubernetes/          # kubeadm cluster (N master + X worker)
+    ├── vault-bootstrap/     # Vault init + PKI setup
+    ├── kubernetes/          # kubeadm cluster
+    ├── kubernetes-rke2/     # RKE2 cluster (alternatif)
     ├── nginx/               # API Gateway + CDN + Stream proxy + HA
     ├── postgresql/          # Single + Patroni HA
     ├── mongodb/             # Single + ReplicaSet
@@ -134,11 +179,22 @@ SM.Ansible/
     ├── seaweedfs/           # Single + Distributed
     ├── oracle/              # Oracle 23ai Free
     ├── mssql/               # MSSQL 2025
+    ├── ibmmq/               # IBM MQ
+    ├── kafka/               # Apache Kafka
+    ├── spark/               # Apache Spark
+    ├── clickhouse/          # ClickHouse
+    ├── etcd/                # Dedicated etcd (Patroni DCS)
+    ├── nfs/                 # NFS server
     ├── node-exporter/       # OS metrikleri
     ├── postgres-exporter/   # PG metrikleri
     ├── mongodb-exporter/    # Mongo metrikleri
     ├── redis-exporter/      # Redis/Dragonfly metrikleri
-    └── rabbitmq-exporter/   # RMQ metrikleri (built-in plugin)
+    ├── rabbitmq-exporter/   # RMQ metrikleri (built-in plugin)
+    ├── mssql-exporter/
+    ├── oracle-exporter/
+    ├── ibmmq-exporter/
+    ├── kafka-exporter/      # JMX exporter
+    └── spark-exporter/
 ```
 
 ## Rol Detaylari
@@ -147,7 +203,7 @@ SM.Ansible/
 
 | Rol | Versiyon | Basic | Advanced | Port |
 |-----|----------|-------|----------|------|
-| PostgreSQL | 17 | Single | Patroni HA (etcd) | 5432, 8008 |
+| PostgreSQL | 18 | Single | Patroni HA (etcd) | 5432, 8008 |
 | MongoDB | 8.0 | Single | ReplicaSet | 27017 |
 | RabbitMQ | 4.2 (Erlang 27) | Single | Cluster | 5672, 5671, 15672 |
 | Redis | 8.0.6 | Single | Sentinel | 6379 |
@@ -155,6 +211,10 @@ SM.Ansible/
 | SeaweedFS | 4.17 | Single | Distributed | 9333, 8080, 8888, 8333 |
 | Oracle | 23ai Free | Single | — | 1521 |
 | MSSQL | 2025 (RTM-CU3) | Single | — | 1433 |
+| IBM MQ | 9.4.5 | Single | — | 1414, 9443 |
+| Kafka | 4.0.0 | Single | Cluster | 9092, 9093 |
+| Spark | 3.5.8 | Single | Cluster | 7077, 8080 |
+| ClickHouse | LTS | Single | — | 9000, 8123 |
 
 ### Nginx API Gateway
 
@@ -173,12 +233,11 @@ SM.Ansible/
 
 | Ozellik | Aciklama |
 |---------|----------|
-| Kurulum | kubeadm tabanli |
+| Kurulum | kubeadm veya RKE2 |
 | Runtime | containerd (systemd cgroup) |
 | CNI | Calico (default), Cilium, Flannel |
-| Topoloji | N master + X worker |
-| HA | Multi-master + stacked etcd |
-| Proxy | IPVS mode |
+| Topoloji | Basic: 1M + 3W, Advanced: 3M + 3+W |
+| HA | Advanced mode: multi-master + stacked etcd |
 | Ek | Helm 3, metrics-server |
 
 ### Vault PKI
@@ -199,16 +258,19 @@ SM.Ansible/
 | mongodb_exporter | 9216 | percona/mongodb_exporter |
 | redis_exporter | 9121 | oliver006/redis_exporter |
 | rabbitmq | 15692 | Built-in rabbitmq_prometheus plugin |
+| mssql_exporter | 9399 | burningalchemist/sql_exporter |
+| oracle_exporter | 9161 | iamseth/oracledb_exporter |
+| ibmmq_exporter | 9157 | ibm-messaging/mq-metric-samples |
+| kafka_jmx_exporter | 7071 | prometheus/jmx_exporter |
 
 ## Ortam Envanteri
 
-| Ortam | Inventory | Sunucular | Durum |
-|-------|-----------|-----------|-------|
-| Dev Data | `inventory/dev/` | smdev-data-01, smdev-drgf-01, smdev-swfs-01, smdev-gw-01 | Aktif |
-| Dev K8s | `inventory/dev-k8s/` | 1 master (10.111.46.60) + 3 worker (61-63) | Aktif |
-| STG | `inventory/stg/` | smstg-ora01 (Oracle), smstg-sql01 (MSSQL) | Aktif |
-| UAT GW | `inventory/uat-gw/` | 2 node HA (10.111.68.83-84), VIP 10.111.46.230 | Aktif |
-| Prod K8s | `inventory/prod-k8s/` | 3 master + N worker (HA) | Template |
+| Ortam | Inventory | Icerik | Durum |
+|-------|-----------|--------|-------|
+| Dev | `inventory/dev/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
+| UAT | `inventory/uat/` | — | Henuz yok, kurulunca eklenir |
+| Prod | `inventory/prod/` | — | Henuz yok, kurulunca eklenir |
+| Zurich | `customers/zurich/` | `data.yml` + `apigateway.yml` + `k8s.yml` + `docs/` | Aktif (musteri prod) |
 
 ## Gereksinimler
 

@@ -138,40 +138,40 @@ ansible-galaxy collection install -r requirements.yml
 
 ### Preflight (ortam kontrolu)
 ```bash
-ansible-playbook -i inventory/dev/hosts.yml playbooks/preflight.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/preflight.yml
 ```
 
 ### Tam Kurulum (tum servisler)
 ```bash
 # Dev (tek node)
-ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
 
 # UAT (HA cluster)
-ansible-playbook -i inventory/uat/hosts.yml playbooks/data-layer.yml
+ansible-playbook -i inventory/uat/data.yml playbooks/site.yml
 
 # Prod
-ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml
+ansible-playbook -i inventory/prod/data.yml playbooks/site.yml
 ```
 
 ### Secici Kurulum (tag'ler ile)
 ```bash
 # Sadece RabbitMQ + Redis
-ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml \
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
   --tags "rabbitmq,redis"
 
 # Sadece veritabanlari
-ansible-playbook -i inventory/dev/hosts.yml playbooks/data-layer.yml \
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
   --tags "postgresql,oracle,mssql"
 
 # Sadece MongoDB
-ansible-playbook -i inventory/uat/hosts.yml playbooks/data-layer.yml \
+ansible-playbook -i inventory/uat/data.yml playbooks/site.yml \
   --tags "mongodb"
 
 # Sadece sertifika dagitimi
-ansible-playbook -i inventory/prod/hosts.yml playbooks/certificates.yml
+ansible-playbook -i inventory/prod/data.yml playbooks/certificates.yml
 
 # Sadece exporter'lar
-ansible-playbook -i inventory/dev/hosts.yml playbooks/exporters.yml
+ansible-playbook -i inventory/dev/data.yml playbooks/exporters.yml
 ```
 
 ### Mevcut Tag'ler

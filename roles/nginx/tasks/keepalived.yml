@@ -14,8 +14,8 @@
 
 - name: Set keepalived role fact
   ansible.builtin.set_fact:
-    _keepalived_state: "{{ 'MASTER' if inventory_hostname == groups['nginx'][0] else 'BACKUP' }}"
-    _keepalived_priority: "{{ 100 if inventory_hostname == groups['nginx'][0] else 90 }}"
+    _keepalived_state: "{{ 'MASTER' if inventory_hostname == groups['apigateway'][0] else 'BACKUP' }}"
+    _keepalived_priority: "{{ 100 if inventory_hostname == groups['apigateway'][0] else 90 }}"
 
 - name: Deploy keepalived configuration
   ansible.builtin.template:

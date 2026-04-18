@@ -4,10 +4,8 @@
   "_inject":  "scripts/inject-inventory.sh [env] komutu bu dosyayı okuyarak inventory/*.yml dosyalarını otomatik oluşturur.",
 
   "global_vars": {
-    "_comment": "group_vars/all.yml'e yazılacak ortak değişkenler — tüm env'ler için geçerli",
-    "timezone":    "Europe/Istanbul",
-    "dns_servers": ["192.168.74.10", "1.1.1.1"],
-    "dns_search":  "zurich.local"
+    "_comment": "group_vars/all.yml'e yazılacak ortak değişkenler — tüm env'ler için geçerli. DNS/dns_search ORTAM BAZINDA değişir, burada tanımlanmaz (inventory/<env>/data.yml all.vars veya inventory/customers/<x>/group_vars/all/main.yml içinde tanımla).",
+    "timezone": "Europe/Istanbul"
   },
 
   "environments": {

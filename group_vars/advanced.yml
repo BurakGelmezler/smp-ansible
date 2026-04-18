@@ -1,6 +1,11 @@
 ---
 # =============================================================================
-# Advanced Mode - Cluster/HA Deployment (UAT/PROD)
+# Advanced Mode - HA Cluster per Service (UAT / PROD / Customer prod)
+# =============================================================================
+# Each data service runs as an HA cluster:
+#   PostgreSQL: Patroni + etcd DCS, Mongo: ReplicaSet, RMQ: cluster,
+#   Redis: Sentinel, Nginx: 2-node + Keepalived VIP.
+# K8s topology (if used): 3 master (stacked etcd) + 3+ worker.
 # =============================================================================
 deployment_mode: advanced
 
@@ -53,3 +58,26 @@ kafka_num_partitions: 6
 kafka_default_replication_factor: 3
 kafka_min_insync_replicas: 2
 kafka_heap_opts: "-Xmx4G -Xms4G"
+
+# Oracle (single — Free Edition supports only single)
+oracle_ha_enabled: false
+oracle_sga_target: "4G"
+oracle_pga_aggregate_target: "2G"
+
+# MSSQL (single — cluster requires Enterprise, paid)
+mssql_ha_enabled: false
+mssql_memory_limit_mb: 8192
+
+# Spark (standalone cluster: 1 master + N workers)
+spark_cluster_enabled: true
+spark_worker_cores: 16
+spark_worker_memory: "48g"
+spark_driver_memory: "4g"
+spark_executor_memory: "8g"
+
+# ClickHouse (distributed cluster — 2 shards x 2 replicas)
+clickhouse_cluster_enabled: true
+clickhouse_shards: 2
+clickhouse_replicas: 2
+clickhouse_max_memory_usage: 16000000000       # 16 GB per query
+clickhouse_max_memory_usage_for_user: 32000000000  # 32 GB per user

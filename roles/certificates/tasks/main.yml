@@ -39,9 +39,11 @@
         | list
       }}
 
+# NOT: Cert dosyalari artik servis alt klasorlerinde (certs/<service>/).
+# Dosya adi formatu ayni: {service}.{cert_env}.smp.{ext}
 - name: Copy service certificates (.crt, .key, .pem)
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/{{ item.1 }}.{{ cert_env }}.smp.{{ item.0 }}"
+    src: "{{ cert_source_dir }}/{{ item.1 }}/{{ item.1 }}.{{ cert_env }}.smp.{{ item.0 }}"
     dest: "{{ cert_remote_dir }}/{{ item.1 }}.{{ item.0 }}"
     owner: root
     group: root
@@ -51,7 +53,7 @@
 
 - name: Copy service PFX files
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/{{ item }}.{{ cert_env }}.smp.pfx"
+    src: "{{ cert_source_dir }}/{{ item }}/{{ item }}.{{ cert_env }}.smp.pfx"
     dest: "{{ cert_remote_dir }}/{{ item }}.pfx"
     owner: root
     group: root
@@ -62,7 +64,7 @@
 # --- Elasticsearch Client Cert (if ES host) ---
 - name: Copy ES client cert
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/elasticsearch-client.{{ cert_env }}.smp.{{ item }}"
+    src: "{{ cert_source_dir }}/elasticsearch-client/elasticsearch-client.{{ cert_env }}.smp.{{ item }}"
     dest: "{{ cert_remote_dir }}/elasticsearch-client.{{ item }}"
     owner: root
     group: root
@@ -70,10 +72,10 @@
   loop: [crt, key, pem, pfx]
   when: "'elasticsearch' in group_names"
 
-# --- SeaweedFS compatibility (public.crt/private.key) ---
-- name: Copy SeaweedFS compat certs
+# --- SeaweedFS compatibility (public.crt/private.key) — S3 subfolder ---
+- name: Copy SeaweedFS S3 compat certs
   ansible.builtin.copy:
-    src: "{{ cert_source_dir }}/seaweedfs-{{ cert_env }}/{{ item.src }}"
+    src: "{{ cert_source_dir }}/seaweedfs/{{ cert_env }}-s3/{{ item.src }}"
     dest: "{{ cert_remote_dir }}/{{ item.dest }}"
     owner: root
     group: root

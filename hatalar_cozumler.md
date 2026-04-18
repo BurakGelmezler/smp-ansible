@@ -34,15 +34,15 @@ Edit main.yml
 Sorunun özeti:
 Ansible gathering=smart ile sunucudan ansible_dns fact'ını topluyordu (10.111.74.10). group_vars/all.yml'deki dns_servers değişkeni, toplanan fact'ın gölgesinde kalıyordu. Çözüm:
 
-dns_servers, dns_search, timezone değerleri artık doğrudan inventory/prod/hosts.yml all.vars bölümüne yazılıyor
+dns_servers, dns_search, timezone değerleri artık doğrudan inventory/prod/data.yml all.vars bölümüne yazılıyor
 Inventory vars, gathered facts dahil her şeyin önüne geçiyor
 inject-inventory.sh çalıştırıldığında server_ips.json → global_vars otomatik yansıtılıyor
 ---
 Diff görünüyor — düzgün çalışıyor. Şimdi gerçek kurulumu yapabilirsin:
-ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml --tags common
+ansible-playbook -i inventory/prod/data.yml playbooks/site.yml --tags common
 
 Sonra PostgreSQL:
-ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml --tags postgresql
+ansible-playbook -i inventory/prod/data.yml playbooks/site.yml --tags postgresql
 ---
 
 ## mongo02 sunucusunda dns çözümle task sırası yanlış
@@ -61,4 +61,4 @@ DNS task'larını paket kurulumunun önüne alalım:
 Sorunun özeti: zrch-mng02 sunucusu diğer sunuculardan farklı olarak ilk kurulumdan bu yana DNS'i hiç değişmemiş, dolayısıyla dnf install çalıştığında hâlâ eski DNS'i (10.111.74.10) kullanıyordu ve mirrors.rockylinux.org adresini çözemiyordu. Diğer sunucular önceki çalıştırmada zaten DNS güncellemesini almıştı, mng02 ise paket kurulumu aşamasında takılıp DNS task'ına ulaşamamıştı. Artık DNS ilk sıraya alındı.
 ---
 Yeni sıra doğru. Şimdi tekrar çalıştır:
-ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml --tags common
+ansible-playbook -i inventory/prod/data.yml playbooks/site.yml --tags common

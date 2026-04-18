@@ -6,7 +6,7 @@
 # Drop-in replacement for the static 'certificates' role.
 #
 # Naming: {service}.{cert_env}.smp.{ext}  (backward compatible)
-# Environments: sandbox (dev/uat/stg) | prod
+# Environments: sandbox (dev/uat) | prod
 # =============================================================================
 
 # --- Vault Connection ---

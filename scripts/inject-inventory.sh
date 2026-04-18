@@ -6,9 +6,9 @@
 # dosyalarını (hosts.yml) otomatik olarak oluşturur/günceller.
 #
 # Kullanım:
-#   scripts/inject-inventory.sh              # tüm envler (prod + test)
+#   scripts/inject-inventory.sh              # server_ips.json'daki tüm envler
 #   scripts/inject-inventory.sh prod         # sadece prod
-#   scripts/inject-inventory.sh test         # sadece test
+#   scripts/inject-inventory.sh dev          # sadece dev
 #   scripts/inject-inventory.sh prod --dry-run  # ekrana yazar, dosyaya kaydetmez
 #
 # Ön koşullar: python3 (standart kütüphane yeterli — jq gerekmez)
@@ -53,7 +53,7 @@ import json, sys, os, textwrap
 from pathlib import Path
 
 json_file   = sys.argv[1]
-target_env  = sys.argv[2]   # "all" | "prod" | "test"
+target_env  = sys.argv[2]   # "all" | any env name from server_ips.json (e.g. "prod", "dev")
 ansible_root = Path(sys.argv[3])
 
 data        = json.loads(Path(json_file).read_text())
@@ -90,7 +90,7 @@ def check_password(conn: dict, env_name: str):
             print(f"\033[1;33m[WARN]\033[0m  {env_name}: '{field}' değeri güncellenmemiş → server_ips.json dosyasını düzenleyin")
 
 # --------------------------------------------------------------------------
-# PROD — Data Layer (inventory/prod/hosts.yml)
+# PROD — Data Layer (inventory/prod/data.yml)
 # --------------------------------------------------------------------------
 def gen_prod_data_layer(env_name: str, cfg: dict) -> str:
     conn  = cfg["connection"]
@@ -315,7 +315,7 @@ def gen_prod_data_layer(env_name: str, cfg: dict) -> str:
     return "\n".join(lines) + "\n"
 
 # --------------------------------------------------------------------------
-# PROD — Kubernetes (inventory/prod-k8s/hosts.yml)
+# PROD — Kubernetes (inventory/prod-k8s/data.yml)
 # --------------------------------------------------------------------------
 def gen_prod_k8s(env_name: str, cfg: dict) -> str:
     conn = cfg["connection"]
@@ -464,11 +464,11 @@ for env_name, cfg in envs.items():
         out_path = ansible_root / "inventory" / env_name / "hosts.yml"
         write_or_print(out_path, content, dry_run)
 
-    # kubernetes
+    # kubernetes → inventory/<env>/k8s.yml (yeni layout)
     k8s = cfg.get("kubernetes", {})
     if k8s.get("masters"):
         content = gen_prod_k8s(env_name, cfg)
-        out_path = ansible_root / "inventory" / f"{env_name}-k8s" / "hosts.yml"
+        out_path = ansible_root / "inventory" / env_name / "k8s.yml"
         write_or_print(out_path, content, dry_run)
 
 print("\n\033[0;32m[OK]\033[0m    Tüm inventory dosyaları güncellendi.")
@@ -480,5 +480,5 @@ STATUS=$?
 echo
 if ! $DRY_RUN; then
   info "Kontrol: ansible-playbook --list-hosts ile doğrulayabilirsiniz."
-  info "Örnek  : ansible-playbook -i inventory/prod/hosts.yml playbooks/data-layer.yml --list-hosts"
+  info "Örnek  : ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --list-hosts"
 fi

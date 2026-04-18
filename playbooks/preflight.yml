@@ -6,7 +6,7 @@
 # Run this first to validate the environment is ready.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/hosts.yml playbooks/preflight.yml
+#   ansible-playbook -i inventory/dev/data.yml playbooks/preflight.yml
 # =============================================================================
 
 - name: "Preflight - Connectivity & Environment Check"
