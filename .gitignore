@@ -25,4 +25,9 @@ certs/generated/
 .vs/
 # archives
 certs.zip
-inventory/customers/zurich/group_vars/all/vault.yml.lost-*.bak
+customers/zurich/group_vars/all/vault.yml.lost-*.bak
+
+# Claude Code worktrees (created inside .claude/ by git worktree)
+.claude/worktrees/
+.claude/scheduled-tasks/
+.claude/session/
