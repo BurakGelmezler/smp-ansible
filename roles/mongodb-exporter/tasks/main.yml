@@ -14,9 +14,11 @@
 
 - name: Download mongodb_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/percona/mongodb_exporter/releases/download/v{{ mongodb_exporter_version }}/mongodb_exporter-{{ mongodb_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ mongodb_exporter_url }}"
     dest: /tmp/mongodb_exporter.tar.gz
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract mongodb_exporter
   ansible.builtin.unarchive:

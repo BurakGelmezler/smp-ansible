@@ -22,9 +22,11 @@
 
 - name: Download sql_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/burningalchemist/sql_exporter/releases/download/{{ mssql_exporter_version }}/sql_exporter-{{ mssql_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ mssql_exporter_url }}"
     dest: /tmp/sql_exporter.tar.gz
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract sql_exporter
   ansible.builtin.unarchive:

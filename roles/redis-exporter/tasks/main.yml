@@ -14,9 +14,10 @@
 
 - name: Download redis_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/oliver006/redis_exporter/releases/download/v{{ redis_exporter_version }}/redis_exporter-v{{ redis_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ redis_exporter_url }}"
     dest: /tmp/redis_exporter.tar.gz
     mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract redis_exporter
   ansible.builtin.unarchive:

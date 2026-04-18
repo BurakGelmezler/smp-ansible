@@ -26,9 +26,11 @@
 
 - name: Download SeaweedFS binary
   ansible.builtin.get_url:
-    url: "https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/linux_amd64_full.tar.gz"
+    url: "{{ seaweedfs_url }}"
     dest: "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: _weed_needs_install | bool
 
 - name: Create temp extract directory

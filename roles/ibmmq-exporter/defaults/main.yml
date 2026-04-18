@@ -14,8 +14,14 @@ ibmmq_exporter_channel: "SMP.ADMIN.SVRCONN"
 ibmmq_exporter_host: "localhost"
 ibmmq_exporter_mq_port: "{{ ibmmq_listener_port | default(1414) }}"
 
-# Download
-ibmmq_exporter_download_url: "https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
+# Download — branches on use_internal_mirror
+ibmmq_exporter_tarball: "mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
+ibmmq_exporter_download_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/ibmmq_exporter/{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
+  {%- else -%}
+  https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
+  {%- endif -%}
 
 # Paths
 ibmmq_exporter_install_dir: /opt/ibmmq-exporter

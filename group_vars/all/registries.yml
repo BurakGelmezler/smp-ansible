@@ -1,0 +1,45 @@
+---
+# =============================================================================
+# SmartMessage Platform — Artifact Registry Configuration
+# =============================================================================
+# Rollerde indirilen tum artifact'lar (binary tarball, RPM, JAR, container imaji)
+# iki kaynaktan birinden gelir:
+#
+#   use_internal_mirror: false  (DEFAULT)
+#     → Upstream direkt (github, download.oracle.com, packages.microsoft.com, ...)
+#     → Internet erisimi gerekli
+#
+#   use_internal_mirror: true
+#     → GitLab (ileride GitHub) mirror'dan
+#     → Air-gapped musteri deployment'lari icin
+#
+# Musteri offline kurulumunda:
+#   - use_internal_mirror: true
+#   - artifact_base_url musterinin kendi mirror'ina override edilir
+#   - Platform sync pipeline'i mirror'dan cekilen butun artifact'lari
+#     musterinin GitLab/Harbor/Nexus'una push eder.
+# =============================================================================
+
+# --- Master switch ---
+use_internal_mirror: false
+
+# --- GitLab mirror (default — ileride GitHub'a donecek) ---
+# Binary tarball + RPM + JAR → Generic Package Registry
+artifact_base_url: "https://gitlab.com/smartmessage/platform-artifacts/-/package_files"
+
+# Container images → GitLab Container Registry
+# kubernetes/helm taraf ornegi: image: "{{ image_registry }}/cilium:{{ versions.cilium }}"
+image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+
+# PyPI Package Registry (Spark pip deps: pymongo, phonenumbers, pandas)
+pypi_index_url: "https://gitlab.com/api/v4/projects/<PROJECT_ID>/packages/pypi/simple"
+
+# --- Auth ---
+# Private repo icin deploy token. CI'de env var, local'de vault'tan.
+gitlab_deploy_token: "{{ lookup('env', 'GITLAB_DEPLOY_TOKEN') | default('', true) }}"
+
+# --- Overriding per customer ---
+# Musteri kendi mirror'ini kullaniyorsa inventory'de override:
+#   artifact_base_url: "https://nexus.customer.local/smp-v2.14.2"
+#   image_registry: "registry.customer.local/smp"
+#   use_internal_mirror: true

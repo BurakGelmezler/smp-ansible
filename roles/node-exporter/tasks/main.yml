@@ -22,9 +22,10 @@
 
 - name: Download node_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ node_exporter_url }}"
     dest: /tmp/node_exporter.tar.gz
     mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract node_exporter
   ansible.builtin.unarchive:

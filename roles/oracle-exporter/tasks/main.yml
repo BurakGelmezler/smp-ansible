@@ -22,9 +22,11 @@
 
 - name: Download oracledb_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/iamseth/oracledb_exporter/releases/download/v{{ oracle_exporter_version }}/oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ oracle_exporter_url }}"
     dest: /tmp/oracledb_exporter.tar.gz
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract oracledb_exporter
   ansible.builtin.unarchive:

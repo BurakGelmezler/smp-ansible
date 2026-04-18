@@ -7,6 +7,14 @@
 # =============================================================================
 
 mssql_exporter_version: "{{ versions.mssql_exporter | default('0.17.0') }}"
+# Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
+mssql_exporter_tarball: "sql_exporter-{{ mssql_exporter_version }}.linux-amd64.tar.gz"
+mssql_exporter_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/mssql_exporter/{{ mssql_exporter_version }}/{{ mssql_exporter_tarball }}
+  {%- else -%}
+  https://github.com/burningalchemist/sql_exporter/releases/download/{{ mssql_exporter_version }}/{{ mssql_exporter_tarball }}
+  {%- endif -%}
 mssql_exporter_port: 9399
 mssql_exporter_user: sql_exporter
 mssql_exporter_group: sql_exporter

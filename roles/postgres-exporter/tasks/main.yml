@@ -14,9 +14,11 @@
 
 - name: Download postgres_exporter
   ansible.builtin.get_url:
-    url: "https://github.com/prometheus-community/postgres_exporter/releases/download/v{{ postgres_exporter_version }}/postgres_exporter-{{ postgres_exporter_version }}.linux-amd64.tar.gz"
+    url: "{{ postgres_exporter_url }}"
     dest: /tmp/postgres_exporter.tar.gz
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract postgres_exporter
   ansible.builtin.unarchive:

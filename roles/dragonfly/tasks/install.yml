@@ -18,9 +18,11 @@
 
 - name: Download Dragonfly RPM
   ansible.builtin.get_url:
-    url: "https://github.com/dragonflydb/dragonfly/releases/download/v{{ dragonfly_version }}/dragonfly.x86_64.rpm"
+    url: "{{ dragonfly_url }}"
     dest: "/tmp/dragonfly-{{ dragonfly_version }}.rpm"
     mode: "0644"
+
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: >
     not _dragonfly_binary.stat.exists or
     (dragonfly_version not in (_dragonfly_installed_version.stdout | default('')))
