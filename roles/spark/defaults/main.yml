@@ -8,18 +8,18 @@
 #                                             (first host = master, rest = workers)
 # =============================================================================
 
-spark_version: "3.5.8"
-spark_hadoop_version: "3"
-spark_scala_version: "2.13"
+spark_version: "{{ versions.spark | default('3.5.8') }}"
+spark_hadoop_version: "{{ versions.spark_hadoop | default('3') }}"
+spark_scala_version: "{{ versions.spark_scala | default('2.13') }}"
 
 # --- Data Source Connector JARs ---
 # Dropped into $SPARK_HOME/jars/ so they auto-load on classpath.
-spark_mongo_connector_version: "10.4.0"
-spark_postgresql_jdbc_version: "42.7.4"
-spark_mssql_jdbc_version: "12.8.1.jre11"
-spark_oracle_jdbc_version: "23.5.0.24.07"
-spark_bson_version: "5.2.1"
-spark_mongo_driver_version: "5.2.1"
+spark_mongo_connector_version: "{{ versions.spark_mongo_connector | default('10.4.0') }}"
+spark_postgresql_jdbc_version: "{{ versions.spark_postgresql_jdbc | default('42.7.4') }}"
+spark_mssql_jdbc_version: "{{ versions.spark_mssql_jdbc | default('12.8.1.jre11') }}"
+spark_oracle_jdbc_version: "{{ versions.spark_oracle_jdbc | default('23.5.0.24.07') }}"
+spark_bson_version: "{{ versions.spark_mongo_driver | default('5.2.1') }}"
+spark_mongo_driver_version: "{{ versions.spark_mongo_driver | default('5.2.1') }}"
 
 spark_connector_jars:
   - name: "mongo-spark-connector_{{ spark_scala_version }}-{{ spark_mongo_connector_version }}.jar"

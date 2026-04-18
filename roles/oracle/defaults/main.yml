@@ -2,7 +2,7 @@
 # Oracle Database version and edition
 # Supported: "free" (23ai Free), "xe" (Express Edition), "ee" (Enterprise - requires license)
 oracle_edition: "free"
-oracle_version: "23ai"
+oracle_version: "{{ versions.oracle | default('23ai') }}"
 
 # Oracle base paths
 oracle_base: "/opt/oracle"

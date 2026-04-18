@@ -9,8 +9,8 @@
 # Kafka 4.0+ — KRaft only, no ZooKeeper dependency.
 # =============================================================================
 
-kafka_version: "4.0.0"
-kafka_scala_version: "2.13"
+kafka_version: "{{ versions.kafka | default('4.0.0') }}"
+kafka_scala_version: "{{ versions.kafka_scala | default('2.13') }}"
 
 # Ports
 kafka_port: 9092                   # PLAINTEXT listener

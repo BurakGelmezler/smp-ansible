@@ -37,6 +37,8 @@ versions:
   kafka: "4.0.0"                          # kafka.apache.org (Scala 2.13)
   kafka_scala: "2.13"
   spark: "3.5.8"                          # spark.apache.org (Hadoop 3, Scala 2.13)
+  spark_hadoop: "3"                       # Hadoop major bundled with Spark tarball
+  spark_scala: "2.13"                     # Scala major (Spark 4.x dropped 2.12)
   clickhouse: "26.3.4"                    # LTS repo, DEV live 2026-04-18
 
   # ---------- Spark PyPI dependencies ----------

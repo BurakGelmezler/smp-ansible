@@ -6,7 +6,7 @@
 # Modes: single node (all-in-one) or distributed (master/volume/filer/s3).
 # =============================================================================
 
-seaweedfs_version: "4.17"
+seaweedfs_version: "{{ versions.seaweedfs | default('4.17') }}"
 seaweedfs_install_dir: /usr/local/bin
 seaweedfs_data_dir: /data/seaweedfs
 seaweedfs_log_dir: /var/log/seaweedfs

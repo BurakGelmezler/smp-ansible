@@ -9,7 +9,7 @@
 # IBM MQ Advanced for Developers (free, Linux x86_64)
 # =============================================================================
 
-ibmmq_version: "9.4.5"
+ibmmq_version: "{{ versions.ibmmq | default('9.4.5') }}"
 ibmmq_fixpack: "0"
 
 # Download URL pattern (RPM tarball from public.dhe.ibm.com)

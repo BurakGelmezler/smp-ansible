@@ -10,7 +10,7 @@
 # RKE2 version — explicit pin REQUIRED for deterministic releases.
 # Live on DEV (2026-04-18): v1.35.3+rke2r3 (rolling update from v1.35.2).
 # Channel boş bırakıldı; version explicit verildi.
-rke2_version: "v1.35.3+rke2r3"
+rke2_version: "{{ versions.rke2 | default('v1.35.3+rke2r3') }}"
 rke2_channel: ""                       # empty → use explicit version
 
 # Install method
@@ -39,7 +39,7 @@ rke2_tls_san: []
 rke2_vip_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
 rke2_vip_address: ""                         # MUST be set in inventory
 rke2_vip_interface: ""                       # MUST be set in inventory
-rke2_vip_version: "v0.8.9"
+rke2_vip_version: "{{ versions.kube_vip | default('v0.8.9') }}"
 
 # Cluster token (shared secret between all nodes — auto-generated if empty, store in vault)
 rke2_token: ""                               # MUST be set in vault.yml (vault_rke2_token)
@@ -77,18 +77,18 @@ rke2_cni_firewall_ports:
 
 # Helm (RKE2 ships helm support, ama client tool ayrıca kurulur)
 rke2_helm_enabled: true
-rke2_helm_version: "3.17"
+rke2_helm_version: "{{ versions.helm | default('3.17') }}"
 
 # NFS CSI driver (same as kubeadm, via Helm)
 rke2_nfs_provisioner_enabled: true
 rke2_nfs_server: ""
 rke2_nfs_path: "/data/nfs/k8s-pvc"
 rke2_nfs_storage_class: "nfs-csi"
-rke2_nfs_csi_version: "v4.11.0"
+rke2_nfs_csi_version: "{{ versions.nfs_csi | default('v4.11.0') }}"
 
 # Rancher (optional)
 rke2_rancher_enabled: false
-rke2_rancher_version: "2.13.3"
+rke2_rancher_version: "{{ versions.rancher | default('2.13.3') }}"
 rke2_rancher_hostname: ""
 rke2_rancher_bootstrap_password: "admin"
 

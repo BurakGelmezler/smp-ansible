@@ -5,7 +5,7 @@
 # Uses prometheus/jmx_exporter as a Java agent attached to Kafka.
 # =============================================================================
 
-kafka_jmx_exporter_version: "1.1.0"
+kafka_jmx_exporter_version: "{{ versions.kafka_jmx_exporter | default('1.1.0') }}"
 kafka_jmx_exporter_port: 7071
 
 # Download

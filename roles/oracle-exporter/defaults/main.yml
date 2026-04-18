@@ -6,7 +6,7 @@
 # Instant Client needed for recent versions.
 # =============================================================================
 
-oracle_exporter_version: "0.6.0"
+oracle_exporter_version: "{{ versions.oracle_exporter | default('0.6.0') }}"
 oracle_exporter_port: 9161
 oracle_exporter_user: oracledb_exporter
 oracle_exporter_group: oracledb_exporter

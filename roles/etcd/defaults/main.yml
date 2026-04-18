@@ -3,7 +3,7 @@
 # etcd Role - Defaults
 # =============================================================================
 
-etcd_version: "3.5.21"
+etcd_version: "{{ versions.etcd | default('3.5.21') }}"
 etcd_user: etcd
 etcd_group: etcd
 

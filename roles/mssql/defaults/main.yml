@@ -1,7 +1,7 @@
 ---
 # SQL Server version
 # 2025 is the latest (RTM-CU3, 17.0.4025.3)
-mssql_version: "2025"
+mssql_version: "{{ versions.mssql | default('2025') }}"
 
 # Edition: Evaluation, Developer, Express, Standard, Enterprise, Web
 mssql_edition: "Developer"

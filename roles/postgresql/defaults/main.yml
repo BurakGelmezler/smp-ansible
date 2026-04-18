@@ -1,6 +1,6 @@
 ---
 # PostgreSQL version and paths
-postgresql_version: "18"
+postgresql_version: "{{ versions.postgresql | default('18') }}"
 postgresql_port: 5432
 postgresql_data_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_conf_dir: "/data/postgresql/{{ postgresql_version }}/data"

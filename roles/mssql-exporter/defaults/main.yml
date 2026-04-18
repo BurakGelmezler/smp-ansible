@@ -6,7 +6,7 @@
 # Microsoft SQL Server via the go-mssqldb driver.
 # =============================================================================
 
-mssql_exporter_version: "0.17.0"
+mssql_exporter_version: "{{ versions.mssql_exporter | default('0.17.0') }}"
 mssql_exporter_port: 9399
 mssql_exporter_user: sql_exporter
 mssql_exporter_group: sql_exporter

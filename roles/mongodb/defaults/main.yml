@@ -9,7 +9,7 @@
 # TLS certs are pre-distributed by the certificates role to cert_remote_dir.
 # =============================================================================
 
-mongodb_version: "8.0"
+mongodb_version: "{{ versions.mongodb | default('8.0') }}"
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb
