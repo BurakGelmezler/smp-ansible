@@ -10,6 +10,8 @@
 # =============================================================================
 
 - name: "{{ _svc_config.key }} | Build SAN DNS list"
+  # Clients connect by service name (e.g. mongo.prod.smp, redis.prod.smp) + K8s DNS.
+  # localhost removed: services are not accessed via localhost in production.
   ansible.builtin.set_fact:
     _cert_name: "{{ _svc_config.value.cert_name }}"
     _vault_role: "{{ _svc_config.value.vault_role }}"
@@ -17,8 +19,7 @@
       {{
         [
           _svc_config.value.cert_name ~ '.' ~ cert_env ~ '.smp',
-          _svc_config.value.cert_name,
-          'localhost'
+          _svc_config.value.cert_name
         ]
         + (cert_k8s_namespaces | map('regex_replace', '^(.*)$',
             _svc_config.value.cert_name ~ '.\1') | list)
