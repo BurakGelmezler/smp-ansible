@@ -1,0 +1,163 @@
+---
+# =============================================================================
+# Vault KV Seed — writes SMP app runtime credentials into HashiCorp Vault KV v2
+#
+# Apps (smp-api / smp-worker pods) boot-time fetch their passwords from
+# `smp/data/<env>/<Env>_<Service>[_<Variant>]` on Vault. Without this seed the
+# apps get "secret not found" → null password → downstream NOAUTH / 500.
+#
+# Mirror pattern from dev Vault (verified via API 2026-04-18):
+#   smp/data/dev/Dev_Mongo_Default       -> {"password": "<mongo>"}
+#   smp/data/dev/Dev_Redis_Default       -> {"password": "<redis>"}
+#   smp/data/dev/Dev_Rabbit_Default      -> {"password": "<rmq-app>"}
+#   smp/data/dev/Dev_Sql_Default         -> {"password": "<pg-app>"}
+#   smp/data/dev/Dev_Sql_Replica         -> {"password": "<pg-app>"}
+#   smp/data/dev/Dev_Sql_Common_Default  -> {"password": "<pg-app>"}
+#   smp/data/dev/Dev_Sql_Common_Replica  -> {"password": "<pg-app>"}
+#   smp/data/dev/Dev_Elastic             -> {"password": "<elastic>"}
+#   smp/data/dev/Dev_Cert_Password       -> {"password": "<pfx-pass>"}
+#   smp/data/dev/Dev_Kestrel_CertPassword-> {"password": "<kestrel-pfx>"}
+#   smp/data/dev/Dev_Ftp_Default         -> {"password": "<ftp>"}
+#   smp/data/dev/Dev_S3_Default          -> {"accessKey","secretKey","password"}
+#   smp/data/dev/Dev_Mongo_Audience      -> {"password": "<mongo>"} (same as Default for now)
+#   smp/data/dev/Dev_Mongo_History       -> {"password": "<mongo>"}
+#   smp/data/dev/Dev_Mongo_Permission    -> {"password": "<mongo>"}
+#   smp/data/dev/Dev_Redis_Mta           -> {"password": "<redis>"}
+#
+# For PROD deployments <env> = "prod" and key prefix = "Prod_" (env.Capitalize).
+#
+# Usage:
+#   ansible-playbook -i customers/zurich/data.yml -i customers/zurich/k8s.yml \
+#     playbooks/vault-seed.yml \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+#
+# Required vars (already in customers/<customer>/group_vars/all/vault.yml):
+#   vault_root_token                      (for API auth)
+#   vault_smp_pg_odc_password             (app PG pass = odc user)
+#   vault_smp_rmq_smartmessage_password   (app RMQ pass = smartmessage user)
+#   vault_redis_password                  (shared redis password)
+#   vault_mongodb_admin_password          (app reuses admin until dedicated smp user)
+#   vault_seaweedfs_admin_secret
+#   vault_seaweedfs_app_secret
+#   cert_pfx_password (from roles/vault-certificates defaults, per env)
+# =============================================================================
+
+- name: "Vault KV Seed — SMP runtime credentials (dev / uat / prod)"
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+  vars:
+    ansible_become: false       # overrides inventory group_vars/all/main.yml
+  vars:
+    # vault_pki_addr is already defined per customer in group_vars/all/main.yml
+    # (e.g. Zurich: http://192.168.74.17:30820, Dev: http://10.111.46.61:30820).
+    # Fallback: build from kube_master IP if inventory var missing.
+    vault_addr: "{{ vault_pki_addr | default('http://' ~ hostvars[groups['kube_master'][0]].ansible_host ~ ':30820') }}"
+    vault_token: "{{ vault_root_token }}"
+    smp_env: "{{ env | default('prod') }}"                       # dev / uat / prod
+    smp_env_key: "{{ smp_env | capitalize }}"                    # Dev / Uat / Prod
+    smp_kv_mount: "smp"
+    # Elasticsearch password from ECK (read at playbook start from cluster)
+    seed_entries:
+      - key: "{{ smp_env_key }}_Sql_Default"
+        data: { password: "{{ vault_smp_pg_odc_password }}" }
+      - key: "{{ smp_env_key }}_Sql_Replica"
+        data: { password: "{{ vault_smp_pg_odc_password }}" }
+      - key: "{{ smp_env_key }}_Sql_Common_Default"
+        data: { password: "{{ vault_smp_pg_odc_password }}" }
+      - key: "{{ smp_env_key }}_Sql_Common_Replica"
+        data: { password: "{{ vault_smp_pg_odc_password }}" }
+      - key: "{{ smp_env_key }}_Mongo_Default"
+        data: { password: "{{ vault_mongodb_admin_password }}" }
+      - key: "{{ smp_env_key }}_Mongo_Audience"
+        data: { password: "{{ vault_mongodb_admin_password }}" }
+      - key: "{{ smp_env_key }}_Mongo_History"
+        data: { password: "{{ vault_mongodb_admin_password }}" }
+      - key: "{{ smp_env_key }}_Mongo_Permission"
+        data: { password: "{{ vault_mongodb_admin_password }}" }
+      - key: "{{ smp_env_key }}_Redis_Default"
+        data: { password: "{{ vault_redis_password }}" }
+      - key: "{{ smp_env_key }}_Redis_Mta"
+        data: { password: "{{ vault_redis_password }}" }
+      - key: "{{ smp_env_key }}_Rabbit_Default"
+        data: { password: "{{ vault_smp_rmq_smartmessage_password }}" }
+      - key: "{{ smp_env_key }}_Cert_Password"
+        data: { password: "{{ cert_pfx_passwords[cert_env | default('prod')] | default('AQD6hOTjF20jM4QUfTTT') }}" }
+      - key: "{{ smp_env_key }}_Kestrel_CertPassword"
+        data: { password: "{{ cert_pfx_passwords[cert_env | default('prod')] | default('AQD6hOTjF20jM4QUfTTT') }}" }
+      - key: "{{ smp_env_key }}_S3_Default"
+        data:
+          accessKey: "swfs_admin"
+          secretKey: "{{ vault_seaweedfs_admin_secret }}"
+          password: "{{ vault_seaweedfs_admin_secret }}"
+      - key: "{{ smp_env_key }}_Ftp_Default"
+        data: { password: "ftp-not-in-use" }
+
+  tasks:
+    - name: "Read Elasticsearch password from ECK secret (via master)"
+      ansible.builtin.command: >
+        ssh -o StrictHostKeyChecking=no
+        -i {{ ansible_ssh_private_key_file | default('~/.ssh/' ~ (customer | default('dev')) ~ '_thor') }}
+        {{ ansible_user | default('thor') }}@{{ hostvars[groups['kube_master'][0]].ansible_host }}
+        "kubectl -n smp-observability get secret elasticsearch-es-elastic-user -o jsonpath={.data.elastic}"
+      register: _es_secret
+      changed_when: false
+      failed_when: false
+
+    - name: "Decode ES password"
+      ansible.builtin.set_fact:
+        _es_password: "{{ _es_secret.stdout | b64decode }}"
+      when: _es_secret.rc == 0
+
+    - name: "Add Elastic entry to seed list"
+      ansible.builtin.set_fact:
+        seed_entries: "{{ seed_entries + [{'key': smp_env_key ~ '_Elastic', 'data': {'password': _es_password}}] }}"
+      when: _es_password is defined
+
+    - name: "Ensure kv-v2 engine is enabled at {{ smp_kv_mount }}/"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/sys/mounts/{{ smp_kv_mount }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ vault_token }}"
+        body_format: json
+        body:
+          type: kv
+          options: { version: "2" }
+        status_code: [204, 400]   # 400 = already exists
+      run_once: true
+
+    - name: "Write KV entries at {{ smp_kv_mount }}/data/{{ smp_env }}/<Key>"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ smp_env }}/{{ item.key }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ vault_token }}"
+        body_format: json
+        body:
+          data: "{{ item.data }}"
+        status_code: 200
+      loop: "{{ seed_entries }}"
+      loop_control:
+        label: "{{ item.key }}"
+      no_log: true
+      run_once: true
+
+    - name: "List seeded keys"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/metadata/{{ smp_env }}/?list=true"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ vault_token }}"
+        status_code: 200
+      register: _listed
+      run_once: true
+
+    - name: "Summary"
+      ansible.builtin.debug:
+        msg:
+          - "Mount:   {{ smp_kv_mount }}/ (kv v2)"
+          - "Env:     {{ smp_env }} (key prefix {{ smp_env_key }}_)"
+          - "Seeded:  {{ (_listed.json.data.keys | list) | length }} entries"
+          - "Keys:    {{ _listed.json.data.keys | list }}"
