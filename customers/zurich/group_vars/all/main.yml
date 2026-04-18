@@ -17,8 +17,8 @@ redis_sentinel_enabled: true
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true
-cert_provider: "vault"
-vault_pki_addr: "http://192.168.74.17:30820"
+# cert_provider: "vault" — global default (group_vars/all/main.yml), burada tekrar etmiyoruz
+vault_pki_addr: "http://192.168.74.17:30820"   # Zurich-ozel Vault endpoint (DMZ'den erisim yok, controller erisir)
 vault_pki_auth_method: "approle"
 
 # --- OS ---

@@ -43,9 +43,9 @@ all:
       - "10.111.74.10"
       - "1.1.1.1"
 
-    # TLS — Vault PKI (UAT Vault K8s'te kurulduktan sonra)
-    cert_provider: "vault"
-    # vault_pki_addr: "http://10.111.46.230:30820"
+    # TLS — Vault PKI global default (group_vars/all/main.yml cert_provider: "vault")
+    # Sadece override gerekiyorsa burada yaz (yok).
+    # vault_pki_addr: "http://10.111.46.230:30820"   # UAT Vault endpoint (kurulunca)
     # vault_pki_auth_method: "approle"
 
   children:
