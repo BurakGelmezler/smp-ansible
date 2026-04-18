@@ -14,34 +14,37 @@ param(
 )
 
 $EnvName = "ZRH"
-$NodeIP = "192.168.74.17"   # ZRH-KUBW-01 node IP for NodePort services
-$GwVIP  = "10.12.9.50"      # Nginx API Gateway VIP (DMZ)
+$NodeIP = "192.168.74.50"   # kube-vip control-plane VIP (NodePort services reachable via any node)
+$GwVIP  = "10.12.9.50"      # Nginx API Gateway VIP (DMZ, customer-public-facing)
 
 $services = @(
-    # Platform & API (via Nginx API Gateway @ GwVIP)
+    # Platform & API (via Nginx API Gateway — musteri DNS kayitlari hazir olunca
+    # https://<customer-domain>/... altina tasinacak)
     @{ name = "Platform UI";      url = "https://$GwVIP/ui/account/login" }
     @{ name = "Common Swagger";   url = "https://$GwVIP/common/swagger/index.html" }
     @{ name = "Router UI";        url = "https://$GwVIP/router" }
     @{ name = "CDN";              url = "https://$GwVIP/cdn" }
-    # K8s Management (NodePort on Worker-01)
-    @{ name = "ArgoCD";           url = "http://$NodeIP:31080" }
-    @{ name = "Rancher";          url = "http://$NodeIP:31843" }         # smp-helm/rancher-chart, cattle-system
+    # K8s Management
+    @{ name = "Rancher";          url = "http://$NodeIP`:31843" }                 # cattle-system
     # Observability
-    @{ name = "Grafana";          url = "http://$NodeIP:32080" }
-    @{ name = "Prometheus";       url = "http://$NodeIP:31777" }
-    @{ name = "Kibana";           url = "http://$NodeIP:30602" }
-    @{ name = "Elasticsearch";    url = "http://$NodeIP:30909" }
-    @{ name = "Jaeger";           url = "http://$NodeIP:31388" }
-    @{ name = "APM Server";       url = "http://$NodeIP:31200" }
+    @{ name = "Grafana";          url = "http://$NodeIP`:32080" }
+    @{ name = "Prometheus";       url = "http://$NodeIP`:31777" }
+    @{ name = "Elasticsearch";    url = "https://$NodeIP`:30909" }                # ECK self-signed TLS
+    @{ name = "Kibana";           url = "http://$NodeIP`:30602" }
+    @{ name = "Jaeger";           url = "http://$NodeIP`:31388" }
+    @{ name = "APM (Kibana)";     url = "http://$NodeIP`:30602/app/apm" }
+    @{ name = "Uptime (Kibana)";  url = "http://$NodeIP`:30602/app/uptime" }
+    @{ name = "Synthetics (Kibana)"; url = "http://$NodeIP`:30602/app/synthetics" }
+    @{ name = "Logs (Kibana)";    url = "http://$NodeIP`:30602/app/observability-logs-explorer" }
     # Security
-    @{ name = "Vault";            url = "http://$NodeIP:30820" }
+    @{ name = "Vault";            url = "http://$NodeIP`:30820" }
     # Infra
-    @{ name = "HAProxy Stats";    url = "http://$NodeIP:30989" }
-    @{ name = "RabbitMQ Mgmt";    url = "http://192.168.74.29:15672" }   # ZRH-Y-RBMQ-01
+    @{ name = "HAProxy Stats";    url = "http://$NodeIP`:30989" }
+    @{ name = "RabbitMQ Mgmt";    url = "http://$NodeIP`:32293" }                 # via HAProxy (smp-ingress)
     # Object Storage (SeaweedFS single-node, ZRH-Y-SWFS-01)
-    @{ name = "SeaweedFS Master"; url = "http://192.168.74.37:9333" }    # master UI + status
-    @{ name = "SeaweedFS Filer";  url = "http://192.168.74.37:8888" }    # filer API / browse
-    @{ name = "SeaweedFS S3";     url = "http://192.168.74.37:8333" }    # S3 API endpoint
+    @{ name = "SeaweedFS Master"; url = "http://192.168.74.37:9333" }
+    @{ name = "SeaweedFS Filer";  url = "http://192.168.74.37:8888" }
+    @{ name = "SeaweedFS S3";     url = "http://192.168.74.37:8333" }
 )
 
 # Swagger OAuth auto-login bookmarklet (PLACEHOLDER - musteri credentials girildiginde doldur)
