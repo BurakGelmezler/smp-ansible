@@ -1,0 +1,112 @@
+---
+# =============================================================================
+# SmartMessage Platform — Pinned Component Versions
+# =============================================================================
+# Tek kaynak: bu dosyadaki sürümler product release'i ile birlikte sabitlenir.
+# Rol default'ları buradan okur: roles/<name>/defaults/main.yml içinde
+#   <rol>_version: "{{ versions.<rol> }}"
+#
+# Release süreci:
+#   1. versions.yml güncellenir (manuel ya da Renovate PR)
+#   2. `git tag v<product_version>` atılır
+#   3. CI (platform-artifacts repo) bu sürümleri upstream'den çekip GitLab
+#      mirror'ına koyar
+#   4. Müşteri offline bundle: tagged release'in artifact'leri
+#
+# Renovate tracking: her satır için datasource tanımı renovate.json'da.
+# =============================================================================
+
+product_version: "2.14.2"
+
+versions:
+  # ---------- Data layer ----------
+  postgresql: "18"                        # PGDG yum repo, latest 18.x
+  mongodb: "8.0"                          # repo.mongodb.org/yum/8.0/
+  rabbitmq: "4.2"                         # packagecloud, latest 4.2.x
+  erlang: "27"                            # packagecloud, latest 27.x
+  redis: "8.0"                            # github tarball base
+  redis_patch: "6"                        # full = redis.redis_patch (8.0.6)
+  dragonfly: "1.37.2"                     # github.com/dragonflydb/dragonfly
+  seaweedfs: "4.17"                       # github.com/seaweedfs/seaweedfs
+  etcd: "3.5.21"                          # github.com/etcd-io/etcd
+
+  # ---------- Optional data services ----------
+  oracle: "23ai"                          # Oracle 23ai Free (vendor RPM)
+  mssql: "2025"                           # packages.microsoft.com mssql-server-2025
+  ibmmq: "9.4.5"                          # ibm.com/docs MQ CD
+  kafka: "4.0.0"                          # kafka.apache.org (Scala 2.13)
+  kafka_scala: "2.13"
+  spark: "3.5.8"                          # spark.apache.org (Hadoop 3, Scala 2.13)
+  clickhouse: "26.3.4"                    # LTS repo, DEV live 2026-04-18
+
+  # ---------- Spark PyPI dependencies ----------
+  spark_pymongo: "4.16.0"
+  spark_phonenumbers: "9.0.28"
+  spark_pandas: "2.3.3"
+  # numpy: latest from pip (role installs without pin)
+
+  # ---------- Spark JDBC + connector JARs (Maven Central) ----------
+  spark_mongo_connector: "10.4.0"
+  spark_mongo_driver: "5.2.1"             # sync + core + bson
+  spark_postgresql_jdbc: "42.7.4"
+  spark_mssql_jdbc: "12.8.1.jre11"
+  spark_oracle_jdbc: "23.5.0.24.07"       # ojdbc11
+
+  # ---------- Kubernetes stack ----------
+  kube: "1.35"                            # matches RKE2 live (1.35.3+rke2r3)
+  rke2: "v1.35.3+rke2r3"                  # DEV live 2026-04-18
+  containerd: "2.1"                       # RKE2 bundled 2.1.5-k3s1
+  cilium: "1.19"                          # DEV live v1.19.2
+  calico: "3.29"                          # fallback CNI
+  kube_vip: "0.8.9"
+  helm: "3.17"
+  nfs_csi: "v4.12.0"                      # UAT live
+  rancher: "2.13.3"                       # DEV live
+  cert_manager: "v1.14.4"
+  flannel: ""                             # unused by default, fill if needed
+  metrics_server: "0.8.1"                 # DEV live
+
+  # ---------- Observability (K8s-side, consumed by smp-helm not sm.ansible) ----------
+  # Burada sadece referans — smp-helm kendi values'unda da pin'ler olmalı
+  prometheus: "v3.10.0"                   # DEV live
+  grafana: "12.4.2"
+  elasticsearch: "8.18.0"                 # ECK managed
+  kibana: "8.18.0"
+  jaeger: "2.16.0"
+  otel_collector: "0.147.0"               # contrib
+  apm_server: "8.18.0"
+  eck_operator: "3.3.2"
+  argocd: "v3.3.5"
+
+  # ---------- Prometheus exporters (binary tarball'lar) ----------
+  node_exporter: "1.10.2"                 # github.com/prometheus/node_exporter
+  postgres_exporter: "0.19.1"             # github.com/prometheus-community/postgres_exporter
+  mongodb_exporter: "0.49.0"              # github.com/percona/mongodb_exporter
+  redis_exporter: "1.82.0"                # github.com/oliver006/redis_exporter
+  kafka_jmx_exporter: "1.1.0"             # github.com/prometheus/jmx_exporter
+  mssql_exporter: "0.17.0"                # github.com/burningalchemist/sql_exporter
+  oracle_exporter: "0.6.0"                # github.com/iamseth/oracledb_exporter
+  ibmmq_exporter: "5.6.1"                 # github.com/ibm-messaging/mq-metric-samples
+
+  # ---------- Infra (misc) ----------
+  nginx: "mainline"                       # nginx.org repo, latest mainline
+  haproxy: "3.3.5"                        # DEV live
+  ingress_nginx: "v1.14.3"                # DEV live (hardened3)
+  hubble: "v1.19.2"                       # matches cilium
+  coredns: "v1.14.1"
+  keda: "2.19.0"                          # from PROD CLAUDE.md
+  vault: "1.21.2"                         # DEV + UAT + PROD
+
+  # ---------- Vault PKI metadata ----------
+  # Cert TTL: 90 days; intermediate CA: 5 years; root CA: 25 years
+  # (vault-bootstrap role embeds these; recorded here for traceability)
+
+# =============================================================================
+# NOT: Bu dosya sadece DEKLARATİF — değişiklik yapıldığında rol default'larının
+# ve artifact-mirror sync CI'ın tetiklenmesi gerekiyor:
+#
+# Değişiklik → versions.yml commit
+#             → rol default'ları zaten bu dosyaya bakıyor, otomatik güncellenir
+#             → platform-artifacts CI bu sürümleri GitLab mirror'ına çeker
+#             → `git tag v<product_version>` atıldığında release hazır
+# =============================================================================
