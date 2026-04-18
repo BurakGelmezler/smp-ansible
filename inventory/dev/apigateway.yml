@@ -23,8 +23,8 @@ all:
           ansible_user: root
           ansible_password: "Kv7nWx3rTp9mLz4B"
       vars:
-        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.crt"
-        nginx_tls_key_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.key"
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard/wildcard.aka.sm.crt"
+        nginx_tls_key_src: "{{ playbook_dir }}/../certs/wildcard/wildcard.aka.sm.key"
 
         # --- CDN ---
         nginx_cdn_enabled: true

@@ -35,8 +35,8 @@ all:
         nginx_vip_interface: "ens192"
 
         # TLS — DEV ile ayni wildcard cert (UAT kendi cert'ine gecinceye kadar)
-        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.crt"
-        nginx_tls_key_src: "{{ playbook_dir }}/../certs/wildcard.aka.sm.key"
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/wildcard/wildcard.aka.sm.crt"
+        nginx_tls_key_src: "{{ playbook_dir }}/../certs/wildcard/wildcard.aka.sm.key"
 
         # CDN
         nginx_cdn_enabled: true
