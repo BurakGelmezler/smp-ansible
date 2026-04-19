@@ -22,12 +22,13 @@ all:
     rke2_vip_interface: "ens33"
     rke2_vip_enabled: true
 
-    # NFS CSI (dev standard)
+    # NFS CSI — legacy StorageClass (default'u Longhorn aldı)
     rke2_nfs_provisioner_enabled: true
     rke2_nfs_server: "192.168.74.35"
     rke2_nfs_path: "/data/nfs/k8s-pvc"
     rke2_nfs_storage_class: "nfs-csi"
     rke2_nfs_csi_version: "v4.11.0"
+    rke2_nfs_default: false               # Longhorn default SC; nfs-csi sadece eski PVC'ler için
 
     # --- Legacy kubeadm variables (kept for compat, not used when distribution=rke2) ---
     kube_version: "1.35"

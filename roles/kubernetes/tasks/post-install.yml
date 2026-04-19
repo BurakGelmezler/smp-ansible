@@ -62,7 +62,10 @@
       metadata:
         name: {{ rke2_nfs_storage_class }}
         annotations:
-          storageclass.kubernetes.io/is-default-class: "true"
+          # Default class is chosen per-customer:
+          #   - Longhorn deployed → longhorn-chart takes default (this SC stays legacy)
+          #   - Longhorn not deployed → set rke2_nfs_default=true to mark nfs-csi default
+          storageclass.kubernetes.io/is-default-class: "{{ rke2_nfs_default | default(true) | string | lower }}"
       provisioner: nfs.csi.k8s.io
       parameters:
         server: {{ rke2_nfs_server }}
