@@ -11,7 +11,7 @@ oracle_exporter_version: "{{ versions.oracle_exporter | default('0.6.0') }}"
 oracle_exporter_tarball: "oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64.tar.gz"
 oracle_exporter_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/oracle_exporter/{{ oracle_exporter_version }}/{{ oracle_exporter_tarball }}
+  {{ artifact_base_url }}/binaries/{{ oracle_exporter_tarball }}
   {%- else -%}
   https://github.com/iamseth/oracledb_exporter/releases/download/v{{ oracle_exporter_version }}/{{ oracle_exporter_tarball }}
   {%- endif -%}

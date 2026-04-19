@@ -48,7 +48,7 @@ rabbitmq_server_repo_baseurl: >-
 rabbitmq_delayed_plugin_version: "4.0.2"
 rabbitmq_delayed_plugin_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/rabbitmq-plugins/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
+  {{ artifact_base_url }}/rpms/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
   {%- else -%}
   https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
   {%- endif -%}

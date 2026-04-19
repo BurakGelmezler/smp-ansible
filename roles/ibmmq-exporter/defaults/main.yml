@@ -18,7 +18,7 @@ ibmmq_exporter_mq_port: "{{ ibmmq_listener_port | default(1414) }}"
 ibmmq_exporter_tarball: "mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
 ibmmq_exporter_download_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/ibmmq_exporter/{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
+  {{ artifact_base_url }}/binaries/{{ ibmmq_exporter_tarball }}
   {%- else -%}
   https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
   {%- endif -%}

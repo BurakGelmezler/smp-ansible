@@ -41,7 +41,7 @@ oracle_wallet_password: "{{ vault_oracle_wallet_password | default('changeme') }
 oracle_free_rpm_name: "oracle-database-free-23ai-1.0-1.el9.x86_64.rpm"
 oracle_free_rpm_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/oracle/23ai/{{ oracle_free_rpm_name }}
+  {{ artifact_base_url }}/rpms/{{ oracle_free_rpm_name }}
   {%- else -%}
   https://download.oracle.com/otn-pub/otn_software/db-free/{{ oracle_free_rpm_name }}
   {%- endif -%}
@@ -63,7 +63,7 @@ oracle_ol9_gpgkey: >-
 # XE legacy preinstall RPM URL (OL8/9)
 oracle_xe_preinstall_rpm_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/oracle/xe/oracle-database-preinstall-21c-1.0-1.el{{ ansible_distribution_major_version }}.x86_64.rpm
+  {{ artifact_base_url }}/rpms/oracle-database-preinstall-21c-1.0-1.el{{ ansible_distribution_major_version }}.x86_64.rpm
   {%- else -%}
   https://yum.oracle.com/repo/OracleLinux/OL{{ ansible_distribution_major_version }}/appstream/x86_64/getPackage/oracle-database-preinstall-21c-1.0-1.el{{ ansible_distribution_major_version }}.x86_64.rpm
   {%- endif -%}

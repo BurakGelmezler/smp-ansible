@@ -12,7 +12,7 @@ kafka_jmx_exporter_port: 7071
 kafka_jmx_exporter_jar_name: "jmx_prometheus_javaagent-{{ kafka_jmx_exporter_version }}.jar"
 kafka_jmx_exporter_download_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/kafka_jmx_exporter/{{ kafka_jmx_exporter_version }}/{{ kafka_jmx_exporter_jar_name }}
+  {{ artifact_base_url }}/jars/{{ kafka_jmx_exporter_jar_name }}
   {%- else -%}
   https://repo1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/{{ kafka_jmx_exporter_version }}/{{ kafka_jmx_exporter_jar_name }}
   {%- endif -%}
