@@ -24,8 +24,10 @@
 use_internal_mirror: false
 
 # --- GitLab mirror (default — ileride GitHub'a donecek) ---
-# Binary tarball + RPM + JAR → Generic Package Registry
-artifact_base_url: "https://gitlab.com/smartmessage/platform-artifacts/-/package_files"
+# Binary tarball + RPM + JAR → Generic Package Registry API.
+# Full URL layout: <base>/<package_name>/<version>/<file_name>
+# e.g. .../packages/generic/node_exporter/1.10.2/node_exporter-1.10.2.linux-amd64.tar.gz
+artifact_base_url: "https://gitlab.com/api/v4/projects/81425559/packages/generic"
 
 # Container images → GitLab Container Registry
 # kubernetes/helm taraf ornegi: image: "{{ image_registry }}/cilium:{{ versions.cilium }}"
