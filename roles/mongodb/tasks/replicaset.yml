@@ -83,10 +83,12 @@
     timeout: 60
 
 # --- ReplicaSet initialization (run on primary only) ---
-# Strategy: Try rs.initiate() and treat "requires authentication" / "already_member"
-# as success (means RS was previously initialized). This is idempotent for re-runs.
+# Strategy: try rs.initiate() with no auth first (fresh install localhost exception).
+# If admin user already exists (e.g. migrating from standalone), retry with auth.
+# Only treat "already initialized" / "already_member" as no-op; "requires
+# authentication" means admin user pre-exists, so we must reissue with credentials.
 
-- name: Initialize ReplicaSet
+- name: Initialize ReplicaSet (no auth — fresh install path)
   ansible.builtin.command: >
     mongosh --quiet --port {{ mongodb_port }}
     {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
@@ -103,7 +105,44 @@
         });
         print(result.ok == 1 ? 'RS_INITIATED' : 'RS_FAILED: ' + result.errmsg);
       } catch(e) {
-        if (e.message.match(/requires authentication|already initialized|already_member/i)) {
+        if (e.message.match(/already initialized|already_member/i)) {
+          print('RS_ALREADY_INITIALIZED');
+        } else if (e.message.match(/requires authentication/i)) {
+          print('RS_NEEDS_AUTH');
+        } else {
+          print('RS_ERROR: ' + e.message);
+          quit(1);
+        }
+      }
+    "
+  register: _rs_init_noauth
+  changed_when: "'RS_INITIATED' in (_rs_init_noauth.stdout | default(''))"
+  failed_when:
+    - _rs_init_noauth.rc != 0
+    - "'RS_ALREADY_INITIALIZED' not in (_rs_init_noauth.stdout | default(''))"
+    - "'RS_NEEDS_AUTH' not in (_rs_init_noauth.stdout | default(''))"
+  when: inventory_hostname == _rs_primary
+
+- name: Initialize ReplicaSet (with auth — admin pre-exists path)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      try {
+        var result = rs.initiate({
+          _id: '{{ mongodb_replicaset_name }}',
+          members: [
+    {% for member in _rs_members_final %}
+            { _id: {{ loop.index0 }}, host: '{{ member.host }}:{{ member.port }}', priority: {{ member.priority }} }{{ ',' if not loop.last else '' }}
+    {% endfor %}
+          ],
+          settings: { electionTimeoutMillis: 10000 }
+        });
+        print(result.ok == 1 ? 'RS_INITIATED' : 'RS_FAILED: ' + result.errmsg);
+      } catch(e) {
+        if (e.message.match(/already initialized|already_member/i)) {
           print('RS_ALREADY_INITIALIZED');
         } else {
           print('RS_ERROR: ' + e.message);
@@ -111,11 +150,23 @@
         }
       }
     "
-  register: _rs_init
-  changed_when: "'RS_INITIATED' in (_rs_init.stdout | default(''))"
+  register: _rs_init_auth
+  changed_when: "'RS_INITIATED' in (_rs_init_auth.stdout | default(''))"
   failed_when:
-    - _rs_init.rc != 0
-    - "'RS_ALREADY_INITIALIZED' not in (_rs_init.stdout | default(''))"
+    - _rs_init_auth.rc != 0
+    - "'RS_ALREADY_INITIALIZED' not in (_rs_init_auth.stdout | default(''))"
+  no_log: true
+  when:
+    - inventory_hostname == _rs_primary
+    - "'RS_NEEDS_AUTH' in (_rs_init_noauth.stdout | default(''))"
+
+- name: Merge _rs_init from whichever path ran
+  ansible.builtin.set_fact:
+    _rs_init:
+      stdout: >-
+        {{ _rs_init_auth.stdout
+           if (_rs_init_auth is defined and (_rs_init_auth.stdout | default('') | length > 0))
+           else (_rs_init_noauth.stdout | default('')) }}
   when: inventory_hostname == _rs_primary
 
 - name: Set RS state facts
