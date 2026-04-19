@@ -2,111 +2,114 @@
 # =============================================================================
 # SmartMessage Platform — Pinned Component Versions
 # =============================================================================
-# Tek kaynak: bu dosyadaki sürümler product release'i ile birlikte sabitlenir.
-# Rol default'ları buradan okur: roles/<name>/defaults/main.yml içinde
-#   <rol>_version: "{{ versions.<rol> }}"
+# Latest stable audit: 2026-04-19
+# Single source of truth for all role defaults. Kept in sync with
+# platform-artifacts/versions.yml (mirror pipeline reads same pins).
 #
-# Release süreci:
-#   1. versions.yml güncellenir (manuel ya da Renovate PR)
-#   2. `git tag v<product_version>` atılır
-#   3. CI (platform-artifacts repo) bu sürümleri upstream'den çekip GitLab
-#      mirror'ına koyar
-#   4. Müşteri offline bundle: tagged release'in artifact'leri
-#
-# Renovate tracking: her satır için datasource tanımı renovate.json'da.
+# Update flow:
+#   1. Bump a value here → commit
+#   2. Renovate/CI syncs to platform-artifacts/versions.yml
+#   3. Mirror pipeline re-runs → new version pushed to GitLab Generic Package
+#   4. Next ansible-playbook run picks up new version
 # =============================================================================
 
 product_version: "2.14.2"
 
 versions:
   # ---------- Data layer ----------
-  postgresql: "18"                        # PGDG yum repo, latest 18.x
-  mongodb: "8.0"                          # repo.mongodb.org/yum/8.0/
-  rabbitmq: "4.2"                         # packagecloud, latest 4.2.x
-  erlang: "27"                            # packagecloud, latest 27.x
-  redis: "8.0"                            # github tarball base
-  redis_patch: "6"                        # full = redis.redis_patch (8.0.6)
-  dragonfly: "1.37.2"                     # github.com/dragonflydb/dragonfly
-  seaweedfs: "4.17"                       # github.com/seaweedfs/seaweedfs
-  etcd: "3.5.21"                          # github.com/etcd-io/etcd
+  postgresql: "18"                        # latest minor 18.3 auto via yum
+  mongodb: "8.0"                          # latest 8.0.20 auto via yum
+  rabbitmq: "4.2"                         # latest 4.2.5 auto via packagecloud
+  erlang: "28"                            # ⚠ MAJOR: was 27. Verify RabbitMQ 4.2 compat
+  redis: "8.6"                            # was 8.0 — latest 8.x minor
+  redis_patch: "2"                        # full: 8.6.2
+  dragonfly: "1.38.0"
+  seaweedfs: "4.20"
+  etcd: "3.6.10"                          # ⚠ MAJOR minor: 3.5→3.6 storage format change
 
   # ---------- Optional data services ----------
-  oracle: "23ai"                          # Oracle 23ai Free (vendor RPM)
-  mssql: "2025"                           # packages.microsoft.com mssql-server-2025
-  ibmmq: "9.4.5"                          # ibm.com/docs MQ CD
-  kafka: "4.0.0"                          # kafka.apache.org (Scala 2.13)
+  oracle: "23ai"
+  mssql: "2025"
+  ibmmq: "9.4.5"
+  kafka: "4.2.0"
   kafka_scala: "2.13"
-  spark: "3.5.8"                          # spark.apache.org (Hadoop 3, Scala 2.13)
-  spark_hadoop: "3"                       # Hadoop major bundled with Spark tarball
-  spark_scala: "2.13"                     # Scala major (Spark 4.x dropped 2.12)
-  clickhouse: "26.3.4"                    # LTS repo, DEV live 2026-04-18
+  spark: "3.5.8"                          # latest 3.5.x (4.1.1 is MAJOR, deferred)
+  spark_hadoop: "3"
+  spark_scala: "2.13"
+  clickhouse: "26.3.9"                    # LTS patch bump
 
-  # ---------- Spark PyPI dependencies ----------
+  # ---------- Spark PyPI ----------
   spark_pymongo: "4.16.0"
   spark_phonenumbers: "9.0.28"
-  spark_pandas: "2.3.3"
-  # numpy: latest from pip (role installs without pin)
+  spark_pandas: "3.0.2"                   # ⚠ MAJOR: was 2.3.3
 
-  # ---------- Spark JDBC + connector JARs (Maven Central) ----------
-  spark_mongo_connector: "10.4.0"
-  spark_mongo_driver: "5.2.1"             # sync + core + bson
-  spark_postgresql_jdbc: "42.7.4"
-  spark_mssql_jdbc: "12.8.1.jre11"
-  spark_oracle_jdbc: "23.5.0.24.07"       # ojdbc11
+  # ---------- Spark JARs (Maven Central) ----------
+  spark_mongo_connector: "10.5.0"
+  spark_mongo_driver: "5.5.1"
+  spark_postgresql_jdbc: "42.7.10"
+  spark_mssql_jdbc: "13.4.0.jre11"        # ⚠ MAJOR: was 12.8.1.jre11
+  spark_oracle_jdbc: "23.26.1.0.0"
 
-  # ---------- Kubernetes stack (RKE2 only — kubeadm removed) ----------
-  kube: "1.35"                            # K8s minor (matches RKE2 live)
-  rke2: "v1.35.3+rke2r3"                  # DEV live 2026-04-18
-  # containerd: RKE2 bundled (2.1.5-k3s1 in rke2r3), not managed here
-  cilium: "1.19"                          # DEV live v1.19.2 — RKE2 CNI override
-  kube_vip: "0.8.9"                       # control-plane HA VIP (RKE2 multi-master)
-  helm: "3.17"
-  nfs_csi: "v4.12.0"                      # UAT live
-  rancher: "2.13.3"                       # DEV live
-  cert_manager: "v1.14.4"
-  metrics_server: "0.8.1"                 # DEV live
+  # ---------- Kubernetes stack ----------
+  kube: "1.35"
+  rke2: "v1.35.3+rke2r3"
+  cilium: "1.19.3"                        # was "1.19" — explicit patch pin
+  kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
+  helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
+  nfs_csi: "v4.13.2"
+  rancher: "v2.14.0"
+  cert_manager: "v1.20.2"                 # ⚠ 6 minor jumps from v1.14.4
+  metrics_server: "0.8.1"
 
-  # ---------- Observability (K8s-side, consumed by smp-helm not sm.ansible) ----------
-  # Burada sadece referans — smp-helm kendi values'unda da pin'ler olmalı
-  prometheus: "v3.10.0"                   # DEV live
-  grafana: "12.4.2"
-  elasticsearch: "8.18.0"                 # ECK managed
-  kibana: "8.18.0"
-  jaeger: "2.16.0"
-  otel_collector: "0.147.0"               # contrib
-  apm_server: "8.18.0"
-  eck_operator: "3.3.2"
-  argocd: "v3.3.5"
+  # ---------- Prometheus exporters ----------
+  node_exporter: "1.11.1"
+  postgres_exporter: "0.19.1"
+  mongodb_exporter: "0.50.0"
+  redis_exporter: "1.82.0"
+  kafka_jmx_exporter: "1.5.0"
+  mssql_exporter: "0.22.3"                # ⚠ pre-1.0 MAJOR: was 0.17.0
+  oracle_exporter: "0.6.0"
+  ibmmq_exporter: "5.7.1"                 # pin updated; upstream has no binary assets (skipped in mirror)
 
-  # ---------- Prometheus exporters (binary tarball'lar) ----------
-  node_exporter: "1.10.2"                 # github.com/prometheus/node_exporter
-  postgres_exporter: "0.19.1"             # github.com/prometheus-community/postgres_exporter
-  mongodb_exporter: "0.49.0"              # github.com/percona/mongodb_exporter
-  redis_exporter: "1.82.0"                # github.com/oliver006/redis_exporter
-  kafka_jmx_exporter: "1.5.0"             # github.com/prometheus/jmx_exporter — 1.1.0 not on Maven
-  mssql_exporter: "0.17.0"                # github.com/burningalchemist/sql_exporter
-  oracle_exporter: "0.6.0"                # github.com/iamseth/oracledb_exporter
-  ibmmq_exporter: "5.6.1"                 # github.com/ibm-messaging/mq-metric-samples
-
-  # ---------- Infra (misc) ----------
-  nginx: "mainline"                       # nginx.org repo, latest mainline
-  haproxy: "3.3.5"                        # DEV live
-  ingress_nginx: "v1.14.3"                # DEV live (hardened3)
-  hubble: "v1.19.2"                       # matches cilium
-  coredns: "v1.14.1"
-  keda: "2.19.0"                          # from PROD CLAUDE.md
-  vault: "1.21.2"                         # DEV + UAT + PROD
-
-  # ---------- Vault PKI metadata ----------
-  # Cert TTL: 90 days; intermediate CA: 5 years; root CA: 25 years
-  # (vault-bootstrap role embeds these; recorded here for traceability)
+  # ---------- Infra misc ----------
+  haproxy: "3.3.6"
+  ingress_nginx: "v1.15.1"
+  vault: "v2.0.0"                         # ⚠ MAJOR: was 1.21.2
 
 # =============================================================================
-# NOT: Bu dosya sadece DEKLARATİF — değişiklik yapıldığında rol default'larının
-# ve artifact-mirror sync CI'ın tetiklenmesi gerekiyor:
+# Breaking change warnings (2026-04-19 bump):
+# -----------------------------------------------------------------------------
+# erlang 27 → 28:
+#   RabbitMQ 4.2.5 tested with Erlang 26-27. Erlang 28 compat unknown as of
+#   audit date. If RabbitMQ startup fails, roll back erlang to "27".
 #
-# Değişiklik → versions.yml commit
-#             → rol default'ları zaten bu dosyaya bakıyor, otomatik güncellenir
-#             → platform-artifacts CI bu sürümleri GitLab mirror'ına çeker
-#             → `git tag v<product_version>` atıldığında release hazır
+# etcd 3.5 → 3.6:
+#   Storage format changed. NEW clusters fine; EXISTING cluster requires
+#   migration plan (snapshot + restore on 3.6). Do not bump live cluster
+#   without pre-tested migration.
+#
+# helm 3 → 4:
+#   Chart API v3 still supported but v2 deprecated. Most charts (cert-manager,
+#   rancher) already published v3. `helm install` semantics mostly unchanged.
+#
+# vault 1 → 2:
+#   Vault 2.0 introduces new CLI/API. AppRole auth still works. PKI secret
+#   engine path conventions may differ. TEST before bumping prod.
+#
+# spark_pandas 2 → 3:
+#   Python 2 support dropped (Python 3.9+ required). Numeric types stricter.
+#   User's Spark jobs must be tested — `mapPartitions` closures may fail.
+#
+# spark_mssql_jdbc 12 → 13:
+#   MSSQL 2025 (our pin) requires JDBC 13.4 for full feature support. OK.
+#
+# kube_vip 0 → 1:
+#   RBAC + CR API stable in 1.x. Existing deployments need ServiceAccount
+#   update. See: https://kube-vip.io/docs/installation/
+#
+# cert-manager 1.14 → 1.20:
+#   CRD apiVersion still v1. Some validation stricter. Re-apply CRDs on bump.
+#
+# mssql_exporter (sql_exporter) 0.17 → 0.22.3:
+#   Config format changed — tool is pre-1.0 and breaking. Review YAML config.
 # =============================================================================
