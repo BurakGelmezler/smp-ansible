@@ -23,6 +23,13 @@ all:
     tls_enabled: true
     tls_nossl_fallback: true
 
+    # --- Internal mirror (GitLab platform-artifacts) ---
+    # Dev pulls all binaries/JARs/RPMs from gitlab.com/smartmessage/platform-artifacts
+    # instead of upstream. Set GITLAB_DEPLOY_TOKEN env var before running:
+    #   export GITLAB_DEPLOY_TOKEN="glpat-..."
+    #   ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
+    use_internal_mirror: true
+
   children:
     # --- Data Layer ---
     postgresql:

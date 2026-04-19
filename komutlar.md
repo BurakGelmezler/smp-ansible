@@ -73,3 +73,85 @@ ansible-playbook -i inventory/prod/data.yml playbooks/site.yml \
 Önerilen sıra: common → certificates → postgresql → mongodb → rabbitmq → redis → (opsiyoneller) → exporters → apigateway → k8s
 
 Her adımdan sonra bir sonrakine geçmeden önce servisi doğrulamak istersen scripts/validate-advanced.sh scriptini de kullanabilirsin.
+
+---
+
+# DEV upgrade + GitLab mirror E2E test
+
+Dev inventory `use_internal_mirror: true` modunda — tüm artifact'lar
+`gitlab.com/smartmessage/platform-artifacts` Generic Package Registry'den
+iniyor (upstream'e hiç gitmiyor).
+
+## Ön hazırlık
+
+```bash
+# 1. Deploy token'ı env var olarak ayarla (GitLab → Settings → Access Tokens)
+export GITLAB_DEPLOY_TOKEN="glpat-7SYMLOqObCzEerG47uE1sWM6MQpvOjEKdTpnaDVidg8.01.170ej4su7"
+
+# 2. Ansible collections güncel mi kontrol
+ansible-galaxy collection install -r requirements.yml --force
+```
+
+## Dry-run (önce ne yapacağını gör)
+
+```bash
+# Tüm data katmanı — dry-run
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
+  --check --diff
+
+# Sadece node_exporter — hızlı test (en küçük component)
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
+  --tags exporters --limit postgresql \
+  --check --diff -v
+```
+
+Dry-run çıktısında "Download node_exporter" task'ında URL'nin
+`https://gitlab.com/api/v4/projects/81425559/packages/generic/...` ile
+başladığını doğrula. Upstream değil.
+
+## Gerçek kurulum (dev'i upgrade et)
+
+```bash
+# Tek servis testi (en güvenli başlangıç — node_exporter)
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
+  --tags exporters
+
+# Sonra tüm data katmanı
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
+
+# API Gateway
+ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
+
+# K8s
+ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
+```
+
+## Upstream'e geri dön (sorun çıkarsa)
+
+```bash
+# Env var ile per-run override
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
+  -e use_internal_mirror=false
+```
+
+veya `inventory/dev/data.yml`'de `use_internal_mirror: true` satırını yoruma al.
+
+## Beklenen bump'lar (2026-04-19)
+
+Dev upgrade ile şu sürümler yüklenir (group_vars/all/versions.yml):
+
+| Servis | Eski | Yeni |
+|---|---|---|
+| node_exporter | 1.10.2 | 1.11.1 |
+| mongodb_exporter | 0.49.0 | 0.50.0 |
+| etcd | 3.5.21 | **3.6.10** ⚠ storage format |
+| dragonfly | 1.37.2 | 1.38.0 |
+| seaweedfs | 4.17 | 4.20 |
+| kafka | 4.0.0 | 4.2.0 |
+| redis | 8.0.6 | 8.6.2 |
+| clickhouse | 26.3.4 | 26.3.9 |
+| erlang | 27 | **28** ⚠ RabbitMQ compat |
+| mssql_jdbc | 12.8 | 13.4 |
+| + 15 diğer bump | | |
+
+⚠ MAJOR bump'lar: erlang (RabbitMQ başarısızlığı riski), etcd (cluster re-init gerekebilir), vault (2.0 API), helm (v4), spark_pandas (Python 3.0).
