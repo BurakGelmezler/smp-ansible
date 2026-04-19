@@ -8,7 +8,7 @@ etcd_version: "{{ versions.etcd | default('3.5.21') }}"
 etcd_tarball: "etcd-v{{ etcd_version }}-linux-amd64.tar.gz"
 etcd_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/binaries/{{ etcd_tarball }}
+  {{ artifact_base_url }}/etcd/{{ etcd_version }}/{{ etcd_tarball }}
   {%- else -%}
   https://github.com/etcd-io/etcd/releases/download/v{{ etcd_version }}/{{ etcd_tarball }}
   {%- endif -%}

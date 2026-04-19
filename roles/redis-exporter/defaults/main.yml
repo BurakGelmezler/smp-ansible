@@ -5,7 +5,7 @@ redis_exporter_version: "{{ versions.redis_exporter | default('1.82.0') }}"
 redis_exporter_tarball: "redis_exporter-v{{ redis_exporter_version }}.linux-amd64.tar.gz"
 redis_exporter_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/binaries/{{ redis_exporter_tarball }}
+  {{ artifact_base_url }}/redis_exporter/{{ redis_exporter_version }}/{{ redis_exporter_tarball }}
   {%- else -%}
   https://github.com/oliver006/redis_exporter/releases/download/v{{ redis_exporter_version }}/{{ redis_exporter_tarball }}
   {%- endif -%}

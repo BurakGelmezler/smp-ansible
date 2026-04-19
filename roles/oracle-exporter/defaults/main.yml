@@ -8,12 +8,14 @@
 
 oracle_exporter_version: "{{ versions.oracle_exporter | default('0.6.0') }}"
 # Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
-oracle_exporter_tarball: "oracledb_exporter-{{ oracle_exporter_version }}.linux-amd64.tar.gz"
+# iamseth/oracledb_exporter release asset is flat: oracledb_exporter.tar.gz (no version/arch suffix).
+# Tag has NO 'v' prefix.
+oracle_exporter_tarball: "oracledb_exporter.tar.gz"
 oracle_exporter_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/binaries/{{ oracle_exporter_tarball }}
+  {{ artifact_base_url }}/oracle_exporter/{{ oracle_exporter_version }}/{{ oracle_exporter_tarball }}
   {%- else -%}
-  https://github.com/iamseth/oracledb_exporter/releases/download/v{{ oracle_exporter_version }}/{{ oracle_exporter_tarball }}
+  https://github.com/iamseth/oracledb_exporter/releases/download/{{ oracle_exporter_version }}/{{ oracle_exporter_tarball }}
   {%- endif -%}
 oracle_exporter_port: 9161
 oracle_exporter_user: oracledb_exporter

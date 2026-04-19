@@ -22,32 +22,32 @@ spark_bson_version: "{{ versions.spark_mongo_driver | default('5.2.1') }}"
 spark_mongo_driver_version: "{{ versions.spark_mongo_driver | default('5.2.1') }}"
 
 # Maven base — branches on use_internal_mirror (group_vars/all/registries.yml)
-# Upstream: Maven Central.
-# Mirror: GitLab Generic Package Registry (flat layout, just the jar name).
-spark_maven_base_upstream: "https://repo1.maven.org/maven2"
-spark_maven_base_mirror: "{{ artifact_base_url }}/jars"
+# Upstream: Maven Central (org/group-path/artifact/version/file).
+# Mirror: GitLab Generic Package Registry (<pkg_name>/<version>/<file>).
+# Each JAR has its own pkg_name in the mirror (matches mirror-all.sh push paths).
+spark_maven_upstream: "https://repo1.maven.org/maven2"
 
 spark_connector_jars:
   - name: "mongo-spark-connector_{{ spark_scala_version }}-{{ spark_mongo_connector_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/mongo-spark-connector_' + spark_scala_version + '-' + spark_mongo_connector_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/org/mongodb/spark/mongo-spark-connector_' + spark_scala_version + '/' + spark_mongo_connector_version + '/mongo-spark-connector_' + spark_scala_version + '-' + spark_mongo_connector_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/spark_mongo_connector/' + spark_mongo_connector_version + '/mongo-spark-connector_' + spark_scala_version + '-' + spark_mongo_connector_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/org/mongodb/spark/mongo-spark-connector_' + spark_scala_version + '/' + spark_mongo_connector_version + '/mongo-spark-connector_' + spark_scala_version + '-' + spark_mongo_connector_version + '.jar') }}"
     enabled: "{{ spark_connectors_mongodb | default(true) }}"
   - name: "mongodb-driver-sync-{{ spark_mongo_driver_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/mongodb-driver-sync-' + spark_mongo_driver_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/org/mongodb/mongodb-driver-sync/' + spark_mongo_driver_version + '/mongodb-driver-sync-' + spark_mongo_driver_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/mongodb_driver_sync/' + spark_mongo_driver_version + '/mongodb-driver-sync-' + spark_mongo_driver_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/org/mongodb/mongodb-driver-sync/' + spark_mongo_driver_version + '/mongodb-driver-sync-' + spark_mongo_driver_version + '.jar') }}"
     enabled: "{{ spark_connectors_mongodb | default(true) }}"
   - name: "mongodb-driver-core-{{ spark_mongo_driver_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/mongodb-driver-core-' + spark_mongo_driver_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/org/mongodb/mongodb-driver-core/' + spark_mongo_driver_version + '/mongodb-driver-core-' + spark_mongo_driver_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/mongodb_driver_core/' + spark_mongo_driver_version + '/mongodb-driver-core-' + spark_mongo_driver_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/org/mongodb/mongodb-driver-core/' + spark_mongo_driver_version + '/mongodb-driver-core-' + spark_mongo_driver_version + '.jar') }}"
     enabled: "{{ spark_connectors_mongodb | default(true) }}"
   - name: "bson-{{ spark_bson_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/bson-' + spark_bson_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/org/mongodb/bson/' + spark_bson_version + '/bson-' + spark_bson_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/bson/' + spark_bson_version + '/bson-' + spark_bson_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/org/mongodb/bson/' + spark_bson_version + '/bson-' + spark_bson_version + '.jar') }}"
     enabled: "{{ spark_connectors_mongodb | default(true) }}"
   - name: "postgresql-{{ spark_postgresql_jdbc_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/postgresql-' + spark_postgresql_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/org/postgresql/postgresql/' + spark_postgresql_jdbc_version + '/postgresql-' + spark_postgresql_jdbc_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/postgresql_jdbc/' + spark_postgresql_jdbc_version + '/postgresql-' + spark_postgresql_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/org/postgresql/postgresql/' + spark_postgresql_jdbc_version + '/postgresql-' + spark_postgresql_jdbc_version + '.jar') }}"
     enabled: "{{ spark_connectors_postgresql | default(true) }}"
   - name: "mssql-jdbc-{{ spark_mssql_jdbc_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/mssql-jdbc-' + spark_mssql_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/com/microsoft/sqlserver/mssql-jdbc/' + spark_mssql_jdbc_version + '/mssql-jdbc-' + spark_mssql_jdbc_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/mssql_jdbc/' + spark_mssql_jdbc_version + '/mssql-jdbc-' + spark_mssql_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/com/microsoft/sqlserver/mssql-jdbc/' + spark_mssql_jdbc_version + '/mssql-jdbc-' + spark_mssql_jdbc_version + '.jar') }}"
     enabled: "{{ spark_connectors_mssql | default(true) }}"
   - name: "ojdbc11-{{ spark_oracle_jdbc_version }}.jar"
-    url: "{{ (spark_maven_base_mirror + '/ojdbc11-' + spark_oracle_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_base_upstream + '/com/oracle/database/jdbc/ojdbc11/' + spark_oracle_jdbc_version + '/ojdbc11-' + spark_oracle_jdbc_version + '.jar') }}"
+    url: "{{ (artifact_base_url + '/oracle_jdbc/' + spark_oracle_jdbc_version + '/ojdbc11-' + spark_oracle_jdbc_version + '.jar') if use_internal_mirror | default(false) else (spark_maven_upstream + '/com/oracle/database/jdbc/ojdbc11/' + spark_oracle_jdbc_version + '/ojdbc11-' + spark_oracle_jdbc_version + '.jar') }}"
     enabled: "{{ spark_connectors_oracle | default(true) }}"
 
 spark_connectors_mongodb: true
@@ -88,17 +88,18 @@ spark_numpy_version: ""  # "" = latest from pip; pin e.g. "1.26.4" if needed
 #     - "pandas==2.3.3"
 spark_pip_packages: []
 
-# Download — branches on use_internal_mirror
+# Download — branches on use_internal_mirror (Generic Package layout)
+# Upstream: downloads.apache.org for current, archive.apache.org for older.
 spark_tarball_name: "spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}-scala{{ spark_scala_version }}.tgz"
 spark_download_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ apache_mirror_base }}/spark/{{ spark_version }}/{{ spark_tarball_name }}
+  {{ artifact_base_url }}/spark/{{ spark_version }}/{{ spark_tarball_name }}
   {%- else -%}
   https://downloads.apache.org/spark/spark-{{ spark_version }}/{{ spark_tarball_name }}
   {%- endif -%}
 spark_download_mirror: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ apache_mirror_base }}/spark/{{ spark_version }}/{{ spark_tarball_name }}
+  {{ artifact_base_url }}/spark/{{ spark_version }}/{{ spark_tarball_name }}
   {%- else -%}
   https://archive.apache.org/dist/spark/spark-{{ spark_version }}/{{ spark_tarball_name }}
   {%- endif -%}

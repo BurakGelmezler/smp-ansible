@@ -13,21 +13,22 @@ rabbitmq_version: "{{ versions.rabbitmq | default('4.2') }}"
 erlang_version: "{{ versions.erlang | default('27') }}"
 
 # RabbitMQ / Erlang repo + signing keys — branches on use_internal_mirror
+# Mirror pkg layout: signing_keys_rabbitmq/3.0/<file>
 rabbitmq_signing_key_release_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing-keys/rabbitmq-release-signing-key.asc
+  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/rabbitmq-release-signing-key.asc
   {%- else -%}
   https://github.com/rabbitmq/signing-keys/releases/download/3.0/rabbitmq-release-signing-key.asc
   {%- endif -%}
 rabbitmq_signing_key_erlang_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing-keys/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
+  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
   {%- else -%}
   https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
   {%- endif -%}
 rabbitmq_signing_key_server_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing-keys/cloudsmith.rabbitmq-server.9F4587F226208342.key
+  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
   {%- else -%}
   https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
   {%- endif -%}
@@ -48,7 +49,7 @@ rabbitmq_server_repo_baseurl: >-
 rabbitmq_delayed_plugin_version: "4.0.2"
 rabbitmq_delayed_plugin_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/rpms/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
+  {{ artifact_base_url }}/rabbitmq_delayed_plugin/{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
   {%- else -%}
   https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
   {%- endif -%}

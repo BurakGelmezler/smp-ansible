@@ -10,7 +10,7 @@ dragonfly_version: "{{ versions.dragonfly | default('1.37.2') }}"
 dragonfly_tarball: "dragonfly.x86_64.rpm"
 dragonfly_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/rpms/{{ dragonfly_tarball }}
+  {{ artifact_base_url }}/dragonfly/{{ dragonfly_version }}/{{ dragonfly_tarball }}
   {%- else -%}
   https://github.com/dragonflydb/dragonfly/releases/download/v{{ dragonfly_version }}/{{ dragonfly_tarball }}
   {%- endif -%}

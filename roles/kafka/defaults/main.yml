@@ -31,19 +31,16 @@ kafka_group: kafka
 kafka_java_package: "java-17-openjdk-headless"
 
 # Download — branches on use_internal_mirror (group_vars/all/registries.yml)
+# NOT: downloads.apache.org sadece current releases tutar; old versions 404 doner.
+# Bu yuzden primary URL archive.apache.org (guvenilir), mirror Generic Package Registry.
 kafka_tarball: "kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
 kafka_download_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ apache_mirror_base }}/kafka/{{ kafka_version }}/{{ kafka_tarball }}
-  {%- else -%}
-  https://downloads.apache.org/kafka/{{ kafka_version }}/{{ kafka_tarball }}
-  {%- endif -%}
-kafka_download_mirror: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ apache_mirror_base }}/kafka/{{ kafka_version }}/{{ kafka_tarball }}
+  {{ artifact_base_url }}/kafka/{{ kafka_version }}/{{ kafka_tarball }}
   {%- else -%}
   https://archive.apache.org/dist/kafka/{{ kafka_version }}/{{ kafka_tarball }}
   {%- endif -%}
+kafka_download_mirror: "{{ kafka_download_url }}"
 
 # KRaft Configuration
 kafka_cluster_id: ""               # Auto-generated if empty

@@ -11,7 +11,7 @@ redis_patch_version: "{{ versions.redis_patch | default('6') }}"  # full version
 redis_source_tarball: "redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz"
 redis_source_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/tarballs/{{ redis_source_tarball }}
+  {{ artifact_base_url }}/redis_source/{{ redis_version }}.{{ redis_patch_version | default('0') }}/{{ redis_source_tarball }}
   {%- else -%}
   https://github.com/redis/redis/archive/{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz
   {%- endif -%}
