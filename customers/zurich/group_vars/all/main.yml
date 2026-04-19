@@ -10,9 +10,17 @@ customer: zurich
 deployment_mode: advanced
 
 # --- HA cluster flags (deployment_mode=advanced implies these) ---
-# Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster
+# Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster, NFS A/P
 rabbitmq_cluster_enabled: true
 redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs-prod"
+
+# --- NFS HA (DRBD + Pacemaker A/P) ---
+nfs_ha_enabled: true
+nfs_ha_vip: "192.168.74.45"              # Dedicated unused IP; K8s StorageClass server IP will flip to this
+nfs_ha_vip_interface: "ens33"
+nfs_ha_hacluster_password: "{{ vault_nfs_ha_hacluster_password }}"
 
 # --- TLS / PKI ---
 tls_enabled: true

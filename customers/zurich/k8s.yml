@@ -53,6 +53,7 @@ all:
       hosts:
         zrh-y-kubm-01: { ansible_host: 192.168.74.40 }
         zrh-y-kubm-02: { ansible_host: 192.168.74.16 }
+        zrh-y-kubm-03: { ansible_host: 192.168.74.41 }
     kube_worker:
       hosts:
         zrh-y-kubw-01: { ansible_host: 192.168.74.17 }

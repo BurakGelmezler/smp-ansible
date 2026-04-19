@@ -72,10 +72,11 @@ all:
             zrh-y-rdis-02:
             zrh-y-rdis-03:
 
-    # --- NFS Server ---
+    # --- NFS Server (HA: DRBD + Pacemaker A/P with managed VIP) ---
     nfs:
       hosts:
         zrh-y-nfss-01: { ansible_host: 192.168.74.35 }
+        zrh-y-nfss-02: { ansible_host: 192.168.74.36 }
 
     # --- SeaweedFS (S3-compatible object storage, single-node) ---
     # Eski ELK-01 (192.168.74.37) SWD olarak yeniden tanımlandı.
