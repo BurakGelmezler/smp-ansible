@@ -22,6 +22,24 @@ rabbitmq_vhost: "smp_zurich_prod"
 rabbitmq_app_user: "smartmessage"
 rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
 
+# PostgreSQL — SMP application user + per-service databases.
+# Password must match what's stored in Vault KV (smp/prod/Prod_Sql_Default);
+# ansible's postgresql_user task uses update_password=always so re-running the
+# role rotates the password in Patroni to match vault.
+postgresql_users:
+  - name: odc
+    password: "{{ vault_smp_pg_odc_password }}"
+    role_attr_flags: "LOGIN,CREATEDB"
+postgresql_databases:
+  - { name: smp_zurich_prod_campaign,     owner: odc }
+  - { name: smp_zurich_prod_common,       owner: odc }
+  - { name: smp_zurich_prod_content,      owner: odc }
+  - { name: smp_zurich_prod_identity,     owner: odc }
+  - { name: smp_zurich_prod_journey,      owner: odc }
+  - { name: smp_zurich_prod_otp,          owner: odc }
+  - { name: smp_zurich_prod_conversation, owner: odc }
+  - { name: smp_zurich_prod_eventaction,  owner: odc }
+
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true
