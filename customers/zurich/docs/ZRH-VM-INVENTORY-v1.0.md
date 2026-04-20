@@ -39,6 +39,7 @@
 |----|-------------|-----|------|-----|---------|-----------|-----|------|----------|----------|
 | ZRH-Y-KUBM-01 | zrh-y-kubm-01 | 192.168.74.40 | 8 | 32 GB | 32G | 81G | Rocky 9.7 | control-plane | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
 | ZRH-Y-KUBM-02 | zrh-y-kubm-02 | 192.168.74.16 | 8 | 32 GB | 37G | 97G | Rocky 9.7 | control-plane | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
+| ZRH-Y-KUBM-03 | zrh-y-kubm-03 | 192.168.74.41 | 8 | 32 GB | 37G | 97G | Rocky 9.7 | control-plane | `K7fb7153a1285c4` | `Tcf4b81977f1479` |
 | ZRH-Y-KUBW-01 | zrh-y-kubw-01 | 192.168.74.17 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
 | ZRH-Y-KUBW-02 | zrh-y-kubw-02 | 192.168.74.18 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
 | ZRH-Y-KUBW-03 | zrh-y-kubw-03 | 192.168.74.19 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | worker | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
@@ -86,13 +87,19 @@
 | ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 8 | 16 GB | 37G | 97G | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
 | ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 8 | 16 GB | 37G | 97G | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
 
-### 2.6 NFS Server (K8s PVC)
-| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | SSH root | SSH thor |
-|----|-------------|-----|------|-----|---------|-----------|----------|----------|
-| ZRH-Y-NFSS-01 | zrh-y-nfss-01 | 192.168.74.35 | 8 | 32 GB | 37G | 196G | `Mx4QbQBi6dhq3KoZ75` | `Bz5CYrnvTY42npWgph` |
+### 2.6 K8s Storage — Longhorn (distributed block)
 
-**Export:** `/data/nfs/k8s-pvc` → `192.168.0.0/16`
-**K8s StorageClass:** `nfs-csi` (CSI driver via Helm, default)
+NFS kaldırıldı (2026-04-20). K8s persistent storage için **Longhorn** standart:
+
+- **Deploy:** `smp-helm/longhorn-chart` (umbrella, longhorn/longhorn 1.9.1)
+- **Replica:** 3 (her worker'da bir replica)
+- **StorageClass:** `longhorn` (default)
+- **Data dir:** `/mnt/data/longhorn` (her worker'da)
+- **UI NodePort:** 32088
+- **Ayrı VM gerekmez** — her KUBW node'u kendi `/mnt/data` bölmesini Longhorn replica'sı olarak kullanır.
+
+**Neden NFS değil:** Rocky 9 Secure Boot, DRBD kmod'unu reddetti (ELRepo DKMS module imzasız).
+DRBD + Pacemaker A/P fizibil değildi; Longhorn userspace block ve kernel module gerektirmiyor.
 
 ### 2.7 SeaweedFS (S3-Compatible Object Storage)
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
@@ -124,6 +131,8 @@
 | ~~ZRH-ELK-02~~ | 192.168.74.38 | Kaldırılacak | ECK operator K8s'te (smp-observability) |
 | ~~ZRH-ELK-03~~ | 192.168.74.39 | Kaldırılacak | ECK operator K8s'te |
 | ~~ZRH-SRE-01~~ | 192.168.74.36 | Kaldırılacak | smp-sre namespace'i K8s'te |
+| ~~ZRH-Y-NFSS-01~~ | 192.168.74.35 | Kaldırıldı (2026-04-20) | K8s storage Longhorn'a geçti |
+| ~~ZRH-Y-NFSS-02~~ | 192.168.74.36 | Kaldırıldı (2026-04-20) | NFS HA (DRBD) Secure Boot ile çalışmadı |
 | ~~ZRH-DC-01~~ | 192.168.74.10 | Kaldırıldı | Müşteri AD yok — Linux'lar domain-leave |
 
 ---

@@ -89,6 +89,26 @@
     - rke2_nfs_provisioner_enabled | bool
     - rke2_nfs_server | length > 0
 
+# --- Cleanup: remove nfs-csi when provisioner disabled (customer migrated off NFS) ---
+- name: Remove nfs-csi StorageClass (provisioner disabled)
+  ansible.builtin.command: "kubectl delete storageclass {{ rke2_nfs_storage_class | default('nfs-csi') }} --ignore-not-found"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: nfs_sc_delete
+  changed_when: "'deleted' in nfs_sc_delete.stdout"
+  when: not (rke2_nfs_provisioner_enabled | bool)
+
+- name: Uninstall csi-driver-nfs helm release (provisioner disabled)
+  ansible.builtin.command: helm uninstall csi-driver-nfs --namespace kube-system --ignore-not-found
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: nfs_csi_uninstall
+  changed_when: "'uninstalled' in nfs_csi_uninstall.stdout"
+  failed_when: false
+  when: not (rke2_nfs_provisioner_enabled | bool)
+
 - name: Display cluster info
   ansible.builtin.command: kubectl get nodes -o wide
   environment:
