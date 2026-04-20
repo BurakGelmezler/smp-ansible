@@ -13,6 +13,25 @@
 - import_playbook: common.yml
 - import_playbook: certificates.yml
 
+# --- Password provisioning (Vault KV single source of truth) ---
+- name: "Provision MQ passwords"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tags: [passwords, always]
+  vars:
+    password_manager_secrets:
+      - { key: "rabbitmq_admin" }
+      - { key: "rabbitmq_erlang_cookie", length: 20 }
+      - { key: "rabbitmq_app" }
+    password_manager_fallback_map:
+      rabbitmq_admin: "{{ vault_rabbitmq_admin_password | default('') }}"
+      rabbitmq_erlang_cookie: "{{ vault_rabbitmq_erlang_cookie | default('') }}"
+      rabbitmq_app: "{{ vault_smp_rmq_smartmessage_password | default('') }}"
+  roles:
+    - role: password-manager
+
 - name: "RabbitMQ"
   hosts: rabbitmq
   become: true

@@ -44,11 +44,11 @@ seaweedfs_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/
 seaweedfs_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/seaweedfs.key"
 seaweedfs_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
 
-# S3 Auth
+# S3 Auth — sourced from password-manager facts (Vault KV single source of truth)
 seaweedfs_s3_admin_access_key: "swfs_admin"
-seaweedfs_s3_admin_secret_key: "{{ vault_seaweedfs_admin_secret | default('changeme') }}"
+seaweedfs_s3_admin_secret_key: "{{ hostvars['localhost'].pm_seaweedfs_admin | default(vault_seaweedfs_admin_secret | default('changeme')) }}"
 seaweedfs_s3_app_access_key: "swfs_app"
-seaweedfs_s3_app_secret_key: "{{ vault_seaweedfs_app_secret | default('changeme') }}"
+seaweedfs_s3_app_secret_key: "{{ hostvars['localhost'].pm_seaweedfs_app | default(vault_seaweedfs_app_secret | default('changeme')) }}"
 
 # Roles per host (for distributed mode)
 # Possible values: master, volume, filer, s3

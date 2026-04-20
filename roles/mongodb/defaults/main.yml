@@ -43,7 +43,7 @@ mongodb_tls_mode: "{{ 'preferTLS' if (mongodb_tls_nossl_fallback | bool) else 'r
 
 # --- Authentication ---
 mongodb_admin_user: admin
-mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+mongodb_admin_password: "{{ hostvars['localhost'].pm_mongodb_admin | default(vault_mongodb_admin_password | default('changeme')) }}"
 
 # Application users (created after admin)
 # mongodb_users:
