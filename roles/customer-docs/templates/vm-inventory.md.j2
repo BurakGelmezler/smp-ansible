@@ -1,0 +1,73 @@
+{# -------------------------------------------------------------------- #}
+{# VM inventory table — built from the ansible inventory itself          #}
+{# -------------------------------------------------------------------- #}
+# {{ customer_display_name }} — VM Inventory
+
+**Rendered:** {{ ansible_date_time.iso8601 | default('unknown') }}
+**Inventory:** `customers/{{ customer }}/`
+**Env:** `{{ env | default('prod') }}`
+**OS:** Rocky Linux 9.7 (all nodes)
+
+> This file is **generated** by ansible role `customer-docs`. Do not edit by hand.
+> Regenerate with: `ansible-playbook -i customers/{{ customer }}/k8s.yml playbooks/docs.yml`.
+> VM-level root/thor credentials live in the per-host vault-encrypted `host_vars/*.yml` files.
+
+---
+
+## 1. Hostname standard
+
+```
+{{ customer[:3] | upper }}-Y-{{ '{' }}ROLE{{ '}' }}-NN
+     |       |            |
+     |       |            └─ instance index (01, 02, 03, …)
+     |       └─ role code (KUBM, KUBW, PSQL, MONG, RDIS, RBMQ, ETCD, SWFS, …)
+     └─ DC code
+```
+
+---
+
+## 2. Nodes by role
+
+{% set role_groups = {
+  'kube_master':   'Kubernetes Control Plane',
+  'kube_worker':   'Kubernetes Workers',
+  'postgresql':    'PostgreSQL (Patroni)',
+  'mongodb':       'MongoDB',
+  'redis':         'Redis Sentinel',
+  'rabbitmq':      'RabbitMQ Cluster',
+  'etcd':          'etcd (Patroni DCS)',
+  'seaweedfs':     'SeaweedFS (S3)',
+  'apigateway':    'API Gateway (DMZ)',
+  'nfs':           'NFS Server',
+} %}
+{% for group, title in role_groups.items() %}
+{% if groups.get(group) %}
+
+### 2.{{ loop.index }} {{ title }} ({{ groups[group] | length }} nodes)
+
+| Hostname | IP |
+|----------|-----|
+{% for host in groups[group] | sort %}
+| `{{ host }}` | `{{ hostvars[host].ansible_host | default('?') }}` |
+{% endfor %}
+{% endif %}
+{% endfor %}
+
+---
+
+## 3. Totals
+
+| Metric | Count |
+|--------|-------|
+{% set total_vms = [] %}
+{% for g in role_groups.keys() %}{% if groups.get(g) %}{% for h in groups[g] %}{% set _ = total_vms.append(h) %}{% endfor %}{% endif %}{% endfor %}
+| Total VMs (unique) | {{ total_vms | unique | length }} |
+| Kubernetes nodes | {{ (groups.get('kube_master', []) + groups.get('kube_worker', [])) | length }} |
+| Data-layer VMs | {{ (groups.get('postgresql', []) + groups.get('mongodb', []) + groups.get('redis', []) + groups.get('rabbitmq', []) + groups.get('etcd', [])) | length }} |
+
+---
+
+## 4. Control-plane VIP
+
+- **kube-vip:** `{{ rke2_vip_address | default(kube_vip_address | default('?')) }}` (interface: `{{ rke2_vip_interface | default(kube_vip_interface | default('ens33')) }}`)
+- **Cluster name:** `{{ customer }}`
