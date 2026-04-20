@@ -12,7 +12,7 @@ param(
 )
 
 $EnvName = "ZURICH"
-$NodeIP  = "192.168.74.50"
+$NodeIP  = ""
 
 $services = @(
     # K8s Management

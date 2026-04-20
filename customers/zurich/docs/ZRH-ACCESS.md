@@ -1,6 +1,6 @@
 # ZURICH — Technical Operator Access
 
-**Rendered:** 2026-04-20T13:19:01Z
+**Rendered:** 2026-04-20T15:24:36Z
 **Customer:** `zurich`
 **Env:** `prod`
 **Inventory:** `customers/zurich/`
@@ -16,7 +16,7 @@
 | Key | Value |
 |-----|-------|
 | K8s distribution | RKE2 |
-| Control-plane VIP | `192.168.74.50` |
+| Control-plane VIP | `?` |
 | VIP interface | `ens33` |
 | Pod CIDR | `10.42.0.0/16` |
 | Service CIDR | `10.43.0.0/16` |
@@ -29,18 +29,12 @@
 
 | Host | Role | IP |
 |------|------|-----|
-| `zrh-y-kubm-01` | control-plane, etcd | `192.168.74.40` |
-| `zrh-y-kubm-02` | control-plane, etcd | `192.168.74.16` |
-| `zrh-y-kubm-03` | control-plane, etcd | `192.168.74.41` |
-| `zrh-y-kubw-01` | worker | `192.168.74.17` |
-| `zrh-y-kubw-02` | worker | `192.168.74.18` |
-| `zrh-y-kubw-03` | worker | `192.168.74.19` |
 
 ---
 
-## 3. Services (NodePort via VIP 192.168.74.50)
+## 3. Services (NodePort via VIP ?)
 
-Replace `$VIP` with `192.168.74.50`.
+Replace `$VIP` with `?`.
 
 | Service | URL |
 |---------|-----|
@@ -132,7 +126,7 @@ A wildcard `*.<customer-domain>` is acceptable.
 Operators fetch the cluster kubeconfig from a master node:
 
 ```
-ssh thor@zrh-y-kubm-01 \
+ssh thor@<master-ip> \
   sudo cat /etc/rancher/rke2/rke2.yaml | \
-  sed 's/127.0.0.1/192.168.74.50/' > ~/.kube/zurich.yaml
+  sed 's/127.0.0.1/$VIP/' > ~/.kube/zurich.yaml
 ```
