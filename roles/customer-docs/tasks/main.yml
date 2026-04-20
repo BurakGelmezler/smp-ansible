@@ -1,0 +1,22 @@
+---
+- name: "Ensure {{ customer_docs_dir }} exists"
+  ansible.builtin.file:
+    path: "{{ customer_docs_dir }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: "Render customer documents"
+  ansible.builtin.template:
+    src: "{{ item.template }}"
+    dest: "{{ customer_docs_dir }}/{{ item.name }}"
+    mode: "{{ '0755' if item.name.endswith('.ps1') else '0644' }}"
+  loop: "{{ customer_docs_render }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.enabled | default(true)
+  delegate_to: localhost
+  become: false
+  run_once: true
