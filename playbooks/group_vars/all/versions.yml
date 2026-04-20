@@ -20,7 +20,7 @@ versions:
   postgresql: "18"                        # latest minor 18.3 auto via yum
   mongodb: "8.0"                          # latest 8.0.20 auto via yum
   rabbitmq: "4.2"                         # latest 4.2.5 auto via packagecloud
-  erlang: "28"                            # ⚠ MAJOR: was 27. Verify RabbitMQ 4.2 compat
+  erlang: "27"                            # pinned to the highest version RabbitMQ 4.2.5 is tested against (26–27)
   redis: "8.6"                            # was 8.0 — latest 8.x minor
   redis_patch: "2"                        # full: 8.6.2
   dragonfly: "1.38.0"
@@ -79,9 +79,9 @@ versions:
 # =============================================================================
 # Breaking change warnings (2026-04-19 bump):
 # -----------------------------------------------------------------------------
-# erlang 27 → 28:
-#   RabbitMQ 4.2.5 tested with Erlang 26-27. Erlang 28 compat unknown as of
-#   audit date. If RabbitMQ startup fails, roll back erlang to "27".
+# erlang 27 (held):
+#   Previous audit bumped to 28 but RabbitMQ 4.2.5 is only tested against
+#   Erlang 26-27 as of 2026-04-20. Hold at 27 until upstream confirms 28.
 #
 # etcd 3.5 → 3.6:
 #   Storage format changed. NEW clusters fine; EXISTING cluster requires
