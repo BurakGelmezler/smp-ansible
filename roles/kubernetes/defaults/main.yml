@@ -84,12 +84,18 @@ rke2_cni_firewall_ports:
 rke2_helm_enabled: true
 rke2_helm_version: "{{ versions.helm | default('3.17') }}"
 
-# NFS CSI driver (same as kubeadm, via Helm)
-rke2_nfs_provisioner_enabled: true
-rke2_nfs_server: ""
-rke2_nfs_path: "/data/nfs/k8s-pvc"
-rke2_nfs_storage_class: "nfs-csi"
-rke2_nfs_csi_version: "{{ versions.nfs_csi | default('v4.11.0') }}"
+# Longhorn block storage CSI (SmartMessage standard 2026-04-20, replaces NFS CSI)
+# Longhorn is K8s-native distributed block storage — replicates volumes across
+# worker nodes, no external NAS dependency. Each worker contributes local disk
+# to the shared pool. Requires open-iscsi + nfs-utils on every node (handled
+# by common role prereqs).
+rke2_longhorn_enabled: true
+rke2_longhorn_version: "{{ versions.longhorn | default('v1.11.1') }}"
+# Replica count per volume — default 3 means 3 workers needed. Dev (1 worker)
+# override this to 1 via inventory.
+rke2_longhorn_replica_count: 3
+# Create StorageClass 'longhorn' and mark as cluster default (true = primary SC)
+rke2_longhorn_set_default_sc: true
 
 # Rancher (optional)
 rke2_rancher_enabled: false

@@ -57,7 +57,7 @@
     - name: Remove stale 127.0.1.1 entries with old hostnames
       ansible.builtin.lineinfile:
         path: /etc/hosts
-        regexp: '^127\.0\.1\.1\s.*(zrh-(apgw|kubm|kubw|psql|mong|rdis|rbmq|etcd|nfss|elk|sre)-\d+).*'
+        regexp: '^127\.0\.1\.1\s.*(zrh-(apgw|kubm|kubw|psql|mong|rdis|rbmq|etcd|swfs|elk|sre)-\d+).*'
         state: absent
       failed_when: false
 

@@ -13,7 +13,7 @@
 #   - mongodb (RS 3-node)
 #   - redis (Sentinel 3-node)
 #   - rabbitmq (cluster 3-node)
-#   - oracle / mssql / kafka / ibmmq / clickhouse / spark / seaweedfs / nfs
+#   - oracle / mssql / kafka / ibmmq / clickhouse / spark / seaweedfs
 #
 # Usage (VM'ler eklendikten sonra):
 #   ansible-playbook -i inventory/uat/data.yml playbooks/data-layer.yml

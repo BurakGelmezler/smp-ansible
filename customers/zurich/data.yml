@@ -72,11 +72,9 @@ all:
             zrh-y-rdis-02:
             zrh-y-rdis-03:
 
-    # --- NFS Server (HA: DRBD + Pacemaker A/P with managed VIP) ---
-    nfs:
-      hosts:
-        zrh-y-nfss-01: { ansible_host: 192.168.74.35 }
-        zrh-y-nfss-02: { ansible_host: 192.168.74.36 }
+    # NFS kaldirildi (2026-04-20) — K8s workload'lari Longhorn uzerinden
+    # (roles/kubernetes post-install); VM-to-VM dosya paylasimi SeaweedFS S3.
+    # Eski zrh-y-nfss-01/02 VM'leri (192.168.74.35-36) decommission edildi.
 
     # --- SeaweedFS (S3-compatible object storage, single-node) ---
     # Eski ELK-01 (192.168.74.37) SWD olarak yeniden tanımlandı.
