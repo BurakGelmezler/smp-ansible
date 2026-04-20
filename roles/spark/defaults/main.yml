@@ -90,7 +90,17 @@ spark_pip_packages: []
 
 # Download — branches on use_internal_mirror (Generic Package layout)
 # Upstream: downloads.apache.org for current, archive.apache.org for older.
-spark_tarball_name: "spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}-scala{{ spark_scala_version }}.tgz"
+#
+# Tarball naming changed in Spark 4.x:
+#   3.x: spark-<ver>-bin-hadoop<H>-scala<S>.tgz  (scala suffix)
+#   4.x: spark-<ver>-bin-hadoop<H>.tgz           (scala 2.13 zorunlu, suffix kaldirildi)
+# spark_version major sayisindan trigger ile iki format arasinda secim yap.
+spark_tarball_name: >-
+  {%- if (spark_version.split('.')[0] | int) >= 4 -%}
+  spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}.tgz
+  {%- else -%}
+  spark-{{ spark_version }}-bin-hadoop{{ spark_hadoop_version }}-scala{{ spark_scala_version }}.tgz
+  {%- endif -%}
 spark_download_url: >-
   {%- if use_internal_mirror | default(false) -%}
   {{ artifact_base_url }}/spark/{{ spark_version }}/{{ spark_tarball_name }}

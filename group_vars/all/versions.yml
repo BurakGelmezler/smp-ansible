@@ -35,9 +35,14 @@ versions:
   ibmmq: "9.4.5"
   kafka: "4.2.0"
   kafka_scala: "2.13"
-  spark: "3.5.8"                          # latest 3.5.x (4.1.1 is MAJOR, deferred)
+  spark: "4.1.1"                          # ⚠ MAJOR: was 3.5.8
+                                          #   - Scala 2.12 destegi dustu (2.13 only)
+                                          #   - Tarball naming: spark-VER-bin-hadoopH.tgz
+                                          #     (scala suffix YOK artik)
+                                          #   - Python 3.9+ mandatory (spark-pandas 3.x ile uyumlu)
+                                          #   - mongo-spark-connector 11.x gerekli (10.x Spark 3.x'te kaldi)
   spark_hadoop: "3"
-  spark_scala: "2.13"
+  spark_scala: "2.13"                     # Spark 4 sadece 2.13
   clickhouse: "26.3.9"                    # LTS patch bump
 
   # ---------- Spark PyPI ----------
@@ -46,8 +51,8 @@ versions:
   spark_pandas: "3.0.2"                   # ⚠ MAJOR: was 2.3.3
 
   # ---------- Spark JARs (Maven Central) ----------
-  spark_mongo_connector: "10.5.0"
-  spark_mongo_driver: "5.5.1"
+  spark_mongo_connector: "11.0.1"         # ⚠ MAJOR: was 10.5.0. Spark 4 icin 11.x.
+  spark_mongo_driver: "5.5.1"             # latest 5.x (6.x henuz Maven'da yok)
   spark_postgresql_jdbc: "42.7.10"
   spark_mssql_jdbc: "13.4.0.jre11"        # ⚠ MAJOR: was 12.8.1.jre11
   spark_oracle_jdbc: "23.26.1.0.0"
@@ -93,6 +98,13 @@ versions:
   mssql_exporter: "0.22.3"                # ⚠ pre-1.0 MAJOR: was 0.17.0
   oracle_exporter: "0.6.0"
   ibmmq_exporter: "5.7.1"                 # pin updated; upstream has no binary assets (skipped in mirror)
+
+  # ---------- Content-builder runtime deps ----------
+  # sm.contentbuilder docker image'i Chrome headless + libxss + spamassassin
+  # sidecar kullaniyor. Container build + air-gapped VM kurulumu icin her
+  # ikisi de gerekli.
+  chrome: "147.0.7727.101"                # Google Chrome stable, RPM + DEB
+  spamassassin: "4.0.2"                   # apache/spamassassin GitHub tag
 
   # ---------- Infra misc ----------
   ingress_nginx: "v1.15.1"
