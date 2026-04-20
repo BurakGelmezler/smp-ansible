@@ -5,23 +5,26 @@
 # Rollerde indirilen tum artifact'lar (binary tarball, RPM, JAR, container imaji)
 # iki kaynaktan birinden gelir:
 #
-#   use_internal_mirror: false  (DEFAULT)
-#     → Upstream direkt (github, download.oracle.com, packages.microsoft.com, ...)
-#     → Internet erisimi gerekli
+#   use_internal_mirror: true  (DEFAULT — SmartMessage internal GitLab)
+#     → gitlab.com/smartmessage/platform-artifacts Generic Package Registry
+#     → GITLAB_DEPLOY_TOKEN env var gerekli
 #
-#   use_internal_mirror: true
-#     → GitLab (ileride GitHub) mirror'dan
-#     → Air-gapped musteri deployment'lari icin
+#   use_internal_mirror: false
+#     → Upstream direkt (github, download.oracle.com, packages.microsoft.com, ...)
+#     → Fallback / emergency — upstream tarafinda breaking change varsa
+#
+# NOT: Ansible precedence nedeniyle bu dosya inventory all.vars'tan once
+# okunur. Per-env override icin inventory/<env>/group_vars/all/*.yml kullan,
+# veya ansible-playbook -e use_internal_mirror=false ile per-run override.
 #
 # Musteri offline kurulumunda:
-#   - use_internal_mirror: true
-#   - artifact_base_url musterinin kendi mirror'ina override edilir
-#   - Platform sync pipeline'i mirror'dan cekilen butun artifact'lari
-#     musterinin GitLab/Harbor/Nexus'una push eder.
+#   - use_internal_mirror: true (zaten default)
+#   - artifact_base_url musterinin kendi mirror'ina (Harbor/Nexus) override edilir
+#   - Platform sync pipeline'i bizim mirror'dan musterinin registry'sine push eder
 # =============================================================================
 
 # --- Master switch ---
-use_internal_mirror: false
+use_internal_mirror: true
 
 # --- GitLab mirror (default — ileride GitHub'a donecek) ---
 # Binary tarball + RPM + JAR → Generic Package Registry API.
