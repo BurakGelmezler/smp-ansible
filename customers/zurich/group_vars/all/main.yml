@@ -17,6 +17,11 @@ redis_sentinel_enabled: true
 mongodb_replicaset_enabled: true
 mongodb_replicaset_name: "smp-rs-prod"
 
+# RabbitMQ — Zurich vhost + application user used by SMP .NET clients
+rabbitmq_vhost: "smp_zurich_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true
