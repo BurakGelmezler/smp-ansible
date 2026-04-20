@@ -1,0 +1,24 @@
+---
+# ----------------------------------------------------------------------------
+# password-manager — ensure every listed secret exists in Vault KV and expose
+# it as an Ansible fact (pm_<key>) for downstream roles.
+# ----------------------------------------------------------------------------
+
+- name: "Ensure kv-v2 mount {{ password_manager_kv_mount }} exists"
+  ansible.builtin.shell: |
+    kubectl -n {{ password_manager_vault_namespace }} exec {{ password_manager_vault_pod }} -- \
+      sh -c 'export VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ password_manager_vault_token }}; \
+      vault secrets list -format=json | grep -q \"{{ password_manager_kv_mount }}/\" \
+        || vault secrets enable -path={{ password_manager_kv_mount }} -version=2 kv'
+  environment:
+    KUBECONFIG: "{{ password_manager_kubeconfig }}"
+  changed_when: false
+  run_once: true
+  no_log: true
+
+- name: "Sync each listed secret"
+  ansible.builtin.include_tasks: sync-one.yml
+  loop: "{{ password_manager_secrets }}"
+  loop_control:
+    loop_var: _pm_item
+    label: "{{ _pm_item.key }}"

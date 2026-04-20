@@ -43,8 +43,11 @@ redis_tls_protocols: "TLSv1.2 TLSv1.3"
 redis_tls_ciphers: "DEFAULT:!MEDIUM"
 redis_tls_ciphersuites: "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
 
-# Auth
-redis_password: "{{ vault_redis_password | default('changeme') }}"
+# Auth — sourced from the password-manager role (Vault KV single source of
+# truth). `redis_password` defaults to the fact published by password-manager;
+# falls back to the legacy vault.yml key for backwards compatibility while we
+# migrate all customers off hard-coded passwords.
+redis_password: "{{ hostvars['localhost'].pm_redis_default | default(vault_redis_password | default('changeme')) }}"
 redis_masterauth: "{{ redis_password }}"
 
 # Sentinel
