@@ -117,3 +117,18 @@
     read_priv: ".*"
     write_priv: ".*"
     state: present
+
+- name: Create application user (when rabbitmq_app_user defined)
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ rabbitmq_app_user }}"
+    password: "{{ rabbitmq_app_password }}"
+    vhost: "{{ rabbitmq_vhost }}"
+    configure_priv: ".*"
+    read_priv: ".*"
+    write_priv: ".*"
+    state: present
+  when:
+    - rabbitmq_app_user is defined
+    - rabbitmq_app_user | length > 0
+  run_once: true
+  delegate_to: "{{ ansible_play_hosts[0] }}"
