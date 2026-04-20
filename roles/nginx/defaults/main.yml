@@ -24,10 +24,17 @@ nginx_ssl_dir: /etc/nginx/ssl
 nginx_log_dir: /var/log/nginx
 nginx_cache_dir: /var/cache/nginx
 
-# --- Worker tuning ---
+# --- Worker tuning (prod validated — apgw-01 config) ---
+# worker_processes=auto → her CPU core icin bir worker
+# worker_cpu_affinity=auto → her worker'i farkli core'a pinle (SO_REUSEPORT + NUMA fayda)
+#   "" (bos string) → affinity kapali, nginx default scheduler. HT/container
+#   ortamlarinda KAPALI tutulabilir (vCPU'lar fiziksel core degil).
+# worker_rlimit_nofile=400000 → her worker 400k file descriptor acabilir
+#   (systemd service LimitNOFILE override bunu eslier — install.yml'de hazir).
 nginx_worker_processes: auto
+nginx_worker_cpu_affinity: auto              # "" kapatmak icin
 nginx_worker_connections: 65535
-nginx_worker_rlimit_nofile: 131072
+nginx_worker_rlimit_nofile: 400000           # was 131072 — prod apgw-01 degeri
 nginx_multi_accept: "on"
 
 # --- Keepalive ---
