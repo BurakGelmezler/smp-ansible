@@ -7,6 +7,9 @@
 
 user nginx;
 worker_processes {{ nginx_worker_processes }};
+{% if nginx_worker_cpu_affinity | default('') | length > 0 %}
+worker_cpu_affinity {{ nginx_worker_cpu_affinity }};
+{% endif %}
 worker_rlimit_nofile {{ nginx_worker_rlimit_nofile }};
 error_log {{ nginx_log_dir }}/error.log {{ nginx_log_level }};
 pid /run/nginx.pid;

@@ -160,13 +160,9 @@ all:
           - smp_events
           - smp_analytics
 
-    nfs:
-      hosts:
-        dev-x-nfss-01:
-          ansible_host: 10.111.46.90
-          ansible_user: root
-          ansible_password: "Rx4mTz7nWp3kLv9H"
-          nfs_export_path: "/data/nfs/dev-smp"
+    # NFS kaldirildi (2026-04-20): K8s persistent volume'lari Longhorn'a
+    # (block storage, roles/kubernetes post-install) gecti. dev-x-nfss-01
+    # VM'i decommission edildi.
 
     sftp:
       hosts:

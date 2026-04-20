@@ -9,12 +9,9 @@
 
 all:
   vars:
-    # --- Distribution switch ---
-    kube_distribution: "rke2"                   # rke2 (dev standard) | kubeadm (legacy)
-
     # --- RKE2 customer-specific overrides only ---
-    # Version/channel/CNI/ingress/CIDR hepsi roles/kubernetes-rke2/defaults/main.yml'den.
-    # Burada SADECE env-özel değerler kalır: VIP, token (vault'tan), NFS server IP, vs.
+    # Version/channel/CNI/ingress/CIDR hepsi roles/kubernetes/defaults/main.yml'den.
+    # Burada SADECE env-ozel degerler kalir: VIP, token (vault'tan), Longhorn replica.
     rke2_token: "{{ vault_rke2_token }}"        # from vault.yml
 
     # Control plane HA (kube-vip ARP)
@@ -22,10 +19,13 @@ all:
     rke2_vip_interface: "ens33"
     rke2_vip_enabled: true
 
-    # Storage: Longhorn (default SC) — deployed via smp-helm/longhorn-chart.
-    # NFS CSI removed 2026-04-20: Secure Boot blocked DRBD, Longhorn replaces
-    # K8s storage HA (distributed block, userspace, no kernel module).
-    rke2_nfs_provisioner_enabled: false
+    # Longhorn block storage (SmartMessage standard 2026-04-20) — deployed via
+    # roles/kubernetes post-install (helm chart). NFS/NFS CSI tamamen
+    # kaldirildi: Secure Boot DRBD'yi bloklamisti, Longhorn K8s storage HA'yi
+    # degistiriyor (distributed block, userspace, kernel module gerektirmiyor).
+    rke2_longhorn_enabled: true
+    rke2_longhorn_replica_count: 3              # 3 worker mevcut
+    rke2_longhorn_set_default_sc: true          # 'longhorn' = cluster default SC
 
     # CNI = Cilium (matches dev). Role default is already "cilium" — this
     # explicit line documents the expectation for Zurich operators.
@@ -33,23 +33,6 @@ all:
     # before the default flipped. Next re-deploy picks up Cilium automatically;
     # in-place swap would need RKE2 CNI removal + `helm install cilium`.
     rke2_cni: "cilium"
-
-    # --- Legacy kubeadm variables (kept for compat, not used when distribution=rke2) ---
-    kube_version: "1.35"
-    # kube_cni_plugin: legacy kubeadm-role var, not used under RKE2.
-    kube_pod_network_cidr: "10.244.0.0/16"
-    kube_service_cidr: "10.96.0.0/12"
-    kube_nodeport_range: "30000-32767"
-    kube_metrics_server_enabled: true
-    kube_helm_enabled: true
-    kube_vip_address: "192.168.74.50"
-    kube_vip_interface: "ens33"
-    kube_control_plane_endpoint: "192.168.74.50:6443"
-    kube_apiserver_extra_sans:
-      - "192.168.74.50"
-      - "192.168.74.40"
-      - "192.168.74.16"
-    kube_nfs_provisioner_enabled: false
 
   children:
     kube_master:

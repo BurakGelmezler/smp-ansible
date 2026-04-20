@@ -75,7 +75,7 @@
   tags: [rke2, agent, join]
 
 # --- Post-install (first master only) ---
-- name: Post-install — helm + kubeconfig + NFS CSI
+- name: Post-install — helm + kubeconfig + Longhorn CSI
   ansible.builtin.include_tasks: post-install.yml
   when: inventory_hostname == groups['kube_master'][0]
-  tags: [rke2, post]
+  tags: [rke2, post, longhorn]

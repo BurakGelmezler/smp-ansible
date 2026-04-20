@@ -2,7 +2,13 @@
 # =============================================================================
 # Storage Playbook
 # =============================================================================
-# Installs SeaweedFS (S3-compatible object storage) and NFS server.
+# Installs SeaweedFS (S3-compatible object storage).
+#
+# NOT: NFS sunucusu 2026-04-20'de kaldirildi. K8s workload'lari icin Longhorn
+# (block storage, roles/kubernetes post-install), VM-level dosya paylasimi
+# icin SeaweedFS (object storage, S3) kullanilir. Eger legacy NFS export
+# ihtiyaci cikarsa Seaweed filer'in NFS gateway'i veya OS-level NFS server
+# manuel konfigurasyon.
 #
 # Usage:
 #   ansible-playbook -i inventory/dev/data.yml playbooks/storage.yml
@@ -36,16 +42,9 @@
     - role: seaweedfs
       tags: [seaweedfs, storage]
 
-- name: "NFS Server"
-  hosts: nfs
-  become: true
-  roles:
-    - role: nfs
-      tags: [nfs, storage]
-
 # --- Exporters ---
 - name: "node_exporter (Storage hosts)"
-  hosts: seaweedfs:nfs
+  hosts: seaweedfs
   become: true
   tags: [exporters, monitoring]
   roles:

@@ -82,7 +82,5 @@ clickhouse_replicas: 2
 clickhouse_max_memory_usage: 16000000000       # 16 GB per query
 clickhouse_max_memory_usage_for_user: 32000000000  # 32 GB per user
 
-# NFS (2-node HA: DRBD + Pacemaker + managed VIP)
-# Inventory'de nfs_ha_vip + vault'tan nfs_ha_hacluster_password override edilmeli.
-# Role, deployment_mode=advanced'da otomatik HA kurar.
-# Ek gereklilik: her iki NFS VM'de 2. disk (default /dev/sdb, min 50 GB).
+# Storage: K8s workload'lari Longhorn (block storage, replica=3), VM-level
+# file sharing SeaweedFS (S3). NFS server 2026-04-20'de kaldirildi.

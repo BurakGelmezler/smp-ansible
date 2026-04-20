@@ -24,7 +24,10 @@ password_manager_allow_generate: false
 
 # --- HA cluster flags (deployment_mode=advanced implies these) ---
 # Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster.
-# K8s storage HA is Longhorn (not NFS) — see k8s.yml and smp-helm/longhorn-chart.
+# Storage: Longhorn (K8s-native distributed block storage, K8s role +
+# smp-helm/longhorn-chart). NFS server HA (DRBD+Pacemaker) 2026-04-20'de
+# kaldirildi — Longhorn geldi (userspace, kernel module gerektirmiyor, Secure
+# Boot ile uyumlu).
 rabbitmq_cluster_enabled: true
 redis_sentinel_enabled: true
 mongodb_replicaset_enabled: true
