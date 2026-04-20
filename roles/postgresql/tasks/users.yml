@@ -9,7 +9,6 @@
   become: true
   become_user: postgres
   loop: "{{ postgresql_users }}"
-  no_log: true
 
 - name: Create additional PostgreSQL databases
   community.postgresql.postgresql_db:
