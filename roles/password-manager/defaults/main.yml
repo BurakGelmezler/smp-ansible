@@ -20,6 +20,12 @@ password_manager_secrets: []
 # is written to Vault KV (no rotation on first migration run).
 password_manager_fallback_map: {}
 
+# Safety guard — when `false`, the role REFUSES to generate a random password
+# for a key that is missing from both Vault KV and the fallback map. Meant
+# for established clusters (e.g. Zurich) where an accidental generation would
+# rotate a live credential. Fresh installs override to `true`.
+password_manager_allow_generate: true
+
 # K8s pod we exec into for Vault CLI (must have vault binary + KUBECONFIG).
 password_manager_vault_pod: "vault-0"
 password_manager_vault_namespace: "smp-secret"
