@@ -12,6 +12,23 @@
 - import_playbook: common.yml
 - import_playbook: certificates.yml
 
+# --- Password provisioning (Vault KV single source of truth) ---
+- name: "Provision storage passwords"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tags: [passwords, always]
+  vars:
+    password_manager_secrets:
+      - { key: "seaweedfs_admin", length: 30 }
+      - { key: "seaweedfs_app",   length: 30 }
+    password_manager_fallback_map:
+      seaweedfs_admin: "{{ vault_seaweedfs_admin_secret | default('') }}"
+      seaweedfs_app:   "{{ vault_seaweedfs_app_secret | default('') }}"
+  roles:
+    - role: password-manager
+
 - name: "SeaweedFS"
   hosts: seaweedfs
   become: true

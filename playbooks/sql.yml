@@ -13,6 +13,25 @@
 - import_playbook: common.yml
 - import_playbook: certificates.yml
 
+# --- Password provisioning (Vault KV single source of truth) ---
+- name: "Provision SQL passwords"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tags: [passwords, always]
+  vars:
+    password_manager_secrets:
+      - { key: "postgresql_admin" }
+      - { key: "postgresql_replicator" }
+      - { key: "postgresql_app_odc" }
+    password_manager_fallback_map:
+      postgresql_admin: "{{ vault_postgresql_admin_password | default('') }}"
+      postgresql_replicator: "{{ vault_postgresql_replication_password | default('') }}"
+      postgresql_app_odc: "{{ vault_smp_pg_odc_password | default('') }}"
+  roles:
+    - role: password-manager
+
 - name: "etcd Cluster (Patroni DCS)"
   hosts: etcd
   become: true
