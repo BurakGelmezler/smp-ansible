@@ -14,6 +14,19 @@
   changed_when: false
   no_log: true
 
+- name: "{{ _pm_item.key }} — refuse to invent a password for an existing cluster"
+  ansible.builtin.fail:
+    msg: >-
+      Password for '{{ _pm_item.key }}' is missing from Vault KV
+      ({{ password_manager_kv_mount }}/{{ password_manager_env }}/) and no
+      legacy fallback value was supplied. Generation is disabled by
+      `password_manager_allow_generate: false`. Set it to true explicitly
+      (only on a fresh install), or populate the value first.
+  when:
+    - (_pm_existing.stdout | default('') | trim | length) == 0
+    - password_manager_fallback_map.get(_pm_item.key, '') | default('') | length == 0
+    - not (password_manager_allow_generate | bool)
+
 - name: "{{ _pm_item.key }} — resolve the target value"
   ansible.builtin.set_fact:
     _pm_resolved: >-
