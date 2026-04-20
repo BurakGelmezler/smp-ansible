@@ -24,6 +24,86 @@ all:
         nginx_tls_self_signed_domain: "*.zurich.local"
         nginx_tls_self_signed_org: "Zurich"
         nginx_tls_self_signed_days: 3650
+
+        # --- CDN ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "cdn.zurich.local"
+
+        # --- CDN proxy cache ---
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # --- Upstream backends (K8s cluster ingress) ---
+        # RKE2 ingress-nginx runs as DaemonSet with hostPort 80/443 on every
+        # node, and kube-vip owns 192.168.74.50 across all three masters. So
+        # the gateway routes straight at the VIP; no NodePort indirection.
+        nginx_upstreams:
+          - name: zrh-https
+            servers:
+              - { host: "192.168.74.50", port: 443 }
+            lb_method: ""
+            keepalive: 32
+            tls: true
+
+          - name: zrh-http
+            servers:
+              - { host: "192.168.74.50", port: 80 }
+            lb_method: ""
+            keepalive: 32
+            tls: false
+
+        # --- Virtual hosts ---
+        # All four public-facing customer hostnames forward to the same cluster
+        # ingress; the K8s Ingress resources (smp-api-chart / smp-ui-chart)
+        # dispatch by Host header to the right backend service.
+        nginx_vhosts:
+          - server_name: "api.zurich.local"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "4096m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass: "https://zrh-https"
+                proxy_ssl: true
+
+          - server_name: "app.zurich.local"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass: "https://zrh-https"
+                proxy_ssl: true
+
+          - server_name: "r.zurich.local"
+            listen_both: true
+            locations:
+              - path: /
+                proxy_pass: "https://zrh-https"
+                proxy_ssl: true
+
+          # SeaweedFS S3 (CDN) via K8s cdn-ingress, with disk cache
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass: "http://zrh-http"
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
       hosts:
         zrh-y-apgw-01: { ansible_host: 10.12.9.10 }
         zrh-y-apgw-02: { ansible_host: 10.12.9.11 }
