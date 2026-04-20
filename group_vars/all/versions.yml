@@ -20,7 +20,9 @@ versions:
   postgresql: "18"                        # latest minor 18.3 auto via yum
   mongodb: "8.0"                          # latest 8.0.20 auto via yum
   rabbitmq: "4.2"                         # latest 4.2.5 auto via packagecloud
-  erlang: "28"                            # ⚠ MAJOR: was 27. Verify RabbitMQ 4.2 compat
+  erlang: "27"                            # RabbitMQ 4.2 fully supports 26.2-27.x; Erlang 28 only
+                                          # "supported for brand new clusters" per RabbitMQ docs —
+                                          # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
   redis: "8.6"                            # was 8.0 — latest 8.x minor
   redis_patch: "2"                        # full: 8.6.2
   dragonfly: "1.38.0"
@@ -56,10 +58,32 @@ versions:
   cilium: "1.19.3"                        # was "1.19" — explicit patch pin
   kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
   helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
-  nfs_csi: "v4.13.2"
+  longhorn: "v1.11.1"                     # NEW — replaces NFS CSI (block storage, K8s-native)
   rancher: "v2.14.0"
   cert_manager: "v1.20.2"                 # ⚠ 6 minor jumps from v1.14.4
   metrics_server: "0.8.1"
+  ingress_nginx_chart: "4.14.1"           # separate chart pin; RKE2 bundles one but we override
+
+  # ---------- Observability stack ----------
+  kube_prometheus_stack: "82.0.1"         # kube-prometheus-stack helm chart
+  prometheus: "v3.10.0"
+  grafana: "12.4.2"
+  alertmanager: "v0.31.1"
+  eck_operator: "3.3.1"                   # Elastic Cloud on Kubernetes
+  elasticsearch: "8.18.0"
+  kibana: "8.18.0"
+  jaeger: "2.6.0"
+  otel_collector: "0.123.0"               # contrib distribution
+
+  # ---------- Platform stack ----------
+  argocd: "v3.3.5"
+  argocd_chart: "7.8.2"
+  # HAProxy — K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
+  # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. sm.ansible
+  # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
+  haproxy: "3.3.6"
+  # NOT: Fortify SSC + SonarQube bundle disinda — sadece SmartMessage ic
+  # kullanim icin, musteri kurulumuna dahil degil.
 
   # ---------- Prometheus exporters ----------
   node_exporter: "1.11.1"
@@ -72,16 +96,18 @@ versions:
   ibmmq_exporter: "5.7.1"                 # pin updated; upstream has no binary assets (skipped in mirror)
 
   # ---------- Infra misc ----------
-  haproxy: "3.3.6"
   ingress_nginx: "v1.15.1"
   vault: "v2.0.0"                         # ⚠ MAJOR: was 1.21.2
 
 # =============================================================================
 # Breaking change warnings (2026-04-19 bump):
 # -----------------------------------------------------------------------------
-# erlang 27 → 28:
-#   RabbitMQ 4.2.5 tested with Erlang 26-27. Erlang 28 compat unknown as of
-#   audit date. If RabbitMQ startup fails, roll back erlang to "27".
+# erlang pin (kept at 27):
+#   RabbitMQ 4.2 docs explicitly state: Erlang 26.2-27.x fully supported,
+#   Erlang 28 "only supported for brand new clusters — Khepri rolling
+#   upgrade 27→28 has a known issue." Zurich is existing prod that will
+#   receive rolling upgrades, so 28 is risky. Bump to 28 after RabbitMQ 4.3
+#   ships with proper upgrade support.
 #
 # etcd 3.5 → 3.6:
 #   Storage format changed. NEW clusters fine; EXISTING cluster requires
