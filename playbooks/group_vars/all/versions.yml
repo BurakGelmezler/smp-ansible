@@ -20,7 +20,7 @@ versions:
   postgresql: "18"                        # latest minor 18.3 auto via yum
   mongodb: "8.0"                          # latest 8.0.20 auto via yum
   rabbitmq: "4.2"                         # latest 4.2.5 auto via packagecloud
-  erlang: "27"                            # RabbitMQ 4.2 fully supports 26.2-27.x; Erlang 28 only
+  erlang: "27"                            # RabbitMQ 4.2 fully supports 26.2–27.x. Erlang 28 only
                                           # "supported for brand new clusters" per RabbitMQ docs —
                                           # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
   redis: "8.6"                            # was 8.0 — latest 8.x minor
@@ -135,12 +135,12 @@ versions:
 # =============================================================================
 # Breaking change warnings (2026-04-19 bump):
 # -----------------------------------------------------------------------------
-# erlang pin (kept at 27):
-#   RabbitMQ 4.2 docs explicitly state: Erlang 26.2-27.x fully supported,
+# erlang 27 (held):
+#   RabbitMQ 4.2 docs explicitly state: Erlang 26.2–27.x fully supported,
 #   Erlang 28 "only supported for brand new clusters — Khepri rolling
 #   upgrade 27→28 has a known issue." Zurich is existing prod that will
-#   receive rolling upgrades, so 28 is risky. Bump to 28 after RabbitMQ 4.3
-#   ships with proper upgrade support.
+#   receive rolling upgrades, so 28 is risky. Hold at 27 until RabbitMQ 4.3
+#   (or later) confirms upgrade-safe Erlang 28 support.
 #
 # etcd 3.5 → 3.6:
 #   Storage format changed. NEW clusters fine; EXISTING cluster requires

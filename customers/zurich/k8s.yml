@@ -19,10 +19,20 @@ all:
     rke2_vip_interface: "ens33"
     rke2_vip_enabled: true
 
-    # Longhorn block storage (SmartMessage standard 2026-04-20)
+    # Longhorn block storage (SmartMessage standard 2026-04-20) — deployed via
+    # roles/kubernetes post-install (helm chart). NFS/NFS CSI tamamen
+    # kaldirildi: Secure Boot DRBD'yi bloklamisti, Longhorn K8s storage HA'yi
+    # degistiriyor (distributed block, userspace, kernel module gerektirmiyor).
     rke2_longhorn_enabled: true
     rke2_longhorn_replica_count: 3              # 3 worker mevcut
     rke2_longhorn_set_default_sc: true          # 'longhorn' = cluster default SC
+
+    # CNI = Cilium (matches dev). Role default is already "cilium" — this
+    # explicit line documents the expectation for Zurich operators.
+    # TODO(zurich-cni-swap): the current cluster was bootstrapped with canal
+    # before the default flipped. Next re-deploy picks up Cilium automatically;
+    # in-place swap would need RKE2 CNI removal + `helm install cilium`.
+    rke2_cni: "cilium"
 
   children:
     kube_master:

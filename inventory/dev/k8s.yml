@@ -24,7 +24,9 @@ all:
 
     # Kubernetes settings
     kube_version: "1.32"
-    kube_cni_plugin: calico
+    # kube_cni_plugin is a legacy kubeadm-role variable and no longer used.
+    # Actual CNI is Cilium (+ Hubble), deployed via Helm after RKE2 bootstrap.
+    # For the rke2 role, CNI is set via `rke2_cni` (role default: cilium).
     kube_pod_network_cidr: "10.244.0.0/16"
     kube_service_cidr: "10.96.0.0/12"
     kube_nodeport_range: "30000-32767"

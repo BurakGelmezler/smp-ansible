@@ -37,8 +37,12 @@ rke2_service_cidr: "10.43.0.0/16"            # service CIDR (matches dev)
 rke2_cluster_dns: "10.43.0.10"               # CoreDNS ClusterIP (within service CIDR)
 rke2_cluster_domain: "cluster.local"
 
-# CNI plugin: canal (default, matches dev), cilium, calico, flannel
-rke2_cni: "canal"
+# CNI plugin: cilium (matches dev — Cilium + Hubble deployed via Helm
+# post-install, not RKE2 bundled). Other valid options: canal, calico, flannel.
+# When rke2_cni == "cilium" the role sets server config `cni: cilium` so RKE2
+# skips its bundled canal; Cilium itself is then installed via helm by
+# post-install.yml ("Install/upgrade Cilium with Hubble enabled").
+rke2_cni: "cilium"
 
 # Ingress controller: nginx (RKE2 default), traefik, haproxy, none
 rke2_ingress_controller: "nginx"
@@ -54,7 +58,7 @@ rke2_tls_san: []
 rke2_vip_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
 rke2_vip_address: ""                         # MUST be set in inventory
 rke2_vip_interface: ""                       # MUST be set in inventory
-rke2_vip_version: "{{ versions.kube_vip | default('v0.8.9') }}"
+rke2_vip_version: "{{ versions.kube_vip | default('v1.1.2') }}"
 
 # Cluster token (shared secret between all nodes — auto-generated if empty, store in vault)
 rke2_token: ""                               # MUST be set in vault.yml (vault_rke2_token)

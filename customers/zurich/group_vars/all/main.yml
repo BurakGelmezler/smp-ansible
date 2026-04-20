@@ -7,17 +7,53 @@
 
 env: prod
 customer: zurich
+customer_code: "ZRH"   # 3-letter DC code used for hostnames + doc filenames
 deployment_mode: advanced
+
+# Pull binaries / RPMs from our internal mirror (platform-artifacts,
+# GitLab project 81425559). Needed for RabbitMQ 4.2 + Erlang 27 etc.
+# that upstream packagecloud doesn't carry. Deploy token in vault.yml
+# (`gitlab_deploy_token`, Maintainer, expires 2027-03-23).
+use_internal_mirror: true
+
+# Safety: Zurich is an established cluster. Never let password-manager
+# generate a new random password for a key that is unexpectedly missing
+# from both Vault KV and the legacy fallback — fail the play instead,
+# so an operator can investigate before a live credential gets rotated.
+password_manager_allow_generate: false
 
 # --- HA cluster flags (deployment_mode=advanced implies these) ---
 # Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster.
-# Storage: Longhorn (K8s-native distributed block storage, roles/kubernetes).
+# Storage: Longhorn (K8s-native distributed block storage, K8s role +
+# smp-helm/longhorn-chart). NFS server HA (DRBD+Pacemaker) 2026-04-20'de
+# kaldirildi — Longhorn geldi (userspace, kernel module gerektirmiyor, Secure
+# Boot ile uyumlu).
 rabbitmq_cluster_enabled: true
 redis_sentinel_enabled: true
 mongodb_replicaset_enabled: true
 mongodb_replicaset_name: "smp-rs-prod"
 
-# NFS HA (DRBD+Pacemaker) kaldirildi 2026-04-20 — Longhorn geldi.
+# RabbitMQ — Zurich vhost + application user used by SMP .NET clients
+rabbitmq_vhost: "smp_zurich_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# PostgreSQL — SMP application user + per-service databases.
+# Password must match what's stored in Vault KV (smp/prod/Prod_Sql_Default);
+# ansible's postgresql_user task uses update_password=always so re-running the
+# role rotates the password in Patroni to match vault.
+postgresql_users:
+  - name: odc
+    password: "{{ vault_smp_pg_odc_password }}"
+    role_attr_flags: "LOGIN,CREATEDB"
+postgresql_databases:
+  - { name: smp_zurich_prod_campaign,     owner: odc }
+  - { name: smp_zurich_prod_common,       owner: odc }
+  - { name: smp_zurich_prod_content,      owner: odc }
+  - { name: smp_zurich_prod_identity,     owner: odc }
+  - { name: smp_zurich_prod_journey,      owner: odc }
+  - { name: smp_zurich_prod_otp,          owner: odc }
+  - { name: smp_zurich_prod_eventaction,  owner: odc }
 
 # --- TLS / PKI ---
 tls_enabled: true

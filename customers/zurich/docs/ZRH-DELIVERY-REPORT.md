@@ -1,0 +1,174 @@
+# SmartMessage Platform — Delivery Report
+
+**Customer:** ZURICH
+**Deployment:** PROD
+**Rendered:** 2026-04-20T15:24:36Z
+**Prepared by:** SmartMessage DevOps Team
+
+---
+
+## 1. Executive Summary
+
+The SmartMessage Platform (SMP) has been deployed in the Customer's data centre. The delivery covers the full infrastructure stack (Kubernetes, HA data layer, TLS PKI, centralised observability, cluster-management UI) and the SMP application suite (REST APIs, background workers, Web UI).
+
+Public DNS and the wildcard TLS certificate remain as Customer action items — see **§7**.
+
+| Category | Status |
+|----------|--------|
+| Kubernetes cluster (RKE2) | ✅ 0 nodes (0 control-plane + 0 worker) |
+| Cluster networking | ✅ Cilium + Hubble |
+| Cluster storage | ✅ Longhorn (distributed block, 3 replicas) |
+| Data layer (HA) | ✅ PostgreSQL × 3, MongoDB × 3, Redis × 3, RabbitMQ × 3, etcd × 3 |
+| Object storage | ✅ SeaweedFS × 1 (S3) |
+| TLS PKI | ✅ HashiCorp Vault (Root + Intermediate CA) |
+| Observability | ✅ Elastic stack + Prometheus/Grafana + Jaeger + APM + OTel |
+| Cluster management UI | ✅ Rancher |
+| SMP platform services | ✅ Deployed |
+| Public DNS & TLS wildcard | ⏳ Pending Customer |
+
+---
+
+## 2. Network Topology
+
+```
+                 Internet
+                    |
+             [Customer NAT / DNS]
+                    |
+              API Gateway VIP 
+                    |
+                    v
+  +-----------------------------------------+
+  |    KUBERNETES CLUSTER (RKE2)            |
+  |    Control-plane VIP: ?     |
+  |                                         |
+  |    0 x control-plane nodes (etcd HA)   |
+  |    0 x worker nodes                    |
+  |    CNI: Cilium + Hubble                 |
+  |    Storage: Longhorn (3 replicas)       |
+  +-----------------------------------------+
+                    |
+                    v
+       +------------+------------+
+       |                         |
+  Data Layer (15 VMs)      Object Storage (1 VMs)
+  PostgreSQL, MongoDB,         SeaweedFS (S3)
+  Redis, RabbitMQ, etcd
+```
+
+### Subnet Allocation
+
+| Zone | CIDR | Purpose |
+|------|------|---------|
+| K8s pod network | `10.42.0.0/16` | Inter-pod (Cilium) |
+| K8s service network | `10.43.0.0/16` | ClusterIP services |
+
+---
+
+## 3. Resource Summary
+
+| Metric | Value |
+|--------|-------|
+| Total virtual machines | 16 |
+| Kubernetes nodes | 0 |
+| Data-layer VMs | 15 |
+| Operating system | Rocky Linux 9.7 |
+
+---
+
+## 4. Platform Services Deployed
+
+| Namespace | Services |
+|-----------|----------|
+| `smp-api` | REST APIs (Audience, Campaign, Campaign Router, Common, Content Builder, Event Action, Identity Server, Journey Builder, OTP, Permission, Recipient Source) |
+| `smp-worker` | Background workers (Audience, Campaign, Common, Event Action, GSM Reporter, OTP, Permission) |
+| `smp-ui` | Platform UI + Router UI |
+| `smp-secret` | HashiCorp Vault HA (PKI + secrets) |
+| `smp-observability` | Elasticsearch, Kibana, APM, Prometheus, Grafana, Jaeger, OpenTelemetry |
+| `smp-ingress` | HAProxy (internal LB for Patroni / RabbitMQ) |
+| `cattle-system` | Rancher + cert-manager |
+| `longhorn-system` | Longhorn (distributed block storage) |
+| `kube-system` | RKE2 + Cilium + Hubble (relay + UI) |
+
+---
+
+## 5. Security Posture
+
+- **TLS everywhere** — internal service-to-service uses X.509 certs issued by an internal CA (HashiCorp Vault Intermediate CA). Certs auto-rotate.
+- **Credential management** — every password is generated at install time and stored in Vault KV (`smp-admin/prod/*`). No passwords in git.
+- **Rancher admin** — random password generated at install, stored in the `rancher-admin-password` K8s Secret (`cattle-system`).
+- **SSH access** — per-VM unique root passwords (ansible-vault encrypted); day-to-day administration uses the `thor` non-root user with SSH-key auth and scoped sudo.
+- **Vault HA** — 3-node Raft cluster, Shamir seal (5 keys / threshold 3).
+
+---
+
+## 6. Observability Access
+
+All endpoints reachable from the Customer internal network via VIP `?`.
+
+| Service | Port | URL |
+|---------|------|-----|
+| Grafana | 32080 | `http://?:32080` |
+| Prometheus | 31777 | `http://?:31777` |
+| Kibana | 30602 | `http://?:30602` |
+| Elasticsearch | 30909 | `http://?:30909` |
+| Jaeger UI | 31388 | `http://?:31388` |
+| APM Server | 31200 | `http://?:31200` |
+| Rancher | 31443 (HTTPS) | `https://?:31443` |
+| Longhorn | 32088 | `http://?:32088` |
+
+Credentials are provided in a sealed envelope at project hand-over and can be refreshed any time from Vault KV / K8s Secrets (see `ZRH-ACCESS.md` in the operator bundle).
+
+---
+
+## 7. Customer Action Items
+
+### 7.1 Public DNS records
+
+The Customer creates the following records pointing at the API Gateway public NAT:
+
+| Record | Hostname | Purpose |
+|--------|----------|---------|
+| A / CNAME | `api.<customer-domain>` | SMP REST API (includes `/identity/*` — no separate OIDC subdomain) |
+| A / CNAME | `app.<customer-domain>` | SMP Web UI |
+| A / CNAME | `cdn.<customer-domain>` | Media / CDN (S3) |
+| A / CNAME | `r.<customer-domain>` | Campaign click / open tracking |
+
+A wildcard (`*.<customer-domain>`) is acceptable.
+
+### 7.2 Wildcard TLS certificate
+
+Customer provides a publicly-trusted wildcard TLS certificate for `*.<customer-domain>` (PEM: full chain + private key + issuing CA). Once delivered, SmartMessage applies it to the API Gateway within one business day.
+
+### 7.3 Outbound firewall
+
+The PROD subnet needs egress for:
+- DNS (UDP/53), NTP (UDP/123)
+- HTTPS (TCP/443) — container registry + OS mirrors
+- SMTP (TCP/25 or 587) — only if Customer MTA is in scope
+
+---
+
+## 8. Support Model
+
+- **Business-hours support** via Customer support portal in Customer time zone.
+- **On-call escalation** for P1 outages per the signed SLA.
+- **Change management** — all infra changes tracked in SmartMessage GitLab (GitOps), reviewed by a senior engineer before apply.
+
+---
+
+## 9. Hand-over Artefacts
+
+| Artefact | Format |
+|----------|--------|
+| Kubernetes kubeconfig (read-only + admin variants) | Text file |
+| Sealed credentials envelope (Vault keys, Rancher admin, DB admin) | Printed + digital (encrypted) |
+| Backup / restore / DR runbook | PDF |
+| Certificate-rotation runbook | PDF |
+| Scaling procedures runbook | PDF |
+| Network topology diagram | Visio + PDF |
+| This delivery report | PDF |
+
+---
+
+*This report contains no secrets or credentials. Operator access details are in the separate `ZRH-ACCESS.md` document under internal access control.*

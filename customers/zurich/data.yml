@@ -72,9 +72,10 @@ all:
             zrh-y-rdis-02:
             zrh-y-rdis-03:
 
-    # NFS kaldirildi (2026-04-20) — K8s workload'lari Longhorn uzerinden
-    # (roles/kubernetes post-install); VM-to-VM dosya paylasimi SeaweedFS S3.
-    # Eski zrh-y-nfss-01/02 VM'leri (192.168.74.35-36) decommission edildi.
+    # NFS removed 2026-04-20 — K8s storage moved to Longhorn (distributed block,
+    # userspace, no kernel module, works with Secure Boot). VM-to-VM dosya
+    # paylasimi SeaweedFS S3 uzerinden. zrh-y-nfss-01/02 (192.168.74.35-36)
+    # decommission edildi.
 
     # --- SeaweedFS (S3-compatible object storage, single-node) ---
     # Eski ELK-01 (192.168.74.37) SWD olarak yeniden tanımlandı.

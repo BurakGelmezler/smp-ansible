@@ -106,15 +106,17 @@ rabbitmq_tls_versions:
   - "tlsv1.3"
   - "tlsv1.2"
 
-# Auth
+# Auth — sourced from password-manager fact, with legacy vault.yml fallback
 rabbitmq_admin_user: admin
-rabbitmq_admin_password: "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+rabbitmq_admin_password: "{{ hostvars['localhost'].pm_rabbitmq_admin | default(vault_rabbitmq_admin_password | default('changeme')) }}"
 rabbitmq_vhost: smp
+# Optional application (non-admin) user — enabled when rabbitmq_app_user is set
+rabbitmq_app_password: "{{ hostvars['localhost'].pm_rabbitmq_app | default(vault_smp_rmq_smartmessage_password | default('')) }}"
 
 # Cluster
 rabbitmq_cluster_enabled: false
 rabbitmq_cluster_name: "smp-rmq"
-rabbitmq_erlang_cookie: "{{ vault_rabbitmq_erlang_cookie | default('SMARTMESSAGECOOKIE') }}"
+rabbitmq_erlang_cookie: "{{ hostvars['localhost'].pm_rabbitmq_erlang_cookie | default(vault_rabbitmq_erlang_cookie | default('SMARTMESSAGECOOKIE')) }}"
 
 # HA Policy (cluster mode)
 rabbitmq_ha_policy_pattern: ".*"

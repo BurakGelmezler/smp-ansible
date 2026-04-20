@@ -1,0 +1,27 @@
+---
+# customer-docs role — renders per-customer operator documentation from
+# Jinja2 templates into customers/{{ customer }}/docs/. Run at the end of
+# an install so the docs reflect the actual deployed state.
+
+customer_docs_dir: "{{ playbook_dir }}/../customers/{{ customer }}/docs"
+
+# 3-letter DC code for filenames + hostname prefix (e.g. ZRH, DEV, UAT).
+# Defaults to the first 3 chars of `customer` uppercased. Override in
+# group_vars/all/main.yml if your convention differs.
+customer_code: "{{ (customer | default('xxx'))[:3] | upper }}"
+
+# Human-readable customer short name (shown in titles, bookmark folder, etc.)
+customer_display_name: "{{ (customer | default('unknown')) | upper }}"
+
+# Cluster VIP used for NodePort services (kube-vip or VIP)
+customer_cluster_vip: "{{ rke2_vip_address | default(kube_vip_address | default('')) }}"
+
+# API Gateway VIP (DMZ public-facing), optional per customer
+customer_gateway_vip: ""
+
+# Which documents to render — disable ones not ready yet with `enabled: false`
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",               template: "open-bookmarks.ps1.j2",  enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",     enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",           enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2",  enabled: true }

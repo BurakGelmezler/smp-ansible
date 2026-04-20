@@ -210,6 +210,20 @@
     state: present
   when: inventory_hostname == groups['rabbitmq'][0]
 
+- name: Create application user (when rabbitmq_app_user defined)
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ rabbitmq_app_user }}"
+    password: "{{ rabbitmq_app_password }}"
+    vhost: "{{ rabbitmq_vhost }}"
+    configure_priv: ".*"
+    read_priv: ".*"
+    write_priv: ".*"
+    state: present
+  when:
+    - inventory_hostname == groups['rabbitmq'][0]
+    - rabbitmq_app_user is defined
+    - rabbitmq_app_user | length > 0
+
 - name: Set HA policy on all queues
   community.rabbitmq.rabbitmq_policy:
     name: ha-all

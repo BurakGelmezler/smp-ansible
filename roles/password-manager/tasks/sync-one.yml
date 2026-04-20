@@ -1,0 +1,57 @@
+---
+# Single-secret sync. Reads current value from Vault KV; if missing, prefers
+# the legacy fallback (migration), else generates a random value; then writes
+# the result back and exports it as a fact.
+
+- name: "{{ _pm_item.key }} — read existing value from Vault KV"
+  ansible.builtin.shell: |
+    kubectl -n {{ password_manager_vault_namespace }} exec {{ password_manager_vault_pod }} -- \
+      sh -c 'VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ password_manager_vault_token }} \
+      vault kv get -field=password {{ password_manager_kv_mount }}/{{ password_manager_env }}/{{ _pm_item.key }} 2>/dev/null || true'
+  environment:
+    KUBECONFIG: "{{ password_manager_kubeconfig }}"
+  register: _pm_existing
+  changed_when: false
+  no_log: true
+
+- name: "{{ _pm_item.key }} — refuse to invent a password for an existing cluster"
+  ansible.builtin.fail:
+    msg: >-
+      Password for '{{ _pm_item.key }}' is missing from Vault KV
+      ({{ password_manager_kv_mount }}/{{ password_manager_env }}/) and no
+      legacy fallback value was supplied. Generation is disabled by
+      `password_manager_allow_generate: false`. Set it to true explicitly
+      (only on a fresh install), or populate the value first.
+  when:
+    - (_pm_existing.stdout | default('') | trim | length) == 0
+    - password_manager_fallback_map.get(_pm_item.key, '') | default('') | length == 0
+    - not (password_manager_allow_generate | bool)
+
+- name: "{{ _pm_item.key }} — resolve the target value"
+  ansible.builtin.set_fact:
+    _pm_resolved: >-
+      {%- set v = _pm_existing.stdout | default('') | trim -%}
+      {%- if v | length > 0 -%}
+        {{ v }}
+      {%- elif password_manager_fallback_map.get(_pm_item.key, '') | length > 0 -%}
+        {{ password_manager_fallback_map[_pm_item.key] }}
+      {%- else -%}
+        {{ lookup('ansible.builtin.password', '/dev/null', length=(_pm_item.length | default(24)), chars=['ascii_letters', 'digits']) }}
+      {%- endif -%}
+  no_log: true
+
+- name: "{{ _pm_item.key }} — write back to Vault KV"
+  ansible.builtin.shell: |
+    kubectl -n {{ password_manager_vault_namespace }} exec {{ password_manager_vault_pod }} -- \
+      sh -c 'VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ password_manager_vault_token }} \
+      vault kv put {{ password_manager_kv_mount }}/{{ password_manager_env }}/{{ _pm_item.key }} password='"'"'{{ _pm_resolved }}'"'"''
+  environment:
+    KUBECONFIG: "{{ password_manager_kubeconfig }}"
+  register: _pm_write
+  changed_when: "'created_time' in _pm_write.stdout or 'version' in _pm_write.stdout"
+  no_log: true
+
+- name: "{{ _pm_item.key }} — export as fact pm_{{ _pm_item.key }}"
+  ansible.builtin.set_fact:
+    "pm_{{ _pm_item.key }}": "{{ _pm_resolved }}"
+  no_log: true

@@ -24,7 +24,15 @@
 # =============================================================================
 
 # --- Master switch ---
-use_internal_mirror: true
+# NOT: Bu dosya playbook_dir/group_vars/all altinda, ve Ansible precedence
+# kurallarinda inventory group_vars'tan DAHA YUKSEK onceliklidir. Bu yuzden
+# burada `use_internal_mirror: true` hard-code edersek, customer'in
+# inventory'de yaptigi per-env override (`use_internal_mirror: false`) sessizce
+# goz ardi edilir. Bu yuzden key'i aktif etmiyoruz — rolellerdeki
+# `use_internal_mirror | default(false)` ifadesi unset case'i `false` olarak
+# alir. Customer'in mirror kullanmak istiyorsa kendi customers/<name>/group_vars
+# dosyasinda `use_internal_mirror: true` diye ayarlar (zurich bunu yapiyor).
+# use_internal_mirror: false
 
 # --- GitLab mirror (default — ileride GitHub'a donecek) ---
 # Binary tarball + RPM + JAR → Generic Package Registry API.

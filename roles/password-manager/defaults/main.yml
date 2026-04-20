@@ -1,0 +1,32 @@
+---
+# Vault KV mount where passwords live (separate from smp/ app secrets).
+password_manager_kv_mount: "smp-admin"
+
+# Vault connectivity — inherit from the customer vault.yml
+password_manager_vault_addr: "{{ vault_pki_addr | default('') }}"
+password_manager_vault_token: "{{ vault_root_token | default('') }}"
+
+# Namespace the keys under env (prod/uat/dev) so the same Vault can hold
+# multiple customers/environments.
+password_manager_env: "{{ env | default('prod') }}"
+
+# List of secrets to ensure. Override per-playbook / per-customer.
+#   - key:    identifier (e.g. redis_default)
+#   - length: generated password length (default 24)
+password_manager_secrets: []
+
+# Optional migration fallback — map of key → legacy plaintext value. If the
+# Vault KV entry does not yet exist AND a fallback is provided, the fallback
+# is written to Vault KV (no rotation on first migration run).
+password_manager_fallback_map: {}
+
+# Safety guard — when `false`, the role REFUSES to generate a random password
+# for a key that is missing from both Vault KV and the fallback map. Meant
+# for established clusters (e.g. Zurich) where an accidental generation would
+# rotate a live credential. Fresh installs override to `true`.
+password_manager_allow_generate: true
+
+# K8s pod we exec into for Vault CLI (must have vault binary + KUBECONFIG).
+password_manager_vault_pod: "vault-0"
+password_manager_vault_namespace: "smp-secret"
+password_manager_kubeconfig: "/etc/rancher/rke2/rke2.yaml"
