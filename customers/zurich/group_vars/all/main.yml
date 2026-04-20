@@ -37,7 +37,6 @@ postgresql_databases:
   - { name: smp_zurich_prod_identity,     owner: odc }
   - { name: smp_zurich_prod_journey,      owner: odc }
   - { name: smp_zurich_prod_otp,          owner: odc }
-  - { name: smp_zurich_prod_conversation, owner: odc }
   - { name: smp_zurich_prod_eventaction,  owner: odc }
 
 # --- TLS / PKI ---
