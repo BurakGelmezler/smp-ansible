@@ -96,8 +96,9 @@ versions:
 
   # ---------- Infra misc ----------
   ingress_nginx: "v1.15.1"
-  vault: "v2.0.0"                         # ⚠ MAJOR app; helm chart is 0.32.0 (ships 1.21.2).
-                                          # Helm deploy uses chart+1.21.2, binary install uses 2.0.0.
+  vault: "v1.21.4"                        # OSS son surum (GitHub 2026-04-14 v2.0.0 tag'i
+                                          # sadece Enterprise HSM FIPS; OSS hala 1.21.x).
+                                          # Helm chart 0.32.0 bunu deploy eder.
 
   # ===========================================================================
   # Helm chart versions (upstream published, distinct from app versions)

@@ -38,15 +38,27 @@ rabbitmq_signing_key_server_url: >-
 # Reference: https://www.rabbitmq.com/docs/install-rpm
 rabbitmq_erlang_repo_baseurl: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-erlang/el{{ ansible_distribution_major_version }}
+  {{ yum_mirror_base }}/rabbitmq-erlang/el{{ ansible_distribution_major_version }}/$basearch
   {%- else -%}
   https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/$basearch
   {%- endif -%}
+rabbitmq_erlang_repo_noarch_baseurl: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/rabbitmq-erlang/el{{ ansible_distribution_major_version }}/noarch
+  {%- else -%}
+  https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/noarch
+  {%- endif -%}
 rabbitmq_server_repo_baseurl: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-server/el{{ ansible_distribution_major_version }}
+  {{ yum_mirror_base }}/rabbitmq-server/el{{ ansible_distribution_major_version }}/$basearch
   {%- else -%}
   https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/$basearch
+  {%- endif -%}
+rabbitmq_server_repo_noarch_baseurl: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ yum_mirror_base }}/rabbitmq-server/el{{ ansible_distribution_major_version }}/noarch
+  {%- else -%}
+  https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/noarch
   {%- endif -%}
 
 # Delayed message exchange plugin
