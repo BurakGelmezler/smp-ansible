@@ -14,12 +14,22 @@ rke2_version: "{{ versions.rke2 | default('v1.35.3+rke2r3') }}"
 rke2_channel: ""                       # empty → use explicit version
 
 # Install method — branches on use_internal_mirror
+# Registry path: /packages/generic/rke2_install_script/latest/rke2-install.sh
 rke2_install_script_url: >-
   {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/scripts/rke2-install.sh
+  {{ artifact_base_url }}/rke2_install_script/latest/rke2-install.sh
   {%- else -%}
   https://get.rke2.io
   {%- endif -%}
+
+# Air-gapped RKE2 images + binary tarball.
+# Registry layout: /packages/generic/rke2_airgap/<short_ver>/{rke2.linux-amd64.tar.gz,
+#                                                             rke2-images.linux-amd64.tar.zst,
+#                                                             sha256sum-amd64.txt}
+# short_ver = versions.rke2 stripped after '+' (e.g. v1.35.3+rke2r3 → v1.35.3).
+rke2_airgap_short_version: "{{ versions.rke2.split('+')[0] }}"
+rke2_airgap_base_url: "{{ artifact_base_url }}/rke2_airgap/{{ rke2_airgap_short_version }}"
+rke2_airgap_install_dir: /var/lib/rancher/rke2/agent/images
 
 # Cluster networking
 rke2_cluster_cidr: "10.42.0.0/16"            # pod CIDR (matches dev)

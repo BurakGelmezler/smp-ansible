@@ -1,7 +1,7 @@
 ---
 # Post-install: helm, kubeconfig symlinks, Longhorn block storage CSI
 
-- name: Install Helm (client tool, needed for Helm charts)
+- name: Install Helm (client tool) — upstream get-helm-3 script
   ansible.builtin.shell: |
     set -e
     if ! command -v helm >/dev/null 2>&1; then
@@ -9,7 +9,48 @@
     fi
   args:
     creates: /usr/local/bin/helm
-  when: rke2_helm_enabled | bool
+  when:
+    - rke2_helm_enabled | bool
+    - not (use_internal_mirror | default(false) | bool)
+
+- name: Install Helm (client tool) — from internal mirror (air-gapped)
+  when:
+    - rke2_helm_enabled | bool
+    - use_internal_mirror | default(false) | bool
+  block:
+    - name: Download Helm tarball from mirror
+      ansible.builtin.get_url:
+        url: "{{ artifact_base_url }}/helm_cli/{{ versions.helm }}/helm-{{ versions.helm }}-linux-amd64.tar.gz"
+        dest: /tmp/helm.tar.gz
+        mode: "0644"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_deploy_token }}"
+      register: _helm_dl
+      until: _helm_dl is succeeded
+      retries: 3
+      delay: 5
+
+    - name: Extract helm binary
+      ansible.builtin.unarchive:
+        src: /tmp/helm.tar.gz
+        dest: /tmp/
+        remote_src: true
+        creates: /tmp/linux-amd64/helm
+
+    - name: Install helm to /usr/local/bin
+      ansible.builtin.copy:
+        src: /tmp/linux-amd64/helm
+        dest: /usr/local/bin/helm
+        mode: "0755"
+        remote_src: true
+
+    - name: Cleanup
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/helm.tar.gz
+        - /tmp/linux-amd64
 
 - name: Symlink helm for root
   ansible.builtin.file:
