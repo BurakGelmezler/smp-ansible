@@ -12,6 +12,23 @@
 - import_playbook: common.yml
 - import_playbook: certificates.yml
 
+# --- Password provisioning (Vault KV single source of truth) ---
+- name: "Provision NoSQL passwords"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tags: [passwords, always]
+  vars:
+    password_manager_secrets:
+      - { key: "mongodb_admin" }
+      - { key: "redis_default" }
+    password_manager_fallback_map:
+      mongodb_admin: "{{ vault_mongodb_admin_password | default('') }}"
+      redis_default: "{{ vault_redis_password | default('') }}"
+  roles:
+    - role: password-manager
+
 - name: "MongoDB"
   hosts: mongodb
   become: true
