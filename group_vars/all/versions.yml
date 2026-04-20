@@ -52,32 +52,30 @@ versions:
   spark_mssql_jdbc: "13.4.0.jre11"        # ⚠ MAJOR: was 12.8.1.jre11
   spark_oracle_jdbc: "23.26.1.0.0"
 
-  # ---------- Kubernetes stack ----------
+  # ---------- Kubernetes stack (app versions) ----------
   kube: "1.35"
   rke2: "v1.35.3+rke2r3"
   cilium: "1.19.3"                        # was "1.19" — explicit patch pin
   kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
   helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
   longhorn: "v1.11.1"                     # NEW — replaces NFS CSI (block storage, K8s-native)
-  rancher: "v2.14.0"
-  cert_manager: "v1.20.2"                 # ⚠ 6 minor jumps from v1.14.4
+  rancher: "v2.13.3"                      # Rancher chart publishes up to 2.13.3 as of 2026-04;
+                                          # v2.14.0 app exists but no helm chart yet — stay on 2.13.3
+  cert_manager: "v1.20.2"
   metrics_server: "0.8.1"
-  ingress_nginx_chart: "4.14.1"           # separate chart pin; RKE2 bundles one but we override
 
-  # ---------- Observability stack ----------
-  kube_prometheus_stack: "82.0.1"         # kube-prometheus-stack helm chart
+  # ---------- Observability stack (app versions) ----------
   prometheus: "v3.10.0"
   grafana: "12.4.2"
   alertmanager: "v0.31.1"
-  eck_operator: "3.3.1"                   # Elastic Cloud on Kubernetes
+  eck_operator: "3.3.2"                   # chart 3.3.2 → app 3.3.2 (bumped from 3.3.1)
   elasticsearch: "8.18.0"
   kibana: "8.18.0"
-  jaeger: "2.6.0"
-  otel_collector: "0.123.0"               # contrib distribution
+  jaeger: "2.6.0"                         # jaegertracing/all-in-one app version
+  otel_collector: "0.123.0"               # contrib distribution app version
 
-  # ---------- Platform stack ----------
-  argocd: "v3.3.5"
-  argocd_chart: "7.8.2"
+  # ---------- Platform stack (app versions) ----------
+  argocd: "v3.3.7"                        # chart 9.5.2 ships app v3.3.7 (bumped from v3.3.5)
   # HAProxy — K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
   # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. sm.ansible
   # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
@@ -97,7 +95,28 @@ versions:
 
   # ---------- Infra misc ----------
   ingress_nginx: "v1.15.1"
-  vault: "v2.0.0"                         # ⚠ MAJOR: was 1.21.2
+  vault: "v2.0.0"                         # ⚠ MAJOR app; helm chart is 0.32.0 (ships 1.21.2).
+                                          # Helm deploy uses chart+1.21.2, binary install uses 2.0.0.
+
+  # ===========================================================================
+  # Helm chart versions (upstream published, distinct from app versions)
+  # ===========================================================================
+  # Helm charts have their own versioning track independent of the app they
+  # deploy. Some match (longhorn), some lag (rancher, vault), some race ahead
+  # (argo-cd 9.x ships ArgoCD 3.3.x). Mirror pipeline uses THESE versions.
+  cert_manager_chart: "v1.20.2"           # usually matches app
+  rancher_chart: "2.13.3"                 # latest published chart (no v prefix)
+  argocd_chart: "9.5.2"                   # bumped from 7.8.2 (app v3.3.7)
+  kube_prometheus_stack: "83.6.0"         # bumped from 82.0.1
+  eck_chart: "3.3.2"                      # eck-operator + eck-operator-crds (bumped 3.3.1)
+  eck_stack_chart: "0.18.2"               # eck-stack — different chart, different version
+  jaeger_operator_chart: "2.57.0"         # chart 2.57.0 → operator app 1.61.0
+  otel_chart: "0.150.1"                   # bumped from 0.108.0
+  vault_chart: "0.32.0"                   # chart 0.32.0 ships Vault 1.21.2 (no v2.0.0 chart yet)
+  haproxy_chart: "1.28.1"                 # bumped from 1.24.0
+  ingress_nginx_chart: "4.15.1"           # bumped from 4.14.1
+  kube_vip_chart: "0.9.8"                 # bumped from 0.7.2
+  longhorn_chart: "1.11.1"                # matches app (no v prefix in chart)
 
 # =============================================================================
 # Breaking change warnings (2026-04-19 bump):
