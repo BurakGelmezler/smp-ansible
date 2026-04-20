@@ -35,6 +35,7 @@
 |----|-----|------|------|-----|
 | ZRH-Y-KUBM-01 | 192.168.74.40 | control-plane,etcd | 8 | 32 GB |
 | ZRH-Y-KUBM-02 | 192.168.74.16 | control-plane,etcd | 8 | 32 GB |
+| ZRH-Y-KUBM-03 | 192.168.74.41 | control-plane,etcd | 8 | 32 GB |
 | ZRH-Y-KUBW-01 | 192.168.74.17 | worker | 32 | 128 GB |
 | ZRH-Y-KUBW-02 | 192.168.74.18 | worker | 32 | 128 GB |
 | ZRH-Y-KUBW-03 | 192.168.74.19 | worker | 32 | 128 GB |
@@ -208,7 +209,7 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP API/Worker
 | RabbitMQ (direkt app) | `192.168.74.29-31:5672/5671` | RBMQ-01/02/03 | `smartmessage` | `zrh_smp_f084b08aec61842c` |
 | RabbitMQ Mgmt (direkt) | `http://192.168.74.29:15672` | RBMQ-01 | `admin` | `rhzpiRpAgXfvX1sL7HwExhDE` |
 | etcd (Patroni DCS) | `192.168.74.32-34:2379` | ETCD-01/02/03 | - | (plain, internal) |
-| NFS Server | `192.168.74.35:/data/nfs/k8s-pvc` | NFSS-01 | - | (export 192.168.0.0/16) |
+| Longhorn UI | `http://192.168.74.50:32088` | VIP (kubm any) | - | (noauth, internal) |
 | Erlang cookie (RMQ cluster) | - | RBMQ nodes | - | `NIUVCHTDRNDWDQTSIPMO` |
 
 ### 6.7 SeaweedFS (S3-compatible, ZRH-Y-SWFS-01 @ 192.168.74.37)
@@ -231,16 +232,16 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP API/Worker
 | Address (K8s internal) | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Seal | Shamir (5 keys, threshold 3) |
 | HA | 3 pod Raft cluster (`vault-0/1/2`) — `vault-0` active |
-| Root Token | `hvs.Sx8xPGIzjBbDIs7cKaT4XUXF` |
-| Recovery | re-init 2026-04-17 (data layer certs rotate edildi) |
+| Root Token | `hvs.o07egYExRU6GcCv38JExclmI` |
+| Recovery | re-init 2026-04-20 (Longhorn PVC migration sonrasi yeniden bootstrap) |
 
 ### Unseal Keys (3 of 5 gerekli)
 ```
-1) xpFB/MM5gWIMN1HFxvv6lTI5x0Tzz8niZ0uwwzk22WCF
-2) vdCcAnkdKaIOcIitL7T00WMhGZkVoLFYaORtJ8xSuwOv
-3) W/UV2We+TjIl2SsEsaQys/893kth0PECaFZNV1e/BiqG
-4) z8wlWGYPyUVuHhczEEgWslWV9Gq8DZq5I+H0L6xuNmjM
-5) RaVaAgkEc0JRJbkzxRHzHFxfl1xKwiPy6TZ0NXlLRykz
+1) fKOx/JAu5u4z94nMW7ky6yxJ/Ot2NkouVL3eH7nfUoPg
+2) iPKD0WXZP3lSuPerih0h/JY5NT9X6BM4GxlfKyNUfdQX
+3) 6TJY4J+y5H+yHenR9/UfeaF63TPLYJPACzGMZ2WjVfp9
+4) Rp29LaD2mZRb780Y1pvMG4eRWR4BJ2Y04RGwnOicW7et
+5) k9OABq6ArKa1/KVEyTKKMp4xTD7K7Oktc/mEnj2v33Ym
 ```
 
 ### PKI (Intermediate CA — apps pull client cert at startup)
@@ -253,8 +254,8 @@ Roles: data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, ke
 
 ### AppRole (pki-issue policy)
 ```
-role_id:   e562e5e0-5f0c-bd5f-0a1e-b8db860b3063
-secret_id: 602fa320-9676-159b-add9-41519812e894
+role_id:   63c4b2b1-7780-d161-cd55-c6ab8b76072d
+secret_id: 7676a6cc-489c-66e3-7608-e04fc5fdf40a
 policy:    pki-issue (capabilities=update on pki_int/issue/*)
 ```
 
@@ -262,9 +263,9 @@ policy:    pki-issue (capabilities=update on pki_int/issue/*)
 ```bash
 for p in vault-0 vault-1 vault-2; do
   for k in \
-    xpFB/MM5gWIMN1HFxvv6lTI5x0Tzz8niZ0uwwzk22WCF \
-    vdCcAnkdKaIOcIitL7T00WMhGZkVoLFYaORtJ8xSuwOv \
-    W/UV2We+TjIl2SsEsaQys/893kth0PECaFZNV1e/BiqG; do
+    fKOx/JAu5u4z94nMW7ky6yxJ/Ot2NkouVL3eH7nfUoPg \
+    iPKD0WXZP3lSuPerih0h/JY5NT9X6BM4GxlfKyNUfdQX \
+    6TJY4J+y5H+yHenR9/UfeaF63TPLYJPACzGMZ2WjVfp9; do
       kubectl -n smp-secret exec $p -- sh -c "VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal $k"
   done
 done
@@ -420,3 +421,9 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-18 | smp-api (12 pod), smp-worker (16 pod), smp-ui (2/2 Ready) deploy |
 | 2026-04-18 | smp-helm MR #26: orphan `smp-common-secret` temizligi (main merged) |
 | 2026-04-18 | MD restructure: `ZRH-VM-INVENTORY` = VM creds, `ZRH-ACCESS` = app creds |
+| 2026-04-19 | KUBM-03 (192.168.74.41) eklendi, 3-node control-plane Ready |
+| 2026-04-19 | NFS HA denemesi başarısız — DRBD kmod Secure Boot tarafından reddedildi |
+| 2026-04-20 | **Storage: NFS → Longhorn** (smp-helm/longhorn-chart, 3-replica, default SC) |
+| 2026-04-20 | Tüm PVC (SMP + observability + Vault) Longhorn'a migrate edildi |
+| 2026-04-20 | Vault re-init #2: yeni Root+Intermediate CA + AppRole; KV seed idempotent |
+| 2026-04-20 | ZRH-Y-NFSS-01/02 decommission, nfs-csi StorageClass + driver kaldırıldı |

@@ -49,7 +49,6 @@
   become: false
   vars:
     ansible_become: false       # overrides inventory group_vars/all/main.yml
-  vars:
     # vault_pki_addr is already defined per customer in group_vars/all/main.yml
     # (e.g. Zurich: http://192.168.74.17:30820, Dev: http://10.111.46.61:30820).
     # Fallback: build from kube_master IP if inventory var missing.
@@ -159,5 +158,5 @@
         msg:
           - "Mount:   {{ smp_kv_mount }}/ (kv v2)"
           - "Env:     {{ smp_env }} (key prefix {{ smp_env_key }}_)"
-          - "Seeded:  {{ (_listed.json.data.keys | list) | length }} entries"
-          - "Keys:    {{ _listed.json.data.keys | list }}"
+          - "Seeded:  {{ _listed.json.data['keys'] | length }} entries"
+          - "Keys:    {{ _listed.json.data['keys'] }}"
