@@ -3,10 +3,34 @@
 # RabbitMQ Role - Installation
 # =============================================================================
 
+# rpm_key's URL fetch does NOT carry auth headers. When use_internal_mirror
+# is on, the signing key URLs point at our private platform-artifacts repo
+# which requires a PRIVATE-TOKEN header — so download them first via the
+# `get_url` module (which honours `headers:`) and hand rpm_key the file path.
+- name: Download RabbitMQ signing keys
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "/tmp/{{ item | basename }}"
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  loop:
+    - "{{ rabbitmq_signing_key_release_url }}"
+    - "{{ rabbitmq_signing_key_erlang_url }}"
+    - "{{ rabbitmq_signing_key_server_url }}"
+
 - name: Import RabbitMQ signing keys
   ansible.builtin.rpm_key:
-    key: "{{ item }}"
+    key: "/tmp/{{ item | basename }}"
     state: present
+  loop:
+    - "{{ rabbitmq_signing_key_release_url }}"
+    - "{{ rabbitmq_signing_key_erlang_url }}"
+    - "{{ rabbitmq_signing_key_server_url }}"
+
+- name: Clean up downloaded signing keys
+  ansible.builtin.file:
+    path: "/tmp/{{ item | basename }}"
+    state: absent
   loop:
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
@@ -36,12 +60,12 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
 
-- name: Install Erlang and RabbitMQ packages
+- name: Install / upgrade Erlang and RabbitMQ packages
   ansible.builtin.dnf:
     name:
       - erlang
       - "rabbitmq-server"
-    state: present
+    state: latest      # respect pinned repo — upgrades when a newer package is available
 
 - name: Install Python requests (required for rabbitmq modules)
   ansible.builtin.dnf:
