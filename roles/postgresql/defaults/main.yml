@@ -70,9 +70,9 @@ postgresql_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/c
 
 # Authentication
 postgresql_admin_user: "postgres"
-postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+postgresql_admin_password: "{{ hostvars['localhost'].pm_postgresql_admin | default(vault_postgresql_admin_password | default('changeme')) }}"
 postgresql_replication_user: "replicator"
-postgresql_replication_password: "{{ vault_postgresql_replication_password | default('changeme') }}"
+postgresql_replication_password: "{{ hostvars['localhost'].pm_postgresql_replicator | default(vault_postgresql_replication_password | default('changeme')) }}"
 
 # Additional databases and users (list of dicts)
 # postgresql_databases:
