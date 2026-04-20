@@ -48,7 +48,7 @@ rke2_tls_san: []
 rke2_vip_enabled: "{{ (groups['kube_master'] | length) > 1 }}"
 rke2_vip_address: ""                         # MUST be set in inventory
 rke2_vip_interface: ""                       # MUST be set in inventory
-rke2_vip_version: "{{ versions.kube_vip | default('v0.8.9') }}"
+rke2_vip_version: "{{ versions.kube_vip | default('v1.1.2') }}"
 
 # Cluster token (shared secret between all nodes — auto-generated if empty, store in vault)
 rke2_token: ""                               # MUST be set in vault.yml (vault_rke2_token)
