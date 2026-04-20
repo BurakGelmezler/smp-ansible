@@ -290,7 +290,7 @@ Kullanim: realm leave --user=devops zurich.local   (zaten uygulandi)
 |-----------|-----------|------------------|
 | kube-system | RKE2 | v1.35.3+rke2r3 |
 | kube-system | containerd | RKE2-bundled |
-| kube-system | canal (CNI) | RKE2 default |
+| kube-system | canal (CNI) | bootstrap (TODO: swap to Cilium to match dev) |
 | kube-system | ingress-nginx | RKE2 embedded |
 | cattle-system | rancher | rancher v2.13.3 (chart) |
 | cattle-system | cert-manager | v1.14.4 (chart) |

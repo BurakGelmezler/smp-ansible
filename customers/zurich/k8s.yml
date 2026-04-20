@@ -27,9 +27,16 @@ all:
     # K8s storage HA (distributed block, userspace, no kernel module).
     rke2_nfs_provisioner_enabled: false
 
+    # CNI = Cilium (matches dev). Role default is already "cilium" — this
+    # explicit line documents the expectation for Zurich operators.
+    # TODO(zurich-cni-swap): the current cluster was bootstrapped with canal
+    # before the default flipped. Next re-deploy picks up Cilium automatically;
+    # in-place swap would need RKE2 CNI removal + `helm install cilium`.
+    rke2_cni: "cilium"
+
     # --- Legacy kubeadm variables (kept for compat, not used when distribution=rke2) ---
     kube_version: "1.35"
-    kube_cni_plugin: calico
+    # kube_cni_plugin: legacy kubeadm-role var, not used under RKE2.
     kube_pod_network_cidr: "10.244.0.0/16"
     kube_service_cidr: "10.96.0.0/12"
     kube_nodeport_range: "30000-32767"
