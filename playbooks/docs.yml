@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# Customer Docs Renderer
+# =============================================================================
+# Renders per-customer operator documents (bookmarks ps1, VM inventory, access,
+# delivery report) into customers/{{ customer }}/docs/ from Jinja2 templates.
+#
+# Run at the end of an install so docs reflect actual deployed state.
+#
+# Usage:
+#   ansible-playbook -i customers/zurich/k8s.yml playbooks/docs.yml \
+#     -e @customers/zurich/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+# =============================================================================
+
+- name: "Render customer documentation"
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  vars:
+    # inventory file's directory holds group_vars; make sure we pick up the
+    # right customer context — `customer` is expected to be set in
+    # group_vars/all/main.yml.
+  tasks:
+    - name: "Pull inventory into localhost facts (kube_master/kube_worker/...)"
+      ansible.builtin.meta: refresh_inventory
+      when: false   # keep no-op; inventory already loaded at playbook start
+
+    - name: "Run customer-docs role"
+      ansible.builtin.include_role:
+        name: customer-docs
