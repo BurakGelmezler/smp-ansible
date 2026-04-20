@@ -204,9 +204,8 @@ Customer to create the following DNS records pointing to the API Gateway public 
 
 | Record | Hostname | Purpose |
 |--------|----------|---------|
-| A / CNAME | `api.<customer-domain>` | SMP REST API |
+| A / CNAME | `api.<customer-domain>` | SMP REST API (includes Identity `/identity/*` paths — no separate OIDC subdomain) |
 | A / CNAME | `app.<customer-domain>` | SMP Web UI |
-| A / CNAME | `identity.<customer-domain>` | OAuth2 / OIDC issuer |
 | A / CNAME | `cdn.<customer-domain>` | Media / CDN endpoint |
 | A / CNAME | `r.<customer-domain>` | Campaign click / open tracking |
 

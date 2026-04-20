@@ -118,9 +118,8 @@ File:     ~/.config/ansible/zurich-vault-pass (local Mac, chmod 600)
 
 | Public | Dahili | Servis |
 |--------|--------|--------|
-| `api.<customer-domain>` (TBD) | APGW VIP → smp-api-chart via ingress | SMP REST API |
+| `api.<customer-domain>` (TBD) | APGW VIP → smp-api ingress (includes `/identity/*` paths — no separate OIDC subdomain) | SMP REST API + OIDC |
 | `app.<customer-domain>` (TBD) | APGW VIP → smp-ui-chart | SMP Web UI |
-| `identity.<customer-domain>` (TBD) | APGW VIP → smp-identityserver-api | OIDC issuer |
 | `cdn.<customer-domain>` (TBD) | APGW VIP → SeaweedFS S3 (192.168.74.37:8333) | Media/CDN |
 | `r.<customer-domain>` (TBD) | APGW VIP → smp-campaignrouter-api | Click/open tracking |
 
@@ -138,7 +137,7 @@ File:     ~/.config/ansible/zurich-vault-pass (local Mac, chmod 600)
 | **Platform UI** | `http://192.168.74.50:32200` | `https://app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
 | **Router UI** | `http://192.168.74.50:32201` | `https://r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
 | Common Swagger | - (cluster-internal until API Gateway) | `https://api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
-| Identity (OIDC) | - | `https://identity.<customer-domain>` | `smp-identityserver-api.smp-api:5016` | - | - |
+| Identity (OIDC) | - | `https://api.<customer-domain>/identity/*` | `smp-identityserver-api.smp-api:5016` | - | - |
 
 > **Temp NodePorts 32200 / 32201** are a stop-gap until Customer DNS + wildcard TLS are wired to APGW (§11). Remove after migration: `kubectl -n smp-ui patch svc smp-ui --type=json -p='[{"op":"replace","path":"/spec/type","value":"ClusterIP"}]'`.
 
@@ -389,7 +388,6 @@ Placeholder: `<customer-domain>` (orn. `smp.zurich.ch`).
 | A/CNAME | `app.<customer-domain>` | APGW VIP | SMP Web UI |
 | A/CNAME | `cdn.<customer-domain>` | APGW VIP | CDN / SeaweedFS |
 | A/CNAME | `r.<customer-domain>` | APGW VIP | Click/open tracking |
-| A/CNAME | `identity.<customer-domain>` | APGW VIP | Identity server / OIDC |
 
 Wildcard alternatifi: `*.<customer-domain>` → APGW VIP.
 
