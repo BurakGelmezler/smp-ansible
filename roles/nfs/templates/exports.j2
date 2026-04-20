@@ -1,5 +1,0 @@
-# /etc/exports — Ansible tarafından yönetilir — ELLE DÜZENLEMEYİN
-# Ortam: {{ env | default('unknown') }}
-{% for export in nfs_exports %}
-{{ export.path }}  {{ export.clients }}
-{% endfor %}

@@ -79,7 +79,10 @@ ibmmq_web_console_enabled: true
 # HA (advanced mode)
 ibmmq_ha_enabled: false
 ibmmq_ha_mode: "multi_instance"  # multi_instance | rdqm
-ibmmq_nfs_share: ""              # e.g. "10.111.46.90:/data/nfs/ibmmq"
+# IBM MQ multi-instance HA requires shared POSIX filesystem — Longhorn (block
+# storage) does NOT provide this. Customer must supply external NFS/GPFS/CIFS,
+# e.g. "nfs.customer.local:/exports/ibmmq". Leave empty unless HA is used.
+ibmmq_nfs_share: ""
 ibmmq_nfs_mount: /mnt/mqha
 
 # Logging

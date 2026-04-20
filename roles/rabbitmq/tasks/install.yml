@@ -36,26 +36,55 @@
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
 
-- name: Add Erlang repository
+# RabbitMQ modern yum config needs 4 sub-repos (x86_64 + noarch for both
+# erlang and rabbitmq-server). rabbitmq-server package itself is NOARCH
+# (pure Erlang, no native code); installing without the noarch repo gives
+# "no package found" errors. Erlang is x86_64.
+# Reference: https://www.rabbitmq.com/docs/install-rpm
+- name: Add Erlang x86_64 repository
   ansible.builtin.yum_repository:
-    name: rabbitmq_erlang
-    description: "RabbitMQ Erlang {{ erlang_version }}.x"
+    name: modern-erlang
+    description: "modern-erlang-el{{ ansible_distribution_major_version }}"
     baseurl: "{{ rabbitmq_erlang_repo_baseurl }}"
     gpgcheck: true
     gpgkey: "{{ rabbitmq_signing_key_erlang_url }}"
-    repo_gpgcheck: false
+    repo_gpgcheck: true
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
 
-- name: Add RabbitMQ server repository
+- name: Add Erlang noarch repository
   ansible.builtin.yum_repository:
-    name: rabbitmq_server
-    description: "RabbitMQ Server {{ rabbitmq_version }}.x"
+    name: modern-erlang-noarch
+    description: "modern-erlang-el{{ ansible_distribution_major_version }}-noarch"
+    baseurl: "{{ rabbitmq_erlang_repo_noarch_baseurl }}"
+    gpgcheck: true
+    gpgkey: "{{ rabbitmq_signing_key_erlang_url }}"
+    repo_gpgcheck: true
+    sslverify: true
+    sslcacert: /etc/pki/tls/certs/ca-bundle.crt
+    enabled: true
+
+- name: Add RabbitMQ server x86_64 repository
+  ansible.builtin.yum_repository:
+    name: rabbitmq-el
+    description: "rabbitmq-el{{ ansible_distribution_major_version }}"
     baseurl: "{{ rabbitmq_server_repo_baseurl }}"
     gpgcheck: true
     gpgkey: "{{ rabbitmq_signing_key_server_url }}"
-    repo_gpgcheck: false
+    repo_gpgcheck: true
+    sslverify: true
+    sslcacert: /etc/pki/tls/certs/ca-bundle.crt
+    enabled: true
+
+- name: Add RabbitMQ server noarch repository (rabbitmq-server package is noarch)
+  ansible.builtin.yum_repository:
+    name: rabbitmq-el-noarch
+    description: "rabbitmq-el{{ ansible_distribution_major_version }}-noarch"
+    baseurl: "{{ rabbitmq_server_repo_noarch_baseurl }}"
+    gpgcheck: true
+    gpgkey: "{{ rabbitmq_signing_key_server_url }}"
+    repo_gpgcheck: true
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true

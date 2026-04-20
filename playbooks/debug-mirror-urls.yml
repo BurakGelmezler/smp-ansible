@@ -1,0 +1,73 @@
+---
+# =============================================================================
+# Debug: Print computed download URLs for every role that fetches an artifact
+# =============================================================================
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/debug-mirror-urls.yml
+#
+# Hic remote host'a dokunmaz (connection: local, gather_facts: false).
+# Role'lerin defaults/main.yml'indeki URL hesaplamalarini stdout'a basar.
+# Boylece use_internal_mirror=true iken butun URL'lerin gitlab.com/api/v4/...
+# ile basladigini tek bakista dogrulayabilirsin.
+# =============================================================================
+
+- name: Resolve every mirror URL (localhost only, no SSH)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../group_vars/all/versions.yml
+    - ../group_vars/all/registries.yml
+
+  tasks:
+    - name: Summary — master switch
+      ansible.builtin.debug:
+        msg:
+          - "use_internal_mirror : {{ use_internal_mirror }}"
+          - "artifact_base_url   : {{ artifact_base_url }}"
+          - "image_registry      : {{ image_registry }}"
+          - "gitlab_deploy_token : {{ 'SET (' ~ gitlab_deploy_token | length ~ ' chars)' if gitlab_deploy_token else 'NOT SET' }}"
+
+    - name: node_exporter URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/node_exporter/' + versions.node_exporter + '/node_exporter-' + versions.node_exporter + '.linux-amd64.tar.gz') if use_internal_mirror else ('https://github.com/prometheus/node_exporter/releases/download/v' + versions.node_exporter + '/node_exporter-' + versions.node_exporter + '.linux-amd64.tar.gz') }}"
+
+    - name: mongodb_exporter URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/mongodb_exporter/' + versions.mongodb_exporter + '/mongodb_exporter-' + versions.mongodb_exporter + '.linux-amd64.tar.gz') if use_internal_mirror else ('https://github.com/percona/mongodb_exporter/releases/download/v' + versions.mongodb_exporter + '/mongodb_exporter-' + versions.mongodb_exporter + '.linux-amd64.tar.gz') }}"
+
+    - name: redis_exporter URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/redis_exporter/' + versions.redis_exporter + '/redis_exporter-v' + versions.redis_exporter + '.linux-amd64.tar.gz') if use_internal_mirror else ('https://github.com/oliver006/redis_exporter/releases/download/v' + versions.redis_exporter + '/redis_exporter-v' + versions.redis_exporter + '.linux-amd64.tar.gz') }}"
+
+    - name: postgres_exporter URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/postgres_exporter/' + versions.postgres_exporter + '/postgres_exporter-' + versions.postgres_exporter + '.linux-amd64.tar.gz') if use_internal_mirror else ('https://github.com/prometheus-community/postgres_exporter/releases/download/v' + versions.postgres_exporter + '/postgres_exporter-' + versions.postgres_exporter + '.linux-amd64.tar.gz') }}"
+
+    - name: etcd URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/etcd/' + versions.etcd + '/etcd-v' + versions.etcd + '-linux-amd64.tar.gz') if use_internal_mirror else ('https://github.com/etcd-io/etcd/releases/download/v' + versions.etcd + '/etcd-v' + versions.etcd + '-linux-amd64.tar.gz') }}"
+
+    - name: dragonfly URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/dragonfly/' + versions.dragonfly + '/dragonfly.x86_64.rpm') if use_internal_mirror else ('https://github.com/dragonflydb/dragonfly/releases/download/v' + versions.dragonfly + '/dragonfly.x86_64.rpm') }}"
+
+    - name: seaweedfs URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/seaweedfs/' + versions.seaweedfs + '/linux_amd64.tar.gz') if use_internal_mirror else ('https://github.com/seaweedfs/seaweedfs/releases/download/' + versions.seaweedfs + '/linux_amd64.tar.gz') }}"
+
+    - name: kafka URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/kafka/' + versions.kafka + '/kafka_' + versions.kafka_scala + '-' + versions.kafka + '.tgz') if use_internal_mirror else ('https://archive.apache.org/dist/kafka/' + versions.kafka + '/kafka_' + versions.kafka_scala + '-' + versions.kafka + '.tgz') }}"
+
+    - name: spark tarball URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/spark/' + versions.spark + '/spark-' + versions.spark + '-bin-hadoop' + versions.spark_hadoop + '-scala' + versions.spark_scala + '.tgz') if use_internal_mirror else ('https://downloads.apache.org/spark/spark-' + versions.spark + '/spark-' + versions.spark + '-bin-hadoop' + versions.spark_hadoop + '-scala' + versions.spark_scala + '.tgz') }}"
+
+    - name: spark mssql_jdbc URL
+      ansible.builtin.debug:
+        msg: "{{ (artifact_base_url + '/mssql_jdbc/' + versions.spark_mssql_jdbc + '/mssql-jdbc-' + versions.spark_mssql_jdbc + '.jar') if use_internal_mirror else ('https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/' + versions.spark_mssql_jdbc + '/mssql-jdbc-' + versions.spark_mssql_jdbc + '.jar') }}"
+
+    - name: haproxy RPM URL (via yum_mirror_base, if used)
+      ansible.builtin.debug:
+        msg: "yum_mirror_base = {{ yum_mirror_base }}"

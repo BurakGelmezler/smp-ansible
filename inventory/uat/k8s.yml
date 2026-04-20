@@ -38,12 +38,10 @@ all:
     rke2_vip_interface: "ens192"
     rke2_vip_enabled: true
 
-    # NFS CSI (DEV NFS server kullanilabilir; UAT NFS kurulduktan sonra guncelle)
-    rke2_nfs_provisioner_enabled: true
-    rke2_nfs_server: "10.111.46.90"
-    rke2_nfs_path: "/data/nfs/uat-smp"
-    rke2_nfs_storage_class: "nfs-csi"
-    rke2_nfs_csi_version: "v4.12.0"
+    # Longhorn block storage (SmartMessage standard 2026-04-20)
+    rke2_longhorn_enabled: true
+    rke2_longhorn_replica_count: 3              # 3 worker
+    rke2_longhorn_set_default_sc: true          # 'longhorn' = cluster default SC
 
     # apiserver SAN includes (cert-san)
     rke2_apiserver_extra_sans:
