@@ -3,8 +3,8 @@
 **Customer:** Zurich
 **Deployment:** PROD
 **Data Center:** Bulutistan
-**Report Version:** 1.0
-**Report Date:** 2026-04-18
+**Report Version:** 1.1
+**Report Date:** 2026-04-20
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -17,7 +17,8 @@ All components are operational and reachable through the Customer-side API Gatew
 
 | Category | Status |
 |---------|--------|
-| Kubernetes cluster | ✅ Operational (5 nodes, HA) |
+| Kubernetes cluster | ✅ Operational (6 nodes, HA — 3 control-plane + 3 worker) |
+| Cluster storage (Longhorn) | ✅ Operational (distributed block, 3 replicas, default SC) |
 | Data layer (HA) | ✅ Operational (PG / Mongo / Redis / RabbitMQ / etcd) |
 | TLS PKI (HashiCorp Vault) | ✅ Operational (Root + Intermediate CA) |
 | Observability stack | ✅ Operational (Logs / Metrics / Traces / Uptime) |
@@ -52,8 +53,9 @@ All components are operational and reachable through the Customer-side API Gatew
          |    KUBERNETES CLUSTER (RKE2)            |
          |    Control-plane VIP: 192.168.74.50     |
          |                                         |
-         |    2 x control-plane nodes              |
+         |    3 x control-plane nodes (etcd HA)    |
          |    3 x worker nodes                     |
+         |    Storage: Longhorn (3 replicas)       |
          |                                         |
          |    Namespaces:                          |
          |    - cattle-system    (Rancher)         |
@@ -67,14 +69,13 @@ All components are operational and reachable through the Customer-side API Gatew
           |                                      |
     +--------------+                  +-----------------+
     |  Data Layer  |                  |  Object Storage |
-    |  (9 VMs)     |                  |  SeaweedFS      |
+    |  (15 VMs)    |                  |  SeaweedFS      |
     |              |                  |  (S3-compatible)|
-    | PostgreSQL   |                  +-----------------+
-    | MongoDB      |
-    | Redis        |
-    | RabbitMQ     |
-    | etcd         |
-    | NFS          |
+    | PostgreSQL 3 |                  +-----------------+
+    | MongoDB    3 |
+    | Redis      3 |
+    | RabbitMQ   3 |
+    | etcd       3 |
     +--------------+
 ```
 
@@ -95,35 +96,38 @@ All components are operational and reachable through the Customer-side API Gatew
 
 | Metric | Value |
 |--------|-------|
-| Total virtual machines | 24 |
-| Total vCPU | 244 |
-| Total memory | 896 GB |
-| Total OS disk | ~840 GB |
-| Total data disk (`/mnt/data`) | ~4.7 TB |
+| Total virtual machines | 23 |
+| Total vCPU | 268 |
+| Total memory | 960 GB |
+| Total OS disk | ~870 GB |
+| Total data disk (`/mnt/data`) | ~4.6 TB |
 | Operating system | Rocky Linux 9.7 |
 
-### 3.2 Kubernetes Cluster
+### 3.2 Kubernetes Cluster (6 nodes)
 
 | Component | Quantity | Sizing (each) |
 |-----------|----------|---------------|
 | API Gateway (DMZ, keepalived A/P) | 2 | 4 vCPU / 8 GB / 97 GB |
-| Control-plane nodes | 2 | 8 vCPU / 32 GB / 97 GB |
+| Control-plane nodes (etcd HA) | 3 | 8 vCPU / 32 GB / 97 GB |
 | Worker nodes | 3 | 32 vCPU / 128 GB / 196 GB |
 
 Kubernetes distribution: **RKE2 v1.35.3** (production-grade, CIS-hardened).
-Control-plane HA via **kube-vip** (VIP `192.168.74.50`).
+Control-plane HA via **kube-vip** (VIP `192.168.74.50`, ARP L2).
+Persistent storage: **Longhorn v1.9.1** (distributed block, 3 replicas, default `StorageClass`).
+Cluster networking: Canal CNI (bootstrap); planned migration to **Cilium + Hubble** aligned with dev environment.
 
 ### 3.3 Data Layer (external to Kubernetes)
 
 | Service | Topology | Nodes |
 |---------|----------|-------|
 | PostgreSQL (Patroni) | 1 primary + 2 replicas, automatic failover | 3 |
-| MongoDB | 3-node replica set | 3 |
-| Redis Sentinel | 1 master + 2 slaves, 3 sentinels | 3 |
-| RabbitMQ | 3-node clustered, HA queues | 3 |
+| MongoDB | 3-node replica set (smp-rs-prod) | 3 |
+| Redis Sentinel | 1 master + 2 slaves, 3 sentinels (smp-redis) | 3 |
+| RabbitMQ | 3-node clustered, HA queues (smp-rmq-prod) | 3 |
 | etcd (Patroni DCS) | 3-node cluster | 3 |
-| NFS (Kubernetes persistent volumes) | single-node | 1 |
 | SeaweedFS (S3 object storage) | all-in-one | 1 |
+
+> Kubernetes persistent volumes are served by the in-cluster Longhorn storage (§3.2), so no dedicated NFS VM is required.
 
 All data-layer services front a centralized **HAProxy** inside the cluster (`smp-ingress` namespace) so that applications connect through a single, HA-aware endpoint rather than individual VM IPs.
 
@@ -135,9 +139,11 @@ All data-layer services front a centralized **HAProxy** inside the cluster (`smp
 
 | Namespace | Services |
 |-----------|----------|
-| `smp-api` | Audience, Campaign, Campaign Router, Common, Content Builder, Event Action, Identity Server, Journey Builder, OTP, Permission, Recipient Source — **12 REST API services** |
-| `smp-worker` | Audience, Campaign (back-office / compiler / exporter / scheduler / sender / XSMTP listener), Common, Event Action, GSM Reporter, Journey Builder, OTP, Permission (import / IYS) — **16 background workers** |
+| `smp-api` | Audience, Campaign, Campaign Router, Common, Content Builder, Event Action, Identity Server, Journey Builder, OTP, Permission, Recipient Source — **11 REST API services** |
+| `smp-worker` | Audience (contact batch / segmentation), Campaign (back-office / compiler / exporter / scheduler / sender / XSMTP listener), Common, Event Action, GSM Reporter, OTP, Permission (import / IYS) — **14 background workers** |
 | `smp-ui` | Platform UI, Router UI — **2 web UIs** |
+
+> The Conversation module and the legacy Journey-Builder (Java engine) worker are out of scope for this Zurich deployment.
 
 ### 4.2 Supporting Platform
 
@@ -260,3 +266,12 @@ The delivery is considered accepted when:
 ---
 
 *This report contains no secrets, passwords, or sensitive connection strings. Technical operators receive a separate privileged document (`ZRH-ACCESS-v1.0.md`) under internal access control.*
+
+---
+
+## Revision History
+
+| Version | Date | Notes |
+|---------|------|-------|
+| 1.0 | 2026-04-18 | Initial delivery — 5 K8s nodes, NFS-backed PVCs, 24 VMs. |
+| 1.1 | 2026-04-20 | Control-plane scaled to 3 (kubm-03 added); persistent storage migrated from NFS to Longhorn (NFS VMs decommissioned); Conversation module + legacy Java engine worker removed; service counts updated. |
