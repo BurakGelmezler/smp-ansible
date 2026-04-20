@@ -21,7 +21,13 @@
 # =============================================================================
 
 # --- Master switch ---
-use_internal_mirror: false
+# NOTE: not set here — playbook_dir/group_vars/all wins over inventory
+# group_vars, so hard-coding `false` here would silently override
+# per-customer `use_internal_mirror: true`. Roles that read this key use
+# `| default(false)` in their Jinja expressions so the unset case is
+# equivalent to false. Customers that want the mirror set
+# `use_internal_mirror: true` in their own group_vars/all/main.yml.
+# use_internal_mirror: false
 
 # --- GitLab mirror (default — ileride GitHub'a donecek) ---
 # Binary tarball + RPM + JAR → Generic Package Registry API.
