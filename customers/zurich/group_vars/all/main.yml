@@ -10,6 +10,12 @@ customer: zurich
 customer_code: "ZRH"   # 3-letter DC code used for hostnames + doc filenames
 deployment_mode: advanced
 
+# Safety: Zurich is an established cluster. Never let password-manager
+# generate a new random password for a key that is unexpectedly missing
+# from both Vault KV and the legacy fallback — fail the play instead,
+# so an operator can investigate before a live credential gets rotated.
+password_manager_allow_generate: false
+
 # --- HA cluster flags (deployment_mode=advanced implies these) ---
 # Zurich prod runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster.
 # K8s storage HA is Longhorn (not NFS) — see k8s.yml and smp-helm/longhorn-chart.
