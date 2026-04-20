@@ -7,6 +7,7 @@
 
 env: prod
 customer: zurich
+customer_code: "ZRH"   # 3-letter DC code used for hostnames + doc filenames
 deployment_mode: advanced
 
 # --- HA cluster flags (deployment_mode=advanced implies these) ---
