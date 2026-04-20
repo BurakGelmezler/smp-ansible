@@ -19,6 +19,58 @@
     force: true
   when: rke2_helm_enabled | bool
 
+# --- Cilium CNI + Hubble (when rke2_cni == "cilium") ---
+# RKE2 with `cni: cilium` skips its bundled canal but does NOT install Cilium
+# itself — we deploy it via the upstream Helm chart below. Runs once on the
+# first master. Idempotent: helm upgrade --install.
+
+- name: Add Cilium helm repo (once, on first master)
+  ansible.builtin.command: >
+    helm repo add cilium https://helm.cilium.io/
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cilium_repo_add
+  changed_when: "'has been added' in _cilium_repo_add.stdout"
+  failed_when: false
+  when:
+    - rke2_cni == "cilium"
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Update Cilium helm repo
+  ansible.builtin.command: helm repo update cilium
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  changed_when: false
+  failed_when: false
+  when:
+    - rke2_cni == "cilium"
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Install/upgrade Cilium with Hubble enabled
+  ansible.builtin.command: >
+    helm upgrade --install cilium cilium/cilium
+    --namespace kube-system
+    --version {{ versions.cilium | default('1.19.3') }}
+    --set kubeProxyReplacement=true
+    --set k8sServiceHost={{ rke2_vip_address | default(hostvars[groups['kube_master'][0]].ansible_host) }}
+    --set k8sServicePort=6443
+    --set ipam.mode=kubernetes
+    --set cni.chainingMode=none
+    --set hubble.enabled=true
+    --set hubble.relay.enabled=true
+    --set hubble.ui.enabled=true
+    --set hubble.metrics.enabled="{dns,drop,tcp,flow,port-distribution,icmp,httpV2}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cilium_install
+  changed_when: "'STATUS: deployed' in _cilium_install.stdout"
+  when:
+    - rke2_cni == "cilium"
+    - inventory_hostname == groups['kube_master'][0]
+
 # --- NFS CSI driver (dev standard) ---
 - name: Add csi-driver-nfs Helm repo
   ansible.builtin.command: >

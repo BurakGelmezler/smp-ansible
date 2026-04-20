@@ -30,8 +30,8 @@ rke2_cluster_domain: "cluster.local"
 # CNI plugin: cilium (matches dev — Cilium + Hubble deployed via Helm
 # post-install, not RKE2 bundled). Other valid options: canal, calico, flannel.
 # When rke2_cni == "cilium" the role sets server config `cni: cilium` so RKE2
-# skips its bundled canal; Cilium itself is still installed separately via
-# helm (post-install) — see TODO in post-install.yml.
+# skips its bundled canal; Cilium itself is then installed via helm by
+# post-install.yml ("Install/upgrade Cilium with Hubble enabled").
 rke2_cni: "cilium"
 
 # Ingress controller: nginx (RKE2 default), traefik, haproxy, none
