@@ -10,11 +10,11 @@ customer: zurich
 customer_code: "ZRH"   # 3-letter DC code used for hostnames + doc filenames
 deployment_mode: advanced
 
-# TODO(zurich): enable internal mirror once gitlab_deploy_token for the
-# platform-artifacts project (81425559) is provisioned. Without it, Zurich
-# is stuck on whatever upstream packagecloud/packagecloud.io has published
-# (≤ RabbitMQ 3.13.7, Erlang 26.x) — 4.x line isn't on upstream.
-# use_internal_mirror: true
+# Pull binaries / RPMs from our internal mirror (platform-artifacts,
+# GitLab project 81425559). Needed for RabbitMQ 4.2 + Erlang 27 etc.
+# that upstream packagecloud doesn't carry. Deploy token in vault.yml
+# (`gitlab_deploy_token`, Maintainer, expires 2027-03-23).
+use_internal_mirror: true
 
 # Safety: Zurich is an established cluster. Never let password-manager
 # generate a new random password for a key that is unexpectedly missing
