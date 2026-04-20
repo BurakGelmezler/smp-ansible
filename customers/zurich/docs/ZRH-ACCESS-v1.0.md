@@ -145,7 +145,9 @@ File:     ~/.config/ansible/zurich-vault-pass (local Mac, chmod 600)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `http://192.168.74.50:31843` | `rancher.cattle-system:80` | `admin` | `ZrhR@ncher2026!5ea4ec28` (ilk giriste degistir) |
+| Rancher | `https://192.168.74.50:31443` (HTTP :31843 → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | `FZyewwPyqHxuRVFJ` |
+
+> Admin password is pinned by `rancher-chart`'s `admin-password-set-job.yaml` post-install Job — sources the value from `vault_rancher_admin_password` in customer vault.yml. The random bootstrap password Rancher generates at first boot is overwritten during every `helm upgrade`. Re-run the chart after rotating `vault_rancher_admin_password` to sync.
 | RKE2 API | `https://192.168.74.50:6443` | - | - | mTLS via kubeconfig |
 
 ### 6.3 Observability (`smp-observability` namespace)
@@ -414,6 +416,7 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-17 | Data layer cert rotate (new CA, localhost SAN kaldirildi), PG/Mongo/Redis/RMQ restart |
 | 2026-04-17 | smp-observability stack (ECK + Prom/Grafana + Jaeger + APM + OTel + Heartbeat) 19/19 Running |
 | 2026-04-17 | Rancher deploy (cattle-system, NodePort 31843) |
+| 2026-04-20 | Rancher HTTPS NodePort 31443 eklendi + admin password `vault_rancher_admin_password`'dan pinlenir (admin-password-set-job) |
 | 2026-04-18 | HAProxy (smp-ingress) — Patroni + RMQ cluster routing |
 | 2026-04-18 | PG `odc` + 7 `smp_zurich_prod_*` DBs; RMQ `smartmessage` + `smp_zurich_prod` vhost |
 | 2026-04-18 | smp-api (12 pod), smp-worker (16 pod), smp-ui (2/2 Ready) deploy |
