@@ -20,3 +20,6 @@
 - import_playbook: nosql.yml
 - import_playbook: storage.yml
 - import_playbook: bigdata.yml
+
+# Render customer-facing docs last so they reflect the fully-installed state.
+- import_playbook: docs.yml

@@ -16,7 +16,7 @@ customer_gateway_vip: ""
 
 # Which documents to render — disable ones not ready yet with `enabled: false`
 customer_docs_render:
-  - { name: "open-bookmarks.ps1",    template: "open-bookmarks.ps1.j2",    enabled: true  }
-  - { name: "ZRH-VM-INVENTORY.md",   template: "vm-inventory.md.j2",       enabled: true  }
-  - { name: "ZRH-ACCESS.md",         template: "access.md.j2",             enabled: false }   # TODO
-  - { name: "ZRH-DELIVERY-REPORT.md", template: "delivery-report.md.j2",   enabled: false }   # TODO
+  - { name: "open-bookmarks.ps1",                         template: "open-bookmarks.ps1.j2",  enabled: true }
+  - { name: "{{ customer | upper }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",     enabled: true }
+  - { name: "{{ customer | upper }}-ACCESS.md",           template: "access.md.j2",           enabled: true }
+  - { name: "{{ customer | upper }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2",  enabled: true }
