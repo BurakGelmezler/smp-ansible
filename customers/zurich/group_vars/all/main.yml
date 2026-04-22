@@ -11,9 +11,12 @@ customer_code: "ZRH"   # 3-letter DC code used for hostnames + doc filenames
 deployment_mode: advanced
 
 # Pull binaries / RPMs from our internal mirror (platform-artifacts,
-# GitLab project 81425559). Needed for RabbitMQ 4.2 + Erlang 27 etc.
-# that upstream packagecloud doesn't carry. Deploy token in vault.yml
-# (`gitlab_deploy_token`, Maintainer, expires 2027-03-23).
+# GitLab project 81425559). Deploy token `smp-ansible-read` (read-only:
+# read_registry + read_package_registry) — runtime'da env var olarak gecilir,
+# repoya/vault'a girmez:
+#   export GITLAB_DEPLOY_TOKEN="gldt-..."
+#   ansible-playbook -i customers/zurich/data.yml playbooks/site.yml
+# playbooks/group_vars/all/registries.yml env var'i okur.
 use_internal_mirror: true
 
 # Safety: Zurich is an established cluster. Never let password-manager
