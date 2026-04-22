@@ -3,6 +3,19 @@
 # Common Role - OS preparation for data layer hosts
 # =============================================================================
 
+# --- Load per-release version manifest ---
+# smp_version customer group_vars'da pinlenir (ornek: smp_version: "2.14.2").
+# releases/v<ver>.yml dosyasi o release'in sabitlenmis component version setini
+# tasir. Her musteri kendi SMP surumunde kalabilir (Zurich v2.14.2, baska
+# musteri v2.14.1 vb). HEAD playbooks/group_vars/all/versions.yml dev defaults
+# olarak kalir; release manifest VARS'i override eder.
+- name: Load release manifest releases/v{{ smp_version | default('2.14.2') }}.yml
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../releases/v{{ smp_version | default('2.14.2') }}.yml"
+  when: smp_version is defined or (lookup('env','SMP_VERSION') | length > 0)
+  failed_when: false
+  tags: [always]
+
 - name: NetworkManager DNS yönetimini devre dışı bırak
   ansible.builtin.copy:
     dest: /etc/NetworkManager/conf.d/99-no-dns.conf
