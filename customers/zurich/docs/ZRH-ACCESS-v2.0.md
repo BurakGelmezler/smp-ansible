@@ -93,7 +93,7 @@ vault.yml key: `vault_rke2_token`.
 | `smp-ui` | 2 | SMP Web UI (Platform UI + Router UI) | ✅ |
 | `smp-delivery` | 9 | ArgoCD (GitOps, app-of-apps `smp-platform-zurich`) | ✅ |
 | `smp-devsecops` | - | Sonar / Fortify scanners | ⏳ Scope dışı |
-| `smp-sre` | - | SRE tooling | ⏳ Scope dışı |
+| `smp-sre` | 1 | SRE workstation pod (`sre-tools` image: ansible + kubectl + helm + hubble + grpcurl). Ansible komutları in-cluster bu pod'dan çalıştırılır. Kullanım: `kubectl -n smp-sre exec -it deploy/sre -- bash` | ✅ |
 | `smp-mta` | - | Mail Transfer Agent | ⏳ Scope dışı |
 | `smp-mockup` | - | Mockup services (SMSC vb.) | ⏳ Scope dışı |
 
@@ -346,7 +346,8 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
 | Jaeger | v2.17.0 (chart 4.7.0) | smp-observability | UI: 31388 |
 | OTel Collector (contrib) | 0.147.0 | smp-observability | gRPC: 32417, HTTP: 32418 |
 | HAProxy | 3.3.5 | smp-ingress | 30989 |
-| ArgoCD | v7.6.12 (argo/argo-cd chart) | smp-delivery | HTTP: 31180, HTTPS: 31480 |
+| ArgoCD | v3.3.5 (argo/argo-cd chart 9.4.16) | smp-delivery | HTTP: 31180, HTTPS: 31480 |
+| sre-tools | `smp-helm/sre-chart` 1.0.0 | smp-sre | — (exec-only) |
 | SMP API / Worker / UI | chart `smp-helm/smp-{api,worker,ui}-chart` 1.0.1 (appVersion 2.13.0) | smp-api / smp-worker / smp-ui | 32200, 32201 (temp UI) |
 
 ---
@@ -446,3 +447,4 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-20 | v1.3 | K8s storage: Longhorn (smp-helm/longhorn-chart, 3-replica, default SC). Tüm PVC (SMP + observability + Vault) Longhorn'a migrate. Vault re-init #2 (yeni Root+Intermediate CA + AppRole). Rancher HTTPS NodePort 31443 + admin password pinning job |
 | 2026-04-21 | v1.4 | Patroni replication incident — psql-01/03 replica walreceiver düştü. Fix: `patronictl reinit smp-pg-prod zrh-y-psql-01/03 --force` → 3 node streaming |
 | 2026-04-22 | v2.0 | Patroni WAL retention kalıcı fix ([smp-ansible!31](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/31) — wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). Vault chart wrap ([smp-helm!43](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/43) — NodePort 30820/30821 baked-in). smp-helm customers/zurich/ consolidation ([smp-helm!44](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/44)) + ArgoCD adoption ([smp-helm!48](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/48)). ArgoCD deploy (`smp-delivery` ns, argo/argo-cd 7.6.12, NodePort 31180/31480). Repo rename `sm.ansible` → `smp-ansible`. Docs v2.0 (DEV pattern'a hizalı) |
+| 2026-04-22 | v2.1 | ArgoCD upgrade 7.6.12 → 9.4.16 (argocd v3.3.5, DEV ile aynı). Chart deps tamamı vendored (longhorn + vault + rancher + cert-manager tarball'ları git'te). sre-chart Zurich'e deploy edildi ([smp-helm!51](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/51)) — ansible komutları `smp-sre` ns'indeki `sre-tools` pod'undan çalıştırılır |
