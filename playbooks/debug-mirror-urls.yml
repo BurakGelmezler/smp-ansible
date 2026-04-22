@@ -16,8 +16,12 @@
   connection: local
   gather_facts: false
   vars_files:
-    - ../group_vars/all/versions.yml
-    - ../group_vars/all/registries.yml
+    # versions.yml + registries.yml main tarafinda
+    # playbooks/group_vars/all/ altina tasindi (playbook_dir/group_vars/all/*
+    # Ansible tarafindan otomatik picked ama vars_files explicit referans
+    # bekledigimiz dosyalara).
+    - group_vars/all/versions.yml
+    - group_vars/all/registries.yml
 
   tasks:
     - name: Summary — master switch
