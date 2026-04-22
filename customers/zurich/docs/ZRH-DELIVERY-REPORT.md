@@ -2,7 +2,7 @@
 
 **Customer:** ZURICH
 **Deployment:** PROD
-**Rendered:** 2026-04-22T11:04:19Z
+**Rendered:** 2026-04-22T12:17:19Z
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -11,7 +11,7 @@
 
 The SmartMessage Platform (SMP) has been deployed in the Customer's data centre. The delivery covers the full infrastructure stack (Kubernetes, HA data layer, TLS PKI, centralised observability, cluster-management UI) and the SMP application suite (REST APIs, background workers, Web UI).
 
-Public DNS and the wildcard TLS certificate remain as Customer action items — see **§7**.
+Public DNS and the wildcard TLS certificate remain as Customer action items — see **§8**.
 
 | Category | Status |
 |----------|--------|
@@ -103,7 +103,40 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 ---
 
-## 6. Observability Access
+## 6. Application Access Endpoints
+
+Uygulama servisleri, Customer public DNS kayıtları oluşturulduktan sonra aşağıdaki URL'ler üzerinden erişilebilir olur (tümü API Gateway VIP'i üzerinden wildcard TLS ile yayınlanır):
+
+| Servis | Public URL | Kullanım |
+|--------|------------|----------|
+| SMP REST API | `https://api.<customer-domain>` | Tüm platform API çağrıları (Campaign, Audience, Content Builder, vb.) |
+| Identity / OIDC | `https://api.<customer-domain>/identity` | OAuth2 / OpenID Connect authority. Discovery: `/identity/.well-known/openid-configuration` |
+| Common Swagger (API discovery) | `https://api.<customer-domain>/common/swagger/index.html` | Interactive API browser |
+| Platform UI | `https://app.<customer-domain>/ui/account/login` | SMP Web UI (backoffice) |
+| Router UI | `https://r.<customer-domain>/router` | Campaign router admin |
+| CDN / Media | `https://cdn.<customer-domain>` | Public media assets (SeaweedFS S3 üzerinden) |
+| Click / Open Tracking | `https://r.<customer-domain>/t/<campaign-id>` | Email/SMS kampanya tracking linkleri |
+
+### 6.1 Authentication
+
+- **OAuth 2.0 / OpenID Connect** (Authority: `https://api.<customer-domain>/identity`).
+- API ve UI, Identity Server üzerinden kimlik doğrulaması yapar.
+- Client credentials (client_id + client_secret) SmartMessage tarafından müşteriye sealed envelope ile teslim edilir. Tipik grant types: `password`, `client_credentials`, `authorization_code` (UI için).
+- Access token lifetime: 1 saat (refresh token ile yenilenir).
+
+### 6.2 Rate limits & Quotas
+
+- API Gateway üzerinde IP-başı varsayılan rate-limit: `500 req/dk` (müşteri talebine göre revize edilir).
+- SMS / email gönderim kotaları ayrı SMP iş kurallarında tanımlı.
+
+### 6.3 S3 / CDN
+
+- S3 API endpoint (dahili erişim): `http://<SeaweedFS>:8333` — public erişim `https://cdn.<customer-domain>` reverse-proxy üzerinden.
+- Bucket, access key + secret key müşteriye sealed envelope ile verilir. IAM scope'u yalnızca `cdn/` path'ine sınırlı (tam admin değil).
+
+---
+
+## 7. Observability Access
 
 All endpoints reachable from the Customer internal network via VIP `192.168.74.50`.
 
@@ -123,7 +156,7 @@ Credentials are provided in a sealed envelope at project hand-over and can be re
 
 ---
 
-## 7. Customer Action Items
+## 8. Customer Action Items
 
 ### 7.1 Public DNS records
 
@@ -151,7 +184,7 @@ The PROD subnet needs egress for:
 
 ---
 
-## 8. Support Model
+## 9. Support Model
 
 - **Business-hours support** via Customer support portal in Customer time zone.
 - **On-call escalation** for P1 outages per the signed SLA.
@@ -159,7 +192,7 @@ The PROD subnet needs egress for:
 
 ---
 
-## 9. Hand-over Artefacts
+## 10. Hand-over Artefacts
 
 | Artefact | Format |
 |----------|--------|
