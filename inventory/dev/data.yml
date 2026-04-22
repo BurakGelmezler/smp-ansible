@@ -136,7 +136,9 @@ all:
           ansible_user: thor
           ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
-        spark_version: "3.5.8"
+        # spark_version: versions.yml (platform-artifacts v2.14.2 pin = 4.1.1)
+        # role default'u buradan alir. Dev'de inventory override YAPMA —
+        # aksi halde versions.yml bump'lari dev'e uygulanmaz.
         spark_cluster_enabled: false
         spark_tls_enabled: false
         spark_worker_cores: 8
