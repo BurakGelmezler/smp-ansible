@@ -167,6 +167,17 @@ vault.yml: `vault_rke2_token`.
 |-----------|--------------|---------|------|----------|
 | Rancher | `https://192.168.74.50:31443` (HTTP :31843 → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | See bootstrap note |
 | RKE2 API | `https://192.168.74.50:6443` | - | - | mTLS via kubeconfig |
+| **ArgoCD** | `http://192.168.74.50:31180` (HTTPS `:31480`) | `argocd-server.smp-delivery:443` | `admin` | `yH-ks-ZZqKvDTI1C` |
+
+> **ArgoCD** installed 2026-04-22 via `argo-cd` chart v7.6.12 in `smp-delivery` ns.
+> Initial admin password in K8s secret `argocd-initial-admin-secret` — rotate after
+> first login. App-of-apps at `smp-helm/customers/zurich/argocd/`:
+> root `smp-platform-zurich` + children (`smp-api`, `smp-ui`, `smp-worker`,
+> `haproxy`, `longhorn`). Tracking via annotation (`argocd-cm`:
+> `application.instanceLabelKey=argocd.argoproj.io/instance`). Vault NOT managed
+> by ArgoCD (installed directly from `hashicorp/vault`). Repo auth: GitLab
+> deploy token in secret `smp-helm-repo` (label
+> `argocd.argoproj.io/secret-type=repository`).
 
 > **Rancher admin password (Zurich current state, 2026-04-22):** admin-password-set-job
 > not yet run on Zurich → `rancher-admin-password` Secret yok. Currently using
