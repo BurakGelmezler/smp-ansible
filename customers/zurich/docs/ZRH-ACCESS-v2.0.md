@@ -316,12 +316,6 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
   --vault-password-file=~/.config/ansible/zurich-vault-pass
 ```
 
-### AD Domain Leave (historical — devops@zurich.local)
-```
-Password: Master.23   (vault.yml → vault_ad_leave_password)
-Kullanim: realm leave --user=devops zurich.local   (zaten uygulandi)
-```
-
 ---
 
 ## 8. Component Versions (LIVE K8s — 2026-04-22)
@@ -404,7 +398,6 @@ vault_pki_approle_role_id        / vault_pki_approle_secret_id
 vault_smp_pg_odc_password        / vault_smp_rmq_smartmessage_password
 vault_seaweedfs_admin_secret    / vault_seaweedfs_app_secret
 vault_rke2_token
-vault_ad_leave_password
 ```
 
 ---

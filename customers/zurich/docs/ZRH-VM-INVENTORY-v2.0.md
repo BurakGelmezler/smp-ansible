@@ -15,8 +15,6 @@
 - **Suffix `-Y`:** Bulutistan DC (vs `-X` = Doruk Net)
 - **`<ROL>`** = 4 karakter (APGW, KUBM, KUBW, PSQL, MONG, RDIS, RBMQ, ETCD, SWFS)
 
-> Müşteri AD kaldırıldı — Linux'lar `zurich.local` domain'inden `realm leave` ile çıkarıldı.
-
 ---
 
 ## Network
@@ -29,7 +27,7 @@
 | K8s Service | `10.43.0.0/16` | ClusterIP range |
 | K8s VIP | `192.168.74.50` | kube-vip (control plane HA, `ens33`) |
 
-**DNS:** 1.1.1.1 (Cloudflare) + 8.8.8.8 (Google) — domain-leave sonrası.
+**DNS:** 1.1.1.1 (Cloudflare) + 8.8.8.8 (Google).
 **VPN:** SSL VPN gerekli (customer provides).
 
 ---
@@ -52,15 +50,18 @@
 
 ## 2. Data Layer VM'leri
 
-### 2.1 PostgreSQL Patroni Cluster
+### 2.1 PostgreSQL Patroni Cluster + etcd DCS
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
-| ZRH-Y-PSQL-01 | zrh-y-psql-01 | 192.168.74.20 | 16 | 96 GB | 37G | 983G | replica | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
-| ZRH-Y-PSQL-02 | zrh-y-psql-02 | 192.168.74.21 | 16 | 96 GB | 37G | 983G | **leader** | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
-| ZRH-Y-PSQL-03 | zrh-y-psql-03 | 192.168.74.22 | 16 | 96 GB | 37G | 983G | replica | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
+| ZRH-Y-PSQL-01 | zrh-y-psql-01 | 192.168.74.20 | 16 | 96 GB | 37G | 983G | Patroni replica | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
+| ZRH-Y-PSQL-02 | zrh-y-psql-02 | 192.168.74.21 | 16 | 96 GB | 37G | 983G | **Patroni leader** | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
+| ZRH-Y-PSQL-03 | zrh-y-psql-03 | 192.168.74.22 | 16 | 96 GB | 37G | 983G | Patroni replica | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
+| ZRH-Y-ETCD-01 | zrh-y-etcd-01 | 192.168.74.32 | 8  | 16 GB | 37G | 97G  | etcd (Patroni DCS) | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
+| ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 8  | 16 GB | 37G | 97G  | etcd (Patroni DCS) | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
+| ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 8  | 16 GB | 37G | 97G  | etcd (Patroni DCS) | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
 
-> Patroni leader dinamik — `patronictl list` ile kontrol et. DCS: etcd (§2.6).
-> Son reinit: 2026-04-21 (psql-01/03 WAL retention incident; bkz. ZRH-ACCESS §13).
+> Patroni leader dinamik — `patronictl list` ile kontrol et.
+> etcd cluster Patroni'nin DCS (Distributed Configuration Store) backend'i — leader seçimi ve config burada.
 
 ### 2.2 MongoDB ReplicaSet (smp-rs-prod)
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
@@ -83,14 +84,23 @@
 | ZRH-Y-RBMQ-02 | zrh-y-rbmq-02 | 192.168.74.30 | 8 | 32 GB | 37G | 196G | disc | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
 | ZRH-Y-RBMQ-03 | zrh-y-rbmq-03 | 192.168.74.31 | 8 | 32 GB | 37G | 196G | disc | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
 
-### 2.5 Etcd Cluster (Patroni DCS)
-| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | SSH root | SSH thor |
-|----|-------------|-----|------|-----|---------|-----------|----------|----------|
-| ZRH-Y-ETCD-01 | zrh-y-etcd-01 | 192.168.74.32 | 8 | 16 GB | 37G | 97G | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
-| ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 8 | 16 GB | 37G | 97G | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
-| ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 8 | 16 GB | 37G | 97G | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
+### 2.5 SeaweedFS (S3-Compatible Object Storage)
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 8 | 16 GB | 37G | 196G | master + volume + filer + s3 (single-node) | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
 
-### 2.6 K8s Storage — Longhorn (distributed block)
+**Portlar:** Master 9333, Volume 8080, Filer 8888, **S3 8333** (SMP media uploads).
+
+### 2.6 DMZ — Nginx API Gateway
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
+| ZRH-Y-APGW-01 | zrh-y-apgw-01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G | active | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
+| ZRH-Y-APGW-02 | zrh-y-apgw-02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G | passive | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
+
+**VIP:** `10.12.9.50` (keepalived active/passive, `ens33`).
+**Public NAT:** customer-side, `<customer-domain>` kayıtları APGW VIP'ine çözülür.
+
+### 2.7 K8s Storage — Longhorn (distributed block)
 
 K8s persistent storage **Longhorn** ile sağlanır:
 
@@ -100,13 +110,6 @@ K8s persistent storage **Longhorn** ile sağlanır:
 - **Data dir:** `/mnt/data/longhorn` (her worker'da)
 - **UI NodePort:** 32088
 - **Ayrı VM gerekmez** — her KUBW node'u kendi `/mnt/data` bölmesini Longhorn replica'sı olarak kullanır.
-
-### 2.7 SeaweedFS (S3-Compatible Object Storage)
-| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
-|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
-| ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 8 | 16 GB | 37G | 196G | master + volume + filer + s3 (single-node) | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
-
-**Portlar:** Master 9333, Volume 8080, Filer 8888, **S3 8333** (SMP media uploads).
 
 ### 2.8 HashiCorp Vault (K8s içi, `smp-secret` namespace)
 
@@ -126,19 +129,7 @@ Full operational bilgi (root token, 5 unseal key, PKI engines, AppRole) **`ZRH-A
 
 ---
 
-## 3. DMZ — Nginx API Gateway
-
-| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
-|----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
-| ZRH-Y-APGW-01 | zrh-y-apgw-01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G | active | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
-| ZRH-Y-APGW-02 | zrh-y-apgw-02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G | passive | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
-
-**VIP:** `10.12.9.50` (keepalived active/passive, `ens33`).
-**Public NAT:** customer-side, `<customer-domain>` kayıtları APGW VIP'ine çözülür.
-
----
-
-## 4. OS / Kernel
+## 3. OS / Kernel
 
 - **OS:** Rocky Linux 9.7 (Blue Onyx)
 - **Kernel:** 5.14.0-611.47.1.el9_7.x86_64
@@ -147,22 +138,43 @@ Full operational bilgi (root token, 5 unseal key, PKI engines, AppRole) **`ZRH-A
 - **SELinux:** Permissive
 - **Chrony:** Active (NTP)
 - **Firewall:** Firewalld aktif; K8s pod/service CIDR trusted zone'da
-- **Domain:** Linux'lar `zurich.local`'den çıkarıldı (`realm leave`)
 
 ---
 
-## 5. SSH Erişim
+## 4. SSH Erişim
 
 ### thor (Günlük ops)
 ```
 User:        thor
-SSH key:     ~/.ssh/zurich_thor
+SSH key:     ~/.ssh/zurich_thor   (chmod 600)
 Sudo:        NOPASSWD ALL (via /etc/sudoers.d/thor)
 ```
+
+**Public key** (her VM'nin `/home/thor/.ssh/authorized_keys`'inde, VM provisioning sırasında eklendi):
+```
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBDMnlsisKhO4riCcwBRc1Rp+W+h5Wz8X5tYXnASk0fm thor@zurich-smp
+```
+
+**Private key:**
+```
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACAQzJ5bIrCoTuK4gnMAUXNUaflvoeVs/F+bWF5wEpNH5gAAAJj6QaE8+kGh
+PAAAAAtzc2gtZWQyNTUxOQAAACAQzJ5bIrCoTuK4gnMAUXNUaflvoeVs/F+bWF5wEpNH5g
+AAAECGryMLEmd2ITe+9lXKgPUWbERHOnTL6zdzgH571p4AYBDMnlsisKhO4riCcwBRc1Rp
++W+h5Wz8X5tYXnASk0fmAAAAD3Rob3JAenVyaWNoLXNtcAECAwQFBg==
+-----END OPENSSH PRIVATE KEY-----
+```
+
+Key'i `~/.ssh/zurich_thor` olarak kaydet, `chmod 600`.
+
+Kullanım:
 ```bash
 ssh -i ~/.ssh/zurich_thor thor@<ip>
 ssh -i ~/.ssh/zurich_thor thor@<ip> "sudo <command>"
 ```
+
+> **Not:** Tüm müşteri/env'lerdeki root + thor key ve passwordları ileride merkezi bir team password vault'a (Bitwarden / 1Password / Vaultwarden) taşınacak — ayrı bir proje olarak değerlendirilecek.
 
 ### root (Break-glass — password yukarıdaki tablolarda, hem tabloda hem encrypted host_vars'ta)
 ```
@@ -176,16 +188,9 @@ Encrypted:   customers/zurich/host_vars/<hostname>.yml
 ssh -i ~/.ssh/zurich_rsa root@<ip>
 ```
 
-### Domain admin (historical — realm leave için kullanıldı, AD devre dışı)
-```
-User:        devops@zurich.local
-Password:    Master.23   (vault.yml → vault_ad_leave_password)
-Kullanım:    realm leave --user=devops zurich.local
-```
-
 ---
 
-## 6. Ansible Inventory
+## 5. Ansible Inventory
 
 ```
 customers/zurich/
@@ -230,7 +235,7 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
 
 ---
 
-## 7. Toplam Kaynak (aktif)
+## 6. Toplam Kaynak (aktif)
 
 | Metrik | Değer |
 |--------|-------|
