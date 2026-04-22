@@ -124,7 +124,7 @@ Aşağıdakiler ayrı VM olarak deploy edilmez; K8s cluster içinde pod olarak �
 |--------|-----------|--------|-------|
 | HashiCorp Vault (HA Raft, 3 pod) | `smp-secret` | `http://192.168.74.50:30820` (NodePort) | `smp-helm/smp-secret` |
 | Longhorn (distributed block storage, 3 replica) | `longhorn-system` | UI `http://192.168.74.50:32088` | `smp-helm/longhorn-system` |
-| Rancher (cluster management UI) | `cattle-system` | `https://192.168.74.50:31443` | `smp-helm/rancher-chart` |
+| Rancher (cluster management UI) | `cattle-system` | `https://192.168.74.50:31443` | `smp-helm/rancher` |
 | ArgoCD (GitOps) | `smp-delivery` | `http://192.168.74.50:31180` | `argo/argo-cd` 9.4.16 (app v3.3.5) |
 | HAProxy (data-layer LB: PG + RMQ) | `smp-ingress` | Stats `http://192.168.74.50:30989/stats` | `smp-helm/smp-ingress` |
 | SMP API + Worker + UI | `smp-api`, `smp-worker`, `smp-ui` | See `ZRH-ACCESS-v2.0.md §6.1` | `smp-helm/smp-*-chart` |
