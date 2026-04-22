@@ -14,7 +14,15 @@ ibmmq_fixpack: "0"
 
 # Download URL pattern (RPM tarball from public.dhe.ibm.com)
 # LinuxX64 = RPM-based, Non-Install-LinuxX64 = binary-only (no RPMs)
-ibmmq_download_url: "https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/{{ ibmmq_version }}.{{ ibmmq_fixpack }}-IBM-MQ-Advanced-for-Developers-LinuxX64.tar.gz"
+# Airgap: IBM MQ tarball MUST be pre-seeded to customer artifact server — IBM MQ
+# requires IBMid login for direct download, sync-vendor-rpms.sh atlar.
+# Customer workflow: IBMid ile indir -> artifact_base_url/ibmmq/<ver>/...tar.gz koy.
+ibmmq_download_url: >-
+  {{
+    (artifact_base_url ~ '/ibmmq/' ~ ibmmq_version ~ '/' ~ ibmmq_version ~ '.' ~ ibmmq_fixpack ~ '-IBM-MQ-Advanced-for-Developers-LinuxX64.tar.gz')
+    if (use_internal_mirror | default(false))
+    else 'https://public.dhe.ibm.com/ibmdl/export/pub/software/websphere/messaging/mqadv/' ~ ibmmq_version ~ '.' ~ ibmmq_fixpack ~ '-IBM-MQ-Advanced-for-Developers-LinuxX64.tar.gz'
+  }}
 
 # Ports
 ibmmq_listener_port: 1414

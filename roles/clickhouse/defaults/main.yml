@@ -12,7 +12,12 @@
 # replacing the main config.xml. Upgrade-safe.
 # =============================================================================
 
-clickhouse_repo_url: "https://packages.clickhouse.com/rpm/lts"
+clickhouse_repo_url: >-
+  {{
+    (yum_mirror_base ~ '/clickhouse/el' ~ ansible_distribution_major_version ~ '/$basearch')
+    if (use_internal_mirror | default(false))
+    else 'https://packages.clickhouse.com/rpm/lts'
+  }}
 
 # Version pinning — REQUIRED for deterministic releases.
 # Empty string = install whatever the repo has → breaks v2.x.y release determinism.
