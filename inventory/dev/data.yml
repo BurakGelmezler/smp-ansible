@@ -30,6 +30,17 @@ all:
     #   ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
     use_internal_mirror: true
 
+    # --- Registry split: DEV reads products directly from development-team ---
+    # Component (3rd-party) image'lar platform-artifacts mirror'dan; SMP product
+    # image'lari (smp-api, smp-worker, identity-server, smp-platform-ui, ...)
+    # development-team'den dev-latest tag'i ile direkt. UAT/prod ise ikisi de
+    # platform-artifacts'tan pinned surumle cekilir.
+    product_image_registry: "registry.gitlab.com/smartmessage/development-team"
+    component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+    # Dev ortami releases/v<ver>.yml'e bagli degil, HEAD versions.yml okur.
+    # smp_version tanimlanmaz → roles/common include_vars failed_when:false
+    # oldugundan sessizce atlanir, HEAD versions.yml kullanilir.
+
   children:
     # --- Data Layer ---
     postgresql:

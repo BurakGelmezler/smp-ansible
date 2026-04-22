@@ -28,6 +28,12 @@ all:
     tls_nossl_fallback: true
     firewall_enabled: true
 
+    # UAT: hem product hem component platform-artifacts'tan, pinned release surumlu.
+    use_internal_mirror: true
+    smp_version: "2.14.2"   # releases/v2.14.2.yml okur
+    product_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+    component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+
     # HA flags
     rabbitmq_cluster_enabled: true
     redis_sentinel_enabled: true

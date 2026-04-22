@@ -40,9 +40,40 @@
 # e.g. .../packages/generic/node_exporter/1.10.2/node_exporter-1.10.2.linux-amd64.tar.gz
 artifact_base_url: "https://gitlab.com/api/v4/projects/81425559/packages/generic"
 
-# Container images → GitLab Container Registry
-# kubernetes/helm taraf ornegi: image: "{{ image_registry }}/cilium:{{ versions.cilium }}"
-image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+# =============================================================================
+# Image registries — AYRI iki adres:
+#   product_image_registry   → SMP urunleri (smp-api, smp-worker, identity-server,
+#                               smp-platform-ui, smp-router-ui, sm-campaign-api,
+#                               sm-audience-api, smp-common-api, ...)
+#   component_image_registry → 3rd-party componentler (cilium, longhorn, vault,
+#                               prometheus, argocd, redis, postgres, haproxy, ...)
+#
+# Env bazli defaults (override edilmezse bu dosyadaki deger gecerli):
+#   DEV ortami:
+#     product_image_registry: development-team (dev-latest)
+#     component_image_registry: platform-artifacts
+#   UAT:
+#     product_image_registry: platform-artifacts (pinned v<VER>)
+#     component_image_registry: platform-artifacts
+#   PROD/MUSTERI:
+#     product_image_registry: customer Harbor/Nexus
+#     component_image_registry: customer Harbor/Nexus
+#
+# Override yerleri:
+#   - inventory/dev/data.yml            (dev-specific)
+#   - inventory/uat/data.yml            (uat-specific)
+#   - customers/<name>/group_vars/all/  (prod/musteri-specific)
+#   - ansible-playbook -e 'key=val'     (one-off per-run)
+#
+# Safe default: platform-artifacts (mirror). Dev inventory'si bunu
+# development-team'e override eder (bkz inventory/dev/data.yml).
+# =============================================================================
+product_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+
+# Back-compat alias. Legacy rollerde `image_registry` var; yenileri
+# component_image_registry kullanmali.
+image_registry: "{{ component_image_registry }}"
 
 # PyPI Package Registry (Spark pip deps: pymongo, phonenumbers, pandas)
 pypi_index_url: "https://gitlab.com/api/v4/projects/<PROJECT_ID>/packages/pypi/simple"
