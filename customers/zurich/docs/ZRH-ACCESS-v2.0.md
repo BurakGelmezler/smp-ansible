@@ -91,7 +91,7 @@ vault.yml key: `vault_rke2_token`.
 | `smp-api` | 12 | SMP REST API servisleri | ✅ |
 | `smp-worker` | 16 | SMP background worker'lar | ✅ |
 | `smp-ui` | 2 | SMP Web UI (Platform UI + Router UI) | ✅ |
-| `smp-delivery` | 9 | ArgoCD (GitOps, app-of-apps `smp-platform-zurich`) | ✅ |
+| `smp-delivery` | 9 | ArgoCD (GitOps, app-of-apps `smp-delivery` root) | ✅ |
 | `smp-devsecops` | - | Sonar / Fortify scanners | ⏳ Scope dışı |
 | `smp-sre` | 1 | SRE workstation pod (`sre-tools` image: ansible + kubectl + helm + hubble + grpcurl). Ansible komutları in-cluster bu pod'dan çalıştırılır. Kullanım: `kubectl -n smp-sre exec -it deploy/sre -- bash` | ✅ |
 | `smp-mta` | - | Mail Transfer Agent | ⏳ Scope dışı |
@@ -400,7 +400,7 @@ Repo'lar: `elastic`, `rancher-stable`, `hashicorp`, `prometheus-community`, `jae
 ```bash
 argocd login 192.168.74.50:31180 --username admin --password yH-ks-ZZqKvDTI1C --insecure
 argocd app list
-argocd app sync smp-platform-zurich
+argocd app sync smp-delivery
 ```
 
 ---
