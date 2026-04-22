@@ -20,8 +20,8 @@ all:
       hosts:
         dev-x-apgw-01:
           ansible_host: 10.111.68.82
-          ansible_user: root
-          ansible_password: "Kv7nWx3rTp9mLz4B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
         nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
