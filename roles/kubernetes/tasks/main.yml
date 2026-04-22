@@ -76,6 +76,9 @@
 
 # --- Post-install (first master only) ---
 - name: Post-install — helm + kubeconfig + Longhorn CSI
-  ansible.builtin.include_tasks: post-install.yml
+  ansible.builtin.include_tasks:
+    file: post-install.yml
+    apply:
+      tags: [rke2, post, longhorn]
   when: inventory_hostname == groups['kube_master'][0]
   tags: [rke2, post, longhorn]
