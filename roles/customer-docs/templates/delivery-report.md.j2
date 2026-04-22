@@ -113,17 +113,17 @@ Uygulama servisleri, Customer public DNS kayıtları oluşturulduktan sonra aşa
 
 | Servis | Public URL | Kullanım |
 |--------|------------|----------|
-| SMP REST API | `https://api.<customer-domain>` | Tüm platform API çağrıları (Campaign, Audience, Content Builder, vb.) |
-| Identity / OIDC | `https://api.<customer-domain>/identity` | OAuth2 / OpenID Connect authority. Discovery: `/identity/.well-known/openid-configuration` |
-| Common Swagger (API discovery) | `https://api.<customer-domain>/common/swagger/index.html` | Interactive API browser |
-| Platform UI | `https://app.<customer-domain>/ui/account/login` | SMP Web UI (backoffice) |
-| Router UI | `https://r.<customer-domain>/router` | Campaign router admin |
-| CDN / Media | `https://cdn.<customer-domain>` | Public media assets (SeaweedFS S3 üzerinden) |
-| Click / Open Tracking | `https://r.<customer-domain>/t/<campaign-id>` | Email/SMS kampanya tracking linkleri |
+| SMP REST API | `https://smp-api.<customer-domain>` | Tüm platform API çağrıları (Campaign, Audience, Content Builder, vb.) |
+| Identity / OIDC | `https://smp-api.<customer-domain>/identity` | OAuth2 / OpenID Connect authority. Discovery: `/identity/.well-known/openid-configuration` |
+| Common Swagger (API discovery) | `https://smp-api.<customer-domain>/common/swagger/index.html` | Interactive API browser |
+| Platform UI | `https://smp-app.<customer-domain>/ui/account/login` | SMP Web UI (backoffice) |
+| Router UI | `https://smp-r.<customer-domain>/router` | Campaign router admin |
+| CDN / Media | `https://smp-cdn.<customer-domain>` | Public media assets (SeaweedFS S3 üzerinden) |
+| Click / Open Tracking | `https://smp-r.<customer-domain>/t/<campaign-id>` | Email/SMS kampanya tracking linkleri |
 
 ### 6.1 Authentication
 
-- **OAuth 2.0 / OpenID Connect** (Authority: `https://api.<customer-domain>/identity`).
+- **OAuth 2.0 / OpenID Connect** (Authority: `https://smp-api.<customer-domain>/identity`).
 - API ve UI, Identity Server üzerinden kimlik doğrulaması yapar.
 - Client credentials (client_id + client_secret) SmartMessage tarafından müşteriye sealed envelope ile teslim edilir. Tipik grant types: `password`, `client_credentials`, `authorization_code` (UI için).
 - Access token lifetime: 1 saat (refresh token ile yenilenir).
@@ -135,7 +135,7 @@ Uygulama servisleri, Customer public DNS kayıtları oluşturulduktan sonra aşa
 
 ### 6.3 S3 / CDN
 
-- S3 API endpoint (dahili erişim): `http://<SeaweedFS>:8333` — public erişim `https://cdn.<customer-domain>` reverse-proxy üzerinden.
+- S3 API endpoint (dahili erişim): `http://<SeaweedFS>:8333` — public erişim `https://smp-cdn.<customer-domain>` reverse-proxy üzerinden.
 - Bucket, access key + secret key müşteriye sealed envelope ile verilir. IAM scope'u yalnızca `cdn/` path'ine sınırlı (tam admin değil).
 
 ---
@@ -162,29 +162,74 @@ Credentials are provided in a sealed envelope at project hand-over and can be re
 
 ## 8. Customer Action Items
 
-### 7.1 Public DNS records
+Platform canlıya alındıktan sonra kullanıma hazır olması için Müşteri tarafından tamamlanması gereken adımlar:
 
-The Customer creates the following records pointing at the API Gateway public NAT:
+### 8.1 Public DNS kayıtları
 
-| Record | Hostname | Purpose |
-|--------|----------|---------|
-| A / CNAME | `api.<customer-domain>` | SMP REST API (includes `/identity/*` — no separate OIDC subdomain) |
-| A / CNAME | `app.<customer-domain>` | SMP Web UI |
-| A / CNAME | `cdn.<customer-domain>` | Media / CDN (S3) |
-| A / CNAME | `r.<customer-domain>` | Campaign click / open tracking |
+Müşteri, domain yöneticisi (registrar / DNS sağlayıcı) üzerinde aşağıdaki kayıtları oluşturur. Tümü **API Gateway Public NAT** IP'sine yönlendirilmelidir (SmartMessage tarafından imza sonrası paylaşılır).
 
-A wildcard (`*.<customer-domain>`) is acceptable.
+| Tip | Hostname | Hedef | Amaç |
+|-----|----------|-------|------|
+| A / CNAME | `smp-api.<customer-domain>` | APGW Public NAT | SMP REST API (içinde `/identity/*` OIDC) |
+| A / CNAME | `smp-app.<customer-domain>` | APGW Public NAT | SMP Web UI (Platform UI) |
+| A / CNAME | `smp-cdn.<customer-domain>` | APGW Public NAT | Media / CDN (SeaweedFS S3) |
+| A / CNAME | `smp-r.<customer-domain>` | APGW Public NAT | Campaign click / open tracking |
 
-### 7.2 Wildcard TLS certificate
+**Alternatif:** Tek bir wildcard `*.<customer-domain>` kaydı da kabul edilir (tüm `smp-*` prefix'leri otomatik kapsar).
 
-Customer provides a publicly-trusted wildcard TLS certificate for `*.<customer-domain>` (PEM: full chain + private key + issuing CA). Once delivered, SmartMessage applies it to the API Gateway within one business day.
+**Doğrulama:** DNS propagasyonundan sonra `dig smp-api.<customer-domain>` → APGW NAT IP döndürmeli. TTL 300-3600 arası önerilir (ilk kurulumda hızlı değişim için).
 
-### 7.3 Outbound firewall
+### 8.2 Wildcard TLS sertifikası
 
-The PROD subnet needs egress for:
-- DNS (UDP/53), NTP (UDP/123)
-- HTTPS (TCP/443) — container registry + OS mirrors
-- SMTP (TCP/25 or 587) — only if Customer MTA is in scope
+Müşteri, **publicly-trusted** (Let's Encrypt, DigiCert, GlobalSign vb.) bir wildcard TLS sertifikası sağlar:
+- **CN / SAN:** `*.<customer-domain>` (en az; gerekirse apex `<customer-domain>` da dahil edilebilir)
+- **Format:** PEM
+- **Teslim edilecek dosyalar:**
+  1. `wildcard.<customer-domain>.crt` — full certificate chain (server cert + intermediate)
+  2. `wildcard.<customer-domain>.key` — private key
+  3. `wildcard.<customer-domain>.ca.crt` — issuing CA bundle (isteğe bağlı, chain'in ayrılmış versiyonu)
+- **Şifreli teslim:** sealed envelope, 1Password team vault veya GPG-encrypted email
+- **Geçerlilik süresi:** en az 90 gün (otomatik yenileme planı önerilir — ACME destekliyorsa SmartMessage tarafında otomasyon kurulabilir)
+
+Sertifika teslim edildikten sonra SmartMessage 1 iş günü içinde API Gateway'e uygular ve `https://smp-api.<customer-domain>` gibi URL'ler canlıya alınır.
+
+### 8.3 Public NAT / Firewall (inbound)
+
+Müşteri network tarafında, Internet'ten gelen trafiği **API Gateway VIP'ine** (iç IP: `10.12.9.50`) yönlendiren bir Public NAT + firewall kuralı tanımlar:
+
+| Kaynak | Hedef | Port | Protokol |
+|--------|-------|------|----------|
+| Internet (0.0.0.0/0) | APGW Public IP | 443 | TCP (HTTPS) |
+| Internet (opsiyonel — HTTP→HTTPS redirect için) | APGW Public IP | 80 | TCP (HTTP) |
+
+> 443 dışındaki portlar kapalı olmalı. SSH / SMTP / management portları sadece VPN veya allowlisted IP'den erişilebilir.
+
+### 8.4 Outbound firewall (internal subnet)
+
+PROD subnet'inin (`192.168.74.0/24`) dışarı çıkabilmesi için egress izin verilmesi gereken hedefler:
+
+| Protokol / Port | Hedef | Kullanım |
+|-----------------|-------|----------|
+| UDP/53 | DNS sağlayıcı | Name resolution |
+| UDP/123 | NTP sunucu | Zaman senkronu (Chrony) |
+| TCP/443 | Container registry + OS mirrors | `registry.gitlab.com`, `rpm-mirror.bulutistan`, upstream Rocky/EPEL |
+| TCP/587 veya TCP/25 | Customer SMTP relay | Sadece Customer MTA scope'ta ise (SMS/email outbound) |
+
+> Allowlist yaklaşımı önerilir — geniş 0.0.0.0/0 egress yerine whitelisted hedefler.
+
+### 8.5 VPN erişimi (yönetim)
+
+Müşteri, SmartMessage DevOps ekibi için yönetim erişimi sağlar:
+- **VPN:** SSL VPN veya IPSec (Customer tarafında provision edilir)
+- **Erişim alanı:** PROD + DMZ subnet'leri (`192.168.74.0/24` + `10.12.9.0/24`)
+- **Whitelist:** SmartMessage IP bloğu / VPN gateway public IP'si
+- **Kullanıcı sayısı:** en az 5 eş zamanlı operator (rotation + on-call için)
+
+### 8.6 Müşteri onayı / imza
+
+- Delivery report imzalı olarak iki tarafa iade edilir
+- Açık maddeler (DNS, TLS, VPN) tamamlanana kadar "pending" olarak takip edilir
+- Tamamlandığında SmartMessage canlı go-live fit-gap testi yapar ve üretim trafiği açılır
 
 ---
 
