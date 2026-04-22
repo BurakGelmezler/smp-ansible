@@ -236,6 +236,7 @@
   loop: "{{ smp_imagepull_namespaces }}"
   register: ns_yaml_list
   changed_when: false
+  tags: [imagepull]
 
 - name: Apply SMP namespaces
   ansible.builtin.command: "kubectl apply -f -"
@@ -249,6 +250,7 @@
     label: "{{ item.item }}"
   register: ns_apply
   changed_when: "'created' in ns_apply.stdout"
+  tags: [imagepull]
 
 - name: Create gitlab-imagepull in each SMP namespace
   ansible.builtin.command: >
@@ -266,6 +268,7 @@
   changed_when: false
   no_log: true
   when: gitlab_deploy_token is defined
+  tags: [imagepull]
 
 - name: Apply gitlab-imagepull
   ansible.builtin.command: "kubectl apply -f -"
@@ -281,6 +284,7 @@
   changed_when: "'created' in secret_apply.stdout or 'configured' in secret_apply.stdout"
   no_log: true
   when: gitlab_deploy_token is defined
+  tags: [imagepull]
 
 - name: Display cluster info
   ansible.builtin.command: kubectl get nodes -o wide
