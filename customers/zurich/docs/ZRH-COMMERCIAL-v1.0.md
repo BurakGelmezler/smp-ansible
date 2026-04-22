@@ -19,11 +19,13 @@
 
 ## 2. PROD (Private Cloud) — ₺163.000/ay
 
-| Kalem | Birim (₺) | Tahsis | Kullanılan | Kalan | Doluluk | Overflow |
+> **⚠️ RAM LİMİT AŞIMI:** 24 VM'in fiili RAM toplamı **1.232 GB** — sözleşme tahsisi **1.012 GB**. **220 GB aşım** → hybrid billing ile **+₺8.078/ay** overage riski. [§7 Kaynak Tahsisi ve Küçültme Planı](#7-kaynak-tahsisi-ve-küçültme-planı) uygulanmalı.
+
+| Kalem | Birim (₺) | Tahsis | Kullanılan (fiili) | Delta | Doluluk | Overflow birim |
 |---|---|---|---|---|---|---|
-| Intel CPU (core) | 80,37 | 304 | 244 | 60 | %80 | ₺80,37/core-ay |
-| Intel RAM (GB) | 36,72 | 1.012 | 896 | 116 | %89 | ₺36,72/GB-ay |
-| Intel Disk (GB) | 1,50 | 12.987 | ~5.540 | ~7.447 | %43 | ₺1,50/GB-ay |
+| Intel CPU (core) | 80,37 | 304 | 304 | 0 | %100 | ₺80,37/core-ay |
+| Intel RAM (GB) | 36,72 | 1.012 | **1.232** | **+220 aşım** | **%122** | ₺36,72/GB-ay |
+| Intel Disk (GB) | 1,50 | 12.987 | ~6.848 | 6.139 | %53 | ₺1,50/GB-ay |
 | Yedekleme (GB) | 0,33 | 15.714 | TBD | — | — | ₺0,33/GB-ay |
 | Monitoring (VM) | 214,33 | 25 | 24 | 1 | %96 | ₺214,33/VM-ay |
 | Sanallaştırma Yönetim (VM) | 214,33 | 25 | 24 | 1 | %96 | ₺214,33/VM-ay |
@@ -33,6 +35,21 @@
 | Citrix LB (0–100 Mbps) | 3.375,00 | 10 | TBD | — | — | ₺3.375 |
 | DDoS | 32,15 | 1.000 | TBD | — | — | ₺32,15 |
 | /26 IP bloğu | 2.747,39 | 1 | 1 | 0 | %100 | ₺2.747,39 |
+
+### 2.1 Fiili RAM Dağılımı (24 VM)
+
+| VM grubu | Sayı | RAM/VM | Toplam |
+|---|---|---|---|
+| KUBM-01/02/03 | 3 | 32 GB | 96 |
+| KUBW-01/02/03 | 3 | 128 GB | 384 |
+| PSQL-01/02/03 | 3 | 96 GB | 288 |
+| ETCD-01/02/03 | 3 | 16 GB | 48 |
+| MONG-01/02/03 | 3 | 64 GB | 192 |
+| RDIS-01/02/03 | 3 | 32 GB | 96 |
+| RBMQ-01/02/03 | 3 | 32 GB | 96 |
+| SWFS-01 | 1 | 16 GB | 16 |
+| APGW-01/02 | 2 | 8 GB | 16 |
+| **Toplam** | **24** | — | **1.232 GB** |
 
 ---
 
@@ -125,67 +142,74 @@ CloudServ aylık hizmet bedeli üzerinden:
 
 ---
 
-## 7. Kaynak Tahsisi Dağıtım Kararı (2026-04-22)
+## 7. Kaynak Tahsisi ve Küçültme Planı (2026-04-22)
 
-### 7.1 Karar
-
-> **⛔ KRİTİK VM SAYISI LİMİTİ: 25**
-> Monitoring ve Sanallaştırma Yönetim kalemleri **VM başına** ücretlendiriliyor, 25 VM'e taahhütlü. Şu an 24 VM aktif → **1 VM slot kaldı**. Yeni VM = +₺214,33 × 2 = **+₺428,66/ay** sözleşme aşımı (Monitoring + Sanallaştırma Yönetim).
-
-**Strateji:**
-1. **VM sayısı 24'te sabit** — yeni VM açmak yerine mevcut VM'lerin atıl kaynaklarını kullan.
-2. **1 VM slot rezerve** — gelecekte ek bir servis gerekirse sözleşme aşımı olmadan açılsın. Bu amaçla 1 VM'lik CPU+RAM bütçesi rezerve tutulur.
-3. **KUBW worker disklerini büyüt** — Longhorn effective capacity = min(worker_data) / 3-replica. Şu an 196 GB worker → 196 GB effective. Worker'ları 1 TB yaparsak Longhorn 1 TB'lik SMP + ES + APM + Jaeger alanı sunar.
-4. **Kalan CPU + RAM mevcut workhorse VM'lere dağıtılır.**
-
-### 7.2 CPU + RAM Dağıtım Planı
-
-**Toplam buffer:** 60 CPU + 116 GB RAM.
-
-| Kullanım | CPU | RAM |
-|---|---|---|
-| **Reserve (1 slot, gelecek VM için)** | 8 | 32 GB |
-| **Dağıtılacak** | 52 | 84 GB |
-| **KUBW-01/02/03** (×3, +12c / +12 GB each) | +36 (3×12) | +36 (3×12) |
-| **PSQL-01/02/03** (×3, +4c / +16 GB each) | +12 (3×4) | +48 (3×16) |
-| **Dağıtım toplamı** | 48 | 84 |
-| **Net kalan (daha esnek buffer)** | 4 | 0 |
-
-> Yuvarlama için 4 CPU artı kaldı — KUBW'lara 1 ek CPU (+4 toplam) verilebilir veya buffer olarak bırakılır.
-
-### 7.3 Hedef VM Kaynakları
-
-| VM | Şu An | Hedef | Delta |
+| Kalem | Sözleşme | Fiili | Delta |
 |---|---|---|---|
-| ZRH-Y-KUBW-01/02/03 (×3) | 32c / 128 GB / 196G data | 44c / 140 GB / 1000G data | +12c / +12 GB / +804G |
-| ZRH-Y-PSQL-01/02/03 (×3) | 16c / 96 GB / 983G data | 20c / 112 GB / 983G data | +4c / +16 GB / — |
-| Rezerve (future VM) | — | 8c / 32 GB | — |
+| CPU | 304 | 304 | 0 |
+| RAM | 1.012 GB | 1.232 GB | +220 GB aşım |
+| Disk | 12.987 GB | 6.848 GB | 6.139 GB serbest |
+| VM | 25 | 24 | 1 slot |
 
-**Disk tahsisi özet:**
-- KUBW worker disk bump: 3 × 804 GB = **+2.412 GB**
-- PSQL disk: değişmez (983 GB yeterli, DB şu an küçük)
-- Diğer VM'ler: değişmez
-- Toplam disk kullanımı: ~6.800 → ~9.200 GB (kontrat 12.987 GB içinde)
-- **Kalan disk buffer: ~3.800 GB** (future growth için rezerv)
+Hedef: RAM 1.232 → 992 GB (−240 GB); Longhorn capacity 196 GB → 1 TB. Sıra: replica/passive → leader.
 
-**Longhorn effective capacity kazancı:**
-- Önce: 196 GB (3-replica factor nedeniyle)
-- Sonra: **1 TB** → ES index'leri, APM / Jaeger trace retention, SMP PVC büyüme, observability log retention için rahat alan.
+```
+1) ZRH-Y-RDIS-02 (192.168.74.27) — slave
+    RAM: 32 → 16 GB
 
-**Yedekleme tahsisi:** 15.714 GB (şu an kullanılan TBD — Veeam aktif olduğunda ölçülecek).
+2) ZRH-Y-RDIS-03 (192.168.74.28) — slave
+    RAM: 32 → 16 GB
 
-### 7.4 Uygulama Adımları
+3) ZRH-Y-MONG-02 (192.168.74.24) — RS secondary
+    RAM: 64 → 32 GB
 
-vCenter üzerinden, **downtime'lı** resize (hot-add RAM desteği varsa RAM için downtime'sız):
-1. Patroni PSQL: önce replicas (PSQL-01 → 03), sonra leader switchover + resize. CPU+RAM hot-plug olabilir, yok ise power-cycle.
-2. KUBW: `kubectl drain` → VM poweroff → resize (CPU+RAM+disk extend) → poweron → Linux'ta `growpart` + `xfs_growfs` ile /mnt/data genişletme → `kubectl uncordon`. Workload rolling move edilir.
-3. Longhorn: worker başına disk büyüdükten sonra Longhorn UI'dan node disk rescan (`longhorn-manager` otomatik algılar).
-4. Doğrulama: `kubectl top nodes`, `df -h /mnt/data`, `patronictl list`, Longhorn UI'dan "Schedulable" capacity kontrolü.
+4) ZRH-Y-MONG-03 (192.168.74.25) — RS secondary
+    RAM: 64 → 32 GB
 
-### 7.5 Sözleşme Aşımı Yaratacak Gelecek Senaryoları (şu an uygulanmayacak)
+5) ZRH-Y-KUBW-01 (192.168.74.17) — K8s worker
+    RAM: 128 → 96 GB
+    Data disk: 196 → 1000 GB
+    Öncesi: kubectl drain zrh-y-kubw-01 --ignore-daemonsets --delete-emptydir-data
+    Sonrası: growpart /dev/sdb 1 && xfs_growfs /mnt/data && kubectl uncordon zrh-y-kubw-01
 
-- ⚠️ SeaweedFS 3-node (2 ek VM) → +₺428,66/ay + sözleşme amendment
-- ⚠️ KUBW-04 (ek worker) → 1 slot kullanır, sonraki ekleme +₺428,66/ay sözleşme aşımı
+6) ZRH-Y-KUBW-02 (192.168.74.18) — K8s worker
+    RAM: 128 → 96 GB
+    Data disk: 196 → 1000 GB
+
+7) ZRH-Y-KUBW-03 (192.168.74.19) — K8s worker
+    RAM: 128 → 96 GB
+    Data disk: 196 → 1000 GB
+
+8) ZRH-Y-MONG-01 (192.168.74.23) — RS primary
+    RAM: 64 → 32 GB
+    Öncesi: rs.stepDown(60)
+
+9) ZRH-Y-RDIS-01 (192.168.74.26) — Redis master
+    RAM: 32 → 16 GB
+    Öncesi: redis-cli -p 26379 sentinel failover smp-redis
+```
+
+Özet:
+- RAM kesim: −240 GB → 992 GB (sözleşme 1.012 GB içinde, 20 GB buffer)
+- Disk artış: +2.412 GB → 9.260 GB (sözleşme 12.987 GB içinde, 3.727 GB buffer)
+- Longhorn effective capacity: 196 GB → ~1 TB
+
+### Dokunulmayacak
+
+```
+KUBM × 3      32 GB RAM / 81-97 GB disk
+PSQL × 3      96 GB RAM / 983 GB disk
+ETCD × 3      16 GB RAM / 97 GB disk
+RBMQ × 3      32 GB RAM / 196 GB disk
+SWFS × 1      16 GB RAM / 196 GB disk
+APGW × 2      8 GB RAM / 97 GB disk
+```
+
+### Gelecekte sözleşme aşımı (şu an yok)
+
+- SeaweedFS 3-node (2 ek VM) → +₺428,66/ay
+- KUBW-04 ek worker → 1 slot kullanır, sonraki ekleme +₺428,66/ay
+- PSQL RAM bump → CloudServ RAM limit renegotiation
 
 ---
 
@@ -206,3 +230,4 @@ Her yeni VM / her yeni servis önerisinde sor:
 | Tarih | Versiyon | Değişiklik |
 |---|---|---|
 | 2026-04-22 | v1.0 | İlk sürüm. CloudServ sözleşmesi V7.0 temelinde Zurich commercial/capacity dokümanı yaratıldı (VM-INVENTORY'den ayrıldı, erişim-kısıtlı ekipler için). Dağıtım kararı: VM sayısı 24'te sabit, 1 slot rezerv, kalan CPU+RAM KUBW + PSQL'e dağıtılır, disk aynen kalır |
+| 2026-04-22 | v1.1 | Gerçek RAM tahsisi hesaplandı: 1.232 GB (sözleşme 1.012 GB — **+220 GB aşım**, ~₺8.078/ay overage riski). §7 tamamen yeniden yazıldı — "kaynak ekleme" planı yerine **küçültme planı**: 9 VM'de RAM kısma (RDIS/MONG 32→16, 64→32; KUBW 128→96) + 3 KUBW VM'de disk artışı (196→1000 GB) aynı poweroff'ta. Sonuç: RAM 992 GB, Longhorn capacity ~1 TB |
