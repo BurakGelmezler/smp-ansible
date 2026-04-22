@@ -1,6 +1,12 @@
 ---
 # RedHat/Rocky Linux specific variables
-postgresql_pgdg_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
+# Airgap: customer'in yum mirror'i (pgdg mirror'lanmis); online: PGDG upstream.
+postgresql_pgdg_repo_url: >-
+  {{
+    (artifact_base_url ~ '/pgdg/pgdg-redhat-repo-latest.noarch.rpm')
+    if (use_internal_mirror | default(false))
+    else 'https://download.postgresql.org/pub/repos/yum/reporpms/EL-' ~ ansible_distribution_major_version ~ '-x86_64/pgdg-redhat-repo-latest.noarch.rpm'
+  }}
 postgresql_packages:
   - "postgresql{{ postgresql_version }}-server"
   - "postgresql{{ postgresql_version }}-contrib"
