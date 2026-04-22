@@ -19,12 +19,20 @@ postgresql_maintenance_work_mem: "256MB"
 postgresql_huge_pages: "try"
 
 # WAL
+# Retention tuned for Patroni HA: physical replication slots keep WAL for
+# connected replicas, but if a slot goes inactive (node down, operator drop)
+# the wal_keep_size floor + archive-less setup means replicas can still
+# catch up without a full pg_basebackup. max_slot_wal_keep_size caps
+# runaway disk usage from stuck slots.
+# Incident 2026-04-21 (Zurich): 1GB wal_keep_size was exhausted during a
+# brief replica outage → patronictl reinit required. Bumped to 8GB.
 postgresql_wal_level: "replica"
 postgresql_max_wal_senders: 10
-postgresql_max_replication_slots: 5
-postgresql_wal_keep_size: "1GB"
+postgresql_max_replication_slots: 10
+postgresql_wal_keep_size: "8GB"
+postgresql_max_slot_wal_keep_size: "32GB"
 postgresql_min_wal_size: "80MB"
-postgresql_max_wal_size: "2GB"
+postgresql_max_wal_size: "8GB"
 postgresql_checkpoint_completion_target: 0.9
 
 # Query planner
