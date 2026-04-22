@@ -224,10 +224,10 @@
   failed_when: false
   when: not (rke2_nfs_provisioner_enabled | bool)
 
-# --- gitlab-registry-secret: her SMP namespace'inde private registry pull auth ---
+# --- gitlab-imagepull: her SMP namespace'inde private registry pull auth ---
 # platform-artifacts private registry'den image cekebilmek icin k8s her target
 # namespace'te docker-registry tipinde secret'a ihtiyaç duyar. Chart'lar bunu
-# imagePullSecrets[].name: gitlab-registry-secret ile referanslar.
+# imagePullSecrets[].name: gitlab-imagepull ile referanslar.
 - name: Create SMP namespaces (pre-secret)
   ansible.builtin.command: "kubectl create namespace {{ item }} --dry-run=client -o yaml"
   environment:
@@ -250,9 +250,9 @@
   register: ns_apply
   changed_when: "'created' in ns_apply.stdout"
 
-- name: Create gitlab-registry-secret in each SMP namespace
+- name: Create gitlab-imagepull in each SMP namespace
   ansible.builtin.command: >
-    kubectl create secret docker-registry gitlab-registry-secret
+    kubectl create secret docker-registry gitlab-imagepull
     --namespace {{ item }}
     --docker-server={{ (image_registry | default('registry.gitlab.com/smartmessage/platform-artifacts')).split('/')[0] }}
     --docker-username={{ gitlab_deploy_user | default('oauth2') }}
@@ -267,7 +267,7 @@
   no_log: true
   when: gitlab_deploy_token is defined
 
-- name: Apply gitlab-registry-secret
+- name: Apply gitlab-imagepull
   ansible.builtin.command: "kubectl apply -f -"
   args:
     stdin: "{{ item.stdout }}"
