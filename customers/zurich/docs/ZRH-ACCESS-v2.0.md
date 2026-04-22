@@ -243,7 +243,7 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | Address (K8s internal) | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 | HA | 3 pod Raft cluster (`vault-0/1/2`) — `vault-0` active |
-| Root Token | `hvs.o07egYExRU6GcCv38JExclmI` |
+| Root Token | `hvs.JKKKpuyhNI2hdCF27b5CC0SK` |
 | Version | hashicorp/vault 1.21.2 |
 | Storage | Raft (Longhorn PVC: dataStorage 10Gi, auditStorage 5Gi) |
 | KV Engine | `smp/` (v2), path: `smp/prod/Prod_<Service>_<Role>` |
@@ -252,11 +252,11 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 
 | # | Key |
 |---|-----|
-| 1 | `fKOx/JAu5u4z94nMW7ky6yxJ/Ot2NkouVL3eH7nfUoPg` |
-| 2 | `iPKD0WXZP3lSuPerih0h/JY5NT9X6BM4GxlfKyNUfdQX` |
-| 3 | `6TJY4J+y5H+yHenR9/UfeaF63TPLYJPACzGMZ2WjVfp9` |
-| 4 | `Rp29LaD2mZRb780Y1pvMG4eRWR4BJ2Y04RGwnOicW7et` |
-| 5 | `k9OABq6ArKa1/KVEyTKKMp4xTD7K7Oktc/mEnj2v33Ym` |
+| 1 | `pMJZDE3uwPrj7gY398Q2QboiP99P5eoT6bIv0Q/6axik` |
+| 2 | `A38i1K7F+LlKdFsY3qRPY3uk7LS7NHFzuMVlev66MMWD` |
+| 3 | `tTupAvc0L6owITJ/DWbrbdOfSE+ZYZazrPkj/p+ckGTf` |
+| 4 | `ekysC3Y67ghKJ3YqPfeplQ1INjjUfTLU1uFEaUEeKQE+` |
+| 5 | `Zzu1Nyrqv4BPG0iIo8OGYfVYxFzQtW/PXXyIAeyOYW+a` |
 
 ### PKI (Intermediate CA — apps pull client cert at startup)
 
@@ -270,10 +270,16 @@ Roles: data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, ke
 ### AppRole (pki-issue policy)
 
 ```
-role_id:    63c4b2b1-7780-d161-cd55-c6ab8b76072d
-secret_id:  7676a6cc-489c-66e3-7608-e04fc5fdf40a
+role_id:    <TBD — re-init #3 sonrası yeniden oluşturulacak>
+secret_id:  <TBD — re-init #3 sonrası yeniden oluşturulacak>
 policy:     pki-issue (capabilities=update on pki_int/issue/*)
 ```
+
+> **Re-init #3 (2026-04-22):** Longhorn corruption nedeniyle Raft cluster dağıldı,
+> vault-1/2 PVC'leri veri kaybetti, vault-0 eski leader IP'sine takıldı. Yeni
+> init yapıldı, yukarıdaki key'ler geçerli. PKI Root+Intermediate CA ve AppRole
+> henüz recreate edilmedi — apps startup'ta cert çekemeyecek, Vault PKI migration
+> ansible playbook'u (`playbooks/vault-pki.yml`) re-run gerekli.
 
 ### Vault Secrets (KV v2 — `smp/prod/`)
 
@@ -448,3 +454,5 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-21 | v1.4 | Patroni replication incident — psql-01/03 replica walreceiver düştü. Fix: `patronictl reinit smp-pg-prod zrh-y-psql-01/03 --force` → 3 node streaming |
 | 2026-04-22 | v2.0 | Patroni WAL retention kalıcı fix ([smp-ansible!31](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/31) — wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). Vault chart wrap ([smp-helm!43](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/43) — NodePort 30820/30821 baked-in). smp-helm customers/zurich/ consolidation ([smp-helm!44](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/44)) + ArgoCD adoption ([smp-helm!48](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/48)). ArgoCD deploy (`smp-delivery` ns, argo/argo-cd 7.6.12, NodePort 31180/31480). Repo rename `sm.ansible` → `smp-ansible`. Docs v2.0 (DEV pattern'a hizalı) |
 | 2026-04-22 | v2.1 | ArgoCD upgrade 7.6.12 → 9.4.16 (argocd v3.3.5, DEV ile aynı). Chart deps tamamı vendored (longhorn + vault + rancher + cert-manager tarball'ları git'te). smp-sre Zurich'e deploy edildi ([smp-helm!51](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/51)) — ansible komutları `smp-sre` ns'indeki `sre-tools` pod'undan çalıştırılır |
+| 2026-04-22 | v2.2 | Repo reorg: chart folder'ları namespace ile hizalandı (haproxy-chart→smp-ingress, sre-chart→smp-sre, vault-chart→smp-secret, observability-chart→smp-observability vb., [smp-helm!61-62](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/62)). Root `argocd/` → `smp-delivery/` ([smp-helm!66](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/66)). smp-ml (spark), nginx-dmz, docker/ silindi. imagePullSecret standardize → `gitlab-imagepull` ([smp-helm!67](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/67) + [smp-ansible!47](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/47)) |
+| 2026-04-22 | v2.3 | Longhorn recovery: `nodes.longhorn.io` + 6 diğer CRD eksikti → helm template apply ile restore. Longhorn helm re-install (hooks skip). Vault re-init #3 — vault-1/2 Longhorn PVC corruption + vault-0 stale leader IP nedeniyle raft cluster dağılmıştı; 3 PVC silindi, fresh init + raft join + unseal. Yeni root token + unseal keys (yukarıdaki §7 güncel). PKI Root/Intermediate CA + AppRole henüz recreate edilmedi |
