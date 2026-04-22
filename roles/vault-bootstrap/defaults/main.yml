@@ -69,6 +69,10 @@ vault_bootstrap_pki_roles:
   - name: kestrel-app
     server_flag: true
     client_flag: true
+  - name: smtp-app
+    server_flag: true
+    client_flag: true
+    # SMTP listener TLS cert (XSmtpListener worker). CN smtp.<env>.smp.
   - name: identity-signing
     server_flag: false
     client_flag: false
