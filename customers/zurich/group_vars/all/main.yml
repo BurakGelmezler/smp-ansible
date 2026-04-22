@@ -99,3 +99,6 @@ customer_docs_render:
   - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
   - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
+
+# --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
