@@ -83,7 +83,7 @@ vault.yml key: `vault_rke2_token`.
 |-----------|-----|--------|-------|
 | `kube-system` | - | Cilium, Hubble, CoreDNS, kube-vip, ingress-nginx, metrics-server | ✅ |
 | `cilium-secrets` | - | Cilium mTLS / Hubble cert | ✅ |
-| `cattle-system` | - | Rancher + cert-manager | ✅ |
+| `cattle-system` | - | Rancher + cert-manager (Turtles/CAPI **disabled** — airgap uyumsuz, kullanılmıyor) | ✅ |
 | `longhorn-system` | - | Longhorn distributed block storage | ✅ |
 | `smp-secret` | 3 | HashiCorp Vault HA (Raft, 3 pod `vault-0/1/2`) | ✅ |
 | `smp-observability` | 20 | ECK + Kibana + Jaeger + Prometheus + Grafana + APM + OTel + Heartbeat | ✅ |
@@ -270,16 +270,17 @@ Roles: data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, ke
 ### AppRole (pki-issue policy)
 
 ```
-role_id:    <TBD — re-init #3 sonrası yeniden oluşturulacak>
-secret_id:  <TBD — re-init #3 sonrası yeniden oluşturulacak>
+role_id:    e7b1a49e-f9c1-5ad8-440d-018a2b15143d
+secret_id:  7676a6cc-489c-66e3-7608-e04fc5fdf40a
 policy:     pki-issue (capabilities=update on pki_int/issue/*)
 ```
 
 > **Re-init #3 (2026-04-22):** Longhorn corruption nedeniyle Raft cluster dağıldı,
 > vault-1/2 PVC'leri veri kaybetti, vault-0 eski leader IP'sine takıldı. Yeni
-> init yapıldı, yukarıdaki key'ler geçerli. PKI Root+Intermediate CA ve AppRole
-> henüz recreate edilmedi — apps startup'ta cert çekemeyecek, Vault PKI migration
-> ansible playbook'u (`playbooks/vault-pki.yml`) re-run gerekli.
+> init yapıldı, PKI Root + Intermediate CA + 5 role (data-server-only,
+> data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app) + AppRole
+> `playbooks/vault-bootstrap.yml --tags pki,approle --skip-tags init,unseal`
+> ile yeniden kuruldu. role_id yeni, secret_id önceki koruyor.
 
 ### Vault Secrets (KV v2 — `smp/prod/`)
 
@@ -456,3 +457,4 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-22 | v2.1 | ArgoCD upgrade 7.6.12 → 9.4.16 (argocd v3.3.5, DEV ile aynı). Chart deps tamamı vendored (longhorn + vault + rancher + cert-manager tarball'ları git'te). smp-sre Zurich'e deploy edildi ([smp-helm!51](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/51)) — ansible komutları `smp-sre` ns'indeki `sre-tools` pod'undan çalıştırılır |
 | 2026-04-22 | v2.2 | Repo reorg: chart folder'ları namespace ile hizalandı (haproxy-chart→smp-ingress, sre-chart→smp-sre, vault-chart→smp-secret, observability-chart→smp-observability vb., [smp-helm!61-62](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/62)). Root `argocd/` → `smp-delivery/` ([smp-helm!66](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/66)). smp-ml (spark), nginx-dmz, docker/ silindi. imagePullSecret standardize → `gitlab-imagepull` ([smp-helm!67](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/67) + [smp-ansible!47](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/47)) |
 | 2026-04-22 | v2.3 | Longhorn recovery: `nodes.longhorn.io` + 6 diğer CRD eksikti → helm template apply ile restore. Longhorn helm re-install (hooks skip). Vault re-init #3 — vault-1/2 Longhorn PVC corruption + vault-0 stale leader IP nedeniyle raft cluster dağılmıştı; 3 PVC silindi, fresh init + raft join + unseal. Yeni root token + unseal keys (yukarıdaki §7 güncel). PKI Root/Intermediate CA + AppRole henüz recreate edilmedi |
+| 2026-04-22 | v2.4 | Vault PKI Root/Intermediate CA + 5 role + AppRole yeniden kuruldu (`playbooks/vault-bootstrap.yml --tags pki,approle`). Yeni role_id §7'de. Rancher Turtles (embedded CAPI) kapatıldı — airgap'ta kuberlr upstream kubectl download yapamıyor, CAPI kullanılmıyor ([smp-helm!77](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/77) — `rancher.features=embedded-cluster-api=false`). `cattle-turtles-system` + `cattle-capi-system` namespace'leri silindi |
