@@ -1,7 +1,7 @@
 # SmartMessage Data Layer - Ansible Automation
 
 **Tarih:** 2026-03-31
-**Repo:** devops-team/sm.ansible
+**Repo:** devops-team/smp-ansible
 **Branch:** main
 
 ---
@@ -28,7 +28,7 @@ SmartMessage platformunun tum data layer servislerini tek bir Ansible playbook i
 ## Ansible Proje Yapisi
 
 ```
-sm.ansible/
+smp-ansible/
 ├── ansible.cfg                    # SSH, caching, callback ayarlari
 ├── requirements.yml               # Galaxy collections (posix, crypto, mongodb...)
 │

@@ -83,7 +83,7 @@ versions:
   # ---------- Platform stack (app versions) ----------
   argocd: "v3.3.7"                        # chart 9.5.2 ships app v3.3.7 (bumped from v3.3.5)
   # HAProxy — K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
-  # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. sm.ansible
+  # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. smp-ansible
   # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
   haproxy: "3.3.6"
   # NOT: Fortify SSC + SonarQube bundle disinda — sadece SmartMessage ic

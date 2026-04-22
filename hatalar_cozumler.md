@@ -1,5 +1,5 @@
 ######################### karşılaşıla hatalar ve yapılan değişikşikler #####################################################
-## sm.ansible/ içinde yapılan değişiklikler
+## smp-ansible/ içinde yapılan değişiklikler
 
 Sorun net: RHEL 9'da NetworkManager, Ansible'ın yazdığı /etc/resolv.conf'u DHCP ayarlarıyla yeniden üzerine yazıyor. Ansible doğru yazıyor (1.1.1.1), sonra NetworkManager eski DNS'i (10.111.74.10) geri koyuyor.
 

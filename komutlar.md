@@ -2,7 +2,7 @@ Prod data katmanı kurulum komutları — sırayla çalıştır:
 
 0. Başlamadan önce — bağlantı testi
 
-cd /home/mkanus/smartmessage.inc/clients/00-installing-dependencies/01-data-layer-installing/sm.ansible
+cd /home/mkanus/smartmessage.inc/clients/00-installing-dependencies/01-data-layer-installing/smp-ansible
 
 # Tüm prod host'larına ping
 ansible -i inventory/prod/data.yml all -m ping

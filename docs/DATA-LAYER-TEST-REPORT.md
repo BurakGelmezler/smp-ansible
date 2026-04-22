@@ -3,7 +3,7 @@
 **Tarih:** 2026-04-01
 **Hazirlayan:** Oguz Kucukbarak (DSI Ekip Lideri)
 **Durum:** Tamamlandi
-**Repo:** `devops-team/sm.ansible`
+**Repo:** `devops-team/smp-ansible`
 
 ---
 
@@ -166,7 +166,7 @@ SmartMessage platformunun tum altyapi katmanlarini (data layer, API gateway, Kub
 ## Ansible Proje Yapisi
 
 ```
-sm.ansible/
+smp-ansible/
 ├── group_vars/
 │   ├── all.yml              # Global (versiyonlar, TLS, tuning)
 │   ├── basic.yml            # Single node defaults
@@ -248,4 +248,4 @@ sm.ansible/
 
 ---
 
-_Bu rapor `devops-team/sm.ansible` reposundaki tum Ansible otomasyon calismasini kapsar._
+_Bu rapor `devops-team/smp-ansible` reposundaki tum Ansible otomasyon calismasini kapsar._
