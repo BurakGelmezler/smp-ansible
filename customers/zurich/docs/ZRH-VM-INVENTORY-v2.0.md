@@ -3,7 +3,7 @@
 **Version:** 2.0 | **Tarih:** 2026-04-22 | **Customer:** Zurich | **Ortam:** PROD | **DC:** Bulutistan (Y)
 
 > **Hand-maintained** — `customer-docs` role tarafından YAZILMAZ (bkz. `customers/zurich/group_vars/all/main.yml` override).
-> Uygulama / servis credential'ları icin `ZRH-ACCESS.md` dosyasina bakiniz.
+> Uygulama / servis credential'ları icin `ZRH-ACCESS-v2.0.md` dosyasina bakiniz.
 > Bu dosya sadece **VM envanteri + OS-level erisim** icindir.
 
 ---
@@ -111,6 +111,22 @@ DRBD + Pacemaker A/P fizibil değildi; Longhorn userspace block ve kernel module
 
 **Portlar:** Master 9333, Volume 8080, Filer 8888, **S3 8333** (SMP media uploads).
 **Önceki rol:** Bu VM eski `ZRH-ELK-01` idi; ECK operator K8s'e geçince SeaweedFS'e dönüştürüldü.
+
+### 2.8 HashiCorp Vault (K8s içi, `smp-secret` namespace)
+
+Vault bir VM değil — K8s içinde HA Raft cluster (3 pod `vault-0/1/2`, StatefulSet, Longhorn PVC).
+Full operational bilgi (root token, 5 unseal key, PKI engines, AppRole) **`ZRH-ACCESS-v2.0.md §7`**.
+
+| Key | Value |
+|-----|-------|
+| Namespace | `smp-secret` |
+| Pods | `vault-0`, `vault-1`, `vault-2` (Raft, active = `vault-0`) |
+| Storage | Longhorn (`dataStorage: 10Gi`, `auditStorage: 5Gi`) |
+| External URL | `http://192.168.74.50:30820` (NodePort, baked in `smp-helm/vault-chart`) |
+| Internal URL | `vault.smp-secret.svc.cluster.local:8200` |
+| Version | hashicorp/vault 1.21.2 |
+| Unseal | `ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml` veya `ZRH-ACCESS §7` unseal script |
+| ansible-vault encrypted copy | `customers/zurich/group_vars/all/vault.yml` → `vault_root_token`, `vault_unseal_keys[]` |
 
 ---
 
