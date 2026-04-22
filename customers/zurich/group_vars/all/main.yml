@@ -85,3 +85,14 @@ ansible_become_method: sudo
 
 # --- Firewall ---
 firewall_enabled: true
+
+# --- customer-docs overrides ---
+# VM-INVENTORY and ACCESS are HAND-MAINTAINED for Zurich (rich per-host data:
+# per-VM root/thor passwords, Vault unseal keys, service creds, change log).
+# The generic templates produce minimal docs; re-enable only if Zurich ops
+# switch back to the template pattern.
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                 template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
