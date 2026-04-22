@@ -130,10 +130,10 @@ vault.yml key: `vault_rke2_token`.
 
 | Kullanım | Domain | Backend |
 |----------|--------|---------|
-| UI | `app.<customer-domain>` | APGW VIP → smp-ui-root-ingress → `smp-ui.smp-ui:8080` |
-| API | `api.<customer-domain>` | APGW VIP → smp-api ingress (includes `/identity/*` OIDC) |
-| Router | `r.<customer-domain>` | APGW VIP → smp-campaignrouter-api (click/open tracking) |
-| CDN | `cdn.<customer-domain>` | APGW VIP → SeaweedFS S3 `192.168.74.37:8333` |
+| UI | `smp-app.<customer-domain>` | APGW VIP → smp-ui-root-ingress → `smp-ui.smp-ui:8080` |
+| API | `smp-api.<customer-domain>` | APGW VIP → smp-api ingress (includes `/identity/*` OIDC) |
+| Router | `smp-r.<customer-domain>` | APGW VIP → smp-campaignrouter-api (click/open tracking) |
+| CDN | `smp-cdn.<customer-domain>` | APGW VIP → SeaweedFS S3 `192.168.74.37:8333` |
 
 > API Gateway HTTPS/443'ten public request alır, internal K8s Ingress'e proxy'ler. Doğrudan NodePort erişimi sadece admin/debug içindir.
 
@@ -148,10 +148,10 @@ vault.yml key: `vault_rke2_token`.
 
 | Component | External URL (temp) | Customer URL (after DNS) | K8s URL | User | Password |
 |-----------|---------------------|--------------------------|---------|------|----------|
-| Platform UI | `http://192.168.74.50:32200` | `https://app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
-| Router UI | `http://192.168.74.50:32201` | `https://r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
-| Common Swagger | cluster-internal until API Gateway | `https://api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
-| Identity (OIDC) | - | `https://api.<customer-domain>/identity/*` | `smp-identityserver-api.smp-api:5016` | - | - |
+| Platform UI | `http://192.168.74.50:32200` | `https://smp-app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
+| Router UI | `http://192.168.74.50:32201` | `https://smp-r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
+| Common Swagger | cluster-internal until API Gateway | `https://smp-api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
+| Identity (OIDC) | - | `https://smp-api.<customer-domain>/identity/*` | `smp-identityserver-api.smp-api:5016` | - | - |
 
 > **Temp NodePorts 32200 / 32201** customer DNS + wildcard TLS APGW'ye bağlanana kadar stop-gap (§11).
 
@@ -414,10 +414,10 @@ Placeholder: `<customer-domain>` (örn. `smp.zurich.ch`).
 
 | Kayıt | Hostname | Hedef | Kullanım |
 |-------|----------|-------|----------|
-| A / CNAME | `api.<customer-domain>` | APGW VIP (NAT → `10.12.9.50`) | SMP REST API (includes `/identity/*`) |
-| A / CNAME | `app.<customer-domain>` | APGW VIP | SMP Web UI |
-| A / CNAME | `cdn.<customer-domain>` | APGW VIP | CDN / SeaweedFS S3 |
-| A / CNAME | `r.<customer-domain>` | APGW VIP | Campaign click/open tracking |
+| A / CNAME | `smp-api.<customer-domain>` | APGW VIP (NAT → `10.12.9.50`) | SMP REST API (includes `/identity/*`) |
+| A / CNAME | `smp-app.<customer-domain>` | APGW VIP | SMP Web UI |
+| A / CNAME | `smp-cdn.<customer-domain>` | APGW VIP | CDN / SeaweedFS S3 |
+| A / CNAME | `smp-r.<customer-domain>` | APGW VIP | Campaign click/open tracking |
 
 Wildcard alternatifi: `*.<customer-domain>` → APGW VIP.
 
