@@ -2,27 +2,45 @@
 # Vault Bootstrap — orchestration
 
 - name: Include init tasks
-  ansible.builtin.include_tasks: init.yml
+  ansible.builtin.include_tasks:
+    file: init.yml
+    apply:
+      tags: [vault-bootstrap, init]
   tags: [vault-bootstrap, init]
 
 - name: Include unseal + raft-join tasks
-  ansible.builtin.include_tasks: unseal.yml
+  ansible.builtin.include_tasks:
+    file: unseal.yml
+    apply:
+      tags: [vault-bootstrap, unseal]
   tags: [vault-bootstrap, unseal]
 
 - name: Include PKI Root CA tasks
-  ansible.builtin.include_tasks: pki-root.yml
+  ansible.builtin.include_tasks:
+    file: pki-root.yml
+    apply:
+      tags: [vault-bootstrap, pki, pki-root]
   tags: [vault-bootstrap, pki, pki-root]
 
 - name: Include PKI Intermediate CA tasks
-  ansible.builtin.include_tasks: pki-intermediate.yml
+  ansible.builtin.include_tasks:
+    file: pki-intermediate.yml
+    apply:
+      tags: [vault-bootstrap, pki, pki-intermediate]
   tags: [vault-bootstrap, pki, pki-intermediate]
 
 - name: Include PKI roles tasks
-  ansible.builtin.include_tasks: pki-roles.yml
+  ansible.builtin.include_tasks:
+    file: pki-roles.yml
+    apply:
+      tags: [vault-bootstrap, pki, pki-roles]
   tags: [vault-bootstrap, pki, pki-roles]
 
 - name: Include AppRole tasks
-  ansible.builtin.include_tasks: approle.yml
+  ansible.builtin.include_tasks:
+    file: approle.yml
+    apply:
+      tags: [vault-bootstrap, approle]
   tags: [vault-bootstrap, approle]
 
 - name: Final summary
