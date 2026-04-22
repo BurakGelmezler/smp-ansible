@@ -49,6 +49,7 @@ Replace `$VIP` with `{{ rke2_vip_address | default('?') }}`.
 | Service | URL |
 |---------|-----|
 | Rancher (UI) | `https://$VIP:31443` (HTTP `:31843` redirects) |
+| Vault (API/UI) | `http://$VIP:30820` (HTTP), `https://$VIP:30821` (TLS, cluster-internal) |
 | Longhorn (UI) | `http://$VIP:32088` |
 | Grafana | `http://$VIP:32080` |
 | Prometheus | `http://$VIP:31777` |

@@ -36,24 +36,24 @@ all:
       hosts:
         dev-x-psql-01:
           ansible_host: 10.111.46.105
-          ansible_user: root
-          ansible_password: "Rn9kTz4wLx7mPv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           postgresql_port: 5432
 
     mongodb:
       hosts:
         dev-x-mong-01:
           ansible_host: 10.111.46.101
-          ansible_user: root
-          ansible_password: "Km4nTz7wRx9pLv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           mongodb_port: 27017
 
     rabbitmq:
       hosts:
         dev-x-rbmq-01:
           ansible_host: 10.111.46.103
-          ansible_user: root
-          ansible_password: "Tx4mLz9nWp7kRv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           rabbitmq_port: 5672
           rabbitmq_ssl_port: 5671
           rabbitmq_mgmt_port: 15672
@@ -62,8 +62,8 @@ all:
       hosts:
         dev-x-rdis-01:
           ansible_host: 10.111.46.102
-          ansible_user: root
-          ansible_password: "Wn7kTz4rLx9mPv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           redis_port: 6379
 
     # --- Optional: MSSQL ---
@@ -71,8 +71,8 @@ all:
       hosts:
         dev-x-msql-01:
           ansible_host: 10.111.46.104
-          ansible_user: root
-          ansible_password: "Odc123456!"   # TODO: rotate to standard pattern after ansible install
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"   # TODO: rotate to standard pattern after ansible install
           mssql_port: 1433
 
     # --- Optional: Oracle ---
@@ -80,8 +80,8 @@ all:
       hosts:
         dev-x-orcl-01:
           ansible_host: 10.111.46.106
-          ansible_user: root
-          ansible_password: "Bm4kTz7wRn9xLv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           oracle_listener_port: 1521
       vars:
         # Oracle PKI wallet password complexity: 8+ char + alpha + (num | special)
@@ -93,8 +93,8 @@ all:
       hosts:
         dev-x-ibmq-01:
           ansible_host: 10.111.46.107
-          ansible_user: root
-          ansible_password: "Tm7kWz4nRx9pLv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           ibmmq_listener_port: 1414
           ibmmq_web_console_port: 9443
 
@@ -103,8 +103,8 @@ all:
       hosts:
         dev-x-kfka-01:
           ansible_host: 10.111.46.108
-          ansible_user: root
-          ansible_password: "Vk9mTz4nWx7rLp3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           kafka_port: 9092
           kafka_ssl_port: 9093
 
@@ -112,8 +112,8 @@ all:
       hosts:
         dev-x-drgf-01:
           ansible_host: 10.111.46.121
-          ansible_user: root
-          ansible_password: "Bm8tLx6wRn3kVz9P"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           dragonfly_port: 6379
           dragonfly_password: "Mv7#zLn3kRx9Wp5"
 
@@ -121,8 +121,8 @@ all:
       hosts:
         dev-x-swfs-01:
           ansible_host: 10.111.46.120
-          ansible_user: root
-          ansible_password: "sm2027dev99"   # TODO: rotate after ansible install
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"   # TODO: rotate after ansible install
           seaweedfs_master_port: 9333
           seaweedfs_volume_port: 8080
           seaweedfs_filer_port: 8888
@@ -133,8 +133,8 @@ all:
       hosts:
         dev-x-sprk-01:
           ansible_host: 10.111.46.110
-          ansible_user: root
-          ansible_password: "Rx7nLp3wTm9kVz4B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
         spark_version: "3.5.8"
         spark_cluster_enabled: false
@@ -149,8 +149,8 @@ all:
       hosts:
         dev-x-clch-01:
           ansible_host: 10.111.46.111
-          ansible_user: root
-          ansible_password: "Bn6kTz3wLx8pMv7R"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
         clickhouse_cluster_enabled: false
         clickhouse_tls_enabled: false
@@ -168,8 +168,8 @@ all:
       hosts:
         dev-x-sftp-01:
           ansible_host: 10.111.68.81
-          ansible_user: root
-          ansible_password: "Hn4kTz7wRm9xLv3B"
+          ansible_user: thor
+          ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           sftp_port: 22
 
     # --- Exporters (same hosts) ---
