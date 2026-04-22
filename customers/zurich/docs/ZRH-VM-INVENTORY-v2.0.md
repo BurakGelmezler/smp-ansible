@@ -6,6 +6,8 @@
 > **Uygulama/servis credential'ları** için `ZRH-ACCESS-v2.0.md` dosyasına bakınız.
 > **Ticari koşullar, fiyat/tahsis, SLA, kapasite dağıtımı** için `ZRH-COMMERCIAL-v1.0.md` dosyasına bakınız.
 > Bu dosya sadece **VM envanteri + OS-level erişim** içindir.
+>
+> **⚠️ PENDING RESIZE (2026-04-22):** Fiili RAM tahsisi 1.232 GB sözleşme 1.012 GB → 220 GB aşım. 9 VM'de küçültme + 3 KUBW VM'de disk büyütme planlı (ticket Bulutistan'a açılacak). Detay: `ZRH-COMMERCIAL-v1.0.md` §7. Aşağıdaki tablolar resize **öncesi** mevcut konfigi gösterir.
 
 ---
 
