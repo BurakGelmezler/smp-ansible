@@ -120,14 +120,14 @@ Aşağıdakiler ayrı VM olarak deploy edilmez; K8s cluster içinde pod olarak �
 
 | Servis | Namespace | Erişim | Chart |
 |--------|-----------|--------|-------|
-| HashiCorp Vault (HA Raft, 3 pod) | `smp-secret` | `http://192.168.74.50:30820` (NodePort) | `smp-helm/vault-chart` |
-| Longhorn (distributed block storage, 3 replica) | `longhorn-system` | UI `http://192.168.74.50:32088` | `smp-helm/longhorn-chart` |
+| HashiCorp Vault (HA Raft, 3 pod) | `smp-secret` | `http://192.168.74.50:30820` (NodePort) | `smp-helm/smp-secret` |
+| Longhorn (distributed block storage, 3 replica) | `longhorn-system` | UI `http://192.168.74.50:32088` | `smp-helm/longhorn-system` |
 | Rancher (cluster management UI) | `cattle-system` | `https://192.168.74.50:31443` | `smp-helm/rancher-chart` |
 | ArgoCD (GitOps) | `smp-delivery` | `http://192.168.74.50:31180` | `argo/argo-cd` 9.4.16 (app v3.3.5) |
-| HAProxy (data-layer LB: PG + RMQ) | `smp-ingress` | Stats `http://192.168.74.50:30989/stats` | `smp-helm/haproxy-chart` |
+| HAProxy (data-layer LB: PG + RMQ) | `smp-ingress` | Stats `http://192.168.74.50:30989/stats` | `smp-helm/smp-ingress` |
 | SMP API + Worker + UI | `smp-api`, `smp-worker`, `smp-ui` | See `ZRH-ACCESS-v2.0.md §6.1` | `smp-helm/smp-*-chart` |
 | Observability (ECK, Prom, Jaeger, OTel, APM) | `smp-observability` | See `ZRH-ACCESS-v2.0.md §6.3` | çok chart |
-| SRE workstation (ansible + kubectl + helm + hubble + grpcurl pod) | `smp-sre` | `kubectl -n smp-sre exec -it deploy/sre -- bash` | `smp-helm/sre-chart` |
+| SRE workstation (ansible + kubectl + helm + hubble + grpcurl pod) | `smp-sre` | `kubectl -n smp-sre exec -it deploy/sre -- bash` | `smp-helm/smp-sre` |
 
 ---
 
@@ -248,6 +248,6 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 |-------|----------|------------|
 | 2026-04-17 | v1.0 | İlk sürüm. RKE2 cluster up (5/5 Ready), Vault HA init, data layer + observability stack, Rancher |
 | 2026-04-19 | v1.1 | KUBM-03 (192.168.74.41) eklendi, 3-node control-plane Ready |
-| 2026-04-20 | v1.2 | K8s storage: Longhorn (smp-helm/longhorn-chart, 3-replica, default SC). Tüm PVC Longhorn'a |
+| 2026-04-20 | v1.2 | K8s storage: Longhorn (smp-helm/longhorn-system, 3-replica, default SC). Tüm PVC Longhorn'a |
 | 2026-04-21 | v1.3 | Patroni replication incident; `patronictl reinit` ile 3 node streaming'e döndü |
 | 2026-04-22 | v2.0 | Dokümanlar Zurich için yeniden yapılandırıldı (DEV pattern'a hizalı). Patroni WAL retention canlıya uygulandı (wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). ArgoCD deploy (`smp-delivery` ns, NodePort 31180/31480). smp-helm customers/zurich/ consolidation. thor SSH key dokümana gömüldü |

@@ -58,7 +58,7 @@ all:
 
         # --- Virtual hosts ---
         # All four public-facing customer hostnames forward to the same cluster
-        # ingress; the K8s Ingress resources (smp-api-chart / smp-ui-chart)
+        # ingress; the K8s Ingress resources (smp-api / smp-ui)
         # dispatch by Host header to the right backend service.
         nginx_vhosts:
           - server_name: "api.zurich.local"
