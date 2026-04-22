@@ -119,3 +119,21 @@ rke2_rancher_bootstrap_password: "admin"
 
 # Registries mirrors (optional — for air-gapped or private mirror)
 rke2_registries_config: {}
+
+# SMP namespaces that need gitlab-registry-secret (docker-registry pull auth)
+# Chart'lar imagePullSecrets[].name: gitlab-registry-secret bekler.
+# Customer Harbor/Nexus kullaniyorsa gitlab_deploy_token yerine kendi auth'unu
+# inject eder; secret adi ayni kalir.
+smp_imagepull_namespaces:
+  - smp-ingress
+  - smp-api
+  - smp-worker
+  - smp-ui
+  - smp-mockup
+  - smp-mta
+  - smp-observability
+  - smp-secret
+  - smp-devsecops
+  - smp-delivery
+  - smp-sre
+  - smp-ml

@@ -224,6 +224,64 @@
   failed_when: false
   when: not (rke2_nfs_provisioner_enabled | bool)
 
+# --- gitlab-registry-secret: her SMP namespace'inde private registry pull auth ---
+# platform-artifacts private registry'den image cekebilmek icin k8s her target
+# namespace'te docker-registry tipinde secret'a ihtiyaç duyar. Chart'lar bunu
+# imagePullSecrets[].name: gitlab-registry-secret ile referanslar.
+- name: Create SMP namespaces (pre-secret)
+  ansible.builtin.command: "kubectl create namespace {{ item }} --dry-run=client -o yaml"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  loop: "{{ smp_imagepull_namespaces }}"
+  register: ns_yaml_list
+  changed_when: false
+
+- name: Apply SMP namespaces
+  ansible.builtin.command: "kubectl apply -f -"
+  args:
+    stdin: "{{ item.stdout }}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  loop: "{{ ns_yaml_list.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: ns_apply
+  changed_when: "'created' in ns_apply.stdout"
+
+- name: Create gitlab-registry-secret in each SMP namespace
+  ansible.builtin.command: >
+    kubectl create secret docker-registry gitlab-registry-secret
+    --namespace {{ item }}
+    --docker-server={{ (image_registry | default('registry.gitlab.com/smartmessage/platform-artifacts')).split('/')[0] }}
+    --docker-username={{ gitlab_deploy_user | default('oauth2') }}
+    --docker-password={{ gitlab_deploy_token }}
+    --dry-run=client -o yaml
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  loop: "{{ smp_imagepull_namespaces }}"
+  register: secret_yaml_list
+  changed_when: false
+  no_log: true
+  when: gitlab_deploy_token is defined
+
+- name: Apply gitlab-registry-secret
+  ansible.builtin.command: "kubectl apply -f -"
+  args:
+    stdin: "{{ item.stdout }}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  loop: "{{ secret_yaml_list.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: secret_apply
+  changed_when: "'created' in secret_apply.stdout or 'configured' in secret_apply.stdout"
+  no_log: true
+  when: gitlab_deploy_token is defined
+
 - name: Display cluster info
   ansible.builtin.command: kubectl get nodes -o wide
   environment:
