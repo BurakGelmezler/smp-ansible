@@ -81,4 +81,4 @@
     apply:
       tags: [rke2, post, longhorn]
   when: inventory_hostname == groups['kube_master'][0]
-  tags: [rke2, post, longhorn]
+  tags: [rke2, post, longhorn, imagepull]
