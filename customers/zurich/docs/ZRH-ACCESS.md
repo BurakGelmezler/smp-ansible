@@ -85,15 +85,15 @@ vault.yml: `vault_rke2_token`.
 | `smp-worker` | SMP background worker'lar (16 pod) | Helm — `smp-helm/smp-worker-chart` | ✅ |
 | `smp-ui` | SMP Web UI (Router UI + Platform UI) | Helm — `smp-helm/smp-ui-chart` | ✅ |
 | `longhorn-system` | Longhorn distributed block storage | Helm — `smp-helm/longhorn-chart` | ✅ |
-| `smp-delivery` | ArgoCD (GitOps) | Helm — `smp-helm/argocd` | ⏳ TODO |
+| `smp-delivery` | **ArgoCD** (GitOps, app-of-apps `smp-platform-zurich`) | Helm — `argo/argo-cd` v7.6.12 | ✅ |
 | `smp-devsecops` | Sonar/Fortify scanners | Helm (dev/uat pattern) | ⏳ Scope? |
 | `smp-sre` | SRE tooling (sre-chart) | Helm — `smp-helm/sre-chart` | ⏳ Scope? |
 | `smp-mta` | Mail Transfer Agent | Helm — `smp-helm/smp-mta-chart` | ⏳ Scope? |
 | `smp-mockup` | Mockup services | Helm — `smp-helm/smp-mockup-chart` | ⏳ Scope? |
 
-> **Not:** Dev/UAT'teki ⏳ namespace'leri Zurich PROD'da henüz deploy edilmemiş.
-> ArgoCD (smp-delivery) roadmap'te — kurulduğunda tüm helm upgrade'ler git'ten
-> sync'lenir. Diğerleri müşteri scope'una bağlı.
+> **Not:** `smp-devsecops` / `smp-sre` / `smp-mta` / `smp-mockup` Zurich PROD'da
+> henüz deploy edilmemiş — müşteri scope'una bağlı. `smp-delivery` ise bugün
+> (2026-04-22) kuruldu; helm upgrade'ler artık git üzerinden ArgoCD ile sync.
 
 ---
 
@@ -474,3 +474,6 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-22 | **Vault chart wrap** (smp-helm!43): `smp-helm/vault-chart` HashiCorp chart'ın wrapper'ı olarak rewrite edildi, NodePort 30820/30821 chart default'larında. Dev+UAT+ZRH values override dosyaları eklendi |
 | 2026-04-22 | **Dev inventory auth** (smp-ansible!30): root+stale password → thor+`~/.ssh/dev-thor`. ZRH access doc Vault NodePort satırı eklendi |
 | 2026-04-22 | MD restore — `ZRH-VM-INVENTORY` + `ZRH-ACCESS` v2.0 (ee9439c template conversion'da strip edilen v1.0 içeriği recover edildi) |
+| 2026-04-22 | **Patroni WAL retention canlıya uygulandı** — DCS güncellendi (`wal_keep_size 1GB→8GB`, `max_slot_wal_keep_size: 32GB`, `max_replication_slots 5→10`, `max_wal_size 2GB→8GB`) + rolling restart (psql-01, psql-03, psql-02). Pending-restart flag'leri temizlendi, 3 node streaming lag 0 |
+| 2026-04-22 | **ArgoCD deploy** — `smp-delivery` ns, `argo/argo-cd` v7.6.12 chart, NodePort 31180 (http) / 31480 (https). smp-helm/customers/zurich/argocd/ app-of-apps (root: `smp-platform-zurich` + children: smp-api, smp-ui, smp-worker, haproxy, longhorn). Tracking annotation-based. Repo auth via GitLab deploy token secret. Vault hariç (hashicorp/vault direct install, wrapper migration window bekliyor) |
+| 2026-04-22 | **Repo rename** — `sm.ansible` → `smp-ansible` GitLab path değişikliği, naming consistency (smp-helm ile aynı). Eski URL redirect ~12 ay |
