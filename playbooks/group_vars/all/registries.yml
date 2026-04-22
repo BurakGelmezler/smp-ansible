@@ -48,7 +48,7 @@ image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
 pypi_index_url: "https://gitlab.com/api/v4/projects/<PROJECT_ID>/packages/pypi/simple"
 
 # Yum/RPM mirror base — müşteri Pulp/Nexus/Satellite yum repo'su için.
-# sm.ansible'da yum_repository entries buraya yönelir (mongodb, mssql, oracle repos,
+# smp-ansible'da yum_repository entries buraya yönelir (mongodb, mssql, oracle repos,
 # rabbitmq packagecloud, elrepo). Bos biraksan artifact_base_url + /yum varsayilir.
 yum_mirror_base: "{{ artifact_base_url }}/yum"
 
