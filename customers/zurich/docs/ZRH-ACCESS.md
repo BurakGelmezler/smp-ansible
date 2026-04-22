@@ -368,7 +368,7 @@ Repo'lar: `elastic`, `rancher-stable`, `hashicorp`, `prometheus-community`, `jae
 ## 10. Ansible Repo
 
 ```
-sm.ansible/customers/zurich/
+smp-ansible/customers/zurich/
 ├── data.yml             # Data layer inventory
 ├── k8s.yml              # RKE2 cluster inventory
 ├── apigateway.yml       # DMZ Nginx inventory
@@ -459,7 +459,7 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-20 | ZRH-Y-NFSS-01/02 decommission, nfs-csi StorageClass + driver kaldırıldı |
 | 2026-04-20 | Rancher HTTPS NodePort 31443 eklendi + admin password pinning job (yet to run on ZRH) |
 | 2026-04-21 | **Patroni replication incident** — psql-01/03 replica walreceiver düştü, leader pg_stat_replication boş. Root cause: wal_keep_size=1GB yetersiz, slot inactive WAL recycle edildi. Fix: `patronictl reinit smp-pg-prod zrh-y-psql-01/03 --force` → 3 node streaming, TL 3, lag 0 |
-| 2026-04-22 | **Patroni WAL retention kalıcı fix** (sm.ansible!31 merged): `wal_keep_size 1GB→8GB`, `max_slot_wal_keep_size` new=32GB, `max_replication_slots 5→10`, `max_wal_size 2GB→8GB`. Apply: `playbooks/sql.yml --tags postgresql --limit postgresql` |
+| 2026-04-22 | **Patroni WAL retention kalıcı fix** (smp-ansible!31 merged): `wal_keep_size 1GB→8GB`, `max_slot_wal_keep_size` new=32GB, `max_replication_slots 5→10`, `max_wal_size 2GB→8GB`. Apply: `playbooks/sql.yml --tags postgresql --limit postgresql` |
 | 2026-04-22 | **Vault chart wrap** (smp-helm!43): `smp-helm/vault-chart` HashiCorp chart'ın wrapper'ı olarak rewrite edildi, NodePort 30820/30821 chart default'larında. Dev+UAT+ZRH values override dosyaları eklendi |
-| 2026-04-22 | **Dev inventory auth** (sm.ansible!30): root+stale password → thor+`~/.ssh/dev-thor`. ZRH access doc Vault NodePort satırı eklendi |
+| 2026-04-22 | **Dev inventory auth** (smp-ansible!30): root+stale password → thor+`~/.ssh/dev-thor`. ZRH access doc Vault NodePort satırı eklendi |
 | 2026-04-22 | MD restore — `ZRH-VM-INVENTORY` + `ZRH-ACCESS` v2.0 (ee9439c template conversion'da strip edilen v1.0 içeriği recover edildi) |
