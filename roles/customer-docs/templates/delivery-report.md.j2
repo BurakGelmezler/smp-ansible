@@ -92,6 +92,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 | `smp-ingress` | HAProxy (internal LB for Patroni / RabbitMQ) |
 | `cattle-system` | Rancher + cert-manager |
 | `longhorn-system` | Longhorn (distributed block storage) |
+| `smp-delivery` | ArgoCD (GitOps — app-of-apps syncs the entire stack from git) |
 | `kube-system` | RKE2 + Cilium + Hubble (relay + UI) |
 
 ---
@@ -119,9 +120,10 @@ All endpoints reachable from the Customer internal network via VIP `{{ rke2_vip_
 | Jaeger UI | 31388 | `http://{{ rke2_vip_address | default('?') }}:31388` |
 | APM Server | 31200 | `http://{{ rke2_vip_address | default('?') }}:31200` |
 | Rancher | 31443 (HTTPS) | `https://{{ rke2_vip_address | default('?') }}:31443` |
+| ArgoCD | 31180 | `http://{{ rke2_vip_address | default('?') }}:31180` |
 | Longhorn | 32088 | `http://{{ rke2_vip_address | default('?') }}:32088` |
 
-Credentials are provided in a sealed envelope at project hand-over and can be refreshed any time from Vault KV / K8s Secrets (see `ZRH-ACCESS.md` in the operator bundle).
+Credentials are provided in a sealed envelope at project hand-over and can be refreshed any time from Vault KV / K8s Secrets (see `{{ customer_code }}-ACCESS-v2.0.md` in the operator bundle).
 
 ---
 
@@ -175,4 +177,4 @@ The PROD subnet needs egress for:
 
 ---
 
-*This report contains no secrets or credentials. Operator access details are in the separate `ZRH-ACCESS.md` document under internal access control.*
+*This report contains no secrets or credentials. Operator access details are in the separate `{{ customer_code }}-ACCESS-v2.0.md` document under internal access control.*

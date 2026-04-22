@@ -92,7 +92,7 @@
 
 ### 2.6 K8s Storage — Longhorn (distributed block)
 
-NFS kaldırıldı (2026-04-20). K8s persistent storage için **Longhorn** standart:
+K8s persistent storage **Longhorn** ile sağlanır:
 
 - **Deploy:** `smp-helm/longhorn-chart` (umbrella, longhorn/longhorn 1.9.1)
 - **Replica:** 3 (her worker'da bir replica)
@@ -101,16 +101,12 @@ NFS kaldırıldı (2026-04-20). K8s persistent storage için **Longhorn** standa
 - **UI NodePort:** 32088
 - **Ayrı VM gerekmez** — her KUBW node'u kendi `/mnt/data` bölmesini Longhorn replica'sı olarak kullanır.
 
-**Neden NFS değil:** Rocky 9 Secure Boot, DRBD kmod'unu reddetti (ELRepo DKMS module imzasız).
-DRBD + Pacemaker A/P fizibil değildi; Longhorn userspace block ve kernel module gerektirmiyor.
-
 ### 2.7 SeaweedFS (S3-Compatible Object Storage)
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | Role | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|------|----------|----------|
 | ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 8 | 16 GB | 37G | 196G | master + volume + filer + s3 (single-node) | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
 
 **Portlar:** Master 9333, Volume 8080, Filer 8888, **S3 8333** (SMP media uploads).
-**Önceki rol:** Bu VM eski `ZRH-ELK-01` idi; ECK operator K8s'e geçince SeaweedFS'e dönüştürüldü.
 
 ### 2.8 HashiCorp Vault (K8s içi, `smp-secret` namespace)
 
@@ -142,21 +138,7 @@ Full operational bilgi (root token, 5 unseal key, PKI engines, AppRole) **`ZRH-A
 
 ---
 
-## 4. Kullanımdan Kaldırılanlar
-
-| Önceki Hostname | IP | Durum | Neden |
-|-----------------|-----|-------|-------|
-| ~~ZRH-ELK-01~~ | 192.168.74.37 | → `ZRH-Y-SWFS-01` | SeaweedFS olarak yeniden tanımlandı |
-| ~~ZRH-ELK-02~~ | 192.168.74.38 | Kaldırılacak | ECK operator K8s'te (smp-observability) |
-| ~~ZRH-ELK-03~~ | 192.168.74.39 | Kaldırılacak | ECK operator K8s'te |
-| ~~ZRH-SRE-01~~ | 192.168.74.36 | Kaldırılacak | smp-sre namespace'i K8s'te |
-| ~~ZRH-Y-NFSS-01~~ | 192.168.74.35 | Kaldırıldı (2026-04-20) | K8s storage Longhorn'a geçti |
-| ~~ZRH-Y-NFSS-02~~ | 192.168.74.36 | Kaldırıldı (2026-04-20) | NFS HA (DRBD) Secure Boot ile çalışmadı |
-| ~~ZRH-DC-01~~ | 192.168.74.10 | Kaldırıldı | Müşteri AD yok — Linux'lar domain-leave |
-
----
-
-## 5. OS / Kernel
+## 4. OS / Kernel
 
 - **OS:** Rocky Linux 9.7 (Blue Onyx)
 - **Kernel:** 5.14.0-611.47.1.el9_7.x86_64
@@ -169,7 +151,7 @@ Full operational bilgi (root token, 5 unseal key, PKI engines, AppRole) **`ZRH-A
 
 ---
 
-## 6. SSH Erişim
+## 5. SSH Erişim
 
 ### thor (Günlük ops)
 ```
@@ -203,7 +185,7 @@ Kullanım:    realm leave --user=devops zurich.local
 
 ---
 
-## 7. Ansible Inventory
+## 6. Ansible Inventory
 
 ```
 customers/zurich/
@@ -248,7 +230,7 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
 
 ---
 
-## 8. Toplam Kaynak (aktif)
+## 7. Toplam Kaynak (aktif)
 
 | Metrik | Değer |
 |--------|-------|
