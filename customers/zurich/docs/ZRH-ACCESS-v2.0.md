@@ -3,7 +3,7 @@
 **Version:** 2.0 | **Tarih:** 2026-04-22 | **Customer:** Zurich | **Ortam:** PROD | **DC:** Bulutistan (Y)
 
 > **Hand-maintained** — `customer-docs` role tarafından YAZILMAZ (bkz. `customers/zurich/group_vars/all/main.yml` override).
-> **VM envanteri + per-VM SSH root/thor passwords** icin `ZRH-VM-INVENTORY.md` dosyasina bakiniz.
+> **VM envanteri + per-VM SSH root/thor passwords** icin `ZRH-VM-INVENTORY-v2.0.md` dosyasina bakiniz.
 > Bu dosya uygulama / servis credential'lari icindir.
 
 ---
@@ -47,7 +47,7 @@ ansible-vault view customers/zurich/group_vars/all/vault.yml \
 
 ## 2. Nodes
 
-> VM root/thor sifreleri icin `ZRH-VM-INVENTORY.md §1-3`.
+> VM root/thor sifreleri icin `ZRH-VM-INVENTORY-v2.0.md §1-3`.
 
 | VM | IP | Role | vCPU | RAM |
 |----|-----|------|------|-----|
