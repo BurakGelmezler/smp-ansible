@@ -31,9 +31,9 @@ ansible-vault view customers/zurich/group_vars/all/vault.yml \
 | Customer | Zurich |
 | K8s Distribution | **RKE2** v1.35.3+rke2r3 |
 | Container Runtime | containerd 2.2.2-k3s1 (RKE2-bundled) |
-| CNI | **Cilium + Hubble** (deployed via helm, RKE2 bundled canal skipped) |
+| CNI | **Cilium + Hubble** (helm deploy) |
 | Ingress | ingress-nginx (RKE2 embedded) |
-| Storage | **Longhorn** 1.9.1 (default StorageClass) — NFS decommissioned 2026-04-20 |
+| Storage | **Longhorn** 1.9.1 (default StorageClass) |
 | OS | Rocky Linux 9.7 (Blue Onyx) |
 | Kernel | 5.14.0-611.47.1.el9_7.x86_64 |
 | Pod CIDR | `10.42.0.0/16` |
@@ -463,12 +463,9 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-18 | smp-api (12 pod), smp-worker (16 pod), smp-ui (2/2 Ready) deploy |
 | 2026-04-18 | MD restructure: `ZRH-VM-INVENTORY` = VM creds, `ZRH-ACCESS` = app creds |
 | 2026-04-19 | KUBM-03 (192.168.74.41) eklendi, 3-node control-plane Ready |
-| 2026-04-19 | NFS HA denemesi başarısız — DRBD kmod Secure Boot tarafından reddedildi |
-| 2026-04-20 | **Storage: NFS → Longhorn** (smp-helm/longhorn-chart, 3-replica, default SC) |
-| 2026-04-20 | Tüm PVC (SMP + observability + Vault) Longhorn'a migrate edildi |
+| 2026-04-20 | **K8s storage: Longhorn** (smp-helm/longhorn-chart, 3-replica, default SC) |
 | 2026-04-20 | Vault re-init #2: yeni Root+Intermediate CA + AppRole; KV seed idempotent |
-| 2026-04-20 | ZRH-Y-NFSS-01/02 decommission, nfs-csi StorageClass + driver kaldırıldı |
-| 2026-04-20 | Rancher HTTPS NodePort 31443 eklendi + admin password pinning job (yet to run on ZRH) |
+| 2026-04-20 | Rancher HTTPS NodePort 31443 eklendi + admin password pinning job |
 | 2026-04-21 | **Patroni replication incident** — psql-01/03 replica walreceiver düştü, leader pg_stat_replication boş. Root cause: wal_keep_size=1GB yetersiz, slot inactive WAL recycle edildi. Fix: `patronictl reinit smp-pg-prod zrh-y-psql-01/03 --force` → 3 node streaming, TL 3, lag 0 |
 | 2026-04-22 | **Patroni WAL retention kalıcı fix** (smp-ansible!31 merged): `wal_keep_size 1GB→8GB`, `max_slot_wal_keep_size` new=32GB, `max_replication_slots 5→10`, `max_wal_size 2GB→8GB`. Apply: `playbooks/sql.yml --tags postgresql --limit postgresql` |
 | 2026-04-22 | **Vault chart wrap** (smp-helm!43): `smp-helm/vault-chart` HashiCorp chart'ın wrapper'ı olarak rewrite edildi, NodePort 30820/30821 chart default'larında. Dev+UAT+ZRH values override dosyaları eklendi |

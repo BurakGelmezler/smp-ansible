@@ -2,7 +2,7 @@
 
 **Customer:** ZURICH
 **Deployment:** PROD
-**Rendered:** 2026-04-20T15:24:36Z
+**Rendered:** 2026-04-22T11:04:19Z
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -15,7 +15,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 | Category | Status |
 |----------|--------|
-| Kubernetes cluster (RKE2) | ✅ 0 nodes (0 control-plane + 0 worker) |
+| Kubernetes cluster (RKE2) | ✅ 6 nodes (3 control-plane + 3 worker) |
 | Cluster networking | ✅ Cilium + Hubble |
 | Cluster storage | ✅ Longhorn (distributed block, 3 replicas) |
 | Data layer (HA) | ✅ PostgreSQL × 3, MongoDB × 3, Redis × 3, RabbitMQ × 3, etcd × 3 |
@@ -40,10 +40,10 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
                     v
   +-----------------------------------------+
   |    KUBERNETES CLUSTER (RKE2)            |
-  |    Control-plane VIP: ?     |
+  |    Control-plane VIP: 192.168.74.50     |
   |                                         |
-  |    0 x control-plane nodes (etcd HA)   |
-  |    0 x worker nodes                    |
+  |    3 x control-plane nodes (etcd HA)   |
+  |    3 x worker nodes                    |
   |    CNI: Cilium + Hubble                 |
   |    Storage: Longhorn (3 replicas)       |
   +-----------------------------------------+
@@ -69,8 +69,8 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 | Metric | Value |
 |--------|-------|
-| Total virtual machines | 16 |
-| Kubernetes nodes | 0 |
+| Total virtual machines | 24 |
+| Kubernetes nodes | 6 |
 | Data-layer VMs | 15 |
 | Operating system | Rocky Linux 9.7 |
 
@@ -88,6 +88,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 | `smp-ingress` | HAProxy (internal LB for Patroni / RabbitMQ) |
 | `cattle-system` | Rancher + cert-manager |
 | `longhorn-system` | Longhorn (distributed block storage) |
+| `smp-delivery` | ArgoCD (GitOps — app-of-apps syncs the entire stack from git) |
 | `kube-system` | RKE2 + Cilium + Hubble (relay + UI) |
 
 ---
@@ -104,20 +105,21 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 ## 6. Observability Access
 
-All endpoints reachable from the Customer internal network via VIP `?`.
+All endpoints reachable from the Customer internal network via VIP `192.168.74.50`.
 
 | Service | Port | URL |
 |---------|------|-----|
-| Grafana | 32080 | `http://?:32080` |
-| Prometheus | 31777 | `http://?:31777` |
-| Kibana | 30602 | `http://?:30602` |
-| Elasticsearch | 30909 | `http://?:30909` |
-| Jaeger UI | 31388 | `http://?:31388` |
-| APM Server | 31200 | `http://?:31200` |
-| Rancher | 31443 (HTTPS) | `https://?:31443` |
-| Longhorn | 32088 | `http://?:32088` |
+| Grafana | 32080 | `http://192.168.74.50:32080` |
+| Prometheus | 31777 | `http://192.168.74.50:31777` |
+| Kibana | 30602 | `http://192.168.74.50:30602` |
+| Elasticsearch | 30909 | `http://192.168.74.50:30909` |
+| Jaeger UI | 31388 | `http://192.168.74.50:31388` |
+| APM Server | 31200 | `http://192.168.74.50:31200` |
+| Rancher | 31443 (HTTPS) | `https://192.168.74.50:31443` |
+| ArgoCD | 31180 | `http://192.168.74.50:31180` |
+| Longhorn | 32088 | `http://192.168.74.50:32088` |
 
-Credentials are provided in a sealed envelope at project hand-over and can be refreshed any time from Vault KV / K8s Secrets (see `ZRH-ACCESS.md` in the operator bundle).
+Credentials are provided in a sealed envelope at project hand-over and can be refreshed any time from Vault KV / K8s Secrets (see `ZRH-ACCESS-v2.0.md` in the operator bundle).
 
 ---
 
@@ -171,4 +173,4 @@ The PROD subnet needs egress for:
 
 ---
 
-*This report contains no secrets or credentials. Operator access details are in the separate `ZRH-ACCESS.md` document under internal access control.*
+*This report contains no secrets or credentials. Operator access details are in the separate `ZRH-ACCESS-v2.0.md` document under internal access control.*
