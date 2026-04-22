@@ -17,6 +17,7 @@ $NodeIP  = ""
 $services = @(
     # K8s Management
     @{ name = "Rancher";           url = "https://$NodeIP`:31443" }
+    @{ name = "ArgoCD";            url = "http://$NodeIP`:31180" }
     @{ name = "Longhorn Storage";  url = "http://$NodeIP`:32088" }
 
     # Observability
