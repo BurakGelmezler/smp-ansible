@@ -123,10 +123,10 @@ ansible-vault view customers/{{ customer }}/group_vars/all/vault.yml \
 
 | Record | Hostname | Target |
 |--------|----------|--------|
-| A / CNAME | `api.<customer-domain>` | API Gateway VIP{% if customer_gateway_vip %} (`{{ customer_gateway_vip }}`){% endif %} — includes `/identity/*` |
-| A / CNAME | `app.<customer-domain>` | same → SMP Web UI |
-| A / CNAME | `cdn.<customer-domain>` | same → SeaweedFS S3 |
-| A / CNAME | `r.<customer-domain>`  | same → campaign click tracking |
+| A / CNAME | `smp-api.<customer-domain>` | API Gateway VIP{% if customer_gateway_vip %} (`{{ customer_gateway_vip }}`){% endif %} — includes `/identity/*` |
+| A / CNAME | `smp-app.<customer-domain>` | same → SMP Web UI |
+| A / CNAME | `smp-cdn.<customer-domain>` | same → SeaweedFS S3 |
+| A / CNAME | `smp-r.<customer-domain>`  | same → campaign click tracking |
 
 A wildcard `*.<customer-domain>` is acceptable.
 

@@ -38,9 +38,9 @@ $services = @(
     @{ name = "HAProxy Stats";     url = "http://$NodeIP`:30989/stats" }
 
     # Customer / app URLs — uncomment when public DNS + wildcard TLS wired
-    # @{ name = "Platform UI";     url = "https://app.<customer-domain>/ui/account/login" }
-    # @{ name = "API Swagger";     url = "https://api.<customer-domain>/common/swagger/index.html" }
-    # @{ name = "CDN";             url = "https://cdn.<customer-domain>" }
+    # @{ name = "Platform UI";     url = "https://smp-app.<customer-domain>/ui/account/login" }
+    # @{ name = "API Swagger";     url = "https://smp-api.<customer-domain>/common/swagger/index.html" }
+    # @{ name = "CDN";             url = "https://smp-cdn.<customer-domain>" }
 )
 
 # --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
