@@ -108,3 +108,15 @@ customer_docs_render:
 
 # --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+# --- Zurich scope — only deployed namespaces get gitlab-imagepull secret ---
+# Removes devsecops/ml/mockup/mta from the default list (out of Zurich scope).
+smp_imagepull_namespaces:
+  - smp-ingress
+  - smp-api
+  - smp-worker
+  - smp-ui
+  - smp-observability
+  - smp-secret
+  - smp-delivery
+  - smp-sre
