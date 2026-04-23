@@ -1,0 +1,182 @@
+---
+# =============================================================================
+# Raft peers.json Emergency Recovery
+# =============================================================================
+# Vault'un resmi recovery prosedürü (HashiCorp docs):
+#   https://developer.hashicorp.com/vault/docs/concepts/integrated-storage#manual-recovery-using-peers-json
+#
+# Ne zaman kullanılır:
+#   - Raft cluster leaderless (üç pod da HA Mode=standby)
+#   - Pod'lar sealed OLMAYAN durumda, initialized=true
+#   - `Active Node Address` bir IP gösteriyor ama o IP artık yok (stale leader)
+#   - `vault operator raft list-peers` stale IP'ye forward edildiği için timeout
+#
+# Ne yapar:
+#   1. Her 3 pod'un /vault/data/raft/peers.json dosyasına 3 peer'ı yazar
+#   2. StatefulSet'i replicas=0 → 3 restart eder
+#   3. Vault start olurken peers.json'ı okur, raft configuration log'unu ezer
+#   4. Leader election tetiklenir (temiz 3 peer üzerinde)
+#   5. vault-0 → vault-1 → vault-2 sırasıyla unseal edilir
+#
+# Data safety:
+#   - raft.db'ye dokunulmaz (KV verileri korunur)
+#   - Sadece raft peer configuration ezilir
+#   - Unseal keys + root token değişmez
+# =============================================================================
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+# --- Pre-flight ---
+
+- name: Pre-flight — verify all 3 vault pods exist
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} get pod {{ item }} -o jsonpath='{.status.phase}'
+  register: _preflight_phase
+  loop: "{{ vault_bootstrap_pods }}"
+  changed_when: false
+  failed_when: _preflight_phase.stdout != 'Running'
+
+- name: Pre-flight — confirm unseal keys are available
+  ansible.builtin.assert:
+    that:
+      - vault_bootstrap_unseal_keys | length >= vault_bootstrap_key_threshold
+    fail_msg: >-
+      vault_bootstrap_unseal_keys yetersiz. Inventory vault.yml'den
+      {{ vault_bootstrap_key_threshold }} unseal key gerekli.
+
+# --- Build peers.json content ---
+
+- name: Build peers.json content
+  ansible.builtin.set_fact:
+    _peers_json: |-
+      [{% for p in vault_bootstrap_pods %}
+        {"id": "{{ p }}", "address": "{{ p }}.vault-internal:8201", "non_voter": false}{% if not loop.last %},{% endif %}{% endfor %}
+      ]
+
+- name: Show planned peers.json (will be written to all 3 pods)
+  ansible.builtin.debug:
+    msg: "{{ _peers_json }}"
+
+# --- Write peers.json to each pod's raft dir ---
+
+- name: Copy peers.json into each pod's /vault/data/raft/
+  ansible.builtin.shell: |
+    cat <<'PEERSEOF' | {{ _kubectl_base }} exec -i {{ item }} -- sh -c 'cat > /vault/data/raft/peers.json'
+    {{ _peers_json }}
+    PEERSEOF
+  loop: "{{ vault_bootstrap_pods }}"
+  changed_when: true
+
+- name: Verify peers.json present in each pod
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item }} -- cat /vault/data/raft/peers.json
+  register: _peers_verify
+  loop: "{{ vault_bootstrap_pods }}"
+  changed_when: false
+  failed_when: "'vault-0' not in _peers_verify.stdout"
+
+# --- Restart cycle: scale down → up ---
+
+- name: Scale StatefulSet vault to 0 (terminate all pods)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} scale statefulset vault --replicas=0
+  changed_when: true
+
+- name: Wait for all vault pods to terminate
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} get pod -l app.kubernetes.io/name=vault
+    --no-headers 2>/dev/null | wc -l
+  register: _pod_count
+  retries: 30
+  delay: 5
+  until: _pod_count.stdout | int == 0
+  changed_when: false
+
+- name: Scale StatefulSet vault back to 3
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} scale statefulset vault --replicas=3
+  changed_when: true
+
+- name: Wait for all 3 vault pods to reach Running (sealed OK)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} get pod {{ item }}
+    -o jsonpath='{.status.phase}' 2>/dev/null || echo "NotFound"
+  register: _pod_running
+  loop: "{{ vault_bootstrap_pods }}"
+  retries: 40
+  delay: 5
+  until: _pod_running.stdout == 'Running'
+  changed_when: false
+
+- name: Pause 15s for vault process to ingest peers.json and reform raft
+  ansible.builtin.pause:
+    seconds: 15
+
+# --- Unseal: leader first ---
+
+- name: Unseal leader pod ({{ vault_bootstrap_leader_pod }})
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item }}'
+  loop: "{{ vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold] }}"
+  loop_control:
+    label: "{{ vault_bootstrap_leader_pod }}"
+  changed_when: true
+  failed_when: false
+  no_log: true
+
+- name: Wait for leader to become HA active
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json'
+  register: _leader_state
+  retries: 30
+  delay: 3
+  until:
+    - _leader_state.rc == 0
+    - not (_leader_state.stdout | from_json).sealed
+    - (_leader_state.stdout | from_json).ha_mode == 'active'
+  changed_when: false
+
+# --- Unseal: followers ---
+
+- name: Unseal non-leader pods
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item.0 }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault operator unseal {{ item.1 }}'
+  loop: "{{ (vault_bootstrap_pods | difference([vault_bootstrap_leader_pod])) | product(vault_bootstrap_unseal_keys[:vault_bootstrap_key_threshold]) | list }}"
+  loop_control:
+    label: "{{ item.0 }}"
+  changed_when: true
+  failed_when: false
+  no_log: true
+
+# --- Final verification ---
+
+- name: Final — check all pods unsealed
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ item }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 vault status -format=json'
+  loop: "{{ vault_bootstrap_pods }}"
+  register: _final_status
+  retries: 20
+  delay: 3
+  until: _final_status.rc == 0 and not (_final_status.stdout | from_json).sealed
+  changed_when: false
+
+- name: Final — list raft peers
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    vault operator raft list-peers -format=json'
+  register: _final_peers
+  changed_when: false
+
+- name: Report post-recovery state
+  ansible.builtin.debug:
+    msg:
+      - "=== Per-pod ==="
+      - "{{ _final_status.results | map(attribute='stdout') | map('from_json') | map('combine', {}) | list | json_query('[].{pod: cluster_name, sealed: sealed, ha_mode: ha_mode, active: leader_address}') }}"
+      - "=== Raft peers ==="
+      - "{{ _final_peers.stdout | from_json }}"

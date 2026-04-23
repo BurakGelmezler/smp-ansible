@@ -1,6 +1,16 @@
 ---
 # Vault Bootstrap — orchestration
 
+# Raft peers.json emergency recovery (EXPLICIT TAG ONLY — never runs by default).
+# Use when raft cluster is leaderless with stale peer IPs.
+#   ansible-playbook ... playbooks/vault-bootstrap.yml --tags raft-recovery --skip-tags vault-bootstrap
+- name: Include raft peers.json recovery tasks
+  ansible.builtin.include_tasks:
+    file: raft-recovery.yml
+    apply:
+      tags: [raft-recovery, never]
+  tags: [raft-recovery, never]
+
 - name: Include init tasks
   ansible.builtin.include_tasks:
     file: init.yml
