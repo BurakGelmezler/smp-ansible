@@ -129,6 +129,7 @@ smp_imagepull_namespaces:
   - smp-api
   - smp-worker
   - smp-ui
+  - smp-router
   - smp-mockup
   - smp-mta
   - smp-observability
