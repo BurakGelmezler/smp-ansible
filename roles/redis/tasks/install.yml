@@ -17,11 +17,13 @@
   when: _redis_binary.stat.exists
 
 - name: Set Redis needs install fact
+  # Match on full major.minor.patch (e.g. 8.6.2) not just major.minor (8.6) —
+  # aksi halde 8.6.1 installed iken 8.6.2 pin'ine upgrade skip edilirdi.
   ansible.builtin.set_fact:
     _redis_needs_install: >-
       {{
         not _redis_binary.stat.exists or
-        (redis_version not in (_redis_installed_version.stdout | default('')))
+        ((redis_version ~ '.' ~ (redis_patch_version | default('0'))) not in (_redis_installed_version.stdout | default('')))
       }}
 
 - name: Install build dependencies for Redis
