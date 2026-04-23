@@ -1,0 +1,25 @@
+---
+# DEV environment — non-sensitive group_vars (committed to git).
+# Sensitive passwords live in vault.yml (ansible-vault encrypted).
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/nosql.yml \
+#     --vault-password-file=~/.config/ansible/dev-vault-pass
+
+env: dev
+deployment_mode: basic
+tls_enabled: true
+tls_nossl_fallback: true
+
+# Data layer service credentials — roles read these via:
+#   {{ vault_<service>_* | default('changeme') }}
+# Actual values are in vault.yml (ansible-vault encrypted).
+# Non-default usernames pinned here (plaintext OK — usernames, not secrets):
+mongodb_admin_user: "odc"
+postgresql_admin_user: "smartmessage_dev_usr"
+rabbitmq_default_user: "smartmessage"
+
+# Internal mirror (platform-artifacts) — dev pulls binaries from GitLab registry.
+use_internal_mirror: true
+product_image_registry: "registry.gitlab.com/smartmessage/development-team"
+component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
