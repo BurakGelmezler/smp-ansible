@@ -71,3 +71,21 @@
 
 - **kube-vip:** `{{ rke2_vip_address | default(kube_vip_address | default('?')) }}` (interface: `{{ rke2_vip_interface | default(kube_vip_interface | default('ens33')) }}`)
 - **Cluster name:** `{{ customer }}`
+
+---
+
+## 5. Host Exporters (Prometheus scrape targets)
+
+Host-side Prometheus exporters installed by sm.ansible. In-cluster Prometheus scrape config in smp-helm `customers/{{ customer | lower }}/values/kube-prometheus.yaml` (`additionalScrapeConfigs`).
+
+| Host group | Exporter | Port | Ansible role |
+|---|---|---|---|
+| All VMs | node_exporter | 9100 | `node-exporter` |
+| Etcd | etcd built-in `/metrics` | 2379 | `etcd` |
+| PostgreSQL | postgres_exporter | 9187 | `postgres-exporter` |
+| PostgreSQL (Patroni) | Patroni built-in `/metrics` | 8008 | `postgresql` |
+| MongoDB | mongodb_exporter | 9216 | `mongodb-exporter` |
+| Redis | redis_exporter | 9121 | `redis-exporter` |
+| RabbitMQ | rabbitmq_prometheus plugin | 15692 | `rabbitmq-exporter` |
+| Nginx (APGW) | nginx stub_status + exporter | 9113 | `nginx` |
+| SeaweedFS | master/volume/filer/s3 `-metricsPort` | 9321–9324 | `seaweedfs` |

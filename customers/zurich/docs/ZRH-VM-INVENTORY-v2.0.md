@@ -7,7 +7,7 @@
 > **Ticari koşullar, fiyat/tahsis, SLA, kapasite dağıtımı** için `ZRH-COMMERCIAL-v1.0.md` dosyasına bakınız.
 > Bu dosya sadece **VM envanteri + OS-level erişim** içindir.
 >
-> **⚠️ PENDING RESIZE (2026-04-22):** Fiili RAM tahsisi 1.232 GB sözleşme 1.012 GB → 220 GB aşım. 9 VM'de küçültme + 3 KUBW VM'de disk büyütme planlı (ticket Bulutistan'a açılacak). Detay: `ZRH-COMMERCIAL-v1.0.md` §7. Aşağıdaki tablolar resize **öncesi** mevcut konfigi gösterir.
+> **⚠️ RESIZE PENDING — Bulutistan ticket (2026-04-23):** Tablolar **hedef** konfigi gösterir. Hedef: 276 vCPU / 948 GB RAM / ~9.260 GB disk (sözleşme tahsisi: 304 / 1.012 / 12.987). Detay: `ZRH-COMMERCIAL-v1.0.md` §7. **1 VM slot rezerv** (8 vCPU / 64 GB) acil kapasite için kenarda.
 
 ---
 
@@ -39,12 +39,12 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Role | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|------|----------|----------|
-| ZRH-Y-KUBM-01 | zrh-y-kubm-01 | 192.168.74.40 | 8  | 32 GB  | 32G | 81G  | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
-| ZRH-Y-KUBM-02 | zrh-y-kubm-02 | 192.168.74.16 | 8  | 32 GB  | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
-| ZRH-Y-KUBM-03 | zrh-y-kubm-03 | 192.168.74.41 | 8  | 32 GB  | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `K7fb7153a1285c4`    | `Tcf4b81977f1479`    |
-| ZRH-Y-KUBW-01 | zrh-y-kubw-01 | 192.168.74.17 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
-| ZRH-Y-KUBW-02 | zrh-y-kubw-02 | 192.168.74.18 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
-| ZRH-Y-KUBW-03 | zrh-y-kubw-03 | 192.168.74.19 | 32 | 128 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
+| ZRH-Y-KUBM-01 | zrh-y-kubm-01 | 192.168.74.40 | 8  | 24 GB  | 32G | 81G   | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `E1JlGnxZVHERHSBV4p` | `gbTbxTX5A8cX3Z2Z9Y` |
+| ZRH-Y-KUBM-02 | zrh-y-kubm-02 | 192.168.74.16 | 8  | 24 GB  | 37G | 97G   | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `OVAzvf8N9L1esVzOMd` | `IFzo4jbwHMTchobxDZ` |
+| ZRH-Y-KUBM-03 | zrh-y-kubm-03 | 192.168.74.41 | 8  | 24 GB  | 37G | 97G   | Rocky 9.7 | 5.14.0-611.47.1 | master,etcd | `K7fb7153a1285c4`    | `Tcf4b81977f1479`    |
+| ZRH-Y-KUBW-01 | zrh-y-kubw-01 | 192.168.74.17 | 32 | 112 GB | 37G | 1000G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `lv80WzOEZpfJdCbOz0` | `5zGZ5L6OwSej2tvj7m` |
+| ZRH-Y-KUBW-02 | zrh-y-kubw-02 | 192.168.74.18 | 32 | 112 GB | 37G | 1000G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `i60iffAAX4t58UXCgH` | `Dt0TKHrZl1biq4SuLv` |
+| ZRH-Y-KUBW-03 | zrh-y-kubw-03 | 192.168.74.19 | 32 | 112 GB | 37G | 1000G | Rocky 9.7 | 5.14.0-611.47.1 | worker | `eZSS8PNfTt2YeAJkNK` | `VCkElBTxn48e0QKhhi` |
 
 **Control Plane VIP:** `192.168.74.50` (kube-vip, `ens33`)
 **RKE2 data-dir:** `/mnt/data/rancher/rke2` (OS disk 37G yetersiz, data ayrı mount)
@@ -57,12 +57,12 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
-| ZRH-Y-PSQL-01 | zrh-y-psql-01 | 192.168.74.20 | 16 | 96 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni replica) | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
-| ZRH-Y-PSQL-02 | zrh-y-psql-02 | 192.168.74.21 | 16 | 96 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni leader) | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
-| ZRH-Y-PSQL-03 | zrh-y-psql-03 | 192.168.74.22 | 16 | 96 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni replica) | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
-| ZRH-Y-ETCD-01 | zrh-y-etcd-01 | 192.168.74.32 | 8  | 16 GB | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
-| ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 8  | 16 GB | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
-| ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 8  | 16 GB | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
+| ZRH-Y-PSQL-01 | zrh-y-psql-01 | 192.168.74.20 | 16 | 64 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni replica) | `f8WLlBuaHJVCweNSmT` | `2Oq9FsxPLnv0idMfws` |
+| ZRH-Y-PSQL-02 | zrh-y-psql-02 | 192.168.74.21 | 16 | 64 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni leader) | `t3f7sw4OadKcoAS0Ee` | `M0bpI7A01KJrgrRGLZ` |
+| ZRH-Y-PSQL-03 | zrh-y-psql-03 | 192.168.74.22 | 16 | 64 GB | 37G | 983G | Rocky 9.7 | 5.14.0-611.47.1 | PostgreSQL 18 (:5432, Patroni replica) | `1WwtYZJnQ8eVxLEEJk` | `LU2vphV6JYYTta0v9t` |
+| ZRH-Y-ETCD-01 | zrh-y-etcd-01 | 192.168.74.32 | 2  | 4 GB  | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `GWlhhXYvMkGywgjYyN` | `7L6VDzlRAobOSBGbwf` |
+| ZRH-Y-ETCD-02 | zrh-y-etcd-02 | 192.168.74.33 | 2  | 4 GB  | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `R03H2DELjXvQtGYESD` | `XLcvUK723CleVUcSe0` |
+| ZRH-Y-ETCD-03 | zrh-y-etcd-03 | 192.168.74.34 | 2  | 4 GB  | 37G | 97G  | Rocky 9.7 | 5.14.0-611.47.1 | etcd (Patroni DCS, :2379 :2380) | `Uw2t1DO0BK2eCDK83u` | `PGBreE6niwoZ2rBO8T` |
 
 > Patroni leader dinamik — `patronictl list` ile kontrol et. etcd cluster Patroni'nin DCS backend'i — leader seçimi ve cluster config burada.
 
@@ -70,9 +70,9 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
-| ZRH-Y-MONG-01 | zrh-y-mong-01 | 192.168.74.23 | 16 | 64 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, smp-rs-prod primary) | `awLm7pX38djV27t1YU` | `FAfsbDIaxV94mbmSi1` |
-| ZRH-Y-MONG-02 | zrh-y-mong-02 | 192.168.74.24 | 16 | 64 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, secondary)         | `dhqNMhEbi1RLwUxJ7W` | `YN5NObbvhdMaNuedRO` |
-| ZRH-Y-MONG-03 | zrh-y-mong-03 | 192.168.74.25 | 16 | 64 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, secondary)         | `ODLSZ8B0HOuStgu4D4` | `z8zuQgCAim2wBYPHnO` |
+| ZRH-Y-MONG-01 | zrh-y-mong-01 | 192.168.74.23 | 16 | 48 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, smp-rs-prod primary) | `awLm7pX38djV27t1YU` | `FAfsbDIaxV94mbmSi1` |
+| ZRH-Y-MONG-02 | zrh-y-mong-02 | 192.168.74.24 | 16 | 48 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, secondary)         | `dhqNMhEbi1RLwUxJ7W` | `YN5NObbvhdMaNuedRO` |
+| ZRH-Y-MONG-03 | zrh-y-mong-03 | 192.168.74.25 | 16 | 48 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | MongoDB 7 (:27017, secondary)         | `ODLSZ8B0HOuStgu4D4` | `z8zuQgCAim2wBYPHnO` |
 
 ### 2.3 Cache / In-Memory (Redis Sentinel)
 
@@ -88,9 +88,9 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
-| ZRH-Y-RBMQ-01 | zrh-y-rbmq-01 | 192.168.74.29 | 8 | 32 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (:5672 :5671 TLS :15672 mgmt, disc node) | `vr85jQuZh1cC3bnYCp` | `9Wav2kxEvncM3h5dQ1` |
-| ZRH-Y-RBMQ-02 | zrh-y-rbmq-02 | 192.168.74.30 | 8 | 32 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (disc node)                              | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
-| ZRH-Y-RBMQ-03 | zrh-y-rbmq-03 | 192.168.74.31 | 8 | 32 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (disc node)                              | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
+| ZRH-Y-RBMQ-01 | zrh-y-rbmq-01 | 192.168.74.29 | 8 | 24 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (:5672 :5671 TLS :15672 mgmt, disc node) | `vr85jQuZh1cC3bnYCp` | `9Wav2kxEvncM3h5dQ1` |
+| ZRH-Y-RBMQ-02 | zrh-y-rbmq-02 | 192.168.74.30 | 8 | 24 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (disc node)                              | `P8YlZ9HiKT4qRc9xaH` | `a0sSsraAlbEcM3vhH5` |
+| ZRH-Y-RBMQ-03 | zrh-y-rbmq-03 | 192.168.74.31 | 8 | 24 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | RabbitMQ 4.2 (disc node)                              | `XltdgZeAfbNDTiKw9f` | `lLrBj66nb48VLVfdvs` |
 
 > Cluster name: `smp-rmq-prod`. vhost: `smp_zurich_prod`. Erlang 27.
 
@@ -108,8 +108,8 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
-| ZRH-Y-APGW-01 | zrh-y-apgw-01 | 10.12.9.10 | 4 | 8 GB | 37G | 97G | Rocky 9.7 | 5.14.0-611.47.1 | Nginx API Gateway (reverse proxy, TLS) — keepalived **active** | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
-| ZRH-Y-APGW-02 | zrh-y-apgw-02 | 10.12.9.11 | 4 | 8 GB | 37G | 97G | Rocky 9.7 | 5.14.0-611.47.1 | Nginx API Gateway — keepalived **passive**                    | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
+| ZRH-Y-APGW-01 | zrh-y-apgw-01 | 10.12.9.10 | 2 | 8 GB | 37G | 97G | Rocky 9.7 | 5.14.0-611.47.1 | Nginx API Gateway (reverse proxy, TLS) — keepalived **active** | `t6Viw16YZJWCc4y0wP` | `PxxeYUyIyRvh0CI70p` |
+| ZRH-Y-APGW-02 | zrh-y-apgw-02 | 10.12.9.11 | 2 | 8 GB | 37G | 97G | Rocky 9.7 | 5.14.0-611.47.1 | Nginx API Gateway — keepalived **passive**                    | `4VRHyoCK5VfA0qNJjb` | `mJziltUlVBNBvm4qBc` |
 
 **VIP:** `10.12.9.50` (keepalived active/passive, `ens33`).
 **Public NAT:** customer-side, `<customer-domain>` kayıtları APGW VIP'ine çözülür.
@@ -124,12 +124,35 @@ Aşağıdakiler ayrı VM olarak deploy edilmez; K8s cluster içinde pod olarak �
 |--------|-----------|--------|-------|
 | HashiCorp Vault (HA Raft, 3 pod) | `smp-secret` | `http://192.168.74.50:30820` (NodePort) | `smp-helm/smp-secret` |
 | Longhorn (distributed block storage, 3 replica) | `longhorn-system` | UI `http://192.168.74.50:32088` | `smp-helm/longhorn-system` |
-| Rancher (cluster management UI) | `cattle-system` | `https://192.168.74.50:31443` | `smp-helm/rancher` |
+| Rancher (cluster management UI) | `cattle-system` | `https://192.168.74.50:31443` | `smp-helm/rancher-chart` |
 | ArgoCD (GitOps) | `smp-delivery` | `http://192.168.74.50:31180` | `argo/argo-cd` 9.4.16 (app v3.3.5) |
 | HAProxy (data-layer LB: PG + RMQ) | `smp-ingress` | Stats `http://192.168.74.50:30989/stats` | `smp-helm/smp-ingress` |
 | SMP API + Worker + UI | `smp-api`, `smp-worker`, `smp-ui` | See `ZRH-ACCESS-v2.0.md §6.1` | `smp-helm/smp-*-chart` |
 | Observability (ECK, Prom, Jaeger, OTel, APM) | `smp-observability` | See `ZRH-ACCESS-v2.0.md §6.3` | çok chart |
 | SRE workstation (ansible + kubectl + helm + hubble + grpcurl pod) | `smp-sre` | `kubectl -n smp-sre exec -it deploy/sre -- bash` | `smp-helm/smp-sre` |
+
+---
+
+## 4.1 Host-Level Exporters (Prometheus scrape targets)
+
+Host-side exporter'lar sm.ansible roller tarafından yüklenir. In-cluster Prometheus `additionalScrapeConfigs` (smp-helm `customers/zurich/values/kube-prometheus.yaml`) aşağıdaki target'ları scrape eder.
+
+| Rol | Host grubu | Exporter | Port | Ansible role |
+|---|---|---|---|---|
+| Node (her VM) | tüm 24 VM | node_exporter | 9100 | `node-exporter` |
+| Etcd | zrh-y-etcd-01/02/03 | etcd built-in `/metrics` | 2379 | `etcd` |
+| PSQL | zrh-y-psql-01/02/03 | postgres_exporter | 9187 | `postgres-exporter` |
+| PSQL | zrh-y-psql-01/02/03 | Patroni built-in | 8008 | `postgresql` (Patroni) |
+| MongoDB | zrh-y-mong-01/02/03 | mongodb_exporter | 9216 | `mongodb-exporter` |
+| Redis | zrh-y-rdis-01/02/03 | redis_exporter | 9121 | `redis-exporter` |
+| RabbitMQ | zrh-y-rbmq-01/02/03 | rabbitmq_prometheus plugin | 15692 | `rabbitmq-exporter` |
+| Nginx | zrh-y-apgw-01/02 | nginx stub_status + nginx_exporter | 9113 | `nginx` |
+| SeaweedFS | zrh-y-swfs-01 | Master `-metricsPort` | 9321 | `seaweedfs` |
+| SeaweedFS | zrh-y-swfs-01 | Volume `-metricsPort` | 9322 | `seaweedfs` |
+| SeaweedFS | zrh-y-swfs-01 | Filer `-metricsPort` | 9323 | `seaweedfs` |
+| SeaweedFS | zrh-y-swfs-01 | S3 `-metricsPort` | 9324 | `seaweedfs` |
+
+Grafana dashboard'ları ConfigMap (`grafana_dashboard=1` label) olarak provision edilir; `smp-observability/values-kube-prometheus-prod.yaml` + kube-prometheus-stack default dashboard'ları + Zurich özel panolar.
 
 ---
 
@@ -232,8 +255,8 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 | — K8s cluster | 6 (3 master + 3 worker) |
 | — Data layer | 16 (3 PSQL + 3 ETCD + 3 MONG + 3 RDIS + 3 RBMQ + 1 SWFS) |
 | — Altyapı / Gateway | 2 (APGW) |
-| Toplam vCPU | 244 |
-| Toplam RAM | 896 GB |
+| Toplam vCPU | 276 |
+| Toplam RAM | 948 GB |
 | Toplam OS Disk | ~840 GB |
 | Toplam /mnt/data | ~4,7 TB |
 | Kubernetes | RKE2 v1.35.3+rke2r3 |

@@ -160,6 +160,26 @@ All dashboards are reachable from the Customer internal network via VIP `{{ rke2
 | ArgoCD | 31180 | `http://{{ rke2_vip_address | default('?') }}:31180` |
 | Longhorn | 32088 | `http://{{ rke2_vip_address | default('?') }}:32088` |
 
+### 7.1 Metric Coverage — Host Exporters
+
+Host-side Prometheus exporters are installed by sm.ansible on every data-layer VM. In-cluster Prometheus scrapes them via `additionalScrapeConfigs` (GitOps-managed in smp-helm `customers/{{ customer_code | lower }}/values/kube-prometheus.yaml`).
+
+| Host grubu | Exporter | Port | Metric örnekleri |
+|---|---|---|---|
+| All VMs | node_exporter | 9100 | CPU, mem, disk, network, filesystem |
+| Etcd | etcd built-in `/metrics` | 2379 | leader elections, raft proposals, DB size, fsync duration |
+| PSQL | postgres_exporter | 9187 | `pg_up`, replication lag, connections, query stats |
+| PSQL (Patroni) | Patroni built-in | 8008 | `patroni_primary`, `patroni_xlog_location` |
+| MongoDB | mongodb_exporter | 9216 | `mongodb_up`, oplog lag, connections |
+| Redis | redis_exporter | 9121 | `redis_up`, memory, keyspace, replication |
+| RabbitMQ | rabbitmq_prometheus plugin | 15692 | queue depth, connections, messages in/out |
+| Nginx (APGW) | nginx stub_status (exporter) | 9113 | connections, requests, bandwidth |
+| SeaweedFS | master/volume/filer/s3 `-metricsPort` | 9321–9324 | volume ops, filer latency, S3 calls |
+
+### 7.2 Grafana Dashboards
+
+kube-prometheus-stack default dashboards (Kubernetes resources, nodes, pods, API server, etcd, kubelet) + customer-specific panels (Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster, Longhorn capacity, SMP API/Worker business metrics) are provisioned to Grafana via ConfigMap (`grafana_dashboard=1` label).
+
 Credentials are provided in a sealed envelope at project hand-over and can be refreshed from Vault KV / K8s Secrets at any time (see `{{ customer_code }}-ACCESS-v2.0.md` in the operator bundle).
 
 ---

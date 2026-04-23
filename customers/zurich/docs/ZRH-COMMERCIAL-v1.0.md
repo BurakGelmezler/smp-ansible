@@ -19,13 +19,13 @@
 
 ## 2. PROD (Private Cloud) — ₺163.000/ay
 
-> **⚠️ RAM LİMİT AŞIMI:** 24 VM'in fiili RAM toplamı **1.232 GB** — sözleşme tahsisi **1.012 GB**. **220 GB aşım** → hybrid billing ile **+₺8.078/ay** overage riski. [§7 Kaynak Tahsisi ve Küçültme Planı](#7-kaynak-tahsisi-ve-küçültme-planı) uygulanmalı.
+> **✅ RESIZE HEDEFİ (2026-04-23):** §7 yeni küçültme + disk büyütme planı uygulandığında cap içi dönüyor.
 
-| Kalem | Birim (₺) | Tahsis | Kullanılan (fiili) | Delta | Doluluk | Overflow birim |
+| Kalem | Birim (₺) | Tahsis | Kullanılan (hedef) | Delta | Doluluk | Overflow birim |
 |---|---|---|---|---|---|---|
-| Intel CPU (core) | 80,37 | 304 | 304 | 0 | %100 | ₺80,37/core-ay |
-| Intel RAM (GB) | 36,72 | 1.012 | **1.232** | **+220 aşım** | **%122** | ₺36,72/GB-ay |
-| Intel Disk (GB) | 1,50 | 12.987 | ~6.848 | 6.139 | %53 | ₺1,50/GB-ay |
+| Intel CPU (core) | 80,37 | 304 | 276 | 28 serbest | %91 | ₺80,37/core-ay |
+| Intel RAM (GB) | 36,72 | 1.012 | 948 | 64 serbest | %94 | ₺36,72/GB-ay |
+| Intel Disk (GB) | 1,50 | 12.987 | ~9.260 | 3.727 serbest | %71 | ₺1,50/GB-ay |
 | Yedekleme (GB) | 0,33 | 15.714 | TBD | — | — | ₺0,33/GB-ay |
 | Monitoring (VM) | 214,33 | 25 | 24 | 1 | %96 | ₺214,33/VM-ay |
 | Sanallaştırma Yönetim (VM) | 214,33 | 25 | 24 | 1 | %96 | ₺214,33/VM-ay |
@@ -36,20 +36,22 @@
 | DDoS | 32,15 | 1.000 | TBD | — | — | ₺32,15 |
 | /26 IP bloğu | 2.747,39 | 1 | 1 | 0 | %100 | ₺2.747,39 |
 
-### 2.1 Fiili RAM Dağılımı (24 VM)
+### 2.1 Hedef RAM/CPU Dağılımı (24 VM + 1 spare)
 
-| VM grubu | Sayı | RAM/VM | Toplam |
-|---|---|---|---|
-| KUBM-01/02/03 | 3 | 32 GB | 96 |
-| KUBW-01/02/03 | 3 | 128 GB | 384 |
-| PSQL-01/02/03 | 3 | 96 GB | 288 |
-| ETCD-01/02/03 | 3 | 16 GB | 48 |
-| MONG-01/02/03 | 3 | 64 GB | 192 |
-| RDIS-01/02/03 | 3 | 32 GB | 96 |
-| RBMQ-01/02/03 | 3 | 32 GB | 96 |
-| SWFS-01 | 1 | 16 GB | 16 |
-| APGW-01/02 | 2 | 8 GB | 16 |
-| **Toplam** | **24** | — | **1.232 GB** |
+| VM grubu | Sayı | vCPU/VM | RAM/VM | vCPU Tot | RAM Tot |
+|---|---|---|---|---|---|
+| KUBM-01/02/03 | 3 | 8 | 24 GB | 24 | 72 |
+| KUBW-01/02/03 | 3 | 32 | 112 GB | 96 | 336 |
+| PSQL-01/02/03 | 3 | 16 | 64 GB | 48 | 192 |
+| ETCD-01/02/03 | 3 | 2 | 4 GB | 6 | 12 |
+| MONG-01/02/03 | 3 | 16 | 48 GB | 48 | 144 |
+| RDIS-01/02/03 | 3 | 8 | 32 GB | 24 | 96 |
+| RBMQ-01/02/03 | 3 | 8 | 24 GB | 24 | 72 |
+| SWFS-01 | 1 | 2 | 8 GB | 2 | 8 |
+| APGW-01/02 | 2 | 2 | 8 GB | 4 | 16 |
+| **Aktif Toplam** | **24** | — | — | **276** | **948** |
+| Spare (rezerv) | 1 | 8 | 64 GB | 8 | 64 |
+| **Toplam (cap dolum)** | **25** | — | — | **284** | **1.012** |
 
 ---
 
@@ -142,67 +144,67 @@ CloudServ aylık hizmet bedeli üzerinden:
 
 ---
 
-## 7. Kaynak Tahsisi ve Küçültme Planı (2026-04-22)
+## 7. Kaynak Tahsisi ve Küçültme Planı (2026-04-23 revize)
 
-| Kalem | Sözleşme | Fiili | Delta |
+| Kalem | Sözleşme | Mevcut (resize öncesi) | Hedef | Delta hedef | Headroom |
+|---|---|---|---|---|---|
+| CPU | 304 | 304 | 276 | −28 | 28 serbest (aktif) |
+| RAM | 1.012 GB | 1.232 GB (+220 aşım) | 948 GB | −284 | 64 serbest (aktif) |
+| Disk | 12.987 GB | 6.848 GB | 9.260 GB | +2.412 (Longhorn) | 3.727 serbest |
+| VM | 25 | 24 | 24 + 1 spare | +1 | 0 |
+
+**Strateji:** Data layer (PSQL/Mongo/Rabbit) RAM agresif kırpılmadı (yük testinde artırılabilir); asıl kaynak Etcd + Master + Nginx over-provision'undan çıktı. 1 VM spare slot kenarda (8 vCPU / 64 GB RAM) — acil kapasite (ek worker, yeni servis) için. Longhorn capacity 196 GB → ~1 TB (worker /mnt/data).
+
+### 7.1 RAM Değişikliği Özeti
+
+| Servis | Eski | Yeni | Not |
 |---|---|---|---|
-| CPU | 304 | 304 | 0 |
-| RAM | 1.012 GB | 1.232 GB | +220 GB aşım |
-| Disk | 12.987 GB | 6.848 GB | 6.139 GB serbest |
-| VM | 25 | 24 | 1 slot |
+| K8s Master ×3 | 32 | 24 | Control-plane yeterli |
+| K8s Worker ×3 | 128 | 112 | Simetrik, workload headroom |
+| PostgreSQL ×3 | 96 | 64 | shared_buffers/effective_cache_size RAM'e göre yeniden set |
+| MongoDB ×3 | 64 | 48 | WiredTiger cacheSizeGB explicit |
+| RabbitMQ ×3 | 32 | 24 | vm_memory_high_watermark kontrol |
+| Etcd ×3 | 16 | 4 | DB cap 2GB, overkill |
+| Redis ×3 | 32 | 32 | Değişmez (in-memory kritik) |
+| Nginx ×2 | 8 | 8 | Değişmez |
+| SeaweedFS | 16 | 8 | Single-node, az kullanım |
 
-Hedef: RAM 1.232 → 992 GB (−240 GB); Longhorn capacity 196 GB → 1 TB. Sıra: replica/passive → leader.
+### 7.2 vCPU Değişikliği Özeti
 
+| Servis | Eski | Yeni | Not |
+|---|---|---|---|
+| Nginx ×2 | 4 | 2 | Reverse proxy hafif |
+| Etcd ×3 | 8 | 2 | Raft single-thread I/O-bound |
+| SeaweedFS | 8 | 2 | Tek node |
+| Diğer tüm servisler | — | değişmez | — |
+
+### 7.3 Disk Değişikliği Özeti
+
+| Servis | Eski /mnt/data | Yeni | Not |
+|---|---|---|---|
+| K8s Worker ×3 | 196 | 1000 | Longhorn replica pool |
+
+### 7.4 Uygulama Sırası (quorum korunarak rolling)
+
+1. Etcd (1'er, quorum 2/3 koru)
+2. K8s Master (önce kubm-02/03, leader son)
+3. Patroni PSQL (replica→replica→switchover→ex-primary)
+4. Mongo RS (secondary→secondary→stepDown→ex-primary)
+5. RabbitMQ (1'er, cluster tolerates 1 down)
+6. K8s Worker (cordon+drain → resize + disk büyütme → uncordon) — Longhorn replica rebuild bekle
+7. Nginx (passive → active failover)
+8. SeaweedFS (tekil, servis kısa süre kesilir)
+
+**Worker disk genişletme:**
 ```
-1) ZRH-Y-RDIS-02 (192.168.74.27) — slave
-    RAM: 32 → 16 GB
-
-2) ZRH-Y-RDIS-03 (192.168.74.28) — slave
-    RAM: 32 → 16 GB
-
-3) ZRH-Y-MONG-02 (192.168.74.24) — RS secondary
-    RAM: 64 → 32 GB
-
-4) ZRH-Y-MONG-03 (192.168.74.25) — RS secondary
-    RAM: 64 → 32 GB
-
-5) ZRH-Y-KUBW-01 (192.168.74.17) — K8s worker
-    RAM: 128 → 96 GB
-    Data disk: 196 → 1000 GB
-    Öncesi: kubectl drain zrh-y-kubw-01 --ignore-daemonsets --delete-emptydir-data
-    Sonrası: growpart /dev/sdb 1 && xfs_growfs /mnt/data && kubectl uncordon zrh-y-kubw-01
-
-6) ZRH-Y-KUBW-02 (192.168.74.18) — K8s worker
-    RAM: 128 → 96 GB
-    Data disk: 196 → 1000 GB
-
-7) ZRH-Y-KUBW-03 (192.168.74.19) — K8s worker
-    RAM: 128 → 96 GB
-    Data disk: 196 → 1000 GB
-
-8) ZRH-Y-MONG-01 (192.168.74.23) — RS primary
-    RAM: 64 → 32 GB
-    Öncesi: rs.stepDown(60)
-
-9) ZRH-Y-RDIS-01 (192.168.74.26) — Redis master
-    RAM: 32 → 16 GB
-    Öncesi: redis-cli -p 26379 sentinel failover smp-redis
+growpart /dev/sdb 1 && xfs_growfs /mnt/data && kubectl uncordon zrh-y-kubw-XX
 ```
 
-Özet:
-- RAM kesim: −240 GB → 992 GB (sözleşme 1.012 GB içinde, 20 GB buffer)
-- Disk artış: +2.412 GB → 9.260 GB (sözleşme 12.987 GB içinde, 3.727 GB buffer)
-- Longhorn effective capacity: 196 GB → ~1 TB
-
-### Dokunulmayacak
+### 7.5 Dokunulmayacak
 
 ```
-KUBM × 3      32 GB RAM / 81-97 GB disk
-PSQL × 3      96 GB RAM / 983 GB disk
-ETCD × 3      16 GB RAM / 97 GB disk
-RBMQ × 3      32 GB RAM / 196 GB disk
-SWFS × 1      16 GB RAM / 196 GB disk
-APGW × 2      8 GB RAM / 97 GB disk
+RDIS × 3      32 GB RAM / 8 vCPU / 97 GB disk   (in-memory cache kritik)
+APGW × 2      8 GB RAM                          (RAM değişmez, CPU 4→2)
 ```
 
 ### Gelecekte sözleşme aşımı (şu an yok)
