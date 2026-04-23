@@ -62,7 +62,7 @@ rabbitmq_server_repo_noarch_baseurl: >-
   {%- endif -%}
 
 # Delayed message exchange plugin
-rabbitmq_delayed_plugin_version: "4.0.2"
+rabbitmq_delayed_plugin_version: "{{ versions.rabbitmq_delayed_plugin | default('4.2.0') }}"
 rabbitmq_delayed_plugin_url: >-
   {%- if use_internal_mirror | default(false) -%}
   {{ artifact_base_url }}/rabbitmq_delayed_plugin/{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez

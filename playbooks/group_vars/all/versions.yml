@@ -20,6 +20,7 @@ versions:
   postgresql: "18"                        # latest minor 18.3 auto via yum
   mongodb: "8.0"                          # latest 8.0.20 auto via yum
   rabbitmq: "4.2"                         # latest 4.2.5 auto via packagecloud
+  rabbitmq_delayed_plugin: "4.2.0"
   erlang: "27"                            # RabbitMQ 4.2 fully supports 26.2–27.x. Erlang 28 only
                                           # "supported for brand new clusters" per RabbitMQ docs —
                                           # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
