@@ -51,3 +51,14 @@
   roles:
     - role: nginx
       tags: [nginx, apigateway, gateway]
+
+# --- Phase 4: node_exporter (monitoring) ---
+# Prometheus scrape target for CPU/memory/disk/network metrics.
+# Port 9100 (Prometheus default). Ingress controller in smp-observability
+# ns'inde kube-prometheus-stack tarafindan scrape edilir.
+- name: "Phase 4 - node_exporter (apigateway hosts)"
+  hosts: apigateway
+  become: true
+  tags: [exporters, monitoring]
+  roles:
+    - role: node-exporter
