@@ -58,9 +58,20 @@ seaweedfs_roles:
   - filer
   - s3
 
+# Prometheus metrics ports (per-role -metricsPort flag in weed-*.service.j2)
+seaweedfs_metrics_master_port: 9321
+seaweedfs_metrics_volume_port: 9322
+seaweedfs_metrics_filer_port: 9323
+seaweedfs_metrics_s3_port: 9324
+
 # Firewall
 seaweedfs_firewall_ports:
   - "{{ seaweedfs_master_port }}/tcp"
   - "{{ seaweedfs_volume_port }}/tcp"
   - "{{ seaweedfs_filer_port }}/tcp"
   - "{{ seaweedfs_s3_port }}/tcp"
+  # Metrics ports — Prometheus in-cluster scrape (per-role metrics endpoint).
+  - "{{ seaweedfs_metrics_master_port }}/tcp"
+  - "{{ seaweedfs_metrics_volume_port }}/tcp"
+  - "{{ seaweedfs_metrics_filer_port }}/tcp"
+  - "{{ seaweedfs_metrics_s3_port }}/tcp"
