@@ -126,14 +126,22 @@
     mode: "0755"
 
 # --- Install community plugins ---
-- name: Find RabbitMQ plugins directory
-  ansible.builtin.shell: "find /usr/lib/rabbitmq -name 'plugins' -type d 2>/dev/null | head -1"
-  register: _rmq_plugins_dir
-  changed_when: false
+# Version-agnostic plugin path. `find /usr/lib/rabbitmq -name plugins` eski
+# major upgrade sonrasi hala 3.13.7 gibi kalan dir'i dondururken plugin
+# enable 'plugins_not_found' verirdi (2026-04-23 Zurich rbmq-01/02/03).
+# `/usr/lib/rabbitmq/plugins` her versiyon icin sabit; RabbitMQ Plugin
+# archives directory PATH'in icinde bu dir her zaman var.
+- name: Ensure plugin directory exists
+  ansible.builtin.file:
+    path: /usr/lib/rabbitmq/plugins
+    state: directory
+    owner: rabbitmq
+    group: rabbitmq
+    mode: "0755"
 
 - name: Set plugins directory fact
   ansible.builtin.set_fact:
-    _rmq_plugin_path: "{{ _rmq_plugins_dir.stdout | trim | default('/usr/lib/rabbitmq/plugins') }}"
+    _rmq_plugin_path: /usr/lib/rabbitmq/plugins
 
 - name: Download rabbitmq_delayed_message_exchange plugin
   ansible.builtin.get_url:
@@ -141,6 +149,17 @@
     dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
     mode: "0644"
     headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
+  when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
+
+- name: Cleanup stale plugin from older rabbitmq_server-* dirs (post-upgrade)
+  ansible.builtin.shell: |
+    set +e
+    for d in /usr/lib/rabbitmq/lib/rabbitmq_server-*/plugins; do
+      # Skip current dir (active rabbitmq version)
+      rm -f "$d"/rabbitmq_delayed_message_exchange-*.ez 2>/dev/null || true
+    done
+    true
+  changed_when: false
   when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 
 - name: Configure RabbitMQ environment (MNESIA_BASE, LOG_BASE)
