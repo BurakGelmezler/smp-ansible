@@ -8,8 +8,17 @@
 
 env: dev
 deployment_mode: basic
+# TLS active: DEV services use Vault-PKI issued certs (cert_provider=vault,
+# inherited from playbook group_vars/all). Cert paths differ per host
+# (ansible-disi kurulum oldugu icin), exporter role'leri localhost'a
+# --skip-tls-verification ile baglaniyor — ca.crt path'i kritik degil.
 tls_enabled: true
 tls_nossl_fallback: true
+
+# Firewalld is not running on DEV data-layer VMs (flat internal network).
+# Roles skip firewalld tasks when false — otherwise they fail on hosts without
+# the daemon. PROD customers override this to true.
+firewall_enabled: false
 
 # Data layer service credentials — roles read these via:
 #   {{ vault_<service>_* | default('changeme') }}
@@ -23,3 +32,6 @@ rabbitmq_default_user: "smartmessage"
 use_internal_mirror: true
 product_image_registry: "registry.gitlab.com/smartmessage/development-team"
 component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+
+# GitLab PAT for package/registry pulls (internal mirror auth). Value in vault.yml.
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
