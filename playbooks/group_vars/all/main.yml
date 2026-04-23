@@ -9,7 +9,13 @@ deployment_mode: advanced
 # =============================================================================
 # TLS / Certificate Settings
 # =============================================================================
-tls_enabled: true
+# NOT: tls_enabled / firewall_enabled burada hardcode EDILMIYOR.
+# Playbook_dir group_vars/all, inventory group_vars/all'dan DAHA YUKSEK
+# precedence'a sahip (Ansible variable precedence #5 > #4). Buraya `true`
+# koyarsak DEV gibi cert/firewall'suz ortamlar override edemez — roles
+# `tls_enabled | default(true)` ile zaten prod-safe fallback saglar.
+# Ortam bazli override: inventory/<env>/group_vars/all/main.yml veya
+# customers/<name>/group_vars/all/main.yml icinde set edilir.
 tls_nossl_fallback: true  # Allow non-SSL connections alongside SSL
 
 # Certificate provider — STANDARD: "vault" (Vault PKI tüm infra icin).
@@ -53,8 +59,7 @@ sysctl_vm_swappiness: 1
 ulimit_nofile: 65536
 ulimit_nproc: 65536
 
-# Firewall
-firewall_enabled: true
+# Firewall — see note at top of TLS section about precedence; env-specific override.
 
 # =============================================================================
 # Versions — release manifest sole source
