@@ -1,0 +1,26 @@
+---
+# nginx-prometheus-exporter — https://github.com/nginx/nginx-prometheus-exporter
+# nginx stub_status endpoint'ini (http://127.0.0.1/nginx_status) scrape edip
+# Prometheus formatinda :9113 uzerinde metric sunar.
+nginx_exporter_version: "{{ versions.nginx_exporter | default('1.5.1') }}"
+
+# Tarball: nginx-prometheus-exporter_<ver>_linux_amd64.tar.gz (underscore pattern)
+nginx_exporter_tarball: "nginx-prometheus-exporter_{{ nginx_exporter_version }}_linux_amd64.tar.gz"
+nginx_exporter_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/nginx_exporter/{{ nginx_exporter_version }}/{{ nginx_exporter_tarball }}
+  {%- else -%}
+  https://github.com/nginx/nginx-prometheus-exporter/releases/download/v{{ nginx_exporter_version }}/{{ nginx_exporter_tarball }}
+  {%- endif -%}
+
+nginx_exporter_port: 9113
+nginx_exporter_user: nginx_exporter
+nginx_exporter_group: nginx_exporter
+nginx_exporter_install_dir: /usr/local/bin
+
+# nginx stub_status endpoint — nginx role'unun default.conf.j2'si zaten /nginx_status
+# location block'unu expose ediyor. localhost only (127.0.0.1) kabul gorur.
+nginx_exporter_scrape_uri: "http://127.0.0.1/nginx_status"
+
+nginx_exporter_firewall_ports:
+  - "{{ nginx_exporter_port }}/tcp"

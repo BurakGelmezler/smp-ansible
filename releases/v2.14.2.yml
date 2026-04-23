@@ -91,6 +91,7 @@ versions:
 
   # ---------- Prometheus exporters ----------
   node_exporter: "1.11.1"
+  nginx_exporter: "1.5.1"
   postgres_exporter: "0.19.1"
   mongodb_exporter: "0.50.0"
   redis_exporter: "1.82.0"

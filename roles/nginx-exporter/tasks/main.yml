@@ -1,0 +1,70 @@
+---
+- name: Create nginx_exporter group
+  ansible.builtin.group:
+    name: "{{ nginx_exporter_group }}"
+    system: true
+
+- name: Create nginx_exporter user
+  ansible.builtin.user:
+    name: "{{ nginx_exporter_user }}"
+    group: "{{ nginx_exporter_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+
+- name: Download nginx-prometheus-exporter
+  ansible.builtin.get_url:
+    url: "{{ nginx_exporter_url }}"
+    dest: /tmp/nginx_exporter.tar.gz
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
+
+- name: Extract nginx-prometheus-exporter
+  ansible.builtin.unarchive:
+    src: /tmp/nginx_exporter.tar.gz
+    dest: /tmp/
+    remote_src: true
+
+- name: Install nginx_exporter binary
+  ansible.builtin.copy:
+    src: /tmp/nginx-prometheus-exporter
+    dest: "{{ nginx_exporter_install_dir }}/nginx_exporter"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart-nginx-exporter
+
+- name: Template systemd service
+  ansible.builtin.template:
+    src: nginx_exporter.service.j2
+    dest: /etc/systemd/system/nginx_exporter.service
+    mode: "0644"
+  notify: restart-nginx-exporter
+
+- name: Enable and start nginx_exporter
+  ansible.builtin.systemd:
+    name: nginx_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Open firewall port
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ nginx_exporter_firewall_ports }}"
+  when: firewall_enabled | default(true) | bool
+
+- name: Cleanup temp files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/nginx_exporter.tar.gz
+    - /tmp/nginx-prometheus-exporter
+    - /tmp/LICENSE
+    - /tmp/README.md
+    - /tmp/CHANGELOG.md

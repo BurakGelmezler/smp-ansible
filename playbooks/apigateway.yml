@@ -62,3 +62,14 @@
   tags: [exporters, monitoring]
   roles:
     - role: node-exporter
+
+# --- Phase 5: nginx-prometheus-exporter ---
+# nginx stub_status (http://127.0.0.1/nginx_status) endpoint'ini scrape edip
+# Prometheus format'a cevirir. :9113 uzerinde exposed, ingress exporter
+# olarak Prometheus in-cluster tarafindan scrape edilir.
+- name: "Phase 5 - nginx-exporter (apigateway hosts)"
+  hosts: apigateway
+  become: true
+  tags: [exporters, monitoring, nginx-exporter]
+  roles:
+    - role: nginx-exporter

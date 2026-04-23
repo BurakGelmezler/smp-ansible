@@ -1,0 +1,17 @@
+[Unit]
+Description=NGINX Prometheus Exporter
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ nginx_exporter_user }}
+Group={{ nginx_exporter_group }}
+ExecStart={{ nginx_exporter_install_dir }}/nginx_exporter \
+    --nginx.scrape-uri={{ nginx_exporter_scrape_uri }} \
+    --web.listen-address=:{{ nginx_exporter_port }}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
