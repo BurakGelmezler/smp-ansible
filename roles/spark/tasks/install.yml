@@ -43,10 +43,13 @@
     shell: /sbin/nologin
     state: present
 
-- name: Check if Spark is already installed
+- name: Check if target Spark version already installed
   ansible.builtin.stat:
-    path: "{{ spark_home_dir }}/bin/spark-submit"
+    path: "/opt/spark-{{ spark_version }}/bin/spark-submit"
   register: spark_installed
+# Version-aware: hedef versiyon dizinine bak (symlink degil). Manifest'te
+# spark_version bump → dizin yok → yeni download + symlink swap. Eski versiyon
+# /opt/spark-<eski> rollback icin kalir.
 
 - name: Download Spark tarball
   ansible.builtin.get_url:
@@ -100,6 +103,10 @@
     state: link
     owner: "{{ spark_user }}"
     group: "{{ spark_group }}"
+  notify:
+    - restart-spark-master
+    - restart-spark-worker
+    - restart-spark-history
 
 - name: Create data directory
   ansible.builtin.file:
