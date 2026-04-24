@@ -15,6 +15,16 @@ deployment_mode: basic
 tls_enabled: true
 tls_nossl_fallback: true
 
+# Exporter localhost baglantilarinda TLS'i kapat — service'ler TLS'te kalacak
+# ama localhost'a connect eden exporter role'leri plain port'a baglanir.
+# Sebep: DEV'de cert'ler service bazli dagilmis yerlerde (/etc/redis/ssl/ gibi),
+# role default'lari /etc/smartmessage/certs/ca.crt bekliyor → exporter
+# crashloop'a girer. Plain on localhost zararsiz (loopback trafik).
+redis_exporter_tls_enabled: false
+mongodb_exporter_tls_enabled: false
+rabbitmq_exporter_tls_enabled: false
+postgres_exporter_tls_enabled: false
+
 # Firewalld is not running on DEV data-layer VMs (flat internal network).
 # Roles skip firewalld tasks when false — otherwise they fail on hosts without
 # the daemon. PROD customers override this to true.
