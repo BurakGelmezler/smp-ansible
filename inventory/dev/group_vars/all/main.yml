@@ -13,6 +13,14 @@ deployment_mode: basic
 # data-service role default'i versions dict'i okur, DEV playbook run'lari
 # manifest'le senkron kalir. Bump: releases/v<X.Y.Z>.yml + burayi guncelle.
 smp_version: "2.14.2"
+
+# DEV Vault erisimi — controller (developer Mac veya CI) k8s cluster disindan
+# calistigi icin in-cluster svc DNS (vault.vault.svc.cluster.local) cozmez.
+# Vault helm chart NodePort 30820 expose ediyor (customers/dev/vault.yaml).
+# vault-certificates role bu URL'i kullanir.
+vault_pki_addr: "http://10.111.46.61:30820"
+vault_addr: "{{ vault_pki_addr }}"
+vault_token: "{{ vault_root_token }}"
 # TLS active: DEV services use Vault-PKI issued certs (cert_provider=vault,
 # inherited from playbook group_vars/all). Cert paths differ per host
 # (ansible-disi kurulum oldugu icin), exporter role'leri localhost'a
