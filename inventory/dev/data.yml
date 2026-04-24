@@ -198,3 +198,5 @@ all:
         seaweedfs:
         ibmmq:
         kafka:
+        spark:
+        clickhouse:

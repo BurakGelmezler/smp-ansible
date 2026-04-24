@@ -87,8 +87,12 @@ yum_mirror_base: "{{ artifact_base_url }}/yum"
 apache_mirror_base: "{{ artifact_base_url }}/apache"
 
 # --- Auth ---
-# Private repo icin deploy token. CI'de env var, local'de vault'tan.
-gitlab_deploy_token: "{{ lookup('env', 'GITLAB_DEPLOY_TOKEN') | default('', true) }}"
+# Private repo icin deploy token. Customer/env inventory'sinde set edilir
+# (ornek: customers/zurich/group_vars/all/main.yml → `gitlab_deploy_token:
+# "{{ vault_gitlab_deploy_token }}"`). CI'de `-e gitlab_deploy_token=$CI_JOB_TOKEN`.
+# Burada hardcode ETMIYORUZ — playbook_dir group_vars inventory group_vars'tan
+# DAHA YUKSEK precedence'a sahip, inventory override'lari sessizce kaybolur.
+# Rollerde `gitlab_deploy_token | default('')` fallback'i var.
 
 # --- Overriding per customer ---
 # Musteri kendi mirror'ini kullaniyorsa inventory'de override:
