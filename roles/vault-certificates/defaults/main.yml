@@ -65,7 +65,8 @@ cert_service_map:
   dragonfly:
     cert_name: dragonfly
     vault_role: data-cluster-svr-cli
-    cert_group: dragonfly
+    # dragonfly binary runs as 'dfly' user/group (roles/dragonfly/install.yml:42)
+    cert_group: dfly
   seaweedfs:
     cert_name: seaweedfs
     vault_role: data-cluster-svr-cli
@@ -77,7 +78,8 @@ cert_service_map:
   oracle:
     cert_name: oracle
     vault_role: data-server-only
-    cert_group: oracle
+    # Oracle install creates 'oinstall' group (roles/oracle/tasks/prereqs.yml)
+    cert_group: oinstall
   mssql:
     cert_name: mssql
     vault_role: data-server-only
