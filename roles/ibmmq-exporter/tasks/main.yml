@@ -42,6 +42,18 @@
     group: "{{ ibmmq_exporter_group }}"
   when: not ibmmq_exporter_binary.stat.exists
 
+# Tarball icerigi: mq_prometheus-<version>/bin/mq_prometheus
+# systemd unit {{ install_dir }}/mq_prometheus bekliyor → symlink ac.
+- name: Symlink binary to expected path
+  ansible.builtin.file:
+    src: "{{ ibmmq_exporter_install_dir }}/mq_prometheus-{{ ibmmq_exporter_version }}/bin/mq_prometheus"
+    dest: "{{ ibmmq_exporter_install_dir }}/mq_prometheus"
+    state: link
+    force: true
+    owner: "{{ ibmmq_exporter_user }}"
+    group: "{{ ibmmq_exporter_group }}"
+  notify: restart-ibmmq-exporter
+
 - name: Deploy exporter configuration
   ansible.builtin.template:
     src: ibmmq-exporter-config.yaml.j2
