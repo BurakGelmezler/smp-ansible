@@ -56,3 +56,21 @@
   become: true
   roles:
     - role: kafka-exporter
+
+- name: "MSSQL Exporter"
+  hosts: mssql
+  become: true
+  roles:
+    - role: mssql-exporter
+
+- name: "Oracle Exporter"
+  hosts: oracle
+  become: true
+  roles:
+    - role: oracle-exporter
+
+- name: "Spark Exporter (Prometheus JMX agent)"
+  hosts: spark
+  become: true
+  roles:
+    - role: spark-exporter
