@@ -78,7 +78,7 @@ versions:
   kibana: "9.3.3"
   jaeger: "2.17.0"                        # Jaeger v2 unified binary (replaces v1 all-in-one+collector+query+agent).
                                           # Single docker.io/jaegertracing/jaeger image, bumped from 2.6.0.
-  otel_collector: "0.150.0"               # contrib distribution app version
+  otel_collector: "0.150.1"               # contrib distribution app version
 
   # ---------- Platform stack (app versions) ----------
   argocd: "v3.3.8"                        # chart 9.5.2 ships app v3.3.7 (bumped from v3.3.5)
@@ -104,7 +104,7 @@ versions:
   # sm.contentbuilder docker image'i Chrome headless + libxss + spamassassin
   # sidecar kullaniyor. Container build + air-gapped VM kurulumu icin her
   # ikisi de gerekli.
-  chrome: "148.0.7778.56"                 # Google Chrome stable, RPM + DEB
+  chrome: "147.0.7727.116"                # Google Chrome stable, RPM + DEB
   spamassassin: "4.0.2"                   # apache/spamassassin GitHub tag
 
   # ---------- Infra misc ----------
