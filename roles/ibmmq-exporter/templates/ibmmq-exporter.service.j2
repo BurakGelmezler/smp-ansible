@@ -12,6 +12,12 @@ User={{ ibmmq_exporter_user }}
 Group={{ ibmmq_exporter_group }}
 Environment="PATH={{ ibmmq_install_dir | default('/opt/mqm') }}/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="LD_LIBRARY_PATH={{ ibmmq_install_dir | default('/opt/mqm') }}/lib64"
+{% if ibmmq_exporter_ssl_enabled | default(false) %}
+# mq-metric-samples 'ibmmq.*' env vars for TLS (overrides config.yaml 'connection.tls').
+Environment="IBMMQ_CONNECTION_SSL_KEYREPOSITORY={{ ibmmq_exporter_ssl_keyrepo | default('/etc/smartmessage/certs/ibmmq') }}"
+Environment="IBMMQ_CONNECTION_SSL_CIPHERSPEC={{ ibmmq_exporter_ssl_cipher | default('TLS_AES_256_GCM_SHA384') }}"
+Environment="IBMMQ_CONNECTION_SSL_CERTIFICATELABEL={{ ibmmq_exporter_ssl_cert_label | default('') }}"
+{% endif %}
 ExecStart={{ ibmmq_exporter_install_dir }}/mq_prometheus \
   -f {{ ibmmq_exporter_install_dir }}/config.yaml
 Restart=on-failure
