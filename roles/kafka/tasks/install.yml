@@ -23,10 +23,15 @@
     shell: /sbin/nologin
     state: present
 
-- name: Check if Kafka is already installed
+- name: Check if target Kafka version already installed
   ansible.builtin.stat:
-    path: "{{ kafka_home_dir }}/bin/kafka-server-start.sh"
+    path: "/opt/kafka-{{ kafka_version }}/bin/kafka-server-start.sh"
   register: kafka_installed
+# Version-aware: target versiyon dizini /opt/kafka-<version> icinde binary varsa
+# skip. Hedef versiyon bu role run'unda degistiyse (versions.kafka manifest'te
+# bump), dizin yok → re-download + extract + symlink swap. Eski versiyon
+# /opt/kafka-<eski> yerinde kalir (rollback icin). Degisim sonrasi
+# handler/notify service restart eder.
 
 - name: Download Kafka tarball
   ansible.builtin.get_url:
@@ -80,6 +85,7 @@
     state: link
     owner: "{{ kafka_user }}"
     group: "{{ kafka_group }}"
+  notify: restart-kafka
 
 - name: Create data directory
   ansible.builtin.file:
