@@ -8,6 +8,11 @@
 
 env: dev
 deployment_mode: basic
+
+# Pin to SMP release manifest — roles/common include_vars yukler, her exporter/
+# data-service role default'i versions dict'i okur, DEV playbook run'lari
+# manifest'le senkron kalir. Bump: releases/v<X.Y.Z>.yml + burayi guncelle.
+smp_version: "2.14.2"
 # TLS active: DEV services use Vault-PKI issued certs (cert_provider=vault,
 # inherited from playbook group_vars/all). Cert paths differ per host
 # (ansible-disi kurulum oldugu icin), exporter role'leri localhost'a
