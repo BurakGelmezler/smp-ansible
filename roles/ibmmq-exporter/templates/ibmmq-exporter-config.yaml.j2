@@ -8,6 +8,19 @@ connection:
   queueManager: {{ ibmmq_exporter_qmgr }}
   connName: {{ ibmmq_exporter_host }}({{ ibmmq_exporter_mq_port }})
   channel: {{ ibmmq_exporter_channel }}
+{% if ibmmq_exporter_ssl_enabled | default(false) %}
+  ccdtUrl: ""
+  tls:
+    # Channel's SSLCIPH (queue manager config — see dspmqsca / runmqsc DIS CHANNEL).
+    # Bu cipher channel config'i ile TAM olarak eslesmeli.
+    cipherSpec: "{{ ibmmq_exporter_ssl_cipher | default('TLS_AES_256_GCM_SHA384') }}"
+    # GSKit kdb keystore path (without .kdb suffix). Stash file ({same}.sth) must
+    # sit beside .kdb with matching password; runmqakm -stash flag creates it.
+    keyRepository: "{{ ibmmq_exporter_ssl_keyrepo | default('/etc/smartmessage/certs/ibmmq') }}"
+    # Client authentication against QMgr-presented cert. Empty = skip peer name
+    # verification (channel SSLPEER=(blank) tarafinda).
+    certificateLabel: "{{ ibmmq_exporter_ssl_cert_label | default('') }}"
+{% endif %}
 
 objects:
   queues:
