@@ -12,6 +12,9 @@ User={{ ibmmq_exporter_user }}
 Group={{ ibmmq_exporter_group }}
 Environment="PATH={{ ibmmq_install_dir | default('/opt/mqm') }}/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="LD_LIBRARY_PATH={{ ibmmq_install_dir | default('/opt/mqm') }}/lib64"
+# mq-metric-samples Viper config 'global.port' is silently ignored — exporter
+# always binds default 2091 unless this env var is set. Force expected port.
+Environment="IBMMQ_PROMETHEUS_PORT={{ ibmmq_exporter_port }}"
 {% if ibmmq_exporter_ssl_enabled | default(false) %}
 # mq-metric-samples 'ibmmq.*' env vars for TLS (overrides config.yaml 'connection.tls').
 Environment="IBMMQ_CONNECTION_SSL_KEYREPOSITORY={{ ibmmq_exporter_ssl_keyrepo | default('/etc/smartmessage/certs/ibmmq') }}"

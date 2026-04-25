@@ -10,9 +10,17 @@ ibmmq_exporter_port: 9157
 
 # IBM MQ connection
 ibmmq_exporter_qmgr: "{{ ibmmq_qmgr_name | default('SMP.QM') }}"
-ibmmq_exporter_channel: "SMP.ADMIN.SVRCONN"
+# Dedicated non-TLS metrics channel — ibmmq role provisions
+# SMP.METRICS.SVRCONN with CHLAUTH ADDRESSMAP(127.0.0.1) +
+# USERMAP CLNTUSER('mqmetrics')→MCAUSER('mqmetrics'). Production app
+# channels keep TLS; exporter uses non-TLS because Go MQ client TLS
+# handshake fails with cipher mismatch (AMQ9639E).
+ibmmq_exporter_channel: "{{ ibmmq_metrics_channel | default('SMP.METRICS.SVRCONN') }}"
 ibmmq_exporter_host: "localhost"
 ibmmq_exporter_mq_port: "{{ ibmmq_listener_port | default(1414) }}"
+
+# TLS disabled by design (see channel comment above).
+ibmmq_exporter_ssl_enabled: false
 
 # Download — branches on use_internal_mirror
 ibmmq_exporter_tarball: "mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
