@@ -132,6 +132,7 @@ smp_imagepull_namespaces:
   - smp-router
   - smp-mockup
   - smp-mta
+  - smp-demo
   - smp-observability
   - smp-secret
   - smp-devsecops
