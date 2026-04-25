@@ -1,0 +1,24 @@
+---
+# =============================================================================
+# Vault Agent Deployment Playbook
+# =============================================================================
+# Per-host Vault Agent daemon ile TLS cert auto-renewal.
+#
+# Cert TTL 90 gun (cert_default_ttl: 2160h). Agent ~45 gunde bir yeniden render
+# eder, dosyalari guncel tutar, post-render reload command'i tetikler. ANSB
+# host always-on olmadan da cert'ler yenilenir — daemon her data host'unda.
+#
+# Onkosul: vault-bootstrap role calismis olmali (AppRole 'ansible-pki' var,
+# vault_pki_approle_role_id + secret_id vault.yml'da encrypted).
+#
+# Usage:
+#   ansible-playbook -i inventory/dev/data.yml playbooks/vault-agent.yml \
+#     --vault-password-file=~/.config/ansible/dev-vault-pass
+# =============================================================================
+
+- name: "Deploy Vault Agent for cert auto-renewal"
+  hosts: all
+  become: true
+  roles:
+    - role: vault-agent
+      tags: [vault-agent, certs]

@@ -1,0 +1,128 @@
+---
+# =============================================================================
+# Vault Agent Role - Defaults
+# =============================================================================
+# Per-host Vault Agent daemon. AppRole auth ile token al, cert template'lerini
+# render et (TTL'in 2/3 noktasinda otomatik renew), service reload command'i
+# calistir. cert_default_ttl 90 gun ise renewal her 60 gun.
+#
+# Agent vault-bootstrap'tan gelen ansible-pki AppRole credentials kullanir
+# (vault_pki_approle_role_id + secret_id, vault.yml'da encrypted).
+# =============================================================================
+
+vault_agent_version: "{{ versions.vault_agent | default('1.21.4') }}"
+
+# Binary download (vault binary itself includes 'vault agent' subcommand).
+vault_agent_tarball: "vault_{{ vault_agent_version }}_linux_amd64.zip"
+vault_agent_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/vault/{{ vault_agent_version }}/{{ vault_agent_tarball }}
+  {%- else -%}
+  https://releases.hashicorp.com/vault/{{ vault_agent_version }}/{{ vault_agent_tarball }}
+  {%- endif -%}
+
+vault_agent_install_dir: /usr/local/bin
+vault_agent_config_dir: /etc/vault-agent
+vault_agent_user: vault-agent
+vault_agent_group: vault-agent
+
+# Vault server endpoint (NodePort).
+vault_agent_address: "{{ vault_pki_addr | default('http://10.111.46.61:30820') }}"
+
+# AppRole credentials (vault.yml encrypted).
+vault_agent_role_id: "{{ vault_pki_approle_role_id }}"
+vault_agent_secret_id: "{{ vault_pki_approle_secret_id }}"
+vault_agent_role_id_file: "{{ vault_agent_config_dir }}/role-id"
+vault_agent_secret_id_file: "{{ vault_agent_config_dir }}/secret-id"
+
+# Cert renewal threshold — agent renews when remaining TTL < this fraction.
+# Default 'sprig' template: '/2' = renew at 50% ttl. Vault best practice.
+vault_agent_renew_threshold: "1/2"
+
+# Service-to-cert mapping per host. Inheritted from vault-certificates
+# 'cert_service_map' but agent format is different (template + reload cmd).
+# Override per host group.
+vault_agent_certs:
+  postgresql:
+    cert_name: postgresql
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: postgres
+    cert_group: postgres
+    reload_cmd: "systemctl reload patroni 2>/dev/null || systemctl reload postgresql-18"
+  redis:
+    cert_name: redis
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: redis
+    cert_group: redis
+    reload_cmd: "systemctl restart redis"
+  rabbitmq:
+    cert_name: rabbit
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: rabbitmq
+    cert_group: rabbitmq
+    reload_cmd: "systemctl reload rabbitmq-server 2>/dev/null || systemctl restart rabbitmq-server"
+  mongodb:
+    cert_name: mongo
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: mongod
+    cert_group: mongod
+    reload_cmd: "systemctl restart mongod"
+  ibmmq:
+    cert_name: ibmmq
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: mqm
+    cert_group: mqm
+    # IBM MQ requires GSKit kdb rebuild + REFRESH SECURITY TYPE(SSL).
+    reload_cmd: "/usr/local/bin/ibmmq-cert-rebuild.sh"
+  kafka:
+    cert_name: kafka
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: kafka
+    cert_group: kafka
+    reload_cmd: "systemctl restart kafka"
+  spark:
+    cert_name: spark
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: spark
+    cert_group: spark
+    reload_cmd: "systemctl restart spark-master 2>/dev/null; systemctl restart spark-worker 2>/dev/null || true"
+  clickhouse:
+    cert_name: clickhouse
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: clickhouse
+    cert_group: clickhouse
+    reload_cmd: "systemctl restart clickhouse-server"
+  mssql:
+    cert_name: mssql
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: mssql
+    cert_group: mssql
+    reload_cmd: "systemctl restart mssql-server"
+  oracle:
+    cert_name: oracle
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: oracle
+    cert_group: oinstall
+    # Oracle Wallet rebuild needed; placeholder restart.
+    reload_cmd: "systemctl restart oracle-free-23ai 2>/dev/null || true"
+  seaweedfs:
+    cert_name: seaweedfs
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: weed
+    cert_group: weed
+    reload_cmd: "systemctl restart weed-master 2>/dev/null; systemctl restart weed-volume 2>/dev/null || true"
+
+# Map host group to cert key. Each data layer host gets ONE cert managed by
+# its agent. Override per-host via inventory.
+vault_agent_host_cert: "{{ group_names | map('lower') | select('in', vault_agent_certs.keys()) | list | first }}"

@@ -1,0 +1,70 @@
+# {{ ansible_managed }}
+# Vault Agent config — AppRole auth + cert template + auto-renewal.
+# TTL'in {{ vault_agent_renew_threshold }} noktasinda yeniden render eder,
+# yeni cert dosyaya yazar, post-render command'i tetikler (service reload).
+
+pid_file = "/run/vault-agent.pid"
+
+vault {
+  address = "{{ vault_agent_address }}"
+}
+
+auto_auth {
+  method "approle" {
+    config = {
+      role_id_file_path                   = "{{ vault_agent_role_id_file }}"
+      secret_id_file_path                 = "{{ vault_agent_secret_id_file }}"
+      remove_secret_id_file_after_reading = false
+    }
+  }
+
+  sink "file" {
+    config = {
+      path = "{{ vault_agent_config_dir }}/token"
+      mode = 0400
+    }
+  }
+}
+
+# --- Cert template: {{ _vac.cert_name }} ---
+# Vault renew_increment_pct == half-of-ttl yenileme stratejisi yok native
+# olarak, ama 'leftPadding'/'percentageGreaterThan' helper ile renew tetiklenir.
+# Pratikte: TTL 90 gün olsa, agent ~45 gün sonra yeniden render eder.
+
+template {
+  destination = "{{ _vac.output_dir }}/{{ _vac.cert_name }}.crt"
+  perms = 0644
+  contents = <<EOH
+{% raw %}{{ with secret "pki_int/issue/{% endraw %}{{ _vac.vault_role }}{% raw %}" "common_name={% endraw %}{{ _vac.cert_name }}.{{ cert_env | default('sandbox') }}.smp{% raw %}" "alt_names={% endraw %}{{ _vac.cert_name }},localhost{% raw %}" "ip_sans={% endraw %}{{ ansible_host | default(inventory_hostname) }},127.0.0.1{% raw %}" "ttl=2160h" }}
+{{ .Data.certificate }}
+{{ end }}{% endraw %}
+EOH
+}
+
+template {
+  destination = "{{ _vac.output_dir }}/{{ _vac.cert_name }}.key"
+  perms = 0640
+  contents = <<EOH
+{% raw %}{{ with secret "pki_int/issue/{% endraw %}{{ _vac.vault_role }}{% raw %}" "common_name={% endraw %}{{ _vac.cert_name }}.{{ cert_env | default('sandbox') }}.smp{% raw %}" "ttl=2160h" }}
+{{ .Data.private_key }}
+{{ end }}{% endraw %}
+EOH
+}
+
+template {
+  destination = "{{ _vac.output_dir }}/ca.crt"
+  perms = 0644
+  contents = <<EOH
+{% raw %}{{ with secret "pki_int/cert/ca_chain" }}{{ .Data.certificate }}{{ end }}{% endraw %}
+EOH
+}
+
+# Post-render exec: chown + service reload
+template {
+  destination = "{{ _vac.output_dir }}/.reloaded"
+  perms = 0644
+  contents = "renewed"
+  exec {
+    command = ["/bin/sh", "-c", "chown {{ _vac.cert_owner }}:{{ _vac.cert_group }} {{ _vac.output_dir }}/{{ _vac.cert_name }}.crt {{ _vac.output_dir }}/{{ _vac.cert_name }}.key && sudo {{ _vac.reload_cmd }}"]
+  }
+}
