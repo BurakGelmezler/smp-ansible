@@ -1,0 +1,10 @@
+---
+galaxy_info:
+  author: SmartMessage Platform
+  description: Vault Agent for per-host TLS cert auto-renewal
+  license: proprietary
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions: [9]
+dependencies: []
