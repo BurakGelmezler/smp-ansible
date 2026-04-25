@@ -14,7 +14,9 @@ postgres_exporter_group: postgres_exporter
 postgres_exporter_install_dir: /usr/local/bin
 
 # Connection
-postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@localhost:{{ postgresql_port | default(5432) }}/postgres?sslmode={{ 'require' if tls_enabled | default(true) else 'disable' }}"
+# postgres_exporter_tls_enabled (inventory override) > tls_enabled > true.
+# DEV'de cert SAN'da localhost yok → sslmode=disable ile plain baglanti.
+postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@localhost:{{ postgresql_port | default(5432) }}/postgres?sslmode={{ 'require' if (postgres_exporter_tls_enabled | default(tls_enabled | default(true))) else 'disable' }}"
 
 postgres_exporter_firewall_ports:
   - "{{ postgres_exporter_port }}/tcp"

@@ -21,7 +21,10 @@ redis_exporter_install_dir: /usr/local/bin
 # role isolation'dan otürü görmüyordu — burada ayni default'u tekrar veriyoruz.
 redis_port: 6379
 redis_tls_port: 6380
-redis_exporter_addr: "redis://localhost:{{ redis_port }}"
+# redis_exporter_tls_enabled (inventory override) > tls_enabled > true.
+# DEV'de cert SAN'da localhost yok → plain port 6379'a baglanir.
+# TLS-on durumda 6380 (TLS) port'una baglanir.
+redis_exporter_addr: "redis{{ 's' if (redis_exporter_tls_enabled | default(tls_enabled | default(true))) else '' }}://localhost:{{ redis_tls_port if (redis_exporter_tls_enabled | default(tls_enabled | default(true))) else redis_port }}"
 redis_exporter_password: "{{ redis_password | default(dragonfly_password | default('changeme')) }}"
 redis_exporter_tls_enabled: "{{ tls_enabled | default(true) }}"
 redis_exporter_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
