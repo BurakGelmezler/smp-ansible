@@ -1,0 +1,1 @@
+{% raw %}{{ with secret "pki_int/cert/ca_chain" }}{{ .Data.certificate }}{{ end }}{% endraw %}

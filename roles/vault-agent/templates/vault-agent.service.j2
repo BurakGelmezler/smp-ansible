@@ -9,6 +9,8 @@ Requires=network-online.target
 Type=simple
 User={{ vault_agent_user }}
 Group={{ vault_agent_group }}
+RuntimeDirectory=vault-agent
+RuntimeDirectoryMode=0755
 ExecStart={{ vault_agent_install_dir }}/vault agent -config={{ vault_agent_config_dir }}/agent.hcl
 ExecReload=/bin/kill -HUP $MAINPID
 KillSignal=SIGINT

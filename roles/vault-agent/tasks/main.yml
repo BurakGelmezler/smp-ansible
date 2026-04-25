@@ -17,6 +17,12 @@
   ansible.builtin.set_fact:
     _vac: "{{ vault_agent_certs[vault_agent_host_cert] }}"
 
+- name: Create vault-agent system group
+  ansible.builtin.group:
+    name: "{{ vault_agent_group }}"
+    system: true
+    state: present
+
 - name: Create vault-agent system user
   ansible.builtin.user:
     name: "{{ vault_agent_user }}"
@@ -87,6 +93,50 @@
   no_log: true
   notify: restart-vault-agent
 
+- name: Create templates dir
+  ansible.builtin.file:
+    path: "{{ vault_agent_config_dir }}/templates"
+    state: directory
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0750"
+
+- name: Render cert template (.crt.tpl)
+  ansible.builtin.template:
+    src: cert.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.crt.tpl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  notify: restart-vault-agent
+
+- name: Render key template (.key.tpl)
+  ansible.builtin.template:
+    src: key.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.key.tpl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  notify: restart-vault-agent
+
+- name: Render CA template
+  ansible.builtin.template:
+    src: ca.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/ca.crt.tpl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  notify: restart-vault-agent
+
+- name: Render reload trigger template
+  ansible.builtin.template:
+    src: reload.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/reload.tpl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  notify: restart-vault-agent
+
 - name: Render vault-agent config
   ansible.builtin.template:
     src: vault-agent.hcl.j2
@@ -96,13 +146,14 @@
     mode: "0640"
   notify: restart-vault-agent
 
-- name: Ensure cert output dir exists
+- name: Ensure cert output dir exists (group-writable: vault-agent + service in group)
   ansible.builtin.file:
     path: "{{ _vac.output_dir }}"
     state: directory
     owner: root
     group: "{{ _vac.cert_group }}"
-    mode: "0755"
+    # 2775 = setgid (yeni dosyalar group inherit) + group write.
+    mode: "2775"
 
 - name: Render systemd unit
   ansible.builtin.template:
