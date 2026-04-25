@@ -172,11 +172,11 @@ vault.yml key: `vault_rke2_token`.
 | Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `ZrhProd2026!Grafana` |
 | Prometheus | `http://192.168.74.50:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP only | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
-| Elasticsearch | `https://192.168.74.50:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `7kCVJoJFz2cHrILJeGZMOlKj` |
-| Kibana | `http://192.168.74.50:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `7kCVJoJFz2cHrILJeGZMOlKj` |
+| Elasticsearch | `https://192.168.74.50:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `Nsep2lowv3FyiCA8sCZu5uEc` |
+| Kibana | `http://192.168.74.50:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `Nsep2lowv3FyiCA8sCZu5uEc` |
 | Jaeger UI | `http://192.168.74.50:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
 | APM Server (agent endpoint) | `http://192.168.74.50:31200` | `apm-server.smp-observability:8200` | - | noauth (data ingestion) |
-| APM UI (Kibana) | `http://192.168.74.50:30602/app/apm` | same Kibana | `elastic` | `7kCVJoJFz2cHrILJeGZMOlKj` |
+| APM UI (Kibana) | `http://192.168.74.50:30602/app/apm` | same Kibana | `elastic` | `Nsep2lowv3FyiCA8sCZu5uEc` |
 | Uptime (Kibana) | `http://192.168.74.50:30602/app/uptime` | same | `elastic` | same |
 | Synthetics (Kibana) | `http://192.168.74.50:30602/app/synthetics` | same | `elastic` | same |
 | Logs (Kibana) | `http://192.168.74.50:30602/app/observability-logs-explorer` | same | `elastic` | same |
@@ -302,7 +302,7 @@ policy:     pki-issue (capabilities=update on pki_int/issue/*)
 | `Prod_Mongo_Permission` | password | `20qmQLGlzzedIEWD5Rrm3LVN` | MongoDB PERMISSION |
 | `Prod_Redis_Default` | password | `Z5KIWiynIp0dXNYaDBjRGw62` | Redis DEFAULT |
 | `Prod_Rabbit_Default` | password | `zrh_smp_f084b08aec61842c` | RabbitMQ DEFAULT (app user `smartmessage`) |
-| `Prod_Elastic` | password | `7kCVJoJFz2cHrILJeGZMOlKj` | Elasticsearch (elastic user) |
+| `Prod_Elastic` | password | `Nsep2lowv3FyiCA8sCZu5uEc` | Elasticsearch (elastic user) |
 | `Prod_S3_Default` | password | `tjyQ2Z48jDWgKVfzYNj3mJPmjpDRod` | SeaweedFS S3 admin |
 
 > **Admin-level (VM-direkt) erişim için KV'de kayıt yok** — PostgreSQL `postgres` superuser, MongoDB `admin`, RabbitMQ `admin`, SeaweedFS `swfs_admin` sadece `vault.yml` (ansible-vault) altında tutulur; uygulamalar bunları kullanmaz, sadece DBA/debug için.
@@ -458,3 +458,4 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-22 | v2.2 | Repo reorg: chart folder'ları namespace ile hizalandı (haproxy-chart→smp-ingress, sre-chart→smp-sre, vault-chart→smp-secret, observability-chart→smp-observability vb., [smp-helm!61-62](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/62)). Root `argocd/` → `smp-delivery/` ([smp-helm!66](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/66)). smp-ml (spark), nginx-dmz, docker/ silindi. imagePullSecret standardize → `gitlab-imagepull` ([smp-helm!67](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/67) + [smp-ansible!47](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/47)) |
 | 2026-04-22 | v2.3 | Longhorn recovery: `nodes.longhorn.io` + 6 diğer CRD eksikti → helm template apply ile restore. Longhorn helm re-install (hooks skip). Vault re-init #3 — vault-1/2 Longhorn PVC corruption + vault-0 stale leader IP nedeniyle raft cluster dağılmıştı; 3 PVC silindi, fresh init + raft join + unseal. Yeni root token + unseal keys (yukarıdaki §7 güncel). PKI Root/Intermediate CA + AppRole henüz recreate edilmedi |
 | 2026-04-22 | v2.4 | Vault PKI Root/Intermediate CA + 5 role + AppRole yeniden kuruldu (`playbooks/vault-bootstrap.yml --tags pki,approle`). Yeni role_id §7'de. Rancher Turtles (embedded CAPI) kapatıldı — airgap'ta kuberlr upstream kubectl download yapamıyor, CAPI kullanılmıyor ([smp-helm!77](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/77) — `rancher.features=embedded-cluster-api=false`). `cattle-turtles-system` + `cattle-capi-system` namespace'leri silindi |
+| 2026-04-25 | v2.5 | ES + Kibana fresh PVC re-init (8.18→9.3 upgrade path desteklenmediği için CR + PVC silinip 8.19.14'e fresh kuruldu). ECK yeni `elasticsearch-es-elastic-user` parolası ürettiği için Vault `smp/prod/Prod_Elastic` ve §6 + §8 doc tablolarındaki `elastic` kullanıcı parolası `Nsep2lowv3FyiCA8sCZu5uEc` olarak güncellendi. ES heap 1Gi→4Gi (`spec.nodeSets[0].podTemplate.spec.containers[0].resources.limits.memory=4Gi`, `ES_JAVA_OPTS=-Xms2g -Xmx2g`). OTel collector pod 1Gi→4Gi memory + memory_limiter 512→3072 Mi + ES/Jaeger exporter timeout 30s + retry + queue 20k. Slack webhook tüm 11 servis için tek-kanal `B0AUSQ591GF` (Zurich pattern, `customers/zurich/values/_data-layer.yaml`). smp-helm `customers/zurich/values/smp-observability.yaml` ile ES+Kibana 8.19.14 pinlendi (DEV main 9.3.3 verified ama Zurich single-node yetersiz, ECK 3.4 stable bekleniyor) |
