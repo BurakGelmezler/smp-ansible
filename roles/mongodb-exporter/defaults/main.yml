@@ -20,7 +20,10 @@ mongodb_admin_user: admin
 mongodb_admin_password: "{{ hostvars['localhost'].pm_mongodb_admin | default(vault_mongodb_admin_password | default('changeme')) }}"
 mongodb_port: 27017
 
-mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port }}/admin?{{ 'tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt' if tls_enabled | default(true) else '' }}"
+# mongodb_exporter_tls_enabled (inventory override) > tls_enabled (genel) > true.
+# Server'in TLS dinleyip dinlemedigi degil, exporter'in TLS connect edip etmedigi.
+# DEV'de cert SAN'da localhost yok → exporter TLS-off ile plain port'a baglanir.
+mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port }}/admin?{{ 'tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt' if (mongodb_exporter_tls_enabled | default(tls_enabled | default(true))) else 'tls=false' }}"
 
 mongodb_exporter_firewall_ports:
   - "{{ mongodb_exporter_port }}/tcp"
