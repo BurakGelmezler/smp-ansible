@@ -158,3 +158,91 @@
     - "/tmp/{{ _cert_name }}_tmp.crt"
     - "/tmp/{{ _cert_name }}_tmp.key"
     - "/tmp/{{ _cert_name }}_tmp_ca.crt"
+
+# --- GSKit KDB (IBM MQ-only) ---
+# IBM MQ + ibmmq-exporter use GSKit CMS keystore (.kdb), not OpenSSL PEM.
+# PFX (PKCS12) → KDB conversion via runmqakm. Stash file (.sth) holds
+# password obfuscated for daemon usage. Personal cert label MUST be
+# `ibmwebspheremq{userid}` (lowercase, mq-metric-samples default convention).
+- name: "{{ _svc_config.key }} | Rebuild GSKit KDB from PFX (IBM MQ only)"
+  when:
+    - _svc_config.key == "ibmmq"
+    - "'ibmmq' in group_names"
+  block:
+    - name: "{{ _svc_config.key }} | Stat existing kdb"
+      ansible.builtin.stat:
+        path: "{{ cert_remote_dir }}/{{ _cert_name }}.kdb"
+      register: _ibmmq_kdb_stat
+
+    - name: "{{ _svc_config.key }} | Backup existing kdb"
+      ansible.builtin.copy:
+        src: "{{ cert_remote_dir }}/{{ _cert_name }}.kdb"
+        dest: "{{ cert_remote_dir }}/{{ _cert_name }}.kdb.bak.{{ ansible_date_time.epoch }}"
+        remote_src: true
+      when: _ibmmq_kdb_stat.stat.exists
+
+    - name: "{{ _svc_config.key }} | Remove old kdb + companion files"
+      ansible.builtin.file:
+        path: "{{ cert_remote_dir }}/{{ _cert_name }}{{ item }}"
+        state: absent
+      loop:
+        - .kdb
+        - .sth
+        - .crl
+        - .rdb
+
+    - name: "{{ _svc_config.key }} | Create fresh CMS kdb (with stash)"
+      ansible.builtin.command:
+        cmd: >-
+          /opt/mqm/bin/runmqakm -keydb -create
+          -db {{ cert_remote_dir }}/{{ _cert_name }}.kdb
+          -pw {{ ibmmq_kdb_password | default('ibmmq-stash-2026') }}
+          -type cms -stash
+      changed_when: true
+      no_log: true
+
+    - name: "{{ _svc_config.key }} | Import PFX into kdb"
+      ansible.builtin.command:
+        cmd: >-
+          /opt/mqm/bin/runmqakm -cert -import
+          -file {{ cert_remote_dir }}/{{ _cert_name }}.pfx
+          -pw {{ cert_pfx_password }}
+          -type pkcs12
+          -target {{ cert_remote_dir }}/{{ _cert_name }}.kdb
+          -target_pw {{ ibmmq_kdb_password | default('ibmmq-stash-2026') }}
+          -target_type cms
+      changed_when: true
+      no_log: true
+
+    - name: "{{ _svc_config.key }} | Rename personal cert label to ibmwebspheremq{user}"
+      ansible.builtin.command:
+        cmd: >-
+          /opt/mqm/bin/runmqakm -cert -rename
+          -db {{ cert_remote_dir }}/{{ _cert_name }}.kdb -stashed
+          -label "CN={{ ansible_fqdn | default(ansible_hostname) }}"
+          -new_label "ibmwebspheremq{{ ibmmq_metrics_user | default('mqmetrics') }}"
+      register: _label_rename
+      failed_when: false  # CN may differ; non-fatal — exporter can use empty label
+      changed_when: _label_rename.rc == 0
+      no_log: true
+
+    - name: "{{ _svc_config.key }} | Set kdb permissions (mqmetrics:mqm)"
+      ansible.builtin.file:
+        path: "{{ cert_remote_dir }}/{{ _cert_name }}{{ item }}"
+        owner: "{{ ibmmq_metrics_user | default('mqmetrics') }}"
+        group: mqm
+        mode: "0600"
+      loop:
+        - .kdb
+        - .sth
+        - .crl
+        - .rdb
+      failed_when: false  # .crl/.rdb may not exist yet
+
+    - name: "{{ _svc_config.key }} | Restart ibmmq-exporter (kdb refreshed)"
+      ansible.builtin.systemd:
+        name: ibmmq-exporter
+        state: restarted
+      when:
+        - "'ibmmq' in group_names"
+      failed_when: false  # service may not be installed yet on first run

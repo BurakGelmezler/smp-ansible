@@ -15,10 +15,25 @@ DEFINE LISTENER('{{ ibmmq_listener_name }}') +
 START LISTENER('{{ ibmmq_listener_name }}')
 
 * --- Queue Manager settings ---
+* MAXHANDS({{ ibmmq_max_handles }}): mq-metric-samples exporter monitors all
+* queues+channels; default 256 yetmiyor (270+ queue varsa exporter exit eder).
 ALTER QMGR +
   DEADQ('{{ ibmmq_dead_letter_queue }}') +
   MAXMSGL(104857600) +
+  MAXHANDS({{ ibmmq_max_handles }}) +
   CHLAUTH(DISABLED)
+
+* --- CONNAUTH: relax client password check ---
+* Default IDPWOS CHCKCLNT(REQDADM) — clientler MQCSP yapisi ile OS password
+* gondermek zorunda. Exporter mqmetrics user'i shell login disabled, password
+* yok. CHLAUTH USERMAP/ADDRESSMAP rule'lari kimi gec MCAUSER atadigi icin
+* OS password kontrolu paralel calisir → 2035 NOT_AUTHORIZED. NONE/OPTIONAL
+* ile MQCSP'siz client'lar CHLAUTH MCAUSER mapping'ine birakilir.
+ALTER AUTHINFO('SYSTEM.DEFAULT.AUTHINFO.IDPWOS') +
+  AUTHTYPE(IDPWOS) +
+  CHCKCLNT({{ ibmmq_connauth_chckclnt }}) +
+  ADOPTCTX(NO)
+REFRESH SECURITY TYPE(CONNAUTH)
 
 {% if ibmmq_tls_enabled | bool %}
 * --- TLS Configuration ---
@@ -55,6 +70,47 @@ SET CHLAUTH('{{ channel.name }}') +
   ACTION(REPLACE)
 
 {% endfor %}
+
+* --- Metrics channel (non-TLS, localhost-only, mqmetrics user) ---
+* mq-metric-samples Go exporter Go MQ client TLS handshake'inde cipher
+* mismatch hatasi veriyor (AMQ9639E). Production app channel TLS'de kaldigi
+* icin exporter ayri non-TLS channel kullanir, sadece localhost'tan kabul.
+* MCAUSER tek tirnak ile lowercase forced — runmqsc default UPPERCASE'e
+* cevirip 'MQMETRICS' principal aramaya kalkar (Linux user `mqmetrics`
+* lowercase) → AMQ7026E "principal does not exist" → 2035 NOT_AUTHORIZED.
+DEFINE CHANNEL('{{ ibmmq_metrics_channel }}') +
+  CHLTYPE(SVRCONN) +
+  DESCR('SmartMessage metrics exporter (non-TLS, localhost)') +
+  MCAUSER('{{ ibmmq_metrics_user }}') +
+  REPLACE
+
+SET CHLAUTH('{{ ibmmq_metrics_channel }}') +
+  TYPE(ADDRESSMAP) +
+  ADDRESS('127.0.0.1') +
+  USERSRC(CHANNEL) +
+  ACTION(REPLACE)
+
+SET CHLAUTH('{{ ibmmq_metrics_channel }}') +
+  TYPE(USERMAP) +
+  CLNTUSER('{{ ibmmq_metrics_user }}') +
+  USERSRC(MAP) +
+  MCAUSER('{{ ibmmq_metrics_user }}') +
+  ACTION(REPLACE)
+
+* mqmetrics user'a connect+inq+dsp; queue/channel listing icin gerekli.
+SET AUTHREC PRINCIPAL('{{ ibmmq_metrics_user }}') +
+  OBJTYPE(QMGR) +
+  AUTHADD(CONNECT,INQ,DSP)
+
+SET AUTHREC PROFILE('*') +
+  PRINCIPAL('{{ ibmmq_metrics_user }}') +
+  OBJTYPE(QUEUE) +
+  AUTHADD(INQ,DSP,GET,BROWSE)
+
+SET AUTHREC PROFILE('*') +
+  PRINCIPAL('{{ ibmmq_metrics_user }}') +
+  OBJTYPE(CHANNEL) +
+  AUTHADD(INQ,DSP)
 
 * --- Application Queues ---
 {% for queue in ibmmq_queues %}
