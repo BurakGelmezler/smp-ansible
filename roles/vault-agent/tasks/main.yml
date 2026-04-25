@@ -59,11 +59,18 @@
     headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: not _vault_bin.stat.exists
 
+- name: Check if unzip is already installed
+  ansible.builtin.command: rpm -q unzip
+  register: _unzip_check
+  changed_when: false
+  failed_when: false
+  when: not _vault_bin.stat.exists
+
 - name: Install unzip
   ansible.builtin.package:
     name: unzip
     state: present
-  when: not _vault_bin.stat.exists
+  when: not _vault_bin.stat.exists and _unzip_check.rc != 0
 
 - name: Extract vault binary
   ansible.builtin.unarchive:
@@ -146,7 +153,7 @@
     mode: "0640"
   notify: restart-vault-agent
 
-- name: Ensure cert output dir exists (group-writable: vault-agent + service in group)
+- name: Ensure cert output dir exists - group-writable for vault-agent and service
   ansible.builtin.file:
     path: "{{ _vac.output_dir }}"
     state: directory

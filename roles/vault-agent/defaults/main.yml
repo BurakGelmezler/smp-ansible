@@ -119,10 +119,17 @@ vault_agent_certs:
     cert_name: seaweedfs
     vault_role: data-cluster-svr-cli
     output_dir: /etc/smartmessage/certs
-    cert_owner: weed
-    cert_group: weed
+    cert_owner: seaweedfs
+    cert_group: seaweedfs
     reload_cmd: "systemctl restart weed-master 2>/dev/null; systemctl restart weed-volume 2>/dev/null || true"
+  dragonfly:
+    cert_name: dragonfly
+    vault_role: data-server-only
+    output_dir: /etc/smartmessage/certs
+    cert_owner: dfly
+    cert_group: dfly
+    reload_cmd: "systemctl restart dragonfly"
 
 # Map host group to cert key. Each data layer host gets ONE cert managed by
 # its agent. Override per-host via inventory.
-vault_agent_host_cert: "{{ group_names | map('lower') | select('in', vault_agent_certs.keys()) | list | first }}"
+vault_agent_host_cert: "{{ (group_names | map('lower') | select('in', vault_agent_certs.keys()) | list + ['']) | first }}"
