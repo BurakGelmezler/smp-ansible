@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Vault Agent — auto-renew TLS cert from Vault PKI
+After=network-online.target
+Wants=network-online.target
+Requires=network-online.target
+
+[Service]
+Type=simple
+User={{ vault_agent_user }}
+Group={{ vault_agent_group }}
+ExecStart={{ vault_agent_install_dir }}/vault agent -config={{ vault_agent_config_dir }}/agent.hcl
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

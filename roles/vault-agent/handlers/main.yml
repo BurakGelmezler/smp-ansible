@@ -1,0 +1,9 @@
+---
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: restart-vault-agent
+  ansible.builtin.systemd:
+    name: vault-agent
+    state: restarted

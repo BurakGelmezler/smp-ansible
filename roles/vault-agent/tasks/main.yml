@@ -1,0 +1,131 @@
+---
+# =============================================================================
+# Vault Agent Installation & Configuration
+# =============================================================================
+# Per-host: install vault binary, write AppRole creds, render config + cert
+# template, deploy systemd unit, start service.
+#
+# Result: long-running daemon that auto-renews this host's TLS cert at
+# {{ vault_agent_renew_threshold }} of TTL, then reload service.
+# =============================================================================
+
+- name: Skip if no cert mapping for this host
+  ansible.builtin.meta: end_host
+  when: vault_agent_host_cert is none or vault_agent_host_cert | length == 0
+
+- name: Set per-host cert config fact
+  ansible.builtin.set_fact:
+    _vac: "{{ vault_agent_certs[vault_agent_host_cert] }}"
+
+- name: Create vault-agent system user
+  ansible.builtin.user:
+    name: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    system: true
+    create_home: false
+    shell: /sbin/nologin
+    state: present
+
+- name: Add vault-agent to cert owner group (read PFX/key files cross-user)
+  ansible.builtin.user:
+    name: "{{ vault_agent_user }}"
+    groups: "{{ _vac.cert_group }}"
+    append: true
+
+- name: Create config directory
+  ansible.builtin.file:
+    path: "{{ vault_agent_config_dir }}"
+    state: directory
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0750"
+
+- name: Check existing binary
+  ansible.builtin.stat:
+    path: "{{ vault_agent_install_dir }}/vault"
+  register: _vault_bin
+
+- name: Download vault binary
+  ansible.builtin.get_url:
+    url: "{{ vault_agent_url }}"
+    dest: /tmp/vault.zip
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
+  when: not _vault_bin.stat.exists
+
+- name: Install unzip
+  ansible.builtin.package:
+    name: unzip
+    state: present
+  when: not _vault_bin.stat.exists
+
+- name: Extract vault binary
+  ansible.builtin.unarchive:
+    src: /tmp/vault.zip
+    dest: "{{ vault_agent_install_dir }}"
+    remote_src: true
+    mode: "0755"
+  when: not _vault_bin.stat.exists
+  notify: restart-vault-agent
+
+- name: Write AppRole role-id
+  ansible.builtin.copy:
+    content: "{{ vault_agent_role_id }}\n"
+    dest: "{{ vault_agent_role_id_file }}"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0400"
+  no_log: true
+
+- name: Write AppRole secret-id
+  ansible.builtin.copy:
+    content: "{{ vault_agent_secret_id }}\n"
+    dest: "{{ vault_agent_secret_id_file }}"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0400"
+  no_log: true
+  notify: restart-vault-agent
+
+- name: Render vault-agent config
+  ansible.builtin.template:
+    src: vault-agent.hcl.j2
+    dest: "{{ vault_agent_config_dir }}/agent.hcl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  notify: restart-vault-agent
+
+- name: Ensure cert output dir exists
+  ansible.builtin.file:
+    path: "{{ _vac.output_dir }}"
+    state: directory
+    owner: root
+    group: "{{ _vac.cert_group }}"
+    mode: "0755"
+
+- name: Render systemd unit
+  ansible.builtin.template:
+    src: vault-agent.service.j2
+    dest: /etc/systemd/system/vault-agent.service
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart-vault-agent
+
+- name: Sudoers rule — vault-agent can run reload command without password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/vault-agent
+    content: |
+      # Vault Agent post-renew hook needs root for systemctl reload/restart.
+      {{ vault_agent_user }} ALL=(root) NOPASSWD: /bin/systemctl
+      {{ vault_agent_user }} ALL=(root) NOPASSWD: /opt/mqm/bin/runmqakm, /opt/mqm/bin/runmqsc, /usr/local/bin/ibmmq-cert-rebuild.sh
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Enable + start vault-agent
+  ansible.builtin.systemd:
+    name: vault-agent
+    enabled: true
+    state: started
+    daemon_reload: true
