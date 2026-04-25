@@ -74,8 +74,8 @@ versions:
   grafana: "13.0.1"
   alertmanager: "v0.32.0"
   eck_operator: "3.3.2"                   # chart 3.3.2 → app 3.3.2 (bumped from 3.3.1)
-  elasticsearch: "9.3.3"
-  kibana: "9.3.3"
+  elasticsearch: "8.19.14"
+  kibana: "8.19.14"
   jaeger: "2.17.0"                        # Jaeger v2 unified binary (replaces v1 all-in-one+collector+query+agent).
                                           # Single docker.io/jaegertracing/jaeger image, bumped from 2.6.0.
   otel_collector: "0.150.1"               # contrib distribution app version
