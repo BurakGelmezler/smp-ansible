@@ -81,6 +81,22 @@ ibmmq_admin_password: "{{ vault_ibmmq_admin_password | default('changeme') }}"
 ibmmq_app_user: mqapp
 ibmmq_app_password: "{{ vault_ibmmq_app_password | default('changeme') }}"
 
+# Metrics — dedicated non-TLS channel for ibmmq-exporter (mq-metric-samples Go)
+# from localhost. Production app channels keep TLS; exporter uses this one
+# because Go MQ client TLS handshake fails with cipher mismatch (AMQ9639E).
+ibmmq_metrics_user: mqmetrics
+ibmmq_metrics_channel: "SMP.METRICS.SVRCONN"
+
+# Connection handles — exporter monitors all queues+channels; total open
+# handles can exceed default 256 on a busy QM. mq-metric-samples logs
+# "MAXHANDS attribute on queue manager needs increasing" and exits if low.
+ibmmq_max_handles: 512
+
+# CONNAUTH OS password check — exporter user has no shell login, can't
+# supply MQCSP password. Set NONE so MQI clients without password can
+# still connect when CHLAUTH USERMAP/ADDRESSMAP grants MCAUSER.
+ibmmq_connauth_chckclnt: "NONE"
+
 # Web Console
 ibmmq_web_console_enabled: true
 
