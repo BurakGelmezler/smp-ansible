@@ -187,3 +187,53 @@
     enabled: true
     state: started
     daemon_reload: true
+
+# =============================================================================
+# Cert renewal monitoring — node_exporter textfile collector
+# =============================================================================
+# Emits smp_cert_expiry_seconds + smp_cert_age_seconds via /var/lib/node_exporter/
+# textfile_collector. Prometheus scrapes node_exporter (already deployed) → no
+# new ports/firewall. Alert rules in smp-helm (customers/<env>/values/kube-prometheus.yaml).
+
+- name: Ensure node_exporter textfile dir exists (for cert metrics)
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}"
+    state: directory
+    owner: "{{ node_exporter_user | default('node_exporter') }}"
+    group: "{{ node_exporter_group | default('node_exporter') }}"
+    mode: "0755"
+
+- name: Render cert-metrics export script
+  ansible.builtin.template:
+    src: cert-metrics.sh.j2
+    dest: /usr/local/bin/smp-cert-metrics.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render cert-metrics systemd service unit
+  ansible.builtin.template:
+    src: cert-metrics.service.j2
+    dest: /etc/systemd/system/cert-metrics.service
+    mode: "0644"
+  notify: daemon-reload
+
+- name: Render cert-metrics systemd timer unit
+  ansible.builtin.template:
+    src: cert-metrics.timer.j2
+    dest: /etc/systemd/system/cert-metrics.timer
+    mode: "0644"
+  notify: daemon-reload
+
+- name: Enable + start cert-metrics timer
+  ansible.builtin.systemd:
+    name: cert-metrics.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Trigger initial cert-metrics export run
+  ansible.builtin.systemd:
+    name: cert-metrics.service
+    state: started
+  changed_when: false
