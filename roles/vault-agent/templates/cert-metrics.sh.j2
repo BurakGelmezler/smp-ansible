@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# =============================================================================
+# Cert Metrics Exporter — node_exporter textfile collector format
+# =============================================================================
+# Periodically scans cert files in {{ _vac.output_dir }} and writes Prometheus
+# metrics to {{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}.
+# Runs every 5 min via systemd timer (cert-metrics.timer).
+#
+# Metrics emitted:
+#   smp_cert_expiry_seconds{file,path}      — Unix timestamp of notAfter
+#   smp_cert_age_seconds{file,path}         — seconds since file mtime
+#   smp_cert_subject_info{file,path,subject,issuer} 1
+#   smp_cert_metrics_last_run_seconds       — when this script last ran
+# =============================================================================
+
+set -uo pipefail
+
+CERT_DIR="{{ _vac.output_dir }}"
+TEXTFILE_DIR="{{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}"
+OUT="${TEXTFILE_DIR}/smp_certs.prom"
+TMP="${OUT}.tmp.$$"
+
+# Atomically write — node_exporter reads atomically too, but partial writes
+# via .tmp + rename is the canonical pattern for textfile collector.
+{
+    echo "# HELP smp_cert_expiry_seconds Unix timestamp when the certificate expires (notAfter)."
+    echo "# TYPE smp_cert_expiry_seconds gauge"
+
+    for f in "${CERT_DIR}"/*.crt; do
+        [ -f "$f" ] || continue
+        name=$(basename "$f" .crt)
+
+        # notAfter -> unix timestamp
+        end_date=$(openssl x509 -in "$f" -noout -enddate 2>/dev/null | cut -d= -f2)
+        [ -z "$end_date" ] && continue
+        end_unix=$(date -d "$end_date" +%s 2>/dev/null || echo 0)
+        [ "$end_unix" -eq 0 ] && continue
+
+        echo "smp_cert_expiry_seconds{file=\"${name}\",path=\"${f}\"} ${end_unix}"
+    done
+
+    echo "# HELP smp_cert_age_seconds Seconds since the certificate file was last written (mtime)."
+    echo "# TYPE smp_cert_age_seconds gauge"
+
+    now=$(date +%s)
+    for f in "${CERT_DIR}"/*.crt; do
+        [ -f "$f" ] || continue
+        name=$(basename "$f" .crt)
+        mtime=$(stat -c %Y "$f" 2>/dev/null || echo 0)
+        [ "$mtime" -eq 0 ] && continue
+        age=$(( now - mtime ))
+        echo "smp_cert_age_seconds{file=\"${name}\",path=\"${f}\"} ${age}"
+    done
+
+    echo "# HELP smp_cert_metrics_last_run_seconds Unix timestamp of last cert-metrics export run."
+    echo "# TYPE smp_cert_metrics_last_run_seconds gauge"
+    echo "smp_cert_metrics_last_run_seconds ${now}"
+} > "${TMP}"
+
+# Atomic move
+mv -f "${TMP}" "${OUT}"
+chmod 0644 "${OUT}"

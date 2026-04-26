@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+# Cert metrics exporter — runs cert-metrics.sh once.
+# Triggered by cert-metrics.timer every 5 minutes.
+
+[Unit]
+Description=SMP Cert Metrics Exporter (textfile collector)
+
+[Service]
+Type=oneshot
+# Run as root so we can read group-restricted .key files (mode 0640).
+# Output file in textfile_dir is world-readable; metrics don't leak key material.
+User=root
+ExecStart=/usr/local/bin/smp-cert-metrics.sh
+StandardOutput=null
+
+# Hardening — read-only filesystem except textfile dir + cert dir.
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}
+ReadOnlyPaths={{ _vac.output_dir }}
+NoNewPrivileges=true
+PrivateTmp=true

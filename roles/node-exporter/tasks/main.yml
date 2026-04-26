@@ -1,4 +1,34 @@
 ---
+# =============================================================================
+# Legacy cleanup — older deploys created /etc/systemd/system/node-exporter.service
+# (dash, not underscore) running /opt/node-exporter/node_exporter without
+# textfile collector flags. Stop + remove so port 9100 is free for the role-
+# managed unit (node_exporter.service, underscore) which has textfile collector
+# enabled. Idempotent — no-op if legacy doesn't exist.
+- name: Check for legacy node-exporter unit (dash variant)
+  ansible.builtin.stat:
+    path: /etc/systemd/system/node-exporter.service
+  register: _legacy_ne_unit
+
+- name: Stop + disable legacy node-exporter unit
+  ansible.builtin.systemd:
+    name: node-exporter
+    state: stopped
+    enabled: false
+  when: _legacy_ne_unit.stat.exists
+  failed_when: false
+
+- name: Remove legacy node-exporter systemd unit + binary
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/node-exporter.service
+    - /etc/systemd/system/multi-user.target.wants/node-exporter.service
+    - /opt/node-exporter
+  when: _legacy_ne_unit.stat.exists
+  notify: restart-node-exporter
+
 - name: Create node_exporter group
   ansible.builtin.group:
     name: "{{ node_exporter_group }}"
