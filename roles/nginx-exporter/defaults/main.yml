@@ -18,9 +18,12 @@ nginx_exporter_user: nginx_exporter
 nginx_exporter_group: nginx_exporter
 nginx_exporter_install_dir: /usr/local/bin
 
-# nginx stub_status endpoint — nginx role'unun default.conf.j2'si zaten /nginx_status
-# location block'unu expose ediyor. localhost only (127.0.0.1) kabul gorur.
-nginx_exporter_scrape_uri: "http://127.0.0.1/nginx_status"
+# nginx stub_status endpoint — nginx role'unun default.conf.j2'si /nginx_status
+# location block'unu nginx_status_port (default 8081) uzerinde expose ediyor.
+# Port 80 default_server HTTP→HTTPS 301 redirect yapar; nginx_exporter
+# redirect'i takip etmediği icin "http://127.0.0.1/nginx_status" istegi
+# 301'de takılıp nginx_up=0 verirdi. Doğru URI nginx_status_port portu.
+nginx_exporter_scrape_uri: "http://127.0.0.1:{{ nginx_status_port | default(8081) }}/nginx_status"
 
 nginx_exporter_firewall_ports:
   - "{{ nginx_exporter_port }}/tcp"
