@@ -15,6 +15,12 @@ all:
     tls_enabled: true
     tls_nossl_fallback: true
 
+    # APGW DMZ subnet (10.111.68.x) — internal DNS 10.111.74.10
+    # ulaşılamıyor (firewall). Public resolver kullan.
+    dns_servers:
+      - 8.8.8.8
+      - 1.1.1.1
+
   children:
     apigateway:
       hosts:
