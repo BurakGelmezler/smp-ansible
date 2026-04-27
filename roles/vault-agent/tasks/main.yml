@@ -108,40 +108,37 @@
     group: "{{ vault_agent_group }}"
     mode: "0750"
 
-- name: Render cert template (.crt.tpl)
+- name: Render bundle template (single-issue cert+key+ca → JSON)
   ansible.builtin.template:
-    src: cert.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.crt.tpl"
+    src: bundle.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
   notify: restart-vault-agent
 
-- name: Render key template (.key.tpl)
-  ansible.builtin.template:
-    src: key.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.key.tpl"
-    owner: "{{ vault_agent_user }}"
-    group: "{{ vault_agent_group }}"
-    mode: "0640"
-  notify: restart-vault-agent
+- name: Remove obsolete split-template files (pre-bundle layout)
+  ansible.builtin.file:
+    path: "{{ vault_agent_config_dir }}/templates/{{ item }}"
+    state: absent
+  loop:
+    - "{{ _vac.cert_name }}.crt.tpl"
+    - "{{ _vac.cert_name }}.key.tpl"
+    - ca.crt.tpl
+    - reload.tpl
 
-- name: Render CA template
-  ansible.builtin.template:
-    src: ca.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/ca.crt.tpl"
-    owner: "{{ vault_agent_user }}"
-    group: "{{ vault_agent_group }}"
-    mode: "0640"
-  notify: restart-vault-agent
+- name: Remove obsolete .reloaded marker (pre-bundle layout)
+  ansible.builtin.file:
+    path: "{{ _vac.output_dir }}/.reloaded"
+    state: absent
 
-- name: Render reload trigger template
+- name: Render bundle post-render reload script (atomic split + modulus verify + reload)
   ansible.builtin.template:
-    src: reload.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/reload.tpl"
-    owner: "{{ vault_agent_user }}"
-    group: "{{ vault_agent_group }}"
-    mode: "0640"
+    src: vault-cert-reload.sh.j2
+    dest: "/usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh"
+    owner: root
+    group: root
+    mode: "0755"
   notify: restart-vault-agent
 
 - name: Render vault-agent config
@@ -175,9 +172,10 @@
   ansible.builtin.copy:
     dest: /etc/sudoers.d/vault-agent
     content: |
-      # Vault Agent post-renew hook needs root for systemctl reload/restart.
-      {{ vault_agent_user }} ALL=(root) NOPASSWD: /bin/systemctl
-      {{ vault_agent_user }} ALL=(root) NOPASSWD: /opt/mqm/bin/runmqakm, /opt/mqm/bin/runmqsc, /usr/local/bin/ibmmq-cert-rebuild.sh
+      # Vault Agent post-renew hook needs root for atomic split + reload.
+      # The per-cert reload script (Ansible-rendered, hardcoded reload_cmd)
+      # is the only thing exec'd via sudo — no arbitrary shell.
+      {{ vault_agent_user }} ALL=(root) NOPASSWD: /usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh
     mode: "0440"
     validate: "visudo -cf %s"
 

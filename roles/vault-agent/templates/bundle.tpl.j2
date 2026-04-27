@@ -1,0 +1,24 @@
+{# ============================================================================
+   Single Vault PKI issue — JSON bundle.
+   ----------------------------------------------------------------------------
+   The previous design rendered cert / key / ca / reload-trigger as four
+   SEPARATE consul-template blocks; each block independently called
+   `pki_int/issue/<role>` so the cert came from one keypair and the key from
+   another → modulus mismatch on every render. Most services kept running
+   only because they cached the FIRST pair in memory; on restart the disk
+   pair refused to load and the service stayed down (mongod outage 2026-04-27).
+
+   This bundle issues ONCE and emits all four pieces as a JSON object whose
+   content always changes (serial_number is unique per issue) — so
+   consul-template re-renders, the post-render exec fires, and the cert/key
+   are guaranteed to be a matching pair.
+   ============================================================================ #}
+{% raw %}{{ with secret "{% endraw %}pki_int/issue/{{ _vac.vault_role }}{% raw %}" "common_name={% endraw %}{{ _vac.cert_name }}.{{ cert_env | default('sandbox') }}.smp{% raw %}" "alt_names={% endraw %}{{ _vac.cert_name }},localhost{% raw %}" "ip_sans={% endraw %}{{ ansible_host | default(inventory_hostname) }},127.0.0.1{% raw %}" "ttl=2160h" -}}
+{
+  "certificate":   {{ .Data.certificate | toJSON }},
+  "private_key":   {{ .Data.private_key | toJSON }},
+  "issuing_ca":    {{ .Data.issuing_ca | toJSON }},
+  "ca_chain":      {{ .Data.ca_chain | toJSON }},
+  "serial_number": {{ .Data.serial_number | toJSON }}
+}
+{{- end }}{% endraw %}

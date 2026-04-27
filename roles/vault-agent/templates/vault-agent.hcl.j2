@@ -24,31 +24,19 @@ auto_auth {
   }
 }
 
-# Cert templates source-edilen dosyalara referansli — heredoc/escape karmasaisi yok.
+# ----------------------------------------------------------------------------
+# Single template = single PKI issue. Renders cert+key+ca_chain+serial as JSON
+# bundle to <output_dir>/<cert_name>.bundle.json. Post-render exec runs an
+# Ansible-templated split script that atomically writes <cert_name>.crt /
+# .key / ca.crt (and .pem for services that need cert+key in one file), then
+# triggers the configured reload. The bundle's serial_number changes on every
+# renewal, guaranteeing consul-template re-renders and exec fires.
+# ----------------------------------------------------------------------------
 template {
-  source      = "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.crt.tpl"
-  destination = "{{ _vac.output_dir }}/{{ _vac.cert_name }}.crt"
-  perms       = "0644"
-}
-
-template {
-  source      = "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.key.tpl"
-  destination = "{{ _vac.output_dir }}/{{ _vac.cert_name }}.key"
-  perms       = "0640"
-}
-
-template {
-  source      = "{{ vault_agent_config_dir }}/templates/ca.crt.tpl"
-  destination = "{{ _vac.output_dir }}/ca.crt"
-  perms       = "0644"
-}
-
-# Post-render hook: chown + service reload (separate template, side-effect)
-template {
-  source      = "{{ vault_agent_config_dir }}/templates/reload.tpl"
-  destination = "{{ _vac.output_dir }}/.reloaded"
-  perms       = "0644"
+  source      = "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
+  destination = "{{ _vac.output_dir }}/{{ _vac.cert_name }}.bundle.json"
+  perms       = "0600"
   exec {
-    command = ["/bin/sh", "-c", "chown {{ _vac.cert_owner }}:{{ _vac.cert_group }} {{ _vac.output_dir }}/{{ _vac.cert_name }}.crt {{ _vac.output_dir }}/{{ _vac.cert_name }}.key && sudo {{ _vac.reload_cmd }}"]
+    command = ["/usr/bin/sudo", "-n", "/usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh"]
   }
 }

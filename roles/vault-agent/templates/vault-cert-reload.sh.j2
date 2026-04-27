@@ -1,0 +1,88 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# =============================================================================
+# Vault Agent post-render hook — split bundle.json into individual cert files,
+# verify modulus match, then reload the dependent service.
+# -----------------------------------------------------------------------------
+# Why a separate script (not inline `exec` shell):
+#  * Atomic split (all-or-nothing). If JSON parse fails or modulus check
+#    detects mismatch, the existing on-disk cert/key stays untouched and the
+#    service is NOT reloaded — preventing a broken cert from taking down a
+#    healthy in-memory pair.
+#  * Single sudo grant (this script only) instead of arbitrary shell.
+#  * Per-cert config is baked in by Ansible (no untrusted args from agent).
+#
+# Invoked by vault-agent template `exec` block via:
+#   sudo /usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh
+# =============================================================================
+set -eu
+
+CERT_NAME="{{ _vac.cert_name }}"
+CERT_DIR="{{ _vac.output_dir }}"
+CERT_OWNER="{{ _vac.cert_owner }}:{{ _vac.cert_group }}"
+PEM_BUNDLE="{{ '1' if _vac.pem_bundle | default(false) else '0' }}"
+RELOAD_CMD='{{ _vac.reload_cmd }}'
+
+BUNDLE="$CERT_DIR/$CERT_NAME.bundle.json"
+LOG_TAG="vault-cert-reload[$CERT_NAME]"
+
+log() { logger -t "$LOG_TAG" -- "$*"; echo "$LOG_TAG $*" >&2; }
+
+[ -r "$BUNDLE" ] || { log "FATAL: bundle missing $BUNDLE"; exit 1; }
+
+# Atomic split: write to temp files in same dir (rename is atomic on same FS),
+# only swap into place after JSON parse + modulus verify succeed.
+TMP_CRT="$(mktemp -p "$CERT_DIR" .${CERT_NAME}.crt.XXXX)"
+TMP_KEY="$(mktemp -p "$CERT_DIR" .${CERT_NAME}.key.XXXX)"
+TMP_CA="$(mktemp -p "$CERT_DIR" .ca.crt.XXXX)"
+TMP_PEM="$(mktemp -p "$CERT_DIR" .${CERT_NAME}.pem.XXXX)"
+trap 'rm -f "$TMP_CRT" "$TMP_KEY" "$TMP_CA" "$TMP_PEM"' EXIT
+
+python3 - "$BUNDLE" "$TMP_CRT" "$TMP_KEY" "$TMP_CA" "$TMP_PEM" "$PEM_BUNDLE" <<'PY' || { log "FATAL: bundle parse failed"; exit 2; }
+import json, sys
+bundle_path, crt_p, key_p, ca_p, pem_p, pem_flag = sys.argv[1:7]
+with open(bundle_path) as f:
+    b = json.load(f)
+cert = b["certificate"].rstrip() + "\n"
+key  = b["private_key"].rstrip() + "\n"
+chain_list = b.get("ca_chain") or [b["issuing_ca"]]
+chain = "\n".join(c.rstrip() for c in chain_list) + "\n"
+open(crt_p, "w").write(cert)
+open(key_p, "w").write(key)
+open(ca_p,  "w").write(chain)
+if pem_flag == "1":
+    open(pem_p, "w").write(cert + key)
+PY
+
+# Defense in depth: verify modulus match before swap.
+M1=$(openssl x509 -in "$TMP_CRT" -noout -modulus 2>/dev/null | md5sum | cut -d' ' -f1)
+M2=$(openssl rsa  -in "$TMP_KEY" -noout -modulus 2>/dev/null | md5sum | cut -d' ' -f1)
+if [ -z "$M1" ] || [ "$M1" != "$M2" ]; then
+    log "FATAL: modulus mismatch (cert=$M1 key=$M2) — refusing to swap"
+    exit 3
+fi
+log "modulus match $M1 — swapping cert/key/ca"
+
+# Atomic rename + ownership/permission set.
+chown "$CERT_OWNER" "$TMP_CRT" "$TMP_KEY" "$TMP_CA"
+chmod 0644 "$TMP_CRT" "$TMP_CA"
+chmod 0640 "$TMP_KEY"
+mv -f "$TMP_CRT" "$CERT_DIR/$CERT_NAME.crt"
+mv -f "$TMP_KEY" "$CERT_DIR/$CERT_NAME.key"
+mv -f "$TMP_CA"  "$CERT_DIR/ca.crt"
+
+if [ "$PEM_BUNDLE" = "1" ]; then
+    chown "$CERT_OWNER" "$TMP_PEM"
+    chmod 0640 "$TMP_PEM"
+    mv -f "$TMP_PEM" "$CERT_DIR/$CERT_NAME.pem"
+fi
+
+trap - EXIT  # all temp files consumed by mv
+
+log "running reload: $RELOAD_CMD"
+# Reload command is allowed to fail soft (some services use 'restart || true').
+# Capture but don't propagate non-zero so a transient reload glitch doesn't
+# tank the next renewal cycle. Failures are visible in the logger output.
+sh -c "$RELOAD_CMD" || log "WARN: reload exit=$?"
+
+log "done"
