@@ -1,0 +1,47 @@
+# {{ ansible_managed }}
+# RKE2 Cilium HelmChartConfig — Hubble flow observability + UI.
+# -----------------------------------------------------------------------------
+# Cilium CNI (KubeProxyReplacement) + Hubble eBPF flow telemetry. Without
+# Hubble enabled, the cluster has zero L3/L4/L7 visibility — packet drops,
+# policy denies, DNS lookups, HTTP request rate per pod are all invisible.
+#
+# DEV/UAT/PROD all run with Hubble + UI on NodePort 31235; ZRH was the
+# anomaly until 2026-04-27. The hubble-relay deployment ships with the
+# rke2-cilium chart but is useless without `hubble.enabled=true` (no agents
+# listen on :4244 → relay CrashLoopBackOff forever).
+#
+# ServiceMonitor uses `release: kube-prometheus` so the kube-prometheus-stack
+# Prometheus picks up Hubble metrics automatically (matches `serviceMonitorSelector`
+# default). Dashboards land in `smp-observability` for Grafana sidecar import.
+# -----------------------------------------------------------------------------
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-cilium
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    hubble:
+      enabled: true
+      relay:
+        enabled: true
+      ui:
+        enabled: true
+        service:
+          type: NodePort
+          nodePort: {{ hubble_ui_nodeport | default(31235) }}
+      metrics:
+        enabled:
+          - dns:query;ignoreAAAA
+          - drop
+          - tcp
+          - flow
+          - icmp
+          - http
+        serviceMonitor:
+          enabled: true
+          labels:
+            release: kube-prometheus
+        dashboards:
+          enabled: true
+          namespace: {{ observability_namespace | default('smp-observability') }}

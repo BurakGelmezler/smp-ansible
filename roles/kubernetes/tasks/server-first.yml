@@ -60,6 +60,22 @@
     mode: "0644"
   when: coredns_extra_hosts | default({}) | length > 0
 
+- name: Pre-deploy HelmChartConfig — rke2-cilium Hubble flow observability
+  # Enables Hubble agent (eBPF flow collector) + Relay (aggregator) + UI
+  # on NodePort. Without this the cluster has zero L3/L4/L7 visibility —
+  # packet drops, policy denies, DNS lookups, HTTP request rates are all
+  # invisible. ZRH ran without Hubble until 2026-04-27 (anomaly: DEV/UAT/PROD
+  # all have it). The bundled hubble-relay deployment crash-looped for 13h
+  # because hubble.enabled was false → no agent on port 4244 to peer with.
+  # Standard SMP NodePort is 31235.
+  ansible.builtin.template:
+    src: rke2-cilium-helmchartconfig.yaml.j2
+    dest: "{{ rke2_manifests_dir }}/rke2-cilium-helmchartconfig.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: rke2_cni == "cilium" and (hubble_enabled | default(true) | bool)
+
 - name: Render first-master config
   ansible.builtin.template:
     src: server-config.yaml.j2
