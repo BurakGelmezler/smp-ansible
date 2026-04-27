@@ -64,16 +64,22 @@ fi
 log "modulus match $M1 — swapping cert/key/ca"
 
 # Atomic rename + ownership/permission set.
+# Key file MUST be 0600 (not 0640) when owned by the service user — PostgreSQL
+# rejects 0640+postgres:postgres with "private key file has group or world
+# access" (root cause of 2026-04-27 ZRH psql-03 reinit failure). 0640 is only
+# accepted when root-owned. Going with 0600 covers both cases for any DB
+# (mongod, mssql, oracle, clickhouse).
 chown "$CERT_OWNER" "$TMP_CRT" "$TMP_KEY" "$TMP_CA"
 chmod 0644 "$TMP_CRT" "$TMP_CA"
-chmod 0640 "$TMP_KEY"
+chmod 0600 "$TMP_KEY"
 mv -f "$TMP_CRT" "$CERT_DIR/$CERT_NAME.crt"
 mv -f "$TMP_KEY" "$CERT_DIR/$CERT_NAME.key"
 mv -f "$TMP_CA"  "$CERT_DIR/ca.crt"
 
 if [ "$PEM_BUNDLE" = "1" ]; then
+    # PEM bundle (cert+key) — 0600 same reason as bare key.
     chown "$CERT_OWNER" "$TMP_PEM"
-    chmod 0640 "$TMP_PEM"
+    chmod 0600 "$TMP_PEM"
     mv -f "$TMP_PEM" "$CERT_DIR/$CERT_NAME.pem"
 fi
 
