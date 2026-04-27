@@ -131,7 +131,7 @@ all:
           ansible_user: thor
           ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           dragonfly_port: 6379
-          dragonfly_password: "Mv7#zLn3kRx9Wp5"
+          dragonfly_password: "{{ vault_dragonfly_password }}"
 
     seaweedfs:
       hosts:
