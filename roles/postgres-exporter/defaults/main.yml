@@ -13,10 +13,13 @@ postgres_exporter_user: postgres_exporter
 postgres_exporter_group: postgres_exporter
 postgres_exporter_install_dir: /usr/local/bin
 
-# Connection
-# postgres_exporter_tls_enabled (inventory override) > tls_enabled > true.
+# Connection — unix socket
 # DEV'de cert SAN'da localhost yok → sslmode=disable ile plain baglanti.
-postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@{{ postgres_exporter_pg_host | default(ansible_host) | default('localhost') }}:{{ postgresql_port | default(5432) }}/postgres?sslmode={{ 'require' if (postgres_exporter_tls_enabled | default(tls_enabled | default(true))) else 'disable' }}"
+# DSN unix socket kullaniyor; pg_hba 'local all all trust' ile auth bypass.
+# Bu sayede listen_addresses TCP konfigurasyonu / pg_hba TCP entry'leri
+# olmadan exporter calisir. PG IP / port degisikliklerinden de bagimsiz.
+postgres_exporter_socket_dir: "/var/run/postgresql"
+postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@/postgres?host={{ postgres_exporter_socket_dir | urlencode }}&sslmode=disable"
 
 postgres_exporter_firewall_ports:
   - "{{ postgres_exporter_port }}/tcp"
