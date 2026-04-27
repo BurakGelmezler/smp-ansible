@@ -66,7 +66,15 @@ vault_agent_certs:
     reload_cmd: "systemctl reload rabbitmq-server 2>/dev/null || systemctl restart rabbitmq-server"
   mongodb:
     cert_name: mongo
-    vault_role: data-server-only
+    # MongoDB replica-set members mutually authenticate as both server AND
+    # client during heartbeat / sync — `data-server-only` (Server Auth EKU
+    # only) breaks elections with "unsuitable certificate purpose" the
+    # moment a peer dials in. Use the cluster role which carries Server +
+    # Client Auth EKUs (same as RabbitMQ/SeaweedFS clusters). Standalone
+    # MongoDB without rs.initiate() also accepts data-server-only, but the
+    # default role is the safe one — no functional regression for non-cluster
+    # setups, just an extra EKU in the cert.
+    vault_role: data-cluster-svr-cli
     output_dir: /etc/smartmessage/certs
     cert_owner: mongod
     cert_group: mongod

@@ -1,0 +1,52 @@
+# {{ ansible_managed }}
+# CoreDNS hosts plugin — cluster-internal name resolution for the customer's
+# external hostnames. Lets pods (e.g. the IdentityServer self-talking to its
+# own Authority URL via HttpClient) resolve api.<customer-domain> to the
+# kube-vip ingress VIP without needing public DNS.
+#
+# IMPORTANT: This file is rendered ONLY when the customer inventory provides
+# a non-empty `coredns_extra_hosts` map. DEV/UAT/PROD-base resolve their
+# domains via real public DNS — no override needed there. Airgap customers
+# (ZRH, future banks/insurers) flip the map on.
+#
+# Reference: docs/CUSTOMER-CERT-ROLLOUT.md → A.3
+{% if coredns_extra_hosts | default({}) | length > 0 %}
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-coredns
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    servers:
+      - zones:
+          - zone: .
+        port: 53
+        plugins:
+          - name: errors
+          - name: health
+            configBlock: |-
+              lameduck 10s
+          - name: ready
+          - name: kubernetes
+            parameters: cluster.local in-addr.arpa ip6.arpa
+            configBlock: |-
+              pods insecure
+              fallthrough in-addr.arpa ip6.arpa
+              ttl 30
+          - name: prometheus
+            parameters: 0.0.0.0:9153
+          - name: hosts
+            configBlock: |-
+{% for ip, hostnames in coredns_extra_hosts.items() %}
+              {{ ip }} {{ hostnames | join(' ') }}
+{% endfor %}
+              fallthrough
+          - name: forward
+            parameters: . /etc/resolv.conf
+          - name: cache
+            parameters: 30
+          - name: loop
+          - name: reload
+          - name: loadbalance
+{% endif %}
