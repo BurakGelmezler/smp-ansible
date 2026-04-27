@@ -1,0 +1,3 @@
+# Dragonfly host'unda redis_exporter_password fallback'i `redis_password`'a
+# düşmesin — Dragonfly'in kendi password'unu kullansın.
+redis_password: "{{ dragonfly_password }}"

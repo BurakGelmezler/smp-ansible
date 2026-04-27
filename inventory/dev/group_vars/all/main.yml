@@ -61,3 +61,9 @@ component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
 
 # GitLab PAT for package/registry pulls (internal mirror auth). Value in vault.yml.
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+# --- Data layer passwords (vault.yml encrypted, sourced here) ---
+# redis-exporter ve dragonfly-exporter rolleri redis_password / dragonfly_password
+# default'larına bakar; vault.yml'da vault_<key> prefix ile saklı.
+redis_password: "{{ vault_redis_password }}"
+dragonfly_password: "{{ vault_dragonfly_password }}"
