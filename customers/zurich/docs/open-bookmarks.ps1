@@ -26,13 +26,15 @@ $services = @(
     @{ name = "Kibana";            url = "http://$NodeIP`:30602" }
     @{ name = "Elasticsearch";     url = "http://$NodeIP`:30909" }
     @{ name = "Jaeger";            url = "http://$NodeIP`:31388" }
+    @{ name = "Hubble UI";         url = "http://$NodeIP`:31235" }
     @{ name = "APM Server";        url = "http://$NodeIP`:31200" }
     @{ name = "OTel gRPC";         url = "http://$NodeIP`:32417" }
     @{ name = "OTel HTTP";         url = "http://$NodeIP`:32418" }
 
     # Data-layer management
-    @{ name = "RabbitMQ Mgmt";     url = "http://$NodeIP`:32293" }
+    @{ name = "RabbitMQ Mgmt";     url = "http://$NodeIP`:32466" }
     @{ name = "HAProxy Stats";     url = "http://$NodeIP`:30989/stats" }
+    @{ name = "Vault";             url = "http://$NodeIP`:30820" }
 
     # Customer / app URLs — uncomment when public DNS + wildcard TLS wired
     # @{ name = "Platform UI";     url = "https://smp-app.<customer-domain>/ui/account/login" }

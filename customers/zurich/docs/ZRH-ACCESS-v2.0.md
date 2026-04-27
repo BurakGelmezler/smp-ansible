@@ -31,7 +31,7 @@ ansible-vault view customers/zurich/group_vars/all/vault.yml \
 | Customer | Zurich |
 | K8s Distribution | RKE2 v1.35.3+rke2r3 |
 | Container Runtime | containerd 2.2.2-k3s1 (RKE2-bundled) |
-| CNI | Cilium + Hubble v1.19.3 (helm deploy, eBPF, kubeProxy replaced) |
+| CNI | Cilium + Hubble v1.19.1 (helm deploy, eBPF, kubeProxy replaced) |
 | Ingress | ingress-nginx (RKE2 embedded) |
 | Storage | Longhorn 1.9.1 (default StorageClass `longhorn`) |
 | OS | Rocky Linux 9.7 (Blue Onyx) |
@@ -163,13 +163,13 @@ vault.yml key: `vault_rke2_token`.
 | ArgoCD | `http://192.168.74.50:31180` (HTTPS `:31480`) | `argocd-server.smp-delivery:443` | `admin` | `yH-ks-ZZqKvDTI1C` (initial-admin-secret) |
 | RKE2 API | `https://192.168.74.50:6443` | - | - | mTLS via kubeconfig |
 | Longhorn UI | `http://192.168.74.50:32088` | `longhorn-frontend.longhorn-system:80` | - | noauth (internal) |
-| Hubble UI | `kubectl -n kube-system port-forward svc/hubble-ui 12000:80` | `hubble-ui.kube-system:80` | - | noauth |
 
 ### 6.3 Observability (`smp-observability` namespace)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `ZrhProd2026!Grafana` |
+| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `Wp1N1qB9LvQxXq6r7X1AlxuhEmYm1oOTFcIwGx6S` (`kubectl -n smp-observability get secret kube-prometheus-grafana -o jsonpath='{.data.admin-password}' \| base64 -d`) |
+| Hubble UI | `http://192.168.74.50:31235` | `hubble-ui.kube-system:80` | - | noauth (Cilium flow visualization, eBPF-based L3/L4/L7 observability) |
 | Prometheus | `http://192.168.74.50:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP only | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
 | Elasticsearch | `https://192.168.74.50:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `Nsep2lowv3FyiCA8sCZu5uEc` |
