@@ -29,6 +29,20 @@
     - rke2_vip_enabled | bool
     - rke2_vip_address | length > 0
 
+- name: Pre-deploy HelmChartConfig — rke2-ingress-nginx hostNetwork
+  # MUST exist before first rke2-server start so the ingress chart's first
+  # render already includes hostNetwork=true. Without this, ingress comes up
+  # with the upstream default (hostPort) and silently fails to bind because
+  # the Cilium CNI conflist doesn't chain portmap (root cause of 2026-04-27
+  # ZRH UI outage). RKE2 picks up files from manifests/ on every restart.
+  ansible.builtin.template:
+    src: rke2-ingress-nginx-helmchartconfig.yaml.j2
+    dest: "{{ rke2_manifests_dir }}/rke2-ingress-nginx-helmchartconfig.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: rke2_ingress_controller == "nginx"
+
 - name: Render first-master config
   ansible.builtin.template:
     src: server-config.yaml.j2

@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# RKE2 picks up HelmChartConfig CRs from /var/lib/rancher/rke2/server/manifests/
+# at startup and merges them into the default rke2-ingress-nginx Helm values.
+# -----------------------------------------------------------------------------
+# hostNetwork=true: bind controller's :80/:443 directly on the node so kube-vip's
+# ARP'd VIP (and any /etc/hosts → node-IP setup) routes traffic to the ingress
+# without needing a Service or the portmap CNI plugin (Cilium's CNI conflist
+# does NOT chain portmap, so the upstream chart's hostPort spec silently fails
+# to bind — caused the 2026-04-27 ZRH UI outage after Canal→Cilium migration).
+#
+# dnsPolicy=ClusterFirstWithHostNet: keep cluster DNS resolution working when
+# hostNetwork=true (otherwise the controller would inherit host /etc/resolv.conf
+# and lose the kube-dns / coredns service domain).
+#
+# service.enabled=false: with hostNetwork the upstream Service is redundant.
+# -----------------------------------------------------------------------------
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-ingress-nginx
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    controller:
+      kind: DaemonSet
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      service:
+        enabled: false
