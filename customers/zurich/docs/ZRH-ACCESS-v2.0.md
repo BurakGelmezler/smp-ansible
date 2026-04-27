@@ -345,7 +345,7 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
 | HashiCorp Vault | 1.21.2 (chart 0.32.0 via smp-helm/smp-secret) | smp-secret | 30820 |
 | ECK Operator | 3.1.0 | smp-observability | - |
 | Elasticsearch | 8.15.3 | smp-observability | 30909 |
-| Kibana | 8.15.3 | smp-observability | 30602 |
+| Kibana | 8.19.14 | smp-observability | 30602 |
 | APM Server | 8.18.0 | smp-observability | 31200 |
 | Heartbeat | 8.18.0 | smp-observability | - |
 | Prometheus | (kube-prometheus-stack 83.6.0) | smp-observability | 31777 |
