@@ -19,7 +19,10 @@ postgres_exporter_install_dir: /usr/local/bin
 # Bu sayede listen_addresses TCP konfigurasyonu / pg_hba TCP entry'leri
 # olmadan exporter calisir. PG IP / port degisikliklerinden de bagimsiz.
 postgres_exporter_socket_dir: "/var/run/postgresql"
-postgres_exporter_dsn: "postgresql://{{ postgresql_admin_user | default('postgres') }}:{{ postgresql_admin_password | default('changeme') }}@/postgres?host={{ postgres_exporter_socket_dir | urlencode }}&sslmode=disable"
+# 'postgres' superuser kullaniyoruz (her DEV/UAT/PROD PG'de mevcut). Local
+# socket + 'local all all trust' password'u zaten ignore eder.
+postgres_exporter_db_user: "postgres"
+postgres_exporter_dsn: "postgresql://{{ postgres_exporter_db_user }}@/postgres?host={{ postgres_exporter_socket_dir | urlencode }}&sslmode=disable"
 
 postgres_exporter_firewall_ports:
   - "{{ postgres_exporter_port }}/tcp"
