@@ -1,0 +1,103 @@
+---
+# =============================================================================
+# Customer Cert Bundle — Vault PKI Root CA → smp-ca-bundle ConfigMap
+# =============================================================================
+# Customer-cert-rollout pattern A.4 dependency: chart-wide CA trust requires
+# `smp-ca-bundle` ConfigMap (key: vault-ca.crt) in each consuming namespace
+# (smp-api, smp-worker, smp-router). Bundle = Vault PKI Intermediate + Root.
+#
+# When Vault PKI is re-bootstrapped (re-init #N), the Root CA changes →
+# this playbook MUST be re-run so the new chain lands in the ConfigMaps,
+# otherwise pods' SSL_CERT_FILE will trust an outdated chain.
+#
+# Reference: smp-helm/docs/CUSTOMER-CERT-ROLLOUT.md A.2+A.4.
+#
+# Usage:
+#   ANSIBLE_VAULT_PASSWORD_FILE=~/.config/ansible/<customer>-vault-pass \
+#   ansible-playbook -i customers/<customer>/data.yml \
+#     -e kubeconfig=~/.kube/<customer>-config \
+#     playbooks/customer-cert-bundle.yml
+#
+# Vars expected (group_vars/all/vault.yml — encrypted):
+#   vault_root_token              — Vault root token (or token w/ pki_int read)
+#   vault_pki_addr                — Vault NodePort URL (defaults from vault-agent)
+# =============================================================================
+
+- name: "Build smp-ca-bundle ConfigMap from Vault PKI ca_chain"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vault_addr: "{{ vault_pki_addr | default('http://192.168.74.17:30820') }}"
+    target_namespaces:
+      - smp-api
+      - smp-worker
+      - smp-router
+    cm_name: smp-ca-bundle
+    cm_key: vault-ca.crt
+
+  tasks:
+    - name: "Sanity: kubeconfig provided"
+      ansible.builtin.assert:
+        that:
+          - kubeconfig is defined
+          - kubeconfig | length > 0
+        fail_msg: |
+          kubeconfig var required. Pass via -e:
+            -e kubeconfig=~/.kube/zurich-config
+
+    - name: "Sanity: vault root token decrypted"
+      ansible.builtin.assert:
+        that:
+          - vault_root_token is defined
+          - vault_root_token | length > 0
+        fail_msg: |
+          vault_root_token missing — decrypt group_vars/all/vault.yml
+          (ANSIBLE_VAULT_PASSWORD_FILE) or pass --extra-vars.
+
+    - name: "Fetch Vault PKI ca_chain (Intermediate + Root concatenated PEM)"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/pki_int/cert/ca_chain"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ vault_root_token }}"
+        return_content: true
+        status_code: 200
+      register: ca_chain_resp
+      no_log: true
+
+    - name: "Extract certificate from response"
+      ansible.builtin.set_fact:
+        ca_chain_pem: "{{ ca_chain_resp.json.data.certificate }}"
+
+    - name: "Sanity: chain has > 1500 bytes (must include Root + Intermediate)"
+      ansible.builtin.assert:
+        that:
+          - ca_chain_pem | length > 1500
+        fail_msg: "Vault returned short ca_chain — likely missing Root."
+
+    - name: "Apply ConfigMap to each consuming namespace"
+      ansible.builtin.shell: |
+        set -e
+        kubectl --kubeconfig={{ kubeconfig }} \
+          -n {{ item }} create configmap {{ cm_name }} \
+          --from-literal={{ cm_key }}={{ ca_chain_pem | quote }} \
+          --dry-run=client -o yaml \
+          | kubectl --kubeconfig={{ kubeconfig }} apply -f -
+      loop: "{{ target_namespaces }}"
+      register: cm_apply
+      changed_when: "'configured' in cm_apply.stdout or 'created' in cm_apply.stdout"
+      no_log: true
+
+    - name: "Report"
+      ansible.builtin.debug:
+        msg: |
+          smp-ca-bundle ConfigMap deployed:
+          {% for item in target_namespaces %}
+            - {{ item }}/{{ cm_name }} (key: {{ cm_key }}, {{ ca_chain_pem | length }} bytes)
+          {% endfor %}
+
+          Trigger pod restart on consumers if Root CA changed (re-init):
+            for ns in {{ target_namespaces | join(' ') }}; do
+              kubectl --kubeconfig={{ kubeconfig }} -n $ns rollout restart deploy
+            done
