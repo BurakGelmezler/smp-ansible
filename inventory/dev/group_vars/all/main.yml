@@ -61,3 +61,16 @@ component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
 
 # GitLab PAT for package/registry pulls (internal mirror auth). Value in vault.yml.
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+# Roles read `redis_password`, `mongodb_admin_password` etc; without explicit
+# mapping the role's default fallback ('changeme') wins on hosts where the
+# role with the canonical default isn't present in the play. Make the
+# vault-encrypted vault.yml values flow into the documented role variables.
+redis_password: "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass: "{{ vault_rabbitmq_default_pass | default('changeme') }}"
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+mssql_sa_password: "{{ vault_mssql_sa_password | default('changeme') }}"
+oracle_sys_password: "{{ vault_oracle_sys_password | default('changeme') }}"
+dragonfly_password: "{{ vault_dragonfly_password | default(redis_password) }}"
