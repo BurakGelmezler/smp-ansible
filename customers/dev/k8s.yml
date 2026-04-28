@@ -6,7 +6,7 @@
 # Hostname convention: dev-x-{kubm|kubw}-NN
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml
 # =============================================================================
 
 all:

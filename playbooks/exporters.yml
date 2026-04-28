@@ -6,7 +6,7 @@
 # Use when data services are already running but exporters need to be added.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/exporters.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/exporters.yml
 # =============================================================================
 
 - name: "Node Exporter (all hosts)"
