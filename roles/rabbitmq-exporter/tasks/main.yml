@@ -6,6 +6,10 @@
   community.rabbitmq.rabbitmq_plugin:
     names: rabbitmq_prometheus
     state: enabled
+    # CRITICAL: new_only=true. Default (false) means "enable named, DISABLE
+    # all others" — that wipes the management/top/shovel/etc plugins
+    # written by the rabbitmq role's configure.yml a few plays earlier.
+    new_only: true
 
 - name: Open Prometheus metrics port
   ansible.posix.firewalld:
