@@ -121,3 +121,13 @@ coredns_extra_hosts:
     - app.zurich.local
     - r.zurich.local
     - cdn.zurich.local
+
+# --- Localhost-loopback exporter TLS overrides (DEV ile parite) ---
+# Exporter'lar localhost'a baglanir; TLS-on cert SAN'da localhost olmadigi icin
+# handshake fail eder. Loopback trafigi plain port'a baglanir, service'ler
+# disardan TLS'te kalir. Ayni pattern DEV inventory/dev/group_vars/all/main.yml
+# 14 satir altinda kullanildi.
+redis_exporter_tls_enabled: false
+mongodb_exporter_tls_enabled: false
+rabbitmq_exporter_tls_enabled: false
+postgres_exporter_tls_enabled: false
