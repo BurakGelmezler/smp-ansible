@@ -6,13 +6,13 @@
 #
 # Usage:
 #   # Full cluster install
-#   ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml
 #
 #   # Only prerequisites
-#   ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml --tags prereqs
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml --tags prereqs
 #
 #   # Only add workers (after cluster is initialized)
-#   ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml --tags worker
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml --tags worker
 # =============================================================================
 
 # --- Phase 1: OS Preparation (all nodes) ---

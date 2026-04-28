@@ -11,7 +11,7 @@
 # manuel konfigurasyon.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/storage.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/storage.yml
 #   ansible-playbook -i inventory/prod/data.yml playbooks/storage.yml --tags seaweedfs --limit seaweedfs
 # =============================================================================
 

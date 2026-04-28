@@ -7,7 +7,7 @@
 #   advanced → 2-node active/passive with keepalived VIP
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/apigateway.yml  playbooks/apigateway.yml
+#   ansible-playbook -i customers/dev/apigateway.yml  playbooks/apigateway.yml
 #   ansible-playbook -i inventory/uat/apigateway.yml  playbooks/apigateway.yml
 #   ansible-playbook -i inventory/prod/apigateway.yml playbooks/apigateway.yml
 #

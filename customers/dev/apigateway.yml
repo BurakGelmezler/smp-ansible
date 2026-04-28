@@ -5,7 +5,7 @@
 # Single node (basic mode). No keepalived VIP.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
+#   ansible-playbook -i customers/dev/apigateway.yml playbooks/apigateway.yml
 # =============================================================================
 
 all:

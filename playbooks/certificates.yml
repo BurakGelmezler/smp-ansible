@@ -9,7 +9,7 @@
 # Other playbooks (sql, mq, nosql, storage, bigdata) import this as Phase 2.
 #
 # Usage (direct — renew certs without touching services):
-#   ansible-playbook -i inventory/dev/data.yml playbooks/certificates.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/certificates.yml
 # =============================================================================
 
 - name: "TLS Certificates (static)"

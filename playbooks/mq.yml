@@ -6,7 +6,7 @@
 # IBM MQ + Kafka are OPT-IN: only installed if groups are defined in inventory.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/mq.yml
 #   ansible-playbook -i inventory/prod/data.yml playbooks/mq.yml --tags rabbitmq --limit rabbitmq
 # =============================================================================
 

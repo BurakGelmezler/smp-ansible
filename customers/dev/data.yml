@@ -8,12 +8,12 @@
 # Optional services (oracle, mssql, ibmmq, kafka, spark, clickhouse):
 #   group defined in inventory = service installed; remove group to skip.
 #
-# API Gateway: separate inventory file — inventory/dev/apigateway.yml
-# Kubernetes:  separate inventory file — inventory/dev/k8s.yml
+# API Gateway: separate inventory file — customers/dev/apigateway.yml
+# Kubernetes:  separate inventory file — customers/dev/k8s.yml
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
-#   ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags oracle
+#   ansible-playbook -i customers/dev/data.yml playbooks/site.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/site.yml --tags oracle
 # =============================================================================
 
 all:
@@ -27,7 +27,7 @@ all:
     # Dev pulls all binaries/JARs/RPMs from gitlab.com/smartmessage/platform-artifacts
     # instead of upstream. Set GITLAB_DEPLOY_TOKEN env var before running:
     #   export GITLAB_DEPLOY_TOKEN="glpat-..."
-    #   ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
+    #   ansible-playbook -i customers/dev/data.yml playbooks/site.yml
     use_internal_mirror: true
 
     # --- Registry split: DEV reads products directly from development-team ---

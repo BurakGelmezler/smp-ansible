@@ -3,7 +3,7 @@
 # Sensitive passwords live in vault.yml (ansible-vault encrypted).
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/nosql.yml \
+#   ansible-playbook -i customers/dev/data.yml playbooks/nosql.yml \
 #     --vault-password-file=~/.config/ansible/dev-vault-pass
 
 env: dev
