@@ -7,12 +7,12 @@
 # Duplicate imports of common/certs are idempotent.
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml       playbooks/site.yml     # data layer only
+#   ansible-playbook -i customers/dev/data.yml       playbooks/site.yml     # data layer only
 #
 # For full environment (data + apigateway + k8s), run three commands:
-#   ansible-playbook -i inventory/dev/data.yml       playbooks/site.yml
-#   ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
-#   ansible-playbook -i inventory/dev/k8s.yml        playbooks/kubernetes.yml
+#   ansible-playbook -i customers/dev/data.yml       playbooks/site.yml
+#   ansible-playbook -i customers/dev/apigateway.yml playbooks/apigateway.yml
+#   ansible-playbook -i customers/dev/k8s.yml        playbooks/kubernetes.yml
 # =============================================================================
 
 - import_playbook: sql.yml

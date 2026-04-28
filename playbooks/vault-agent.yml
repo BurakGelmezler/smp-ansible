@@ -12,7 +12,7 @@
 # vault_pki_approle_role_id + secret_id vault.yml'da encrypted).
 #
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/vault-agent.yml \
+#   ansible-playbook -i customers/dev/data.yml playbooks/vault-agent.yml \
 #     --vault-password-file=~/.config/ansible/dev-vault-pass
 # =============================================================================
 

@@ -3,7 +3,7 @@
 # Debug: Print computed download URLs for every role that fetches an artifact
 # =============================================================================
 # Usage:
-#   ansible-playbook -i inventory/dev/data.yml playbooks/debug-mirror-urls.yml
+#   ansible-playbook -i customers/dev/data.yml playbooks/debug-mirror-urls.yml
 #
 # Hic remote host'a dokunmaz (connection: local, gather_facts: false).
 # Role'lerin defaults/main.yml'indeki URL hesaplamalarini stdout'a basar.

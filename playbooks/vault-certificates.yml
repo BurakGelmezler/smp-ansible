@@ -6,11 +6,11 @@
 # Replaces the static 'certificates' role with dynamic Vault-based issuance.
 #
 # Usage (token auth):
-#   ansible-playbook -i inventory/dev/data.yml playbooks/vault-certificates.yml \
+#   ansible-playbook -i customers/dev/data.yml playbooks/vault-certificates.yml \
 #     -e vault_pki_token=$VAULT_TOKEN
 #
 # Usage (approle auth):
-#   ansible-playbook -i inventory/dev/data.yml playbooks/vault-certificates.yml \
+#   ansible-playbook -i customers/dev/data.yml playbooks/vault-certificates.yml \
 #     -e vault_pki_auth_method=approle \
 #     -e vault_pki_approle_role_id=$ROLE_ID \
 #     -e vault_pki_approle_secret_id=$SECRET_ID
