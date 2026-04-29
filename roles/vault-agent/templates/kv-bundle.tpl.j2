@@ -1,0 +1,21 @@
+{# ============================================================================
+   KV mode bundle template (static cert read, NOT PKI issue).
+   ----------------------------------------------------------------------------
+   Used by APGW frontend TLS where cert is provided externally (customer-given
+   GoDaddy/LE wildcard) or self-signed bootstrap. Vault holds the cert as a
+   kv-v2 secret; agent reads on each poll and re-renders if version changed.
+
+   Output JSON shape matches the PKI bundle so the existing
+   vault-cert-reload.sh splitter works unchanged:
+     - certificate / private_key / ca_chain      → consumed by reload script
+     - serial_number → fingerprint of the cert (drives change detection)
+   ============================================================================ #}
+{% raw %}{{ with secret "{% endraw %}{{ vault_agent_mount_point | default('smp') }}/data/{{ _vac.vault_kv_path }}{% raw %}" -}}
+{
+  "certificate":   {{ .Data.data.certificate | toJSON }},
+  "private_key":   {{ .Data.data.private_key | toJSON }},
+  "ca_chain":      [{{ .Data.data.ca_chain | toJSON }}],
+  "issuing_ca":    {{ .Data.data.ca_chain | toJSON }},
+  "serial_number": {{ .Data.metadata.version | toJSON }}
+}
+{{- end }}{% endraw %}

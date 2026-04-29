@@ -1,0 +1,224 @@
+---
+# =============================================================================
+# APGW frontend cert bootstrap — seed Vault smp/data/apgw_tls
+# =============================================================================
+# Runs ONCE from the ansible operator's workstation (delegate_to: localhost)
+# because APGW DMZ hosts have no route to internal Vault. Idempotent:
+#
+#   1. GET smp/data/apgw_tls
+#      → 200: cert already in Vault, skip everything
+#      → 404: continue
+#   2. Pick cert source:
+#      a) nginx_tls_cert_src + nginx_tls_key_src defined → read those files
+#         (customer-provided cert: GoDaddy / Let's Encrypt wildcard)
+#      b) Otherwise → generate self-signed wildcard locally (4096-bit RSA,
+#         365-day, SAN with both wildcard and bare domain)
+#   3. POST {certificate, private_key, ca_chain[], serial_number=v1} to Vault
+#
+# After this, vault-agent on APGW polls smp/data/apgw_tls every 30s, atomically
+# rewrites cert/key under /etc/nginx/ssl, runs `nginx -s reload`. When the
+# customer hands over a real cert later, the operator just runs:
+#
+#   vault kv put smp/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
+#
+# vault-agent picks it up at next poll — zero ansible re-run, zero downtime.
+# =============================================================================
+
+- name: APGW cert bootstrap — check if Vault already has apgw_tls
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/apgw_tls"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ vault_root_token }}"
+    status_code: [200, 404]
+  register: _apgw_tls_check
+  delegate_to: localhost
+  run_once: true
+  become: false
+  changed_when: false
+
+- name: APGW cert bootstrap — short-circuit if already seeded
+  ansible.builtin.debug:
+    msg: >
+      smp/data/apgw_tls already present (v{{ _apgw_tls_check.json.data.metadata.version }}).
+      Skipping bootstrap; vault-agent will manage from here.
+  when: _apgw_tls_check.status == 200
+  run_once: true
+
+# ---------------- Bootstrap path (only runs when Vault key absent) ---------
+
+- name: APGW cert bootstrap — create temp workdir on localhost
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: apgw-tls-bootstrap
+  register: _apgw_tmp
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when: _apgw_tls_check.status == 404
+
+# Source A: customer-provided cert files on operator's workstation.
+- name: APGW cert bootstrap — read customer cert (file mode)
+  ansible.builtin.slurp:
+    src: "{{ nginx_tls_cert_src }}"
+  register: _apgw_customer_cert
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is defined
+
+- name: APGW cert bootstrap — read customer key (file mode)
+  ansible.builtin.slurp:
+    src: "{{ nginx_tls_key_src }}"
+  register: _apgw_customer_key
+  delegate_to: localhost
+  run_once: true
+  become: false
+  no_log: true
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_key_src is defined
+
+- name: APGW cert bootstrap — read customer CA chain (optional)
+  ansible.builtin.slurp:
+    src: "{{ nginx_tls_ca_src }}"
+  register: _apgw_customer_ca
+  delegate_to: localhost
+  run_once: true
+  become: false
+  failed_when: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_ca_src is defined
+
+# Source B: self-signed wildcard generated on localhost.
+- name: APGW cert bootstrap — generate self-signed private key
+  community.crypto.openssl_privatekey:
+    path: "{{ _apgw_tmp.path }}/server.key"
+    type: RSA
+    size: 4096
+    mode: "0600"
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is not defined
+
+- name: APGW cert bootstrap — generate self-signed CSR
+  community.crypto.openssl_csr:
+    path: "{{ _apgw_tmp.path }}/server.csr"
+    privatekey_path: "{{ _apgw_tmp.path }}/server.key"
+    common_name: "{{ nginx_tls_self_signed_domain }}"
+    organization_name: "{{ nginx_tls_self_signed_org }}"
+    country_name: "TR"
+    subject_alt_name:
+      - "DNS:{{ nginx_tls_self_signed_domain }}"
+      - "DNS:{{ nginx_tls_self_signed_domain | regex_replace('^\\*\\.', '') }}"
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is not defined
+
+- name: APGW cert bootstrap — sign self-signed certificate
+  community.crypto.x509_certificate:
+    path: "{{ _apgw_tmp.path }}/server.crt"
+    csr_path: "{{ _apgw_tmp.path }}/server.csr"
+    privatekey_path: "{{ _apgw_tmp.path }}/server.key"
+    provider: selfsigned
+    selfsigned_not_after: "+{{ nginx_tls_self_signed_days | default(365) }}d"
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is not defined
+
+- name: APGW cert bootstrap — read self-signed cert
+  ansible.builtin.slurp:
+    src: "{{ _apgw_tmp.path }}/server.crt"
+  register: _apgw_selfsigned_cert
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is not defined
+
+- name: APGW cert bootstrap — read self-signed key
+  ansible.builtin.slurp:
+    src: "{{ _apgw_tmp.path }}/server.key"
+  register: _apgw_selfsigned_key
+  delegate_to: localhost
+  run_once: true
+  become: false
+  no_log: true
+  when:
+    - _apgw_tls_check.status == 404
+    - nginx_tls_cert_src is not defined
+
+# Build payload + write to Vault.
+- name: APGW cert bootstrap — assemble Vault KV payload
+  ansible.builtin.set_fact:
+    _apgw_vault_payload:
+      data:
+        certificate: >-
+          {{ (_apgw_customer_cert.content | b64decode)
+             if nginx_tls_cert_src is defined
+             else (_apgw_selfsigned_cert.content | b64decode) }}
+        private_key: >-
+          {{ (_apgw_customer_key.content | b64decode)
+             if nginx_tls_cert_src is defined
+             else (_apgw_selfsigned_key.content | b64decode) }}
+        ca_chain: >-
+          {{ (_apgw_customer_ca.content | b64decode)
+             if (nginx_tls_ca_src is defined
+                 and _apgw_customer_ca is defined
+                 and _apgw_customer_ca.content is defined)
+             else ((_apgw_customer_cert.content | b64decode)
+                   if nginx_tls_cert_src is defined
+                   else (_apgw_selfsigned_cert.content | b64decode)) }}
+  delegate_to: localhost
+  run_once: true
+  become: false
+  no_log: true
+  when: _apgw_tls_check.status == 404
+
+- name: APGW cert bootstrap — write smp/data/apgw_tls to Vault
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/apgw_tls"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_root_token }}"
+    body_format: json
+    body: "{{ _apgw_vault_payload }}"
+    status_code: 200
+  delegate_to: localhost
+  run_once: true
+  become: false
+  no_log: true
+  when: _apgw_tls_check.status == 404
+
+- name: APGW cert bootstrap — clean up local tempdir
+  ansible.builtin.file:
+    path: "{{ _apgw_tmp.path }}"
+    state: absent
+  delegate_to: localhost
+  run_once: true
+  become: false
+  when:
+    - _apgw_tls_check.status == 404
+    - _apgw_tmp.path is defined
+
+- name: APGW cert bootstrap — summary
+  ansible.builtin.debug:
+    msg: >
+      Seeded smp/data/apgw_tls with
+      {{ 'customer-provided' if nginx_tls_cert_src is defined else 'self-signed wildcard' }}
+      cert. vault-agent on APGW will pick up at next poll (~30s) and reload nginx.
+  when: _apgw_tls_check.status == 404
+  run_once: true

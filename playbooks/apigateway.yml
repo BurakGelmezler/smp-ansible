@@ -44,6 +44,20 @@
 # If Vault is reachable from DMZ in a future setup, re-add this phase with
 #   hosts: "apigateway:&vault_pki_hosts" and create that inventory group.
 
+# --- Phase 2.5: Bootstrap APGW cert into Vault (KV smp/data/apgw_tls) ---
+# Runs once on the operator's workstation (delegate_to: localhost) when
+# nginx_tls_use_vault_agent=true. Idempotent — short-circuits if Vault entry
+# exists. See roles/nginx/tasks/bootstrap-vault-cert.yml header for details.
+- name: "Phase 2.5 - Bootstrap APGW cert in Vault"
+  hosts: apigateway
+  become: false
+  gather_facts: false
+  tags: [vault-bootstrap, apigateway]
+  tasks:
+    - name: Bootstrap apgw_tls KV entry (self-signed seed or customer-provided)
+      ansible.builtin.include_tasks: ../roles/nginx/tasks/bootstrap-vault-cert.yml
+      when: nginx_tls_use_vault_agent | default(false) | bool
+
 # --- Phase 3: Nginx API Gateway ---
 - name: "Phase 3 - Nginx API Gateway"
   hosts: apigateway
@@ -51,6 +65,20 @@
   roles:
     - role: nginx
       tags: [nginx, apigateway, gateway]
+
+# --- Phase 3.5: vault-agent (KV-mode cert auto-renewal for APGW) ---
+# Polls smp/data/apgw_tls every ~30s, atomically swaps server.crt/server.key
+# under {{ nginx_ssl_dir }}, runs `nginx -t && systemctl reload nginx`.
+# Customer cert refresh = `vault kv put smp/apgw_tls ...` (no ansible re-run).
+- name: "Phase 3.5 - vault-agent (KV cert auto-renewal)"
+  hosts: apigateway
+  become: true
+  tags: [vault-agent, apigateway, certs]
+  vars:
+    vault_agent_host_cert: apgw
+  roles:
+    - role: vault-agent
+      when: nginx_tls_use_vault_agent | default(false) | bool
 
 # --- Phase 4: node_exporter (monitoring) ---
 # Prometheus scrape target for CPU/memory/disk/network metrics.
