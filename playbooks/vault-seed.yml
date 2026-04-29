@@ -1,30 +1,35 @@
 ---
 # =============================================================================
 # Vault KV Seed — writes SMP app runtime credentials into HashiCorp Vault KV v2
+# =============================================================================
+# Apps (smp-api / smp-worker pods) boot-time fetch their passwords from Vault
+# via SMP.Framework.Core.SecretProvider.Providers.VaultConfigurationProvider.
 #
-# Apps (smp-api / smp-worker pods) boot-time fetch their passwords from
-# `smp/data/<env>/<Env>_<Service>[_<Variant>]` on Vault. Without this seed the
-# apps get "secret not found" → null password → downstream NOAUTH / 500.
+# Path convention (matches the framework's flat-name lookup):
+#   smp/data/<secret_name>     e.g. smp/data/redis_default
 #
-# Mirror pattern from dev Vault (verified via API 2026-04-18):
-#   smp/data/dev/Dev_Mongo_Default       -> {"password": "<mongo>"}
-#   smp/data/dev/Dev_Redis_Default       -> {"password": "<redis>"}
-#   smp/data/dev/Dev_Rabbit_Default      -> {"password": "<rmq-app>"}
-#   smp/data/dev/Dev_Sql_Default         -> {"password": "<pg-app>"}
-#   smp/data/dev/Dev_Sql_Replica         -> {"password": "<pg-app>"}
-#   smp/data/dev/Dev_Sql_Common_Default  -> {"password": "<pg-app>"}
-#   smp/data/dev/Dev_Sql_Common_Replica  -> {"password": "<pg-app>"}
-#   smp/data/dev/Dev_Elastic             -> {"password": "<elastic>"}
-#   smp/data/dev/Dev_Cert_Password       -> {"password": "<pfx-pass>"}
-#   smp/data/dev/Dev_Kestrel_CertPassword-> {"password": "<kestrel-pfx>"}
-#   smp/data/dev/Dev_Ftp_Default         -> {"password": "<ftp>"}
-#   smp/data/dev/Dev_S3_Default          -> {"accessKey","secretKey","password"}
-#   smp/data/dev/Dev_Mongo_Audience      -> {"password": "<mongo>"} (same as Default for now)
-#   smp/data/dev/Dev_Mongo_History       -> {"password": "<mongo>"}
-#   smp/data/dev/Dev_Mongo_Permission    -> {"password": "<mongo>"}
-#   smp/data/dev/Dev_Redis_Mta           -> {"password": "<redis>"}
+# Each Vault server is per-environment (DEV, UAT, PROD, ZRH each run their
+# own), so the env segment + Env_ prefix are redundant — dropped 2026-04-29.
+# Authoritative key list lives in
+#   SMP.Framework.Core/SecretProvider/Providers/SecretConventionHelper.cs
+# (AllEntries[]). Keep this list in sync with that one.
 #
-# For PROD deployments <env> = "prod" and key prefix = "Prod_" (env.Capitalize).
+#   smp/data/redis_default   -> {"password": "<redis>"}
+#   smp/data/redis_mta       -> {"password": "<redis>"}
+#   smp/data/rabbit_default  -> {"password": "<rmq-app>"}
+#   smp/data/mongo_default   -> {"password": "<mongo>"}
+#   smp/data/mongo_history   -> {"password": "<mongo>"}
+#   smp/data/mongo_audience  -> {"password": "<mongo>"}
+#   smp/data/mongo_permission-> {"password": "<mongo>"}
+#   smp/data/sql_default     -> {"password": "<pg-app>"}
+#   smp/data/sql_replica     -> {"password": "<pg-app>"}
+#   smp/data/sql_common_default -> {"password": "<pg-app>"}
+#   smp/data/sql_common_replica -> {"password": "<pg-app>"}
+#   smp/data/elastic         -> {"password": "<elastic>"}
+#   smp/data/s3_default      -> {"accessKey","secretKey","password"}
+#   smp/data/ftp_default     -> {"password": "<ftp>"}
+#   smp/data/cert_password   -> {"password": "<pfx-pass>"}
+#   smp/data/kestrel_certpassword -> {"password": "<kestrel-pfx>"}
 #
 # Usage:
 #   ansible-playbook -i customers/zurich/data.yml -i customers/zurich/k8s.yml \
@@ -42,7 +47,7 @@
 #   cert_pfx_password (from roles/vault-certificates defaults, per env)
 # =============================================================================
 
-- name: "Vault KV Seed — SMP runtime credentials (dev / uat / prod)"
+- name: "Vault KV Seed — SMP runtime credentials (flat lowercase paths)"
   hosts: localhost
   gather_facts: false
   connection: local
@@ -54,43 +59,41 @@
     # Fallback: build from kube_master IP if inventory var missing.
     vault_addr: "{{ vault_pki_addr | default('http://' ~ hostvars[groups['kube_master'][0]].ansible_host ~ ':30820') }}"
     vault_token: "{{ vault_root_token }}"
-    smp_env: "{{ env | default('prod') }}"                       # dev / uat / prod
-    smp_env_key: "{{ smp_env | capitalize }}"                    # Dev / Uat / Prod
     smp_kv_mount: "smp"
     # Elasticsearch password from ECK (read at playbook start from cluster)
     seed_entries:
-      - key: "{{ smp_env_key }}_Sql_Default"
+      - key: "sql_default"
         data: { password: "{{ vault_smp_pg_odc_password }}" }
-      - key: "{{ smp_env_key }}_Sql_Replica"
+      - key: "sql_replica"
         data: { password: "{{ vault_smp_pg_odc_password }}" }
-      - key: "{{ smp_env_key }}_Sql_Common_Default"
+      - key: "sql_common_default"
         data: { password: "{{ vault_smp_pg_odc_password }}" }
-      - key: "{{ smp_env_key }}_Sql_Common_Replica"
+      - key: "sql_common_replica"
         data: { password: "{{ vault_smp_pg_odc_password }}" }
-      - key: "{{ smp_env_key }}_Mongo_Default"
+      - key: "mongo_default"
         data: { password: "{{ vault_mongodb_admin_password }}" }
-      - key: "{{ smp_env_key }}_Mongo_Audience"
+      - key: "mongo_audience"
         data: { password: "{{ vault_mongodb_admin_password }}" }
-      - key: "{{ smp_env_key }}_Mongo_History"
+      - key: "mongo_history"
         data: { password: "{{ vault_mongodb_admin_password }}" }
-      - key: "{{ smp_env_key }}_Mongo_Permission"
+      - key: "mongo_permission"
         data: { password: "{{ vault_mongodb_admin_password }}" }
-      - key: "{{ smp_env_key }}_Redis_Default"
+      - key: "redis_default"
         data: { password: "{{ vault_redis_password }}" }
-      - key: "{{ smp_env_key }}_Redis_Mta"
+      - key: "redis_mta"
         data: { password: "{{ vault_redis_password }}" }
-      - key: "{{ smp_env_key }}_Rabbit_Default"
+      - key: "rabbit_default"
         data: { password: "{{ vault_smp_rmq_smartmessage_password }}" }
-      - key: "{{ smp_env_key }}_Cert_Password"
+      - key: "cert_password"
         data: { password: "{{ cert_pfx_passwords[cert_env | default('prod')] | default('AQD6hOTjF20jM4QUfTTT') }}" }
-      - key: "{{ smp_env_key }}_Kestrel_CertPassword"
+      - key: "kestrel_certpassword"
         data: { password: "{{ cert_pfx_passwords[cert_env | default('prod')] | default('AQD6hOTjF20jM4QUfTTT') }}" }
-      - key: "{{ smp_env_key }}_S3_Default"
+      - key: "s3_default"
         data:
           accessKey: "swfs_admin"
           secretKey: "{{ vault_seaweedfs_admin_secret }}"
           password: "{{ vault_seaweedfs_admin_secret }}"
-      - key: "{{ smp_env_key }}_Ftp_Default"
+      - key: "ftp_default"
         data: { password: "ftp-not-in-use" }
 
   tasks:
@@ -111,7 +114,7 @@
 
     - name: "Add Elastic entry to seed list"
       ansible.builtin.set_fact:
-        seed_entries: "{{ seed_entries + [{'key': smp_env_key ~ '_Elastic', 'data': {'password': _es_password}}] }}"
+        seed_entries: "{{ seed_entries + [{'key': 'elastic', 'data': {'password': _es_password}}] }}"
       when: _es_password is defined
 
     - name: "Ensure kv-v2 engine is enabled at {{ smp_kv_mount }}/"
@@ -127,9 +130,9 @@
         status_code: [204, 400]   # 400 = already exists
       run_once: true
 
-    - name: "Write KV entries at {{ smp_kv_mount }}/data/{{ smp_env }}/<Key>"
+    - name: "Write KV entries at {{ smp_kv_mount }}/data/<key>"
       ansible.builtin.uri:
-        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ smp_env }}/{{ item.key }}"
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ item.key }}"
         method: POST
         headers:
           X-Vault-Token: "{{ vault_token }}"
@@ -145,7 +148,7 @@
 
     - name: "List seeded keys"
       ansible.builtin.uri:
-        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/metadata/{{ smp_env }}/?list=true"
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/metadata/?list=true"
         method: GET
         headers:
           X-Vault-Token: "{{ vault_token }}"
@@ -157,6 +160,6 @@
       ansible.builtin.debug:
         msg:
           - "Mount:   {{ smp_kv_mount }}/ (kv v2)"
-          - "Env:     {{ smp_env }} (key prefix {{ smp_env_key }}_)"
+          - "Layout:  smp/data/<flat_lowercase_key>  (no env segment, no Env_ prefix)"
           - "Seeded:  {{ _listed.json.data['keys'] | length }} entries"
           - "Keys:    {{ _listed.json.data['keys'] }}"
