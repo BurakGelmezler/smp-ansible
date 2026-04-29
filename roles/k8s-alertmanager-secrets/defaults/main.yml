@@ -1,0 +1,29 @@
+---
+# =============================================================================
+# k8s-alertmanager-secrets — Defaults
+# =============================================================================
+# K8s Secret kaynaklarini Alertmanager pod'una mount edilecek webhook URL'lerini
+# bootstrap eder. Helm chart 'secrets:' listesinde bunlari mount eder
+# (smp-helm/customers/<env>/values/kube-prometheus.yaml).
+#
+# Bu role kube_master[0] uzerinde calisir. /etc/rancher/rke2/rke2.yaml
+# kubeconfig'i kullanir (RKE2 standardi). Idempotent — secret zaten varsa
+# update eder.
+# =============================================================================
+
+# Hedef namespace (kube-prometheus-stack kurulumu)
+alertmanager_namespace: smp-observability
+
+# kubectl path + kubeconfig (RKE2 default)
+alertmanager_kubectl_bin: /var/lib/rancher/rke2/bin/kubectl
+alertmanager_kubeconfig: /etc/rancher/rke2/rke2.yaml
+
+# Slack webhook
+alertmanager_slack_secret_name: alertmanager-slack-webhook
+alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url | default('') }}"
+
+# iLert webhook (Prometheus integration source)
+# Secret adi env'e gore degisir: alertmanager-ilert-prom-{{ env }}
+# customers/<env>/group_vars/all/main.yml'de env: dev/uat/prod tanimli
+alertmanager_ilert_secret_name: "alertmanager-ilert-prom-{{ env | default('unknown') }}"
+alertmanager_ilert_webhook_url: "{{ vault_alertmanager_ilert_webhook_url | default('') }}"

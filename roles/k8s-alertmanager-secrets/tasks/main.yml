@@ -1,0 +1,99 @@
+---
+# =============================================================================
+# k8s-alertmanager-secrets — Tasks
+# =============================================================================
+
+- name: Validate webhook URLs are set (skip silently if not — env may not use one)
+  ansible.builtin.set_fact:
+    _slack_url_set: "{{ alertmanager_slack_webhook_url | length > 0 }}"
+    _ilert_url_set: "{{ alertmanager_ilert_webhook_url | length > 0 }}"
+
+- name: Ensure namespace exists
+  ansible.builtin.command:
+    cmd: >-
+      {{ alertmanager_kubectl_bin }} --kubeconfig {{ alertmanager_kubeconfig }}
+      create namespace {{ alertmanager_namespace }}
+      --dry-run=client -o yaml
+  register: _ns_yaml
+  changed_when: false
+
+- name: Apply namespace (idempotent)
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _ns_yaml.stdout }}' |
+      {{ alertmanager_kubectl_bin }} --kubeconfig {{ alertmanager_kubeconfig }} apply -f -
+  changed_when: "'created' in _apply_ns.stdout or 'configured' in _apply_ns.stdout"
+  register: _apply_ns
+
+# --- Slack webhook secret ---
+- name: Apply Slack webhook secret
+  when: _slack_url_set
+  block:
+    - name: Render Slack secret manifest
+      ansible.builtin.set_fact:
+        _slack_secret_yaml: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: {{ alertmanager_slack_secret_name }}
+            namespace: {{ alertmanager_namespace }}
+            labels:
+              managed-by: smp-ansible
+              app.kubernetes.io/component: alertmanager-receiver
+          type: Opaque
+          stringData:
+            url: {{ alertmanager_slack_webhook_url }}
+
+    - name: Apply Slack secret
+      ansible.builtin.shell:
+        cmd: >-
+          echo '{{ _slack_secret_yaml }}' |
+          {{ alertmanager_kubectl_bin }} --kubeconfig {{ alertmanager_kubeconfig }} apply -f -
+      register: _slack_apply
+      changed_when: "'created' in _slack_apply.stdout or 'configured' in _slack_apply.stdout"
+      no_log: true
+
+- name: Skip Slack secret (not configured)
+  ansible.builtin.debug:
+    msg: "vault_alertmanager_slack_webhook_url not set — skipping Slack secret"
+  when: not _slack_url_set
+
+# --- iLert webhook secret ---
+- name: Apply iLert webhook secret
+  when: _ilert_url_set
+  block:
+    - name: Render iLert secret manifest
+      ansible.builtin.set_fact:
+        _ilert_secret_yaml: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: {{ alertmanager_ilert_secret_name }}
+            namespace: {{ alertmanager_namespace }}
+            labels:
+              managed-by: smp-ansible
+              app.kubernetes.io/component: alertmanager-receiver
+          type: Opaque
+          stringData:
+            url: {{ alertmanager_ilert_webhook_url }}
+
+    - name: Apply iLert secret
+      ansible.builtin.shell:
+        cmd: >-
+          echo '{{ _ilert_secret_yaml }}' |
+          {{ alertmanager_kubectl_bin }} --kubeconfig {{ alertmanager_kubeconfig }} apply -f -
+      register: _ilert_apply
+      changed_when: "'created' in _ilert_apply.stdout or 'configured' in _ilert_apply.stdout"
+      no_log: true
+
+- name: Skip iLert secret (not configured)
+  ansible.builtin.debug:
+    msg: "vault_alertmanager_ilert_webhook_url not set — skipping iLert secret"
+  when: not _ilert_url_set
+
+- name: Summary
+  ansible.builtin.debug:
+    msg: |
+      Alertmanager secrets reconciled in namespace {{ alertmanager_namespace }}:
+        - {{ alertmanager_slack_secret_name }}: {{ 'applied' if _slack_url_set else 'skipped (no URL)' }}
+        - {{ alertmanager_ilert_secret_name }}: {{ 'applied' if _ilert_url_set else 'skipped (no URL)' }}
