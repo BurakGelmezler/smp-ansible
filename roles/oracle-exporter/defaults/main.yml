@@ -24,7 +24,10 @@ oracle_exporter_install_dir: /usr/local/bin
 oracle_exporter_config_dir: /etc/oracledb_exporter
 
 # Connection (override via inventory)
-oracle_exporter_host: "localhost"
+# Default to ansible_host (inventory IP). 'localhost' only works when listener
+# binds to 0.0.0.0 or 127.0.0.1 — Oracle 23ai Free binds host IP only,
+# so localhost would refuse the TCP connect.
+oracle_exporter_host: "{{ ansible_host | default('localhost') }}"
 oracle_exporter_port_db: "{{ oracle_port | default(1521) }}"
 oracle_exporter_service: "{{ oracle_service_name | default('XEPDB1') }}"
 oracle_exporter_username: "system"
