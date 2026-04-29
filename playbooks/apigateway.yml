@@ -44,6 +44,36 @@
 # If Vault is reachable from DMZ in a future setup, re-add this phase with
 #   hosts: "apigateway:&vault_pki_hosts" and create that inventory group.
 
+# --- Phase 2.4: Extend ansible-pki AppRole policy with KV read access ---
+# vault-agent KV mode (apgw_tls) needs `read` on smp/data/* and smp/metadata/*.
+# The original ansible-pki policy was PKI-issue only. Idempotent — Vault
+# `vault policy write` overwrites with the new text every time.
+- name: "Phase 2.4 - Update ansible-pki policy for KV read"
+  hosts: apigateway
+  become: false
+  gather_facts: false
+  tags: [vault-bootstrap, apigateway, policy]
+  tasks:
+    - name: Update ansible-pki policy via Vault HTTP API
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/sys/policies/acl/pki-issue"
+        method: PUT
+        headers:
+          X-Vault-Token: "{{ vault_root_token }}"
+        body_format: json
+        body:
+          policy: |
+            path "pki_int/issue/*" { capabilities = ["create", "update"] }
+            path "pki_int/ca_chain" { capabilities = ["read"] }
+            path "pki_int/ca" { capabilities = ["read"] }
+            path "pki_int/cert/ca" { capabilities = ["read"] }
+            path "smp/data/*"     { capabilities = ["read"] }
+            path "smp/metadata/*" { capabilities = ["read"] }
+        status_code: [200, 204]
+      delegate_to: localhost
+      run_once: true
+      when: nginx_tls_use_vault_agent | default(false) | bool
+
 # --- Phase 2.5: Bootstrap APGW cert into Vault (KV smp/data/apgw_tls) ---
 # Runs once on the operator's workstation (delegate_to: localhost) when
 # nginx_tls_use_vault_agent=true. Idempotent — short-circuits if Vault entry
