@@ -7,6 +7,14 @@ vault {
   address = "{{ vault_agent_address }}"
 }
 
+# KV v2 secrets don't have a lease, so vault-agent polls them on a fixed
+# interval. Default is 5m; we drop it to 30s so customer cert hot-swaps
+# (apgw_tls KV mode) propagate within a minute. PKI-issued certs ignore
+# this and re-render based on lease TTL anyway.
+template_config {
+  static_secret_render_interval = "{{ vault_agent_static_render_interval | default('30s') }}"
+}
+
 auto_auth {
   method "approle" {
     config = {
