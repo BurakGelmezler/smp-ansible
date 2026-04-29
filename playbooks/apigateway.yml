@@ -53,6 +53,8 @@
   become: false
   gather_facts: false
   tags: [vault-bootstrap, apigateway, policy]
+  vars:
+    ansible_become: false       # override inventory's ansible_become=true; we delegate_to localhost and don't need sudo
   tasks:
     - name: Update ansible-pki policy via Vault HTTP API
       ansible.builtin.uri:
@@ -83,6 +85,8 @@
   become: false
   gather_facts: false
   tags: [vault-bootstrap, apigateway]
+  vars:
+    ansible_become: false       # override inventory's ansible_become=true; bootstrap delegates to localhost
   tasks:
     - name: Bootstrap apgw_tls KV entry (self-signed seed or customer-provided)
       ansible.builtin.include_tasks: ../roles/nginx/tasks/bootstrap-vault-cert.yml
