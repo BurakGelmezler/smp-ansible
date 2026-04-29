@@ -26,6 +26,10 @@ vault_agent_config_dir: /etc/vault-agent
 vault_agent_user: vault-agent
 vault_agent_group: vault-agent
 
+# KV v2 mount point — referenced by KV-mode bundle template (kv-bundle.tpl.j2).
+# Same mount used by vault-seed.yml for app secrets.
+vault_agent_mount_point: smp
+
 # Vault server endpoint (NodePort).
 vault_agent_address: "{{ vault_pki_addr | default('http://10.111.46.61:30820') }}"
 
@@ -142,6 +146,24 @@ vault_agent_certs:
     cert_owner: dfly
     cert_group: dfly
     reload_cmd: "systemctl restart dragonfly"
+
+  # APGW frontend TLS — KV mode (read static cert from kv-v2 store, no PKI
+  # issue). Cert is either customer-provided or self-signed bootstrap (see
+  # roles/nginx/tasks/bootstrap-vault-cert.yml). When the customer hands a
+  # new cert, operator writes to smp/data/apgw_tls and vault-agent picks it
+  # up at next poll cycle (~30s), atomically swaps cert/key files, runs
+  # `nginx -s reload`. Zero-downtime, no ansible re-run needed.
+  #
+  # cert_name=server so the splitter writes server.crt / server.key — matches
+  # the nginx role's nginx_tls_cert / nginx_tls_key defaults; no symlink dance.
+  apgw:
+    cert_name: server
+    mode: kv
+    vault_kv_path: "apgw_tls"          # under {mountPoint=smp}/data/
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
 
 # Map host group to cert key. Each data layer host gets ONE cert managed by
 # its agent. Override per-host via inventory.

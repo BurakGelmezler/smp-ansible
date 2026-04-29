@@ -29,6 +29,13 @@ all:
           ansible_user: thor
           ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
+        # Vault-agent cert mode (KV smp/data/apgw_tls). Disabled in DEV: APGW
+        # is in DMZ subnet 10.111.68.x, Vault NodePort 30820 lives on cluster
+        # IPs 10.111.46.6{1,2,3} — no firewall route. Flip to true when network
+        # team opens DMZ→cluster:30820. When enabled, ansible bootstraps the
+        # cert into Vault from the files below; vault-agent pulls + renews it.
+        nginx_tls_use_vault_agent: false
+
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
         nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
 
