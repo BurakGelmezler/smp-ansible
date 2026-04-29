@@ -201,7 +201,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Spark History | `http://10.111.46.110:18080` | DEV-X-SPRK-01 | - | noauth |
 | Spark Endpoint | `spark://10.111.46.110:7077` | DEV-X-SPRK-01 | - | - |
 | SeaweedFS Master | `http://10.111.46.120:9333` | DEV-X-SWFS-01 | - | noauth |
-| SeaweedFS S3 | `http://10.111.46.120:8333` | DEV-X-SWFS-01 | `swfs_admin_dev` / `swfs_app_dev` | `SmDev2027SwfsSecret` / `SmDev2027SwfsApp` |
+| SeaweedFS S3 | `http://10.111.46.120:8333` | DEV-X-SWFS-01 | `swfs_admin` / `swfs_app` | `changeme` / `changeme` (placeholder — rotate) |
 | Dragonfly (shared) | `10.111.46.121:6379` | DEV-X-DRGF-01 | - | `DragonflyDev2026` |
 | NFS Server | `10.111.46.90:/data/nfs/dev-smp` | DEV-X-NFSS-01 | - | - |
 | SFTP | `sftp://10.111.68.81:22` | DEV-X-SFTP-01 | - | - |
