@@ -1,6 +1,6 @@
 # DEV Ortami — Kalan Tasklar
 
-**Tarih:** 2026-04-18 | **Guncelleme:** Oracle + Kafka + IBMQ tamam, ATST Rocky 9.7 rebuild bekliyor.
+**Tarih:** 2026-04-18 | **Guncelleme:** 2026-04-29 — smp-router namespace split + Open-Click/bounce pipeline + ES recovery + KumoMTA DaemonSet tamam.
 
 ---
 
@@ -52,3 +52,40 @@
 - `root` SSH login disabled (drop-in `/etc/ssh/sshd_config.d/`)
 - DEV resource rebalance: RBMQ 8c/16G (up), KFKA 4c/8G (down), IBMQ 2c/4G (down)
 - `.106` clone Oracle artifact + `.107` stale mqm/oracle cleanup
+
+---
+
+## ✅ Tamamlanan (2026-04-29 sessiyonu)
+
+### Open-Click Tracking + Bounce Pipeline
+- WSDK 404 fix (smp-helm MR !187) — SPA fallback `/wsdk/`
+- DEV RabbitMQ 4.2.5 + 18 plugin (delayed_message_exchange dahil); ansible role idempotent (`new_only: true`)
+- **smp-router namespace split** (smp-helm MR !188-!193 + !197 docs):
+  - Yeni namespace `smp-router` (12. SMP namespace)
+  - `smp-router-api` + `smp-router-ui` umbrella chart `smp-helm/smp-router/`
+  - 13 ingress: dev-r.aka.sm tracking + dev-api.aka.sm /router swagger
+  - KEDA ScaledObject port (Prometheus spanmetrics RED-metric triggers)
+  - Eski `smp-campaignrouter-api` (smp-api'den) ve `smp-router-ui` (smp-ui'den) silindi
+- **Bounce pipeline** ucta-uca dogrulandi — APGW :25/465/587 → worker NodePort 30806/30816/30815 → `xsmtplistener` `XBouncedMailHandler.SmtpMailHandler` (synthetic DSN test ile)
+- **KumoMTA cluster-internal DaemonSet** (smp-helm MR !195-!196) — 3 worker'da `role=mta` label + log dir path align (`/var/log/smpmta`)
+
+### Observability Recovery
+- **Elasticsearch ES** (smp-helm MR !192-!193): 41x OOMKilled CrashLoopBackOff cozuldu
+  - Heap `-Xms1g -Xmx1g` → `-Xms2g -Xmx2g`, container 2Gi → 4Gi
+  - PVC 60Gi → 120Gi (Longhorn online expansion)
+  - Cluster RED → YELLOW (single-node tek replica yok), %48 disk kullanimi
+  - Kibana 0/1 → 1/1, xsmtplistener log akisi tekrar acik
+- ILM policy 7d/7d retention (DEV/UAT ortak) yine aktif
+
+### Cluster Bootstrap (ansible)
+- `playbooks/kubernetes.yml --tags imagepull` — `gitlab-imagepull` secret yeni `smp-router` ns'e
+- Worker label `smartmessage.com/role=worker` 3 worker'a re-applied (vault-raft-snapshot CronJob nodeSelector)
+- Master label `smartmessage.com/role=control-plane` re-applied
+- Worker label `role=mta` 3 worker'a (KumoMTA DaemonSet)
+- 16 Evicted + 1 Pending pod cleanup (ES OOM-loop kaynakli zombi'ler)
+
+### Cluster Sagligi (oturum sonu)
+- 17 ArgoCD app: hepsi Synced/Healthy
+- 0 Failed/Pending/Evicted pod
+- 0 phantom service (`smpmta` + `smpmta-headless` artik gercek endpoint'lere sahip)
+- DiskPressure / MemoryPressure / PIDPressure: hepsi False
