@@ -41,6 +41,16 @@
 # (pure Erlang, no native code); installing without the noarch repo gives
 # "no package found" errors. Erlang is x86_64.
 # Reference: https://www.rabbitmq.com/docs/install-rpm
+# skip_if_unavailable=1 — these repos point at GitLab platform-artifacts
+# and require a PRIVATE-TOKEN header (set runtime via $GITLAB_DEPLOY_TOKEN).
+# `ansible.builtin.yum_repository` cannot inject custom HTTP headers, so DNF
+# always gets 401 in airgap clusters (ZRH 2026-04-27 incident: any base
+# package install via the `common` role aborted with "Failed to download
+# metadata for repo 'rabbitmq_erlang'" because DNF refreshes ALL enabled
+# repos before any install). With skip_if_unavailable=1, an unreachable repo
+# becomes a warning instead of a hard error — base package installs proceed,
+# and `dnf install rabbitmq-server` (which actually needs this repo) still
+# fails fast with a clear "no package" error if the auth/network is broken.
 - name: Add Erlang x86_64 repository
   ansible.builtin.yum_repository:
     name: modern-erlang
@@ -52,6 +62,7 @@
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
+    skip_if_unavailable: true
 
 - name: Add Erlang noarch repository
   ansible.builtin.yum_repository:
@@ -64,6 +75,7 @@
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
+    skip_if_unavailable: true
 
 - name: Add RabbitMQ server x86_64 repository
   ansible.builtin.yum_repository:
@@ -76,6 +88,7 @@
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
+    skip_if_unavailable: true
 
 - name: Add RabbitMQ server noarch repository (rabbitmq-server package is noarch)
   ansible.builtin.yum_repository:
@@ -88,6 +101,7 @@
     sslverify: true
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
+    skip_if_unavailable: true
 
 - name: Install / upgrade Erlang and RabbitMQ packages (exact patch pin)
   ansible.builtin.dnf:
