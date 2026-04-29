@@ -15,7 +15,10 @@
 alertmanager_namespace: smp-observability
 
 # kubectl path + kubeconfig (RKE2 default)
-alertmanager_kubectl_bin: /var/lib/rancher/rke2/bin/kubectl
+# /usr/local/bin/kubectl symlink RKE2 install'da her zaman olusur (ZRH+DEV+UAT
+# hepsinde mevcut). /var/lib/rancher/rke2/bin/kubectl bazi RKE2 surumlerinde
+# olmayabilir (post-install cleanup eski binary'leri silebilir).
+alertmanager_kubectl_bin: /usr/local/bin/kubectl
 alertmanager_kubeconfig: /etc/rancher/rke2/rke2.yaml
 
 # Slack webhook
