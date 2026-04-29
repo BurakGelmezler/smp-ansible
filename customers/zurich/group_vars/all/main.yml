@@ -68,7 +68,8 @@ postgresql_databases:
 tls_enabled: true
 tls_nossl_fallback: true
 # cert_provider: "vault" — global default (group_vars/all/main.yml), burada tekrar etmiyoruz
-vault_pki_addr: "http://192.168.74.17:30820"   # Zurich-ozel Vault endpoint (DMZ'den erisim yok, controller erisir)
+vault_pki_addr: "http://192.168.74.17:30820"   # Zurich-ozel Vault endpoint
+vault_addr: "{{ vault_pki_addr }}"             # alias kullanan task'lar (apgw vault-agent KV bootstrap, vault-seed) icin
 vault_pki_auth_method: "approle"
 
 # --- OS ---
