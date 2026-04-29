@@ -7,7 +7,7 @@
 > **Ticari koşullar, fiyat/tahsis, SLA, kapasite dağıtımı** için `ZRH-COMMERCIAL-v1.0.md` dosyasına bakınız.
 > Bu dosya sadece **VM envanteri + OS-level erişim** içindir.
 >
-> **⚠️ RESIZE PENDING — Bulutistan ticket (2026-04-23):** Tablolar **hedef** konfigi gösterir. Hedef: 276 vCPU / 948 GB RAM / ~9.260 GB disk (sözleşme tahsisi: 304 / 1.012 / 12.987). Detay: `ZRH-COMMERCIAL-v1.0.md` §7. **1 VM slot rezerv** (8 vCPU / 64 GB) acil kapasite için kenarda.
+> **Live spec audit (2026-04-29):** Tablolar **prod ile hizalı** — VM-başına `dmidecode -t memory` + `nproc` doğrulamasıyla. Toplam: **298 vCPU / 988 GB RAM / ~9.560 GB disk** (sözleşme tahsisi: 304 / 1.012 / 12.987). Detay: `ZRH-COMMERCIAL-v1.0.md` §7. **1 VM slot rezerv** olarak `zrh-y-sprk-01` provisioned (22 vCPU / 64 GB / +300 GB data — orijinal plan 8/64'tü, Bulutistan daha cömert verdi); detay §3.1.
 
 ---
 
@@ -98,9 +98,11 @@
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
-| ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 8 | 16 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | SeaweedFS (Master :9333, Volume :8080, Filer :8888, S3 :8333) — single-node | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
+| ZRH-Y-SWFS-01 | zrh-y-swfs-01 | 192.168.74.37 | 2 | 8 GB | 37G | 196G | Rocky 9.7 | 5.14.0-611.47.1 | SeaweedFS (Master :9333, Volume :8080, Filer :8888, S3 :8333) — single-node | `JnjNZ24rih5jYPs3Ay` | `4pQ42epKT7PVrVoXKC` |
 
 > S3 endpoint SMP media uploads için kullanılır. Cluster-mode'a çıkarma opsiyonel (workload artarsa volume servers eklenebilir).
+>
+> **Spec note (2026-04-29 audit):** Live `dmidecode -t memory` + `nproc` → 2 vCPU / 8 GB. VM Apr 17 11:57'de `ZRH-Y-SWD-01` (16 GB) → 8 GB'a düşürüldü; orijinal Apr 10 install 32 GB'tı (gold image — KM/KW/RAB/NFS/SRE/ELK rolleri için yeniden boyutlandırıldı, son ayarı 8 GB). Tek-node SeaweedFS workload'ı şu an %12 RAM / %25 CPU — yetiyor. İlerde object workload artarsa: 8/16'a (resize ticket) ya da 3-node cluster (volume servers eklenebilir).
 
 ---
 
@@ -113,6 +115,20 @@
 
 **VIP:** `10.12.9.50` (keepalived active/passive, `ens33`).
 **Public NAT:** customer-side, `<customer-domain>` kayıtları APGW VIP'ine çözülür.
+
+---
+
+## 3.1 Spare / Standby VM
+
+Acil kapasite için provisioned, şu an boş duran rezerv VM. Sözleşme planında "1 VM slot rezerv" olarak yer alıyordu (`ZRH-COMMERCIAL-v1.0.md` §7); aşağıdaki değerler **Bulutistan tarafından gerçek olarak teslim edilen** spec'tir.
+
+| VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | Servis / Rol | SSH root | SSH thor |
+|----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
+| ZRH-Y-SPRK-01 | zrh-y-sprk-01 | 192.168.74.42 | 22 | 64 GB | 50G | 300G | Rocky 9.7 | 5.14.0-611.5.1 | spare/standby (boş — herhangi bir SMP rolü için hazır) | `Odc123456!` | (yok — `thor` user provisioned değil) |
+
+> **Kullanım:** Acil kapasite (ek worker, geçici migration target, yeni servis prototipi). Devreye alındığında: hostname yeniden adlandır → `customers/zurich/data.yml` veya `k8s.yml` inventory'sine ekle → ilgili playbook çalıştır → ZRH-COMMERCIAL §7 capacity hesabını güncelle. Yeni rolüne girince bu §3.1'den çıkarılır, ilgili §2.x altına taşınır. **Provisioning zamanı:** 2026-04-29 (Bulutistan).
+>
+> **Plan vs gerçek:** §10 changelog'da rezerv slot "8 vCPU / 64 GB" olarak planlanmıştı; Bulutistan **22 vCPU / 64 GB** ile teslim etti (3× CPU + aynı RAM). Sözleşme tahsisi içinde — `ZRH-COMMERCIAL-v1.0.md §2.1` toplam VM kapasite hesabını güncelle.
 
 ---
 
@@ -251,16 +267,19 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 
 | Metrik | Değer |
 |---|---|
-| Toplam VM | 24 (aktif) |
+| Toplam VM | 25 (24 aktif + 1 spare) |
 | — K8s cluster | 6 (3 master + 3 worker) |
 | — Data layer | 16 (3 PSQL + 3 ETCD + 3 MONG + 3 RDIS + 3 RBMQ + 1 SWFS) |
 | — Altyapı / Gateway | 2 (APGW) |
-| Toplam vCPU | 276 |
-| Toplam RAM | 948 GB |
-| Toplam OS Disk | ~840 GB |
-| Toplam /mnt/data | ~4,7 TB |
+| — Spare / Standby | 1 (SPRK-01, boş) |
+| Toplam vCPU | **298** (aktif 276 + spare 22) |
+| Toplam RAM | **988 GB** (aktif 924 + spare 64) |
+| Toplam OS Disk | ~890 GB (aktif ~840 + spare 50) |
+| Toplam /mnt/data | ~5,0 TB (aktif ~4,7 + spare 300 GB) |
 | Kubernetes | RKE2 v1.35.3+rke2r3 |
-| OS | Rocky Linux 9.7, kernel 5.14.0-611.47.1.el9_7.x86_64 |
+| OS | Rocky Linux 9.7, kernel 5.14.0-611.47.1.el9_7.x86_64 (SPRK-01: 5.14.0-611.5.1) |
+
+> **Doğrulama:** 2026-04-29 audit'inde 25 VM × `nproc` + `dmidecode -t memory` ile teyit edildi. Sözleşme tahsisi (304 / 1.012 / 12.987) içinde **6 vCPU + 24 GB + ~3,4 TB** boşluk kaldı.
 
 > Kontrat tahsisi, atıl buffer, fatura modeli, SLA ve kaynak dağıtım kararı için bkz. `ZRH-COMMERCIAL-v1.0.md`.
 
@@ -276,3 +295,4 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 | 2026-04-20 | v1.2 | K8s storage: Longhorn (smp-helm/longhorn-system, 3-replica, default SC). Tüm PVC Longhorn'a |
 | 2026-04-21 | v1.3 | Patroni replication incident; `patronictl reinit` ile 3 node streaming'e döndü |
 | 2026-04-22 | v2.0 | Dokümanlar Zurich için yeniden yapılandırıldı (DEV pattern'a hizalı). Patroni WAL retention canlıya uygulandı (wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). ArgoCD deploy (`smp-delivery` ns, NodePort 31180/31480). smp-helm customers/zurich/ consolidation. thor SSH key dokümana gömüldü |
+| 2026-04-29 | v2.1 | **Live spec audit (25 VM × dmidecode -t memory + nproc).** 23 VM doc'la birebir; **2 drift düzeltildi:** (1) **SWFS-01 spec drift** — doc'taki `8 vCPU / 16 GB` hiçbir zaman aktive olmamış, live `2 vCPU / 8 GB`. Kernel boot log'larından (`/var/log/messages-20260412..20260419`) VM tarihçesi: 10 Apr install 32 GB (gold image — KM/KW/RAB/NFS/SRE/ELK rolleri için bumped 128/32/16 oynadı), 13 Apr 09:42 ZRCH-ELK01 16 GB'a indirildi, 17 Apr 11:57 ZRH-Y-SWD-01 final 8 GB. Doc artık live'a hizalı (§2.5). (2) **§3.1 Spare/Standby VM bölümü eklendi** — `zrh-y-sprk-01` (192.168.74.42, 22 vCPU / 64 GB / 50G+300G, root: `Odc123456!`). Plan 8/64'tü, Bulutistan 22/64 ile teslim etti (3× CPU + aynı RAM). §1 RESIZE PENDING note + §7 Toplam Kaynak tablosu spare dahil yeniden hesaplandı (298 vCPU / 988 GB / ~890 GB OS / ~5,0 TB data). Sözleşme aşımı yok (304 / 1.012 / 12.987 içinde 6 vCPU + 24 GB + ~3,4 TB boşluk) |

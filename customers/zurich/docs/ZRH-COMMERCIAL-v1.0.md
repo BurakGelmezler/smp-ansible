@@ -36,7 +36,7 @@
 | DDoS | 32,15 | 1.000 | TBD | — | — | ₺32,15 |
 | /26 IP bloğu | 2.747,39 | 1 | 1 | 0 | %100 | ₺2.747,39 |
 
-### 2.1 Hedef RAM/CPU Dağılımı (24 VM + 1 spare)
+### 2.1 RAM/CPU Dağılımı (24 aktif + 1 spare = 25 VM, 2026-04-29 live audit)
 
 | VM grubu | Sayı | vCPU/VM | RAM/VM | vCPU Tot | RAM Tot |
 |---|---|---|---|---|---|
@@ -50,8 +50,10 @@
 | SWFS-01 | 1 | 2 | 8 GB | 2 | 8 |
 | APGW-01/02 | 2 | 2 | 8 GB | 4 | 16 |
 | **Aktif Toplam** | **24** | — | — | **276** | **948** |
-| Spare (rezerv) | 1 | 8 | 64 GB | 8 | 64 |
-| **Toplam (cap dolum)** | **25** | — | — | **284** | **1.012** |
+| SPRK-01 (spare, provisioned) | 1 | 22 | 64 GB | 22 | 64 |
+| **Toplam (live)** | **25** | — | — | **298** | **1.012** |
+| Sözleşme tahsisi | — | — | — | 304 | 1.012 |
+| **Boşluk** | — | — | — | **6** | **0** |
 
 ---
 
@@ -144,16 +146,18 @@ CloudServ aylık hizmet bedeli üzerinden:
 
 ---
 
-## 7. Kaynak Tahsisi ve Küçültme Planı (2026-04-23 revize)
+## 7. Kaynak Tahsisi ve Küçültme Planı (2026-04-23 revize, 2026-04-29 audit'le güncellendi)
 
-| Kalem | Sözleşme | Mevcut (resize öncesi) | Hedef | Delta hedef | Headroom |
+| Kalem | Sözleşme | Mevcut (resize öncesi) | Hedef | **Live (2026-04-29)** | Headroom |
 |---|---|---|---|---|---|
-| CPU | 304 | 304 | 276 | −28 | 28 serbest (aktif) |
-| RAM | 1.012 GB | 1.232 GB (+220 aşım) | 948 GB | −284 | 64 serbest (aktif) |
-| Disk | 12.987 GB | 6.848 GB | 9.260 GB | +2.412 (Longhorn) | 3.727 serbest |
-| VM | 25 | 24 | 24 + 1 spare | +1 | 0 |
+| CPU | 304 | 304 | 276 | **298** (aktif 276 + spare 22) | **6** serbest |
+| RAM | 1.012 GB | 1.232 GB (+220 aşım) | 948 GB | **1.012 GB** (aktif 948 + spare 64) | **0** serbest |
+| Disk | 12.987 GB | 6.848 GB | 9.260 GB | ~9.560 GB (aktif ~9.260 + spare 350) | ~3.427 serbest |
+| VM | 25 | 24 | 24 + 1 spare | **25** (24 aktif + 1 spare) | 0 |
 
-**Strateji:** Data layer (PSQL/Mongo/Rabbit) RAM agresif kırpılmadı (yük testinde artırılabilir); asıl kaynak Etcd + Master + Nginx over-provision'undan çıktı. 1 VM spare slot kenarda (8 vCPU / 64 GB RAM) — acil kapasite (ek worker, yeni servis) için. Longhorn capacity 196 GB → ~1 TB (worker /mnt/data).
+**Strateji:** Data layer (PSQL/Mongo/Rabbit) RAM agresif kırpılmadı (yük testinde artırılabilir); asıl kaynak Etcd + Master + Nginx over-provision'undan çıktı. SPRK-01 spare VM (22 vCPU / 64 GB / 50G OS + 300 GB data) provisioned — acil kapasite (ek worker, yeni servis prototipi) için kullanıma hazır. Longhorn capacity 196 GB → ~1 TB (worker /mnt/data).
+
+**Spare drift not:** Plan 8 vCPU / 64 GB RAM idi (§2.1 / §10 v1.0). Bulutistan 22 vCPU / 64 GB ile teslim etti (3× CPU + aynı RAM). RAM tahsisi limitini doldurdu (1.012 GB tam dolu) — yeni RAM ihtiyacı çıkarsa renegotiation gerekir. CPU'da 6 boşluk var. Detay: `ZRH-VM-INVENTORY-v2.0.md §3.1`.
 
 ### 7.1 RAM Değişikliği Özeti
 
@@ -233,3 +237,4 @@ Her yeni VM / her yeni servis önerisinde sor:
 |---|---|---|
 | 2026-04-22 | v1.0 | İlk sürüm. CloudServ sözleşmesi V7.0 temelinde Zurich commercial/capacity dokümanı yaratıldı (VM-INVENTORY'den ayrıldı, erişim-kısıtlı ekipler için). Dağıtım kararı: VM sayısı 24'te sabit, 1 slot rezerv, kalan CPU+RAM KUBW + PSQL'e dağıtılır, disk aynen kalır |
 | 2026-04-22 | v1.1 | Gerçek RAM tahsisi hesaplandı: 1.232 GB (sözleşme 1.012 GB — **+220 GB aşım**, ~₺8.078/ay overage riski). §7 tamamen yeniden yazıldı — "kaynak ekleme" planı yerine **küçültme planı**: 9 VM'de RAM kısma (RDIS/MONG 32→16, 64→32; KUBW 128→96) + 3 KUBW VM'de disk artışı (196→1000 GB) aynı poweroff'ta. Sonuç: RAM 992 GB, Longhorn capacity ~1 TB |
+| 2026-04-29 | v1.2 | **Live spec audit (25 VM × dmidecode + nproc).** Spare VM `zrh-y-sprk-01` (192.168.74.42, root: `Odc123456!`) Bulutistan tarafından provisioned — plan 8 vCPU / 64 GB idi, gerçek **22 vCPU / 64 GB** + 50G OS + 300 GB data (3× CPU, aynı RAM). §2.1 tablosu live'a göre yeniden yazıldı: aktif 276 vCPU / 948 GB + spare 22/64 = **toplam 298/1.012**, sözleşme tahsisi 304/1.012, **boşluk 6 vCPU + 0 GB** (RAM tam dolu). §7 master tablosuna "Live (2026-04-29)" sütunu eklendi. SPRK-01 detayları VM-INVENTORY §3.1'de. **Aksiyon:** RAM ihtiyacı çıkarsa renegotiation gerekir (1.012 GB tahsis tam dolu). SWFS-01 spec drift de düzeltildi (doc'taki 8/16 hiç realize olmamıştı, live 2/8 — VM-INVENTORY §2.5'te detay) |
