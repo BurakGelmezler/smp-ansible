@@ -89,12 +89,16 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
 
-- name: Install / upgrade Erlang and RabbitMQ packages
+- name: Install / upgrade Erlang and RabbitMQ packages (exact patch pin)
   ansible.builtin.dnf:
     name:
-      - erlang
-      - "rabbitmq-server"
-    state: latest      # respect pinned repo — upgrades when a newer package is available
+      # Exact patch pin — yum repo upstream both 4.2 and 4.3 yayınlıyor;
+      # version belirtmezsek state:latest 4.3.x'e sıçrar (community
+      # delayed_message_exchange plugin yalnızca 4.2.x destekliyor).
+      - "erlang-{{ erlang_version }}.*"
+      - "rabbitmq-server-{{ rabbitmq_version }}*"
+    state: present
+    allow_downgrade: true   # versions.yml pin düşürülürse downgrade serbest
 
 - name: Install Python requests (required for rabbitmq modules)
   ansible.builtin.dnf:

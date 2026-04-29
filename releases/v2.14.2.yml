@@ -18,9 +18,9 @@ versions:
   # ---------- Data layer ----------
   postgresql: "18"                        # latest minor 18.3 auto via yum
   mongodb: "8.0"                          # latest 8.0.20 auto via yum
-  rabbitmq: "4.3"                         # latest 4.2.5 auto via packagecloud
+  rabbitmq: "4.2.5"                         # exact patch pin (4.3 community delayed_plugin uyumsuz)
   rabbitmq_delayed_plugin: "4.2.0"
-  erlang: "28"                            # RabbitMQ 4.2 fully supports 26.2–27.x. Erlang 28 only
+  erlang: "27"                            # RabbitMQ 4.2.x ile uyumlu (28 sadece 4.3+)
                                           # "supported for brand new clusters" per RabbitMQ docs —
                                           # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
   redis: "8.6"                            # was 8.0 — latest 8.x minor
