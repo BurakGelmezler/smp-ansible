@@ -20,12 +20,13 @@ all:
         # Müşteri cert gelene kadar self-signed wildcard.
         cert_provider: "static"
 
-        # Vault-agent cert mode disabled — same DMZ isolation as DEV. Enable
-        # once Bulutistan network team opens DMZ→Vault:30820. Bootstrap then
-        # seeds smp/data/apgw_tls (self-signed wildcard for *.zurich.local);
-        # operator can later `vault kv put` the customer-issued cert without
-        # ansible re-run.
-        nginx_tls_use_vault_agent: false
+        # Vault-agent cert mode enabled 2026-04-29 (Bulutistan network team
+        # opened DMZ 10.12.9.x → Vault 192.168.74.17:30820). Bootstrap seeds
+        # smp/data/apgw_tls with a self-signed wildcard for *.zurich.local
+        # (since no nginx_tls_cert_src yet); when customer hands over real
+        # cert later: `vault kv put smp/apgw_tls @cert.pem ...` and vault-agent
+        # propagates within 30s — no ansible re-run, no nginx restart.
+        nginx_tls_use_vault_agent: true
         nginx_vip: "10.12.9.50"
         nginx_vip_interface: "ens33"
         nginx_tls_self_signed_domain: "*.zurich.local"
