@@ -19,6 +19,13 @@ all:
         # APGW DMZ'de (10.12.9.x), Vault PROD subnet'te (192.168.74.x) → no route.
         # Müşteri cert gelene kadar self-signed wildcard.
         cert_provider: "static"
+
+        # Vault-agent cert mode disabled — same DMZ isolation as DEV. Enable
+        # once Bulutistan network team opens DMZ→Vault:30820. Bootstrap then
+        # seeds smp/data/apgw_tls (self-signed wildcard for *.zurich.local);
+        # operator can later `vault kv put` the customer-issued cert without
+        # ansible re-run.
+        nginx_tls_use_vault_agent: false
         nginx_vip: "10.12.9.50"
         nginx_vip_interface: "ens33"
         nginx_tls_self_signed_domain: "*.zurich.local"

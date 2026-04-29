@@ -108,13 +108,24 @@
     group: "{{ vault_agent_group }}"
     mode: "0750"
 
-- name: Render bundle template (single-issue cert+key+ca → JSON)
+- name: Render bundle template (PKI issue mode — internal CA cert+key+ca)
   ansible.builtin.template:
     src: bundle.tpl.j2
     dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
+  when: (_vac.mode | default('pki')) == 'pki'
+  notify: restart-vault-agent
+
+- name: Render bundle template (KV read mode — static cert from kv-v2)
+  ansible.builtin.template:
+    src: kv-bundle.tpl.j2
+    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
+    owner: "{{ vault_agent_user }}"
+    group: "{{ vault_agent_group }}"
+    mode: "0640"
+  when: _vac.mode | default('pki') == 'kv'
   notify: restart-vault-agent
 
 - name: Remove obsolete split-template files (pre-bundle layout)

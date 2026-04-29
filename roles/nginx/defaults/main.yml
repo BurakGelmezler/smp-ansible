@@ -80,6 +80,26 @@ nginx_tls_ca: "{{ nginx_ssl_dir }}/ca.crt"
 nginx_tls_self_signed_domain: "*.smartmessage.com"
 nginx_tls_self_signed_org: "SmartMessage"
 nginx_tls_self_signed_days: 365
+
+# --- Vault-agent managed cert (zero-touch renewal) ---
+# When true:
+#   1. Phase 2.5 of apigateway.yml seeds smp/data/apgw_tls in Vault
+#      (self-signed bootstrap, or customer-provided cert if nginx_tls_cert_src
+#      is set). Idempotent — only writes if Vault key absent.
+#   2. Phase 4 installs vault-agent on the APGW host with KV-mode template
+#      pointing at smp/data/apgw_tls.
+#   3. nginx role's tls.yml short-circuits all on-disk cert work (Option 0);
+#      vault-agent atomically writes server.crt / server.key and runs
+#      `nginx -s reload` whenever the Vault entry changes.
+#
+# When customer hands over a real wildcard cert, operator just writes it to
+# Vault — no ansible re-run, no nginx restart loop:
+#   vault kv put smp/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
+#
+# Prerequisite: APGW host must have network reachability to Vault (NodePort
+# 30820 on kube_master IPs). DEV+Zurich APGWs are currently DMZ-isolated → keep
+# this flag false until network team opens the route.
+nginx_tls_use_vault_agent: false
 nginx_tls_protocols: "TLSv1.2 TLSv1.3"
 nginx_tls_ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
 nginx_tls_prefer_server_ciphers: "on"
