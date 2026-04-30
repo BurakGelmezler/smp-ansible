@@ -121,8 +121,8 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.109.14:31443` | `rancher.cattle-system:443` | `admin` | `UatR@ncher2026!UATadm123` (bootstrap) |
-| ArgoCD | `http://10.111.109.14:31080` | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (initial) |
+| Rancher | `https://10.111.109.14:31443` (HTTP `:31843`) | `rancher.cattle-system:443` | `admin` | `o4r9RvqKvQXEPjD23sLhzrfB` (chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
+| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (initial) |
 | Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
 
@@ -136,32 +136,39 @@
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
 > KV mounts: `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager).
 
-### 6.3 Observability (`smp-observability` namespace)
+### 6.3 Observability (`smp-observability` namespace) — LIVE credentials
 
-> Pod'lar şu an Tier 4 ArgoCD sync sürecinde — credentials runtime'da Vault'tan generate edilir, tablo gelecek revizyonda live data ile doldurulur.
+| Component | External URL | K8s URL | User | Password |
+|-----------|--------------|---------|------|----------|
+| Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `GCd!9o2E0KMaiG19Q2QH` |
+| Prometheus | `http://10.111.109.14:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
+| Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
+| Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `XFLPxESfwVagzpuGDCtMR9yf` |
+| Kibana | `http://10.111.109.14:30602` | `kibana-nodeport.smp-observability:5601` (ECK) | `elastic` | `XFLPxESfwVagzpuGDCtMR9yf` |
+| Jaeger UI | `http://10.111.109.14:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
+| APM Server | `http://10.111.109.14:31200` | `apm-server.smp-observability:8200` | - | noauth (agent ingestion) |
+| OTel Collector gRPC | `10.111.109.14:32417` | `otel-collector.smp-observability:4317` | - | - |
+| OTel Collector HTTP | `10.111.109.14:32418` | `otel-collector.smp-observability:4318` | - | - |
 
-| Component | NodePort | K8s URL |
-|-----------|----------|---------|
-| Grafana | 32080 | `kube-prometheus-grafana.smp-observability:80` |
-| Prometheus | 31777 | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` |
-| Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` |
-| Elasticsearch | 30909 | `elasticsearch.smp-observability:9200` (ECK) |
-| Kibana | 30602 | `kibana.smp-observability:5601` (ECK) |
-| Jaeger UI | 31388 | `jaeger.smp-observability:16686` |
-| OTel Collector gRPC | 32417 | `otel-collector.smp-observability:4317` |
-| OTel Collector HTTP | 32418 | `otel-collector.smp-observability:4318` |
+> Şifre kaynakları (live read):
+> - Grafana: `kubectl -n smp-observability get secret kube-prometheus-grafana -o jsonpath='{.data.admin-password}' | base64 -d`
+> - Elastic: `kubectl -n smp-observability get secret elasticsearch-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d`
 
-### 6.4 Infrastructure (Ingress & Messaging)
+### 6.4 Infrastructure (Ingress & Messaging) — LIVE NodePort'lar
 
-| Component | External URL | K8s URL |
-|-----------|--------------|---------|
-| HAProxy Stats | `http://10.111.109.14:30989` | `haproxy.smp-ingress:8989` |
-| HAProxy → PG Primary | `10.111.109.14:30502` | `haproxy.smp-ingress:5002` |
-| HAProxy → PG Replica | `10.111.109.14:30503` | `haproxy.smp-ingress:5003` |
-| HAProxy → RMQ SSL | `10.111.109.14:32539` | `haproxy.smp-ingress:5671` |
-| HAProxy → RMQ NoSSL | `10.111.109.14:31212` | `haproxy.smp-ingress:5672` |
-| RabbitMQ Mgmt (via HAProxy) | `http://10.111.109.14:32291` | `haproxy.smp-ingress:15672` |
-| API Gateway | `https://10.111.46.219` (keepalived VIP) | VM (UAT-X-APGW-01/02) |
+| Component | External URL | K8s URL | Vault KV / Source |
+|-----------|--------------|---------|-------------------|
+| HAProxy Stats | `http://10.111.109.14:30989` | `haproxy.smp-ingress:8989` | smp-ingress credentials |
+| HAProxy → PG Primary | `10.111.109.14:30502` | `haproxy.smp-ingress:5002` | `Uat_Sql_Default` |
+| HAProxy → PG Replica | `10.111.109.14:30503` | `haproxy.smp-ingress:5003` | `Uat_Sql_Replica` |
+| HAProxy → RMQ SSL | `10.111.109.14:32517` | `haproxy.smp-ingress:5671` | `Uat_Rabbit_Default` |
+| HAProxy → RMQ NoSSL | `10.111.109.14:31088` | `haproxy.smp-ingress:5672` | `Uat_Rabbit_Default` |
+| RabbitMQ Mgmt (via HAProxy, SSL) | `https://10.111.109.14:31929` | `haproxy.smp-ingress:15671` | `Uat_Rabbit_Default` |
+| RabbitMQ Mgmt (via HAProxy, NoSSL) | `http://10.111.109.14:32173` | `haproxy.smp-ingress:15672` | `Uat_Rabbit_Default` |
+| SMPMTA Mgmt | `http://10.111.109.14:30880` | `smp-mta-management.smp-mta:5080` | `admin` / `viewer` (basic auth) |
+| Dragonfly (MTA Redis) | `10.111.109.14:31379` | `dragonfly-nodeport.smp-mta:6379` | vault: MTA dragonfly pwd |
+| Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | noauth |
+| API Gateway VIP | `https://10.111.46.219` (keepalived) | VM (UAT-X-APGW-01/02) | TLS via Vault KV `smp/data/apgw_tls` |
 
 ### 6.5 Harici VM Servisleri (Data Layer — direkt VM)
 
@@ -246,6 +253,13 @@ KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault 
 | HAProxy | 3.x | smp-ingress | 30989 (stats) |
 
 > Live versions Rancher UI'dan veya `kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | sort -u` ile teyit.
+
+> **Rancher admin password rotation** — `helm install rancher` post-install Job (`admin-password-bootstrap-job.yaml`) bootstrap password'ünü ilk girişte rotate edip yeni 24-char random şifreyi `cattle-system/rancher-admin-password` secret'ına yazar. Operatör şifreyi şu komutla alır (manuel UI işi yok):
+>
+> ```bash
+> kubectl -n cattle-system get secret rancher-admin-password \
+>   -o jsonpath='{.data.password}' | base64 -d
+> ```
 
 ---
 
