@@ -27,3 +27,24 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       service:
         enabled: false
+      # TCP services ConfigMap: ingress-nginx :25/:465/:587'i de dinler ve
+      # smp-campaign-wrk-xsmtplistener Service ClusterIP'sine forward eder.
+      # HTTP 80/443 ile uniform pattern: ingress = kapı bekçisi, app pod
+      # ClusterIP+HPA arkada. NodePort katmanı kaldırıldı (SMP 2026-04-30).
+      # ingress-nginx-controller flag --tcp-services-configmap belirtilmiş
+      # ConfigMap'ten port→service mapping okur (each "port": "ns/svc:port").
+      extraArgs:
+        tcp-services-configmap: kube-system/tcp-services
+---
+# TCP services map for ingress-nginx — SMTP listener ports.
+# Pod: smp-campaign-wrk-xsmtplistener (Deployment + ClusterIP, HPA scaling).
+# Container ports unchanged: 5805 (smtp-25), 5816 (smtps-465), 5815 (smtp-587).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tcp-services
+  namespace: kube-system
+data:
+  "25":  "smp-worker/smp-campaign-wrk-xsmtplistener:5805"
+  "465": "smp-worker/smp-campaign-wrk-xsmtplistener:5816"
+  "587": "smp-worker/smp-campaign-wrk-xsmtplistener:5815"

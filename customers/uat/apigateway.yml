@@ -89,33 +89,29 @@ all:
             keepalive: 32
             tls: false
 
-        # --- Stream proxy (SMTP) — VIP-based (DEV pattern + HA improvement) ---
-        # APGW Nginx stream module, dış SMTP trafiğini K8s ingress üzerinden
-        # smp-campaign-wrk-xsmtplistener NodePort'larına iletir:
-        #   :25  → NodePort 30806 (smtp-25 plain)
-        #   :465 → NodePort 30816 (smtps SSL)
-        #   :587 → NodePort 30815 (submission STARTTLS)
-        # K8s control-plane VIP (10.111.109.10) → kube-vip → master node →
-        # Cilium service mesh → smp-campaign-wrk pod (worker'da). VIP single
-        # entry kullanılıyor çünkü worker eklenince/silinince değişmez (DEV'de
-        # VIP yok, oradaki 3 worker IP listesi single-master cluster zorunluğu).
+        # --- Stream proxy (SMTP) — uniform pattern with HTTP 80/443 ---
+        # APGW Nginx :25/:465/:587 → K8s VIP :25/:465/:587 → ingress-nginx
+        # (hostNetwork DaemonSet, tcp-services ConfigMap'ten port→Service
+        # mapping okur) → smp-campaign-wrk-xsmtplistener Service ClusterIP
+        # → Pod (HPA scaling). NodePort katmanı yok — HTTP/S ile aynı:
+        #   ingress-nginx kapı bekçisi, app pod arkada ClusterIP+HPA.
         nginx_stream_enabled: true
         nginx_stream_proxies:
           - name: smtp-25
             listen_port: 25
             tls: false
             servers:
-              - { host: "10.111.109.10", port: 30806 }
+              - { host: "10.111.109.10", port: 25 }
           - name: smtps-465
             listen_port: 465
             tls: true
             servers:
-              - { host: "10.111.109.10", port: 30816 }
+              - { host: "10.111.109.10", port: 465 }
           - name: smtp-587
             listen_port: 587
             tls: false
             servers:
-              - { host: "10.111.109.10", port: 30815 }
+              - { host: "10.111.109.10", port: 587 }
 
         # --- Virtual hosts ---
         # 5 public-facing UAT hostnames (DEV pattern: dev-* → UAT pattern uat-*)

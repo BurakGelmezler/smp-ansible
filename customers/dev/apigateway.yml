@@ -53,28 +53,28 @@ all:
         nginx_proxy_cache_max_size: "10g"
         nginx_proxy_cache_inactive: "365d"
 
-        # --- Stream proxy (SMTP) — single master IP (DEV'de VIP yok) ---
-        # UAT/ZRH'da kube-vip VIP kullanılır; DEV single-master cluster
-        # (kube-vip için min 2 master gerek), master IP'si tek entry olarak
-        # VIP yerine geçer. APGW :25/465/587 → master:30806/30816/30815
-        # (smp-campaign-wrk-xsmtplistener NodePort'ları).
+        # --- Stream proxy (SMTP) — uniform pattern with HTTP 80/443 ---
+        # APGW :25/:465/:587 → K8s master :25/:465/:587 → ingress-nginx
+        # (hostNetwork DaemonSet, tcp-services ConfigMap) → ClusterIP →
+        # smp-campaign-wrk-xsmtplistener pod (HPA scaling).
+        # DEV single-master (kube-vip yok), master IP UAT/ZRH'daki VIP yerine.
         nginx_stream_enabled: true
         nginx_stream_proxies:
           - name: smtp-25
             listen_port: 25
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 30806 }
+              - { host: "10.111.46.60", port: 25 }
           - name: smtps-465
             listen_port: 465
             tls: true
             servers:
-              - { host: "10.111.46.60", port: 30816 }
+              - { host: "10.111.46.60", port: 465 }
           - name: smtp-587
             listen_port: 587
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 30815 }
+              - { host: "10.111.46.60", port: 587 }
 
         # --- Upstream backends ---
         nginx_upstreams:
