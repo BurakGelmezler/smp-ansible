@@ -253,9 +253,9 @@
     - rke2_longhorn_enabled | bool
     - use_internal_mirror | default(false) | bool
 
-# --- Cleanup: remove nfs-csi when provisioner disabled (customer migrated off NFS) ---
-- name: Remove nfs-csi StorageClass (provisioner disabled)
-  ansible.builtin.command: "kubectl delete storageclass {{ rke2_nfs_storage_class | default('nfs-csi') }} --ignore-not-found"
+# --- Cleanup: remove longhorn when provisioner disabled (customer migrated off NFS) ---
+- name: Remove longhorn StorageClass (provisioner disabled)
+  ansible.builtin.command: "kubectl delete storageclass {{ rke2_nfs_storage_class | default('longhorn') }} --ignore-not-found"
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
     PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
