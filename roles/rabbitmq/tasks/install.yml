@@ -36,22 +36,53 @@
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
 
-# RabbitMQ modern yum config needs 4 sub-repos (x86_64 + noarch for both
-# erlang and rabbitmq-server). rabbitmq-server package itself is NOARCH
-# (pure Erlang, no native code); installing without the noarch repo gives
-# "no package found" errors. Erlang is x86_64.
-# Reference: https://www.rabbitmq.com/docs/install-rpm
-# skip_if_unavailable=1 — these repos point at GitLab platform-artifacts
-# and require a PRIVATE-TOKEN header (set runtime via $GITLAB_DEPLOY_TOKEN).
-# `ansible.builtin.yum_repository` cannot inject custom HTTP headers, so DNF
-# always gets 401 in airgap clusters (ZRH 2026-04-27 incident: any base
-# package install via the `common` role aborted with "Failed to download
-# metadata for repo 'rabbitmq_erlang'" because DNF refreshes ALL enabled
-# repos before any install). With skip_if_unavailable=1, an unreachable repo
-# becomes a warning instead of a hard error — base package installs proceed,
-# and `dnf install rabbitmq-server` (which actually needs this repo) still
-# fails fast with a clear "no package" error if the auth/network is broken.
-- name: Add Erlang x86_64 repository
+# --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
+# `ansible.builtin.yum_repository` cannot inject HTTP headers, and GitLab
+# Generic Packages don't expose proper yum metadata (no repodata/repomd.xml),
+# so we sidestep yum repos entirely: download the two RPMs we actually need
+# (erlang + rabbitmq-server) directly via `get_url` (which DOES carry the
+# PRIVATE-TOKEN header) and install them with `dnf localinstall`.
+# Dependencies (socat, logrotate, ...) come from BaseOS/AppStream which are
+# always reachable, so a single localinstall resolves the full chain.
+- name: Download Erlang RPM from internal mirror (vendored airgap mode)
+  ansible.builtin.get_url:
+    url: "{{ rabbitmq_erlang_rpm_url }}"
+    dest: /tmp/erlang.rpm
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download RabbitMQ server RPM from internal mirror (vendored airgap mode)
+  ansible.builtin.get_url:
+    url: "{{ rabbitmq_server_rpm_url }}"
+    dest: /tmp/rabbitmq-server.rpm
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Install Erlang + RabbitMQ from local RPMs (airgap mode)
+  ansible.builtin.dnf:
+    name:
+      - /tmp/erlang.rpm
+      - /tmp/rabbitmq-server.rpm
+    state: present
+    disable_gpg_check: true   # GPG verified at registry side; vendored bundles trusted
+    allow_downgrade: true
+  when: use_internal_mirror | default(false) | bool
+
+- name: Cleanup downloaded RPMs after install
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/erlang.rpm
+    - /tmp/rabbitmq-server.rpm
+  when: use_internal_mirror | default(false) | bool
+
+# --- Upstream yum repo mode (non-airgap, internet-connected installs) ---
+# Used when `use_internal_mirror=false` — DEV cluster bootstrap or local lab.
+# RabbitMQ 4.x + Erlang 27 are served from yum1.rabbitmq.com / yum2.rabbitmq.com.
+- name: Add Erlang x86_64 repository (upstream)
   ansible.builtin.yum_repository:
     name: modern-erlang
     description: "modern-erlang-el{{ ansible_distribution_major_version }}"
@@ -63,8 +94,9 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Add Erlang noarch repository
+- name: Add Erlang noarch repository (upstream)
   ansible.builtin.yum_repository:
     name: modern-erlang-noarch
     description: "modern-erlang-el{{ ansible_distribution_major_version }}-noarch"
@@ -76,8 +108,9 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Add RabbitMQ server x86_64 repository
+- name: Add RabbitMQ server x86_64 repository (upstream)
   ansible.builtin.yum_repository:
     name: rabbitmq-el
     description: "rabbitmq-el{{ ansible_distribution_major_version }}"
@@ -89,8 +122,9 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Add RabbitMQ server noarch repository (rabbitmq-server package is noarch)
+- name: Add RabbitMQ server noarch repository (upstream)
   ansible.builtin.yum_repository:
     name: rabbitmq-el-noarch
     description: "rabbitmq-el{{ ansible_distribution_major_version }}-noarch"
@@ -102,17 +136,16 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install / upgrade Erlang and RabbitMQ packages (exact patch pin)
+- name: Install / upgrade Erlang and RabbitMQ packages from upstream yum repo
   ansible.builtin.dnf:
     name:
-      # Exact patch pin — yum repo upstream both 4.2 and 4.3 yayınlıyor;
-      # version belirtmezsek state:latest 4.3.x'e sıçrar (community
-      # delayed_message_exchange plugin yalnızca 4.2.x destekliyor).
       - "erlang-{{ erlang_version }}.*"
       - "rabbitmq-server-{{ rabbitmq_version }}*"
     state: present
-    allow_downgrade: true   # versions.yml pin düşürülürse downgrade serbest
+    allow_downgrade: true
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Install Python requests (required for rabbitmq modules)
   ansible.builtin.dnf:

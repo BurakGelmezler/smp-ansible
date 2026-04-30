@@ -110,6 +110,15 @@ rke2_longhorn_version: "{{ versions.longhorn | default('v1.11.1') }}"
 rke2_longhorn_replica_count: 3
 # Create StorageClass 'longhorn' and mark as cluster default (true = primary SC)
 rke2_longhorn_set_default_sc: true
+# Path to vendored Longhorn chart bundle (smp-helm repo); empty = fall back to
+# OCI mirror install. UAT/ZRH set this in customer inventory for pure airgap.
+rke2_longhorn_chart_bundle: ""
+
+# NFS provisioner (legacy, replaced by Longhorn). Off by default — when false
+# post-install removes the `nfs-csi` StorageClass and uninstalls the
+# csi-driver-nfs helm release if they were created by an earlier deploy.
+# Customers migrating from NFS-CSI to Longhorn keep this off.
+rke2_nfs_provisioner_enabled: false
 
 # Rancher (optional)
 rke2_rancher_enabled: false

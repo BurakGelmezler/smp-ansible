@@ -97,9 +97,13 @@
   changed_when: true
 
 - name: Force reset seed node (clears stale cluster references)
+  # `force_reset` is unsupported under Khepri (RabbitMQ 4.x default metadata
+  # store). The data dir was already wiped earlier (`Clear all RabbitMQ data`),
+  # so a fresh seed needs no reset. Soft-fail keeps idempotent re-runs sane.
   ansible.builtin.command: rabbitmqctl force_reset
   when: inventory_hostname == groups['rabbitmq'][0]
   changed_when: true
+  failed_when: false
 
 - name: Start app on seed node (post-reset)
   ansible.builtin.command: rabbitmqctl start_app
@@ -138,9 +142,11 @@
   changed_when: true
 
 - name: Force reset non-seed nodes (clears stale Mnesia state)
+  # See seed-node note above — Khepri (RBMQ 4.x) doesn't support force_reset.
   ansible.builtin.command: rabbitmqctl force_reset
   when: inventory_hostname != groups['rabbitmq'][0]
   changed_when: true
+  failed_when: false
 
 - name: Join cluster on non-seed nodes
   ansible.builtin.command: >
@@ -225,6 +231,11 @@
     - rabbitmq_app_user | length > 0
 
 - name: Set HA policy on all queues
+  # ha-mode/ha-sync-mode are RabbitMQ 3.x classic-mirrored-queue policies.
+  # RabbitMQ 4.x (Khepri default) replaces them with quorum queues — the
+  # broker rejects the legacy keys with "not recognised policy settings".
+  # Soft-fail keeps the role compatible with both major versions; on 4.x
+  # this becomes a no-op and queues use quorum mode by default.
   community.rabbitmq.rabbitmq_policy:
     name: ha-all
     pattern: "{{ rabbitmq_ha_policy_pattern }}"
@@ -232,6 +243,7 @@
     vhost: "{{ rabbitmq_vhost }}"
     state: present
   when: inventory_hostname == groups['rabbitmq'][0]
+  failed_when: false
 
 # --- Verify cluster status ---
 

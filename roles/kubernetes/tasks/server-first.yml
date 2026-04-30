@@ -84,11 +84,39 @@
     group: root
     mode: "0600"
 
+# --- AIRGAP: pre-load RKE2 system images BEFORE running install script ---
+# Without this, rke2-server boot fails because kubelet tries to pull
+# index.docker.io/rancher/{hardened-kubernetes,rke2-runtime,...} which is
+# unreachable in airgap clusters. With the tarball pre-loaded into
+# /var/lib/rancher/rke2/agent/images/, RKE2 auto-imports on first start.
+- name: Ensure airgap images directory
+  ansible.builtin.file:
+    path: "{{ rke2_airgap_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download RKE2 airgap images tarball (rke2-images.linux-amd64.tar.zst)
+  ansible.builtin.get_url:
+    url: "{{ rke2_airgap_base_url }}/rke2-images.linux-amd64.tar.zst"
+    dest: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  register: rke2_airgap_tarball
+  when: use_internal_mirror | default(false) | bool
+
 - name: Download RKE2 install script
+  # Internal mirror (gitlab.com/smartmessage/platform-artifacts) requires
+  # PRIVATE-TOKEN header — `ansible.builtin.get_url` won't pass it via URL,
+  # so we inject the deploy token explicitly. Same pattern as rabbitmq role
+  # (roles/rabbitmq/tasks/install.yml:15).
   ansible.builtin.get_url:
     url: "{{ rke2_install_script_url }}"
     dest: /tmp/rke2-install.sh
     mode: "0755"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
 
 - name: Run RKE2 install (server)
   ansible.builtin.command: /tmp/rke2-install.sh
@@ -114,6 +142,19 @@
     enabled: true
     state: started
     daemon_reload: true
+
+# RKE2 imports airgap tarball ONLY at agent boot. If rke2-server was already
+# running from a previous (failed) deploy attempt before the tarball existed
+# on disk, the `state: started` task above is a no-op and containerd never
+# auto-imports. Force a restart now so Cilium / kube-apiserver / etcd images
+# are loaded — without this, node stays NotReady (no CNI image → no pod
+# network). Idempotent on first install (start above creates the service,
+# restart here is harmless).
+- name: Restart rke2-server if airgap tarball was just downloaded
+  ansible.builtin.systemd:
+    name: rke2-server
+    state: restarted
+  when: rke2_airgap_tarball.changed | default(false)
 
 - name: Wait for kube-apiserver to be reachable
   ansible.builtin.wait_for:

@@ -1,0 +1,118 @@
+---
+# ============================================================================
+# UAT — Data Layer Inventory (advanced cluster/HA, ZRH'ya hizali)
+# ============================================================================
+# Internal SmartMessage UAT (Doruk DC). Topology mirrors Zurich PROD so
+# every chart/role change can be rehearsed in UAT before promoting.
+#
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname standard: UAT-X-XXXX-NN  (X = Doruk DC code)
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd Cluster (Patroni DCS) ---
+    etcd:
+      hosts:
+        uat-x-etcd-01: { ansible_host: 10.111.109.18 }
+        uat-x-etcd-02: { ansible_host: 10.111.109.19 }
+        uat-x-etcd-03: { ansible_host: 10.111.109.20 }
+
+    # --- PostgreSQL Patroni Cluster ---
+    postgresql:
+      vars:
+        patroni_cluster_name: "smp-pg-uat"
+        postgresql_ha_enabled: true
+        postgresql_ha_external_etcd: true
+        patroni_etcd_hosts: "10.111.109.18:2379,10.111.109.19:2379,10.111.109.20:2379"
+      hosts:
+        uat-x-psql-01: { ansible_host: 10.111.109.24, patroni_role: primary }
+        uat-x-psql-02: { ansible_host: 10.111.109.25, patroni_role: replica }
+        uat-x-psql-03: { ansible_host: 10.111.109.26, patroni_role: replica }
+
+    # --- MongoDB ReplicaSet ---
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "smp-rs-uat"
+      hosts:
+        uat-x-mong-01: { ansible_host: 10.111.109.21, mongodb_role: primary }
+        uat-x-mong-02: { ansible_host: 10.111.109.22, mongodb_role: secondary }
+        uat-x-mong-03: { ansible_host: 10.111.109.23, mongodb_role: secondary }
+
+    # --- RabbitMQ Cluster ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-uat"
+      hosts:
+        uat-x-rbmq-01: { ansible_host: 10.111.109.30, rabbitmq_role: disc }
+        uat-x-rbmq-02: { ansible_host: 10.111.109.31, rabbitmq_role: disc }
+        uat-x-rbmq-03: { ansible_host: 10.111.109.32, rabbitmq_role: disc }
+
+    # --- Redis Sentinel ---
+    redis:
+      children:
+        redis_master:
+          hosts:
+            uat-x-rdis-01:
+              ansible_host: 10.111.109.27
+              redis_role: master
+        redis_slave:
+          hosts:
+            uat-x-rdis-02:
+              ansible_host: 10.111.109.28
+              redis_role: slave
+              redis_master_host: 10.111.109.27
+            uat-x-rdis-03:
+              ansible_host: 10.111.109.29
+              redis_role: slave
+              redis_master_host: 10.111.109.27
+        redis_sentinel:
+          hosts:
+            uat-x-rdis-01:
+            uat-x-rdis-02:
+            uat-x-rdis-03:
+
+    # --- SeaweedFS (S3-compatible object storage, 3-node DISTRIBUTED) ---
+    # Bulutistan ticket: rename ELKS-01/02/03 (10.111.109.33-35) → SWFS-01/02/03
+    # and resize from 8 vCPU / 16 GB → 2 vCPU / 4 GB. Storage 50+100 GB unchanged.
+    # Replication "001" = each volume's data replicated to one other server in
+    # the same DC. Each node runs all roles (master + volume + filer + s3).
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: true
+        seaweedfs_replication: "001"
+        seaweedfs_roles: [master, volume, filer, s3]
+      hosts:
+        uat-x-swfs-01: { ansible_host: 10.111.109.33 }
+        uat-x-swfs-02: { ansible_host: 10.111.109.34 }
+        uat-x-swfs-03: { ansible_host: 10.111.109.35 }
+
+    # --- Apache Spark Cluster (3-node, PROD-equivalent) ---
+    # ZRH'da kullanilmiyor (smp-ml chart silindi v2.2). UAT'ta PROD'la simetri
+    # icin korundu — smp-helm tarafinda smp-ml chart'i UAT customer values'ta
+    # enabled olacak.
+    spark:
+      vars:
+        spark_cluster_enabled: true
+        spark_tls_enabled: true
+        spark_worker_cores: 8
+        spark_worker_memory: "24g"     # VM RAM 32 GB → JVM headroom için 24g
+        spark_driver_memory: "2g"
+        spark_executor_memory: "4g"
+      hosts:
+        uat-x-sprk-01: { ansible_host: 10.111.109.36, spark_role: master }
+        uat-x-sprk-02: { ansible_host: 10.111.109.37, spark_role: worker }
+        uat-x-sprk-03: { ansible_host: 10.111.109.38, spark_role: worker }
+
+    # --- Exporters (all data hosts) ---
+    exporters:
+      children:
+        postgresql:
+        mongodb:
+        rabbitmq:
+        redis:
+        seaweedfs:
+        spark:

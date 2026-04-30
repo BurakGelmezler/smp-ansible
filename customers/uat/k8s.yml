@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# UAT Environment - Kubernetes Cluster (RKE2 — Zurich-style HA)
+# =============================================================================
+# Topology: 3 master + 3 worker, kube-vip ARP for control-plane HA
+# (matches Zurich PROD pattern, differs from DEV's single-master / no-VIP
+# layout because UAT must rehearse PROD failure modes).
+#
+# Common config: group_vars/all/main.yml (env, TLS, DNS, SSH, timezone)
+# Credentials:   group_vars/all/vault.yml (ansible-vault encrypted)
+#
+# Usage:
+#   ansible-playbook -i customers/uat/k8s.yml playbooks/kubernetes.yml \
+#     --vault-password-file ~/.config/ansible/uat-vault-pass
+# =============================================================================
+
+all:
+  vars:
+    # --- RKE2 customer-specific overrides only ---
+    # Version/channel/CNI/ingress/CIDR hepsi roles/kubernetes/defaults/main.yml'den.
+    # Burada SADECE env-ozel degerler kalir: VIP, token (vault'tan), Longhorn replica.
+    rke2_token: "{{ vault_rke2_token }}"        # from vault.yml
+
+    # Control plane HA (kube-vip ARP)
+    # K8s API + ingress hostNetwork tek IP'den. APGW upstream bu VIP'e baglanir.
+    # IP: Doruk network ekibinden istenecek — 10.111.109.10 placeholder.
+    # Bulutistan ticket: "Doruk K8s control plane VIP — boş bir 10.111.109.x".
+    rke2_vip_address: "10.111.109.10"           # TBD — confirm with Doruk
+    # NIC name on Doruk UAT VMs is `ens192` (verified via `ip addr`).
+    # Wrong interface name → kube-vip CrashLoopBackOff (Link not found) →
+    # VIP never bound → master/worker joins fail with
+    # `dial 10.111.109.10:9345: no route to host`.
+    rke2_vip_interface: "ens192"
+    rke2_vip_enabled: true
+
+    # Longhorn block storage (SmartMessage standard 2026-04-20) — deployed via
+    # roles/kubernetes post-install (helm chart). Same as ZRH.
+    rke2_longhorn_enabled: true
+    rke2_longhorn_replica_count: 3              # 3 worker mevcut
+    rke2_longhorn_set_default_sc: true          # 'longhorn' = cluster default SC
+    # Airgap: vendored chart bundle in smp-helm repo. Ansible copies the
+    # tarball to first master then `helm upgrade --install <local-file>`.
+    # No internet pull, no OCI mirror dependency.
+    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.9.1.tgz"
+
+    # CNI = Cilium (matches dev/zurich).
+    rke2_cni: "cilium"
+
+  children:
+    kube_master:
+      hosts:
+        uat-x-kubm-01: { ansible_host: 10.111.109.11 }
+        uat-x-kubm-02: { ansible_host: 10.111.109.12 }
+        uat-x-kubm-03: { ansible_host: 10.111.109.13 }
+    kube_worker:
+      hosts:
+        uat-x-kubw-01: { ansible_host: 10.111.109.14 }
+        uat-x-kubw-02: { ansible_host: 10.111.109.15 }
+        uat-x-kubw-03: { ansible_host: 10.111.109.16 }

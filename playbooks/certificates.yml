@@ -12,6 +12,35 @@
 #   ansible-playbook -i customers/dev/data.yml playbooks/certificates.yml
 # =============================================================================
 
+# Service groups must exist before cert copy tasks run — `ansible.builtin.copy`
+# with `group: postgres/mongod/rabbitmq/...` fails (chgrp ENOENT) when the
+# service package hasn't been installed yet. site.yml runs certs BEFORE the
+# service install role on first deploy, so we create the groups upfront here.
+# Idempotent: groupadd -r is no-op if group already exists.
+- name: "Ensure service groups exist (pre-cert)"
+  hosts: postgresql:mongodb:rabbitmq:redis:seaweedfs:spark:etcd
+  become: true
+  gather_facts: false
+  tags: [certificates, tls, always]
+  tasks:
+    - name: Create service group(s) for this host
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+        system: true
+      loop: "{{ _service_groups }}"
+      vars:
+        _service_groups: >-
+          {{
+            (['postgres'] if 'postgresql' in group_names else []) +
+            (['mongod']   if 'mongodb'    in group_names else []) +
+            (['rabbitmq'] if 'rabbitmq'   in group_names else []) +
+            (['redis']    if 'redis'      in group_names else []) +
+            (['seaweedfs'] if 'seaweedfs' in group_names else []) +
+            (['spark']    if 'spark'      in group_names else []) +
+            (['etcd']     if 'etcd'       in group_names else [])
+          }}
+
 - name: "TLS Certificates (static)"
   hosts: all
   become: true

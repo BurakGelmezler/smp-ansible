@@ -20,6 +20,7 @@
   become: false
   tags: [passwords, always]
   vars:
+    ansible_become: false
     password_manager_secrets:
       - { key: "mongodb_admin" }
       - { key: "redis_default" }

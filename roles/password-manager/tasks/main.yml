@@ -15,6 +15,7 @@
   changed_when: false
   run_once: true
   no_log: true
+  become: false   # operator Mac has no sudo password — kubectl needs no root
 
 - name: "Sync each listed secret"
   ansible.builtin.include_tasks: sync-one.yml

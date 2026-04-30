@@ -1,4 +1,21 @@
 ---
+# In Patroni HA mode every replica is read-only — write DDL (CREATE USER /
+# CREATE DATABASE / GRANT) must only run on the current leader. Patroni's
+# REST API on :8008 reports the role; query it once per host and gate the
+# write tasks on `role == primary`. Idempotent re-runs target the right
+# pod after a leader switchover.
+- name: Detect Patroni node role
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8008/patroni"
+    return_content: true
+  register: _patroni_state
+  changed_when: false
+  failed_when: false
+
+- name: Set fact — is_patroni_primary
+  ansible.builtin.set_fact:
+    is_patroni_primary: "{{ (_patroni_state.json.role | default('replica')) in ['primary', 'leader', 'master'] }}"
+
 - name: Create additional PostgreSQL users
   community.postgresql.postgresql_user:
     name: "{{ item.name }}"
@@ -9,6 +26,7 @@
   become: true
   become_user: postgres
   loop: "{{ postgresql_users }}"
+  when: is_patroni_primary | bool
 
 - name: Create additional PostgreSQL databases
   community.postgresql.postgresql_db:
@@ -22,6 +40,7 @@
   become: true
   become_user: postgres
   loop: "{{ postgresql_databases }}"
+  when: is_patroni_primary | bool
 
 - name: Grant database privileges
   community.postgresql.postgresql_privs:
@@ -34,4 +53,6 @@
   become: true
   become_user: postgres
   loop: "{{ postgresql_databases }}"
-  when: item.owner is defined
+  when:
+    - item.owner is defined
+    - is_patroni_primary | bool

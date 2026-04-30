@@ -21,6 +21,10 @@
   become: false
   tags: [passwords, always]
   vars:
+    # Inventory's `ansible_become: true` (UAT main.yml) overrides play-level
+    # `become: false`; explicit var-level reset stops Mac sudo prompt for
+    # localhost kubectl exec calls in password-manager.
+    ansible_become: false
     password_manager_secrets:
       - { key: "postgresql_admin" }
       - { key: "postgresql_replicator" }

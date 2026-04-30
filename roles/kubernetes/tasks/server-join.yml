@@ -9,11 +9,33 @@
     group: root
     mode: "0600"
 
+# --- AIRGAP: pre-load RKE2 system images on additional masters too ---
+- name: Ensure airgap images directory
+  ansible.builtin.file:
+    path: "{{ rke2_airgap_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download RKE2 airgap images tarball
+  ansible.builtin.get_url:
+    url: "{{ rke2_airgap_base_url }}/rke2-images.linux-amd64.tar.zst"
+    dest: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  register: rke2_airgap_tarball
+  when: use_internal_mirror | default(false) | bool
+
 - name: Download RKE2 install script
+  # Internal mirror needs PRIVATE-TOKEN header — same pattern as
+  # server-first.yml + rabbitmq role.
   ansible.builtin.get_url:
     url: "{{ rke2_install_script_url }}"
     dest: /tmp/rke2-install.sh
     mode: "0755"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
 
 - name: Run RKE2 install (server, joining)
   ansible.builtin.command: /tmp/rke2-install.sh
@@ -39,6 +61,15 @@
     enabled: true
     state: started
     daemon_reload: true
+
+# Force restart if airgap tarball was just downloaded — RKE2 only scans
+# /var/lib/rancher/rke2/agent/images/ at agent boot. See server-first.yml
+# for full rationale.
+- name: Restart rke2-server if airgap tarball was just downloaded
+  ansible.builtin.systemd:
+    name: rke2-server
+    state: restarted
+  when: rke2_airgap_tarball.changed | default(false)
 
 - name: Wait for join to complete
   ansible.builtin.wait_for:

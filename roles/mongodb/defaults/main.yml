@@ -28,6 +28,21 @@ mongodb_repo_gpgkey: >-
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb
+
+# --- Vendored RPM bundle (airgap mode, used when use_internal_mirror=true) ---
+# 8 RPMs uploaded to platform-artifacts Generic Packages registry on 2026-04-30:
+# mongodb-org 8.0.21 + mongosh 2.8.2 + database tools 100.16.1. `mongodb-org`
+# is a meta-package; we list every leaf RPM so `dnf localinstall` resolves
+# with zero network repo metadata.
+mongodb_vendored_rpms:
+  - { url: "{{ artifact_base_url }}/mongodb-org-server/8.0.21-1/mongodb-org-server-8.0.21-1.el9.x86_64.rpm",                                   filename: "mongodb-org-server-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-org-mongos/8.0.21-1/mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm",                                   filename: "mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-org-database/8.0.21-1/mongodb-org-database-8.0.21-1.el9.x86_64.rpm",                               filename: "mongodb-org-database-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-org-database-tools-extra/8.0.21-1/mongodb-org-database-tools-extra-8.0.21-1.el9.x86_64.rpm",       filename: "mongodb-org-database-tools-extra-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-org-tools/8.0.21-1/mongodb-org-tools-8.0.21-1.el9.x86_64.rpm",                                     filename: "mongodb-org-tools-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-org/8.0.21-1/mongodb-org-8.0.21-1.el9.x86_64.rpm",                                                 filename: "mongodb-org-8.0.21-1.el9.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-database-tools/100.16.1-1/mongodb-database-tools-100.16.1-1.x86_64.rpm",                           filename: "mongodb-database-tools-100.16.1-1.x86_64.rpm" }
+  - { url: "{{ artifact_base_url }}/mongodb-mongosh/2.8.2/mongodb-mongosh-2.8.2.x86_64.rpm",                                                   filename: "mongodb-mongosh-2.8.2.x86_64.rpm" }
 mongodb_bind_ip: "0.0.0.0"
 
 # WiredTiger cache (GB) - set to ~60% of available RAM minus OS overhead

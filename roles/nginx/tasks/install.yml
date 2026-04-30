@@ -3,31 +3,51 @@
 # Nginx Installation (Rocky Linux 9 / RHEL 9)
 # =============================================================================
 
-- name: Install Nginx mainline repo (airgap-aware)
+# --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
+# Same rationale as rabbitmq/mongodb roles: GitLab Generic Packages don't
+# expose yum repodata, and yum_repository can't inject PRIVATE-TOKEN.
+# Pull the single nginx RPM via get_url + dnf localinstall.
+- name: Download Nginx RPM from internal mirror (vendored airgap mode)
+  ansible.builtin.get_url:
+    url: "{{ artifact_base_url }}/nginx/{{ nginx_rpm_version | default('1.29.8-1') }}/nginx-{{ nginx_rpm_version | default('1.29.8-1') }}.el9.ngx.x86_64.rpm"
+    dest: /tmp/nginx.rpm
+    mode: "0644"
+    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Install Nginx from local RPM (airgap mode)
+  ansible.builtin.dnf:
+    name: /tmp/nginx.rpm
+    state: present
+    disable_gpg_check: true
+    allow_downgrade: true
+  when: use_internal_mirror | default(false) | bool
+  notify: restart-nginx
+
+- name: Cleanup downloaded Nginx RPM
+  ansible.builtin.file:
+    path: /tmp/nginx.rpm
+    state: absent
+  when: use_internal_mirror | default(false) | bool
+
+# --- Upstream yum repo mode (non-airgap) ---
+- name: Install Nginx mainline repo (upstream)
   ansible.builtin.yum_repository:
     name: nginx-mainline
     description: "Nginx Mainline"
-    baseurl: >-
-      {{
-        (yum_mirror_base ~ '/nginx-mainline/el' ~ ansible_distribution_major_version ~ '/' ~ ansible_architecture ~ '/')
-        if (use_internal_mirror | default(false))
-        else 'https://nginx.org/packages/mainline/rhel/$releasever/$basearch/'
-      }}
+    baseurl: "https://nginx.org/packages/mainline/rhel/$releasever/$basearch/"
     gpgcheck: true
-    gpgkey: >-
-      {{
-        (yum_mirror_base ~ '/keys/nginx_signing.key')
-        if (use_internal_mirror | default(false))
-        else 'https://nginx.org/keys/nginx_signing.key'
-      }}
+    gpgkey: "https://nginx.org/keys/nginx_signing.key"
     enabled: true
     module_hotfixes: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install Nginx
+- name: Install Nginx (upstream)
   ansible.builtin.dnf:
     name: "nginx"
     state: present
   notify: restart-nginx
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Create required directories
   ansible.builtin.file:

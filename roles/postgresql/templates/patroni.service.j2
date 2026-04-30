@@ -2,9 +2,12 @@
 [Unit]
 Description=Patroni - PostgreSQL HA Cluster Manager
 Documentation=https://patroni.readthedocs.io/
-After=syslog.target network-online.target etcd.service
+# etcd dependency removed — UAT/PROD use REMOTE etcd cluster (separate VMs)
+# as Patroni DCS, not a local etcd.service. Wants/Requires=etcd.service
+# breaks Patroni startup with `Unit etcd.service not found`. Patroni
+# connects to remote etcd via patroni.yml etcd3.hosts list.
+After=syslog.target network-online.target
 Wants=network-online.target
-Requires=etcd.service
 
 [Service]
 Type=simple

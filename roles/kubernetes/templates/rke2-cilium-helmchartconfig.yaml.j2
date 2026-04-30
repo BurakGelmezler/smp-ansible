@@ -38,10 +38,21 @@ spec:
           - flow
           - icmp
           - http
+        # ServiceMonitor + Grafana dashboards depend on the Prometheus
+        # operator CRDs (`monitoring.coreos.com/v1`). On a fresh install
+        # those CRDs only land in Tier 3 with the kube-prometheus-stack
+        # chart — if we enable them here on the first run RKE2's
+        # `helm-install-rke2-cilium` Job CrashLoopBackOff's with
+        # `no matches for kind "ServiceMonitor"`, Cilium never installs,
+        # CNI is missing, the entire cluster stays NotReady forever.
+        # Default OFF for bootstrap; flip the var to true after Prometheus
+        # is up and re-run kubernetes.yml (HelmChartConfig is reconciled).
         serviceMonitor:
-          enabled: true
+          enabled: {{ hubble_servicemonitor_enabled | default(false) | bool | string | lower }}
+{% if hubble_servicemonitor_enabled | default(false) | bool %}
           labels:
             release: kube-prometheus
         dashboards:
           enabled: true
           namespace: {{ observability_namespace | default('smp-observability') }}
+{% endif %}

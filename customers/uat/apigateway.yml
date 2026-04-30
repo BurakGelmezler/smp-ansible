@@ -1,0 +1,149 @@
+---
+# ============================================================================
+# UAT — API Gateway Inventory (Nginx + Keepalived HA)
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname: UAT-X-APGW-NN (X = Doruk DC)
+#
+# Topology: 2 APGW VMs, each 2-NIC (DMZ 10.111.68.x for external traffic +
+# internal 10.111.46.x for K8s reachability + keepalived VIP). External DNS
+# A records (uat-{api,app,r,cdn,demo}.aka.sm) → APGW VIP 10.111.46.219.
+# APGW Nginx terminates TLS with *.aka.sm wildcard cert (shared with DEV)
+# and forwards to K8s ingress at VIP 10.111.109.10:80/443.
+#
+# Usage:
+#   ansible-playbook -i customers/uat/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  vars:
+    env: uat
+    deployment_mode: advanced
+    tls_enabled: true
+    tls_nossl_fallback: true
+
+    # APGW DMZ subnet (10.111.68.x) — internal DNS 10.111.74.10 ulasilamiyor
+    # (firewall). Public resolver. (DEV ile ayni, internal DNS only over
+    # internal NIC after vm-bootstrap routes).
+    dns_servers:
+      - 10.111.74.10
+      - 8.8.8.8
+
+  children:
+    apigateway:
+      vars:
+        # No `cert_provider: static` override — global `cert_provider: vault`
+        # is in effect (group_vars/all/main.yml). Frontend cert lifecycle:
+        #   1. Phase 2.5 seeds smp/data/apgw_tls KV from inventory cert_src
+        #      (if files exist) or self-signs a placeholder otherwise.
+        #   2. Phase 3.5 installs vault-agent which polls that KV path every
+        #      ~30s and atomically swaps server.crt/server.key on change.
+        # Cert refresh after install = `vault kv put smp/apgw_tls ...`
+        # (no ansible re-run needed). DMZ → Vault:30820 firewall kurali
+        # 2026-04-30 itibariyle acik.
+        nginx_tls_use_vault_agent: true
+        nginx_vip: "10.111.46.219"
+        # Doruk DC APGW VMs use `ens192` (vmxnet3 PCI slot mapping) — same as
+        # the K8s VMs. `ens33` was a copy from older non-Doruk environments
+        # and broke keepalived with status=2/INVALIDARGUMENT.
+        nginx_vip_interface: "ens192"
+
+        # *.aka.sm wildcard cert — repo'da kayitli, DEV/UAT shared.
+        # ZRH'da self-signed kullanilirken (musteri DNS'i yok), DEV/UAT'ta
+        # gercek public cert (Let's Encrypt veya commercial CA — `aka.sm`
+        # SmartMessage'in ana domain'i). Yenileme operatorel — ansible re-run
+        # YENI cert'i certs/aka.sm/'den okur.
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
+        nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
+
+        # --- CDN ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "uat-cdn.aka.sm"
+
+        # --- CDN proxy cache ---
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # --- Upstream backends (K8s cluster ingress) ---
+        # RKE2 ingress-nginx hostNetwork (DaemonSet, hostPort 80/443 on every
+        # node), kube-vip 10.111.109.10 across 3 masters. APGW routes straight
+        # at the VIP via internal NIC (10.111.46.x → 10.111.109.x routing).
+        nginx_upstreams:
+          - name: uat-https
+            servers:
+              - { host: "10.111.109.10", port: 443 }
+            lb_method: ""
+            keepalive: 32
+            tls: true
+
+          - name: uat-http
+            servers:
+              - { host: "10.111.109.10", port: 80 }
+            lb_method: ""
+            keepalive: 32
+            tls: false
+
+        # --- Virtual hosts ---
+        # 5 public-facing UAT hostnames (DEV pattern: dev-* → UAT pattern uat-*)
+        # All forward to the same cluster ingress; K8s Ingress resources
+        # dispatch by Host header to the right backend service.
+        nginx_vhosts:
+          - server_name: "uat-api.aka.sm"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "4096m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass: "https://uat-https"
+                proxy_ssl: true
+
+          - server_name: "uat-app.aka.sm"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass: "https://uat-https"
+                proxy_ssl: true
+
+          - server_name: "uat-r.aka.sm"
+            listen_both: true
+            locations:
+              - path: /
+                proxy_pass: "https://uat-https"
+                proxy_ssl: true
+
+          - server_name: "uat-demo.aka.sm"
+            listen_both: true
+            locations:
+              - path: /
+                proxy_pass: "https://uat-https"
+                proxy_ssl: true
+
+          # SeaweedFS S3 (CDN) via K8s cdn-ingress, with disk cache
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass: "http://uat-http"
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
+      hosts:
+        uat-x-apgw-01: { ansible_host: 10.111.68.83 }
+        uat-x-apgw-02: { ansible_host: 10.111.68.84 }

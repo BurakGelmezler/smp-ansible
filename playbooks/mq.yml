@@ -21,6 +21,7 @@
   become: false
   tags: [passwords, always]
   vars:
+    ansible_become: false
     password_manager_secrets:
       - { key: "rabbitmq_admin" }
       - { key: "rabbitmq_erlang_cookie", length: 20 }

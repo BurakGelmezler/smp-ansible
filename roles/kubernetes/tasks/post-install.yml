@@ -115,6 +115,14 @@
     - inventory_hostname == groups['kube_master'][0]
     - not (use_internal_mirror | default(false) | bool)
 
+# Optional OCI helm mirror install — overrides RKE2's bundled Cilium chart
+# with one pulled from `<image_registry>/helm/cilium`. Disabled by default
+# because RKE2 already deploys Cilium via the in-cluster HelmChart manifest
+# (bundled with the airgap images tarball we pre-loaded in server-first.yml)
+# AND the chart artifact is not pushed to platform-artifacts in every env
+# (UAT 2026-04-29: 403 forbidden for `oci://.../helm/cilium`). Flip
+# `cilium_use_oci_helm: true` only after verifying the chart exists in the
+# mirror and the deploy token has read access.
 - name: Install/upgrade Cilium (OCI mirror — air-gapped / internal)
   ansible.builtin.command: >
     helm upgrade --install cilium
@@ -135,10 +143,12 @@
     PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
   register: _cilium_install_mirror
   changed_when: "'STATUS: deployed' in _cilium_install_mirror.stdout"
+  failed_when: false
   when:
     - rke2_cni == "cilium"
     - inventory_hostname == groups['kube_master'][0]
     - use_internal_mirror | default(false) | bool
+    - cilium_use_oci_helm | default(false) | bool
 
 # --- Longhorn block storage (SmartMessage standard, replaces NFS CSI 2026-04-20) ---
 # K8s-native distributed block storage: replicates volumes across workers,
@@ -156,7 +166,7 @@
   failed_when: false
   when:
     - rke2_longhorn_enabled | bool
-    - not (use_internal_mirror | default(false) | bool)
+    - (not (use_internal_mirror | default(false) | bool)) or (longhorn_force_upstream | default(false) | bool)
 
 - name: Update Helm repos
   ansible.builtin.command: helm repo update longhorn
@@ -167,7 +177,7 @@
   failed_when: false
   when:
     - rke2_longhorn_enabled | bool
-    - not (use_internal_mirror | default(false) | bool)
+    - (not (use_internal_mirror | default(false) | bool)) or (longhorn_force_upstream | default(false) | bool)
 
 - name: Install Longhorn (upstream helm repo)
   ansible.builtin.command: >
@@ -184,8 +194,43 @@
   changed_when: "'STATUS: deployed' in longhorn_install.stdout"
   when:
     - rke2_longhorn_enabled | bool
-    - not (use_internal_mirror | default(false) | bool)
+    - (not (use_internal_mirror | default(false) | bool)) or (longhorn_force_upstream | default(false) | bool)
 
+# Longhorn chart from vendored bundle in smp-helm repo — pure airgap pattern.
+# `smp-helm/longhorn-system/charts/longhorn-<ver>.tgz` is committed to git
+# (version-pinned with smp_version), copied to first master via ansible,
+# helm-installed from local file. No internet pull, no OCI mirror dependency.
+# Used when `rke2_longhorn_chart_bundle` points at a local tarball path
+# (relative to playbook_dir).
+- name: Stage Longhorn chart tarball on first master (vendored bundle)
+  ansible.builtin.copy:
+    src: "{{ rke2_longhorn_chart_bundle }}"
+    dest: /tmp/longhorn-chart.tgz
+    mode: "0644"
+  when:
+    - rke2_longhorn_enabled | bool
+    - rke2_longhorn_chart_bundle | default('') | length > 0
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Install Longhorn (vendored chart bundle — airgap)
+  ansible.builtin.command: >
+    helm upgrade --install longhorn /tmp/longhorn-chart.tgz
+    --namespace longhorn-system --create-namespace
+    --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
+    --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
+    --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: longhorn_install_vendored
+  changed_when: "'STATUS: deployed' in longhorn_install_vendored.stdout"
+  when:
+    - rke2_longhorn_enabled | bool
+    - rke2_longhorn_chart_bundle | default('') | length > 0
+    - inventory_hostname == groups['kube_master'][0]
+
+# Legacy OCI mirror install — used when chart is published to
+# `<image_registry>/helm/longhorn` and `rke2_longhorn_chart_bundle` is unset.
 - name: Install Longhorn (OCI mirror — air-gapped / internal)
   ansible.builtin.command: >
     helm upgrade --install longhorn
@@ -200,7 +245,11 @@
     PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
   register: longhorn_install_mirror
   changed_when: "'STATUS: deployed' in longhorn_install_mirror.stdout"
+  failed_when: false
+  # Skip OCI install when a vendored chart bundle is configured — that
+  # path takes precedence (cleaner airgap pattern).
   when:
+    - rke2_longhorn_chart_bundle | default('') | length == 0
     - rke2_longhorn_enabled | bool
     - use_internal_mirror | default(false) | bool
 

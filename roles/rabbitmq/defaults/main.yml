@@ -12,6 +12,22 @@
 rabbitmq_version: "{{ versions.rabbitmq | default('4.2') }}"
 erlang_version: "{{ versions.erlang | default('27') }}"
 
+# --- Vendored RPM URLs (airgap mode) ---
+# Used when use_internal_mirror=true. RPMs uploaded to platform-artifacts
+# Generic Packages registry (yum metadata not required — direct dnf
+# localinstall of the .rpm file resolves all base-OS dependencies).
+# 2026-04-30: erlang-27.3.4.11 + rabbitmq-server-4.2.5 uploaded for UAT.
+rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.11-1') }}"
+rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.2.5-1') }}"
+rabbitmq_erlang_rpm_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/erlang/{{ rabbitmq_erlang_rpm_version }}/erlang-{{ rabbitmq_erlang_rpm_version }}.el9.x86_64.rpm
+  {%- endif -%}
+rabbitmq_server_rpm_url: >-
+  {%- if use_internal_mirror | default(false) -%}
+  {{ artifact_base_url }}/rabbitmq-server/{{ rabbitmq_server_rpm_version }}/rabbitmq-server-{{ rabbitmq_server_rpm_version }}.el8.noarch.rpm
+  {%- endif -%}
+
 # RabbitMQ / Erlang repo + signing keys — branches on use_internal_mirror
 # Mirror pkg layout: signing_keys_rabbitmq/3.0/<file>
 rabbitmq_signing_key_release_url: >-

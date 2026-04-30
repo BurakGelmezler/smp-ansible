@@ -13,6 +13,7 @@
   register: _pm_existing
   changed_when: false
   no_log: true
+  become: false
 
 - name: "{{ _pm_item.key }} — refuse to invent a password for an existing cluster"
   ansible.builtin.fail:
@@ -50,6 +51,7 @@
   register: _pm_write
   changed_when: "'created_time' in _pm_write.stdout or 'version' in _pm_write.stdout"
   no_log: true
+  become: false
 
 - name: "{{ _pm_item.key }} — export as fact pm_{{ _pm_item.key }}"
   ansible.builtin.set_fact:

@@ -1,0 +1,145 @@
+---
+# =============================================================================
+# UAT Environment — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
+# Mirrors customers/zurich/group_vars/all/main.yml so chart/role behavior is
+# identical in UAT and PROD.
+# =============================================================================
+
+env: uat
+customer: uat
+customer_code: "UAT"      # 3-letter code used for hostnames + doc filenames
+deployment_mode: advanced
+
+# SMP release pinning — UAT v2.14.2'de (ZRH ile eş). Chart/role değişiklikleri
+# UAT'ta önce rehearse edilir, sonra PROD'a alınır. Upgrade için: smp_version
+# güncelle + releases/v<ver>.yml commit edilmiş olmalı.
+smp_version: "2.14.2"
+
+# Pull binaries / RPMs from internal mirror (platform-artifacts, GitLab project
+# 81425559). Same pattern as DEV/ZRH — runtime'da env var olarak gecilir:
+#   export GITLAB_DEPLOY_TOKEN="gldt-..."
+use_internal_mirror: true
+
+# UAT/prod symmetry: BOTH SMP product images AND 3rd-party component images
+# come from platform-artifacts with pinned versions (no DEV `dev-latest`).
+product_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+
+# Safety: never auto-generate a missing password — fail the play instead so
+# operator investigates before live cred rotation. Same as ZRH.
+password_manager_allow_generate: false
+
+# --- HA cluster flags (deployment_mode=advanced implies these) ---
+# UAT runs full HA: Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster,
+# SeaweedFS distributed (3-node), Spark master+2workers.
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs-uat"
+
+# RabbitMQ — UAT vhost + application user used by SMP .NET clients
+rabbitmq_vhost: "smp_uat"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# PostgreSQL — SMP application user + per-service databases
+postgresql_users:
+  - name: odc
+    password: "{{ vault_smp_pg_odc_password }}"
+    role_attr_flags: "LOGIN,CREATEDB"
+postgresql_databases:
+  - { name: smp_uat_campaign,     owner: odc }
+  - { name: smp_uat_common,       owner: odc }
+  - { name: smp_uat_content,      owner: odc }
+  - { name: smp_uat_identity,     owner: odc }
+  - { name: smp_uat_journey,      owner: odc }
+  - { name: smp_uat_otp,          owner: odc }
+  - { name: smp_uat_eventaction,  owner: odc }
+
+# --- TLS / PKI ---
+tls_enabled: true
+tls_nossl_fallback: true
+# Vault HA up (Tier 2 done, 2026-04-30 — root token + AppRole creds in vault.yml).
+# K8s VIP NodePort: vault svc → :30820 (NodePort, both /v1 API + /ui).
+cert_provider: "vault"
+vault_pki_addr: "http://10.111.109.10:30820"
+vault_addr: "{{ vault_pki_addr }}"   # apigateway.yml Phase 2.4/2.5 reads vault_addr
+vault_pki_auth_method: "approle"
+vault_pki_approle_role_id: "{{ vault_pki_approle_role_id }}"     # from vault.yml
+vault_pki_approle_secret_id: "{{ vault_pki_approle_secret_id }}" # from vault.yml
+
+# password-manager role kubectl exec'i operator Mac'ten yapar — KUBECONFIG
+# fetched from KUBM-01 (server URL VIP'e patch edildi).
+password_manager_kubeconfig: "/Users/oguzkucukbarak/.kube/uat-doruk-config"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 10.111.74.10                    # SmartMessage internal DNS (Doruk reachable)
+  - 8.8.8.8                         # Google fallback
+dns_search: "smartmessage.com"
+
+# upstream_dns: domain-leave playbook'u buradan okur
+upstream_dns: "{{ dns_servers }}"
+
+# --- SSH ---
+# thor is the admin user (SSH key + passwordless sudo). Root SSH kept as fallback
+# until vm-bootstrap.yml provisions thor. Initial root password (Excel inventory):
+# `Odc123456!` — used ONCE by vm-bootstrap, then rotated to vault-stored value.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/uat-thor"
+# vm-bootstrap.yml reads this to deploy authorized_keys for thor user.
+vm_bootstrap_thor_pub_key: "~/.ssh/uat-thor.pub"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+# No become password — thor has NOPASSWD sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- customer-docs overrides ---
+# UAT uses the GENERIC templates (unlike ZRH which is hand-maintained). UAT
+# is internal so doc consumers are limited to devops-team — no per-customer
+# delivery report needed.
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                 template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: false }
+
+# --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+# --- CoreDNS hosts plugin — cluster-internal name resolution ---
+# Public DNS *.aka.sm bizim olduğu için pod'lar zaten public DNS üzerinden
+# resolve edebilir. Yine de IdentityServer self-talk hop'unu kısaltmak için
+# K8s VIP'e direkt mapping (APGW'a gitmeden ingress'e ulaşır).
+# Reference: smp-helm/docs/CUSTOMER-CERT-ROLLOUT.md → A.3
+# DNS pattern: uat-{api,app,r,cdn,demo}.aka.sm (DEV ile aynı, dev-* yerine uat-*)
+coredns_extra_hosts:
+  "10.111.109.10":
+    - uat-api.aka.sm
+    - uat-app.aka.sm
+    - uat-r.aka.sm
+    - uat-cdn.aka.sm
+    - uat-demo.aka.sm
+
+# --- Localhost-loopback exporter TLS overrides (DEV/ZRH ile parite) ---
+# Exporter'lar localhost'a baglanir; TLS-on cert SAN'da localhost olmadigi icin
+# handshake fail eder. Loopback trafigi plain port'a baglanir, service'ler
+# disardan TLS'te kalir.
+redis_exporter_tls_enabled: false
+mongodb_exporter_tls_enabled: false
+rabbitmq_exporter_tls_enabled: false
+postgres_exporter_tls_enabled: false
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+# Same pattern as DEV/ZRH. Role default 'changeme' fallback prevents auth fail
+# on first bootstrap if vault.yml not yet seeded.
+redis_password: "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass: "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
