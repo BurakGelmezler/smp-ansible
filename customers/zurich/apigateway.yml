@@ -64,6 +64,27 @@ all:
             keepalive: 32
             tls: false
 
+        # --- Stream proxy (SMTP) — VIP-based, DEV/UAT ile aynı pattern ---
+        # APGW Nginx stream module → K8s control-plane VIP → kube-vip
+        # → smp-campaign-wrk-xsmtplistener NodePort'lar.
+        nginx_stream_enabled: true
+        nginx_stream_proxies:
+          - name: smtp-25
+            listen_port: 25
+            tls: false
+            servers:
+              - { host: "192.168.74.50", port: 30806 }
+          - name: smtps-465
+            listen_port: 465
+            tls: true
+            servers:
+              - { host: "192.168.74.50", port: 30816 }
+          - name: smtp-587
+            listen_port: 587
+            tls: false
+            servers:
+              - { host: "192.168.74.50", port: 30815 }
+
         # --- Virtual hosts ---
         # All four public-facing customer hostnames forward to the same cluster
         # ingress; the K8s Ingress resources (smp-api / smp-ui)
