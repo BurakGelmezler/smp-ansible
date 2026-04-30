@@ -101,13 +101,15 @@ ansible_become_method: sudo
 firewall_enabled: true
 
 # --- customer-docs overrides ---
-# UAT uses the GENERIC templates (unlike ZRH which is hand-maintained). UAT
-# is internal so doc consumers are limited to devops-team — no per-customer
-# delivery report needed.
+# UAT switched from auto-generated MDs to HAND-MAINTAINED v1.0 format
+# (matches DEV/ZRH pattern). The auto-gen templates are too sparse
+# (7 sections vs DEV's 12), and Component Versions / live K8s data is
+# better captured in versioned snapshots than re-rendered each run.
+# Only open-bookmarks.ps1 stays auto-generated (URL list per env).
 customer_docs_render:
-  - { name: "open-bookmarks.ps1",                 template: "open-bookmarks.ps1.j2", enabled: true }
-  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
-  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
+  - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: false }
 
 # --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---

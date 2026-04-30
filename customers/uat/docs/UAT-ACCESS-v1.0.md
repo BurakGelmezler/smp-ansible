@@ -1,0 +1,273 @@
+# UAT Environment — Access Reference
+
+**Version:** 1.0 | **Tarih:** 2026-04-30 | **Ortam:** UAT | **DC:** Doruk Net
+
+> **Ortak bilgiler** icin `SHARED-DORUK-DC.md`. **VM envanteri + OS-level erisim** icin `UAT-VM-INVENTORY-v1.0.md`.
+
+---
+
+## 1. Cluster Info
+
+| Key | Value |
+|-----|-------|
+| Environment | UAT (PROD-parite test cluster) |
+| K8s Version | v1.35.3+rke2r3 |
+| Container Runtime | containerd 2.2.2-k3s1 |
+| CNI | Cilium v1.19.x + Hubble (eBPF, KubeProxy disabled) |
+| OS | Rocky Linux 9.7 (Blue Onyx) |
+| Kernel | 5.14.0-611.49.1.el9_7.x86_64 |
+| Pod CIDR | 10.42.0.0/16 |
+| Service CIDR | 10.43.0.0/16 |
+| Control Plane VIP | `10.111.109.10` (kube-vip ARP, ens192) → `https://10.111.109.10:6443` |
+| Internal NIC | ens192 (vmxnet3, Doruk DC) |
+| Kubeconfig | `~/.kube/uat-doruk-config` (server: VIP) |
+
+---
+
+## 2. Nodes
+
+> VM root/thor sifreleri ve OS hostname detaylari icin `UAT-VM-INVENTORY-v1.0.md`.
+
+| VM | IP | Role | vCPU | RAM |
+|----|-----|------|------|-----|
+| UAT-X-KUBM-01 | 10.111.109.11 | control-plane,etcd | 4 | 8 GB |
+| UAT-X-KUBM-02 | 10.111.109.12 | control-plane,etcd | 4 | 8 GB |
+| UAT-X-KUBM-03 | 10.111.109.13 | control-plane,etcd | 4 | 8 GB |
+| UAT-X-KUBW-01 | 10.111.109.14 | worker | 4 | 16 GB |
+| UAT-X-KUBW-02 | 10.111.109.15 | worker | 4 | 16 GB |
+| UAT-X-KUBW-03 | 10.111.109.16 | worker | 4 | 16 GB |
+
+---
+
+## 3. RKE2 Node Token
+
+```
+{{ vault_rke2_token — encrypted in customers/uat/group_vars/all/vault.yml }}
+```
+
+> Plaintext: `52c976ba48c3de80cb7549ceb7272e93a117bc85286a534ae1b6da8352d15cf9`
+> Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
+
+---
+
+## 4. Namespace Yapisi
+
+> Tum ortamlarda namespace convention `smp-*` prefix'lidir. UAT'ta kube-system + smp-* + ek olarak observability/cattle-system/cert-manager/keda/longhorn-system/argocd.
+
+| Namespace | Icerik |
+|-----------|--------|
+| `kube-system` | Cilium, Hubble, CoreDNS, Ingress Nginx, Metrics Server |
+| `smp-api` | API servisleri (12 chart) |
+| `smp-worker` | Worker/Consumer'lar (16 chart) |
+| `smp-ui` | Router UI, Platform UI |
+| `smp-mta` | SMPMTA + TSA + Dragonfly |
+| `smp-mockup` | SMSC Mockup + diğer mockup'lar |
+| `smp-ingress` | HAProxy (PG + RMQ proxy) |
+| `smp-observability` | Prometheus, Grafana, Alertmanager, ECK (ES + Kibana), Jaeger, OTel |
+| `smp-secret` | HashiCorp Vault HA (3-pod Raft, NodePort 30820) |
+| `smp-delivery` | smp-platform-uat parent app marker |
+| `smp-sre` | SRE workstation pod (smp-sre helm chart) |
+| `smp-ml` | (rezerve, smp-ml chart için) |
+| `smp-router` | smp-router umbrella |
+| `smp-demo` | (rezerve) |
+| `smp-devsecops` | (rezerve, UAT'ta DEV gibi Fortify/SonarQube yok) |
+| `argocd` | ArgoCD GitOps |
+| `keda` | KEDA Autoscaler |
+| `cattle-system` | Rancher v2.13.x |
+| `cert-manager` | cert-manager (Rancher dependency) |
+| `longhorn-system` | Longhorn distributed block storage |
+
+---
+
+## 5. Domain & URL + Mini Topology
+
+### Topology
+
+```
+[ External Client (Internet) ]
+         |
+         v
+[ APGW VIP 10.111.46.219 → UAT-X-APGW-01/02 ]  ← Nginx + keepalived
+         |  (vault-agent KV-mode cert: smp/data/apgw_tls)
+         v
+[ K8s ingress-nginx hostNetwork @ kube-vip 10.111.109.10:80/443 ]
+         |
+         v
+[ K8s Services / Pods (smp-api, smp-worker, smp-ui, ...) ]
+         |
+         v
+[ Data Layer VMs: PostgreSQL, MongoDB, Redis, RabbitMQ, SeaweedFS, Spark, etcd ]
+```
+
+### Domain Routing
+
+| Kullanim | Domain | Backend |
+|----------|--------|---------|
+| UI | `uat-app.aka.sm` | smp-ui-root-ingress → smp-ui.smp-ui:8080 |
+| API | `uat-api.aka.sm` | smp-api-ingress (smp-api ns) + smp-router-api ingress (smp-router ns) |
+| Router | `uat-r.aka.sm` | smp-router umbrella ingress'leri |
+| Demo | `uat-demo.aka.sm` | smp-websdkdemo (smp-demo ns, opsiyonel) |
+| CDN | `uat-cdn.aka.sm` | APGW disk cache → SeaweedFS S3 ingress |
+
+> APGW HTTPS/443 → public; internal K8s ingress (NodePort 30080/30443) → backend. Doğrudan NodePort erişimi sadece admin/debug içindir.
+
+---
+
+## 6. Services (NodePort via worker IP)
+
+`kube-vip` control-plane mode — NodePort'lar **worker'larda** dinler. Her worker IP eşit. `$NODE` = `10.111.109.14` (KUBW-01) örneği.
+
+### 6.1 K8s Management
+
+| Component | External URL | K8s URL | User | Password |
+|-----------|--------------|---------|------|----------|
+| Rancher | `https://10.111.109.14:31443` | `rancher.cattle-system:443` | `admin` | `UatR@ncher2026!UATadm123` (bootstrap) |
+| ArgoCD | `http://10.111.109.14:31080` | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (initial) |
+| Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | - | noauth |
+| Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
+
+### 6.2 Vault (`smp-secret` namespace)
+
+| Component | External URL | K8s URL | User | Password |
+|-----------|--------------|---------|------|----------|
+| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.ETgSJjqaB6AT8t6JxWmdJA7a` |
+
+> Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*`.
+> PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
+> KV mounts: `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager).
+
+### 6.3 Observability (`smp-observability` namespace)
+
+> Pod'lar şu an Tier 4 ArgoCD sync sürecinde — credentials runtime'da Vault'tan generate edilir, tablo gelecek revizyonda live data ile doldurulur.
+
+| Component | NodePort | K8s URL |
+|-----------|----------|---------|
+| Grafana | 32080 | `kube-prometheus-grafana.smp-observability:80` |
+| Prometheus | 31777 | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` |
+| Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` |
+| Elasticsearch | 30909 | `elasticsearch.smp-observability:9200` (ECK) |
+| Kibana | 30602 | `kibana.smp-observability:5601` (ECK) |
+| Jaeger UI | 31388 | `jaeger.smp-observability:16686` |
+| OTel Collector gRPC | 32417 | `otel-collector.smp-observability:4317` |
+| OTel Collector HTTP | 32418 | `otel-collector.smp-observability:4318` |
+
+### 6.4 Infrastructure (Ingress & Messaging)
+
+| Component | External URL | K8s URL |
+|-----------|--------------|---------|
+| HAProxy Stats | `http://10.111.109.14:30989` | `haproxy.smp-ingress:8989` |
+| HAProxy → PG Primary | `10.111.109.14:30502` | `haproxy.smp-ingress:5002` |
+| HAProxy → PG Replica | `10.111.109.14:30503` | `haproxy.smp-ingress:5003` |
+| HAProxy → RMQ SSL | `10.111.109.14:32539` | `haproxy.smp-ingress:5671` |
+| HAProxy → RMQ NoSSL | `10.111.109.14:31212` | `haproxy.smp-ingress:5672` |
+| RabbitMQ Mgmt (via HAProxy) | `http://10.111.109.14:32291` | `haproxy.smp-ingress:15672` |
+| API Gateway | `https://10.111.46.219` (keepalived VIP) | VM (UAT-X-APGW-01/02) |
+
+### 6.5 Harici VM Servisleri (Data Layer — direkt VM)
+
+| Component | External URL / Port | Host (VM) | User | Password |
+|-----------|---------------------|-----------|------|----------|
+| PostgreSQL (Patroni leader) | `10.111.109.26:5432` (mevcut) | UAT-X-PSQL-03 | `postgres` / `odc` | vault: `Uat_Sql_*` |
+| PostgreSQL (replicas) | 24/25/26 — Patroni REST `:8008/cluster` | UAT-X-PSQL-01/02/03 | - | - |
+| MongoDB ReplicaSet | `10.111.109.21/22/23:27017` (`smp-rs-uat`) | UAT-X-MONG-01/02/03 | `admin` | vault: `Uat_Mongo_Default` |
+| Redis | `10.111.109.27/28/29:6379` + Sentinel `:26379` | UAT-X-RDIS-01/02/03 | - | vault: `Uat_Redis_Default` |
+| RabbitMQ (direkt) | `10.111.109.30/31/32:5671/5672` | UAT-X-RBMQ-01/02/03 | `admin` / `smartmessage` | vault: `Uat_Rabbit_Default` / `vault_smp_rmq_smartmessage_password` |
+| RabbitMQ Mgmt (direkt) | `http://10.111.109.30:15672` | UAT-X-RBMQ-01 | `admin` | vault: `Uat_Rabbit_Default` |
+| SeaweedFS S3 | `http://10.111.109.33/34/35:8333` (Master `:9333`, Filer `:8888`) | UAT-X-SWFS-01/02/03 | access_key + secret | vault: `vault_seaweedfs_admin_secret` / `_app_secret` |
+| Spark Master UI | `http://10.111.109.36:8080` | UAT-X-SPRK-01 | - | noauth |
+| Spark Master | `spark://10.111.109.36:7077` | UAT-X-SPRK-01 | - | - |
+| etcd | `10.111.109.18/19/20:2379` (Patroni DCS) | UAT-X-ETCD-01/02/03 | - | client cert (Vault PKI) |
+
+---
+
+## 7. Vault (`smp-secret` namespace)
+
+| Key | Value |
+|-----|-------|
+| URL | `http://10.111.109.10:30820` |
+| K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
+| Root token | `hvs.ETgSJjqaB6AT8t6JxWmdJA7a` |
+| Storage | File (replicated via Raft, 3 pod) |
+| KV v2 mounts | `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager) |
+| PKI mounts | `pki/` (Root CA), `pki_int/` (Intermediate, signed by Root) |
+| Auth | `approle` (`ansible-pki` role) + `token` |
+
+### Unseal Keys (Shamir 5/3)
+
+```
+1: 3RKKmzZjYsFvJ53plWHgVXr6XXJSyytd9x4Bgk/2l3xO
+2: f2gMAag0R/WThROa60NgCD3V627JFhQ+UqgwDkuzFyZn
+3: 0aonRTaotiW9dTWqXKt/9aEFjERT6HhaHHGbfj43Uh/N
+4: n1N4swIOdgTwVBAOdRDy9gY0zckWOpZw04kwW+7qfnlU
+5: NGUi7dBrJktC9IIr8LlEmxu6u7N+K3Zt6f4jkV0c7cCF
+```
+
+### AppRole
+
+| Field | Value |
+|-------|-------|
+| `role_id` | `69b8854a-1f42-61e2-ab4a-70591b817c8d` |
+| `secret_id` | `d9904a11-35c6-4341-758f-207fe390ea29` |
+
+> Tüm bilgiler `customers/uat/group_vars/all/vault.yml` (ansible-vault encrypted) içinde de mevcut.
+
+### Pod restart sonrası unseal
+
+```bash
+KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault operator unseal <KEY_1>
+KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault operator unseal <KEY_2>
+KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault operator unseal <KEY_3>
+```
+
+---
+
+## 8. Component Versions (LIVE K8s — 2026-04-30)
+
+| Bileşen | Sürüm | Namespace | NodePort |
+|---------|-------|-----------|----------|
+| RKE2 | v1.35.3+rke2r3 | - | API: 6443 (VIP) |
+| Cilium (CNI) | v1.19.x | kube-system | - |
+| Hubble UI | v1.19.x | kube-system | 31235 |
+| Hubble Relay | v1.19.x | kube-system | - |
+| KubeProxy | Disabled (Cilium KPR) | - | - |
+| CoreDNS | (RKE2 default) | kube-system | - |
+| Ingress Nginx | (RKE2 default, hostNetwork) | kube-system | HTTP: 30080, HTTPS: 30443 |
+| Metrics Server | (RKE2 default) | kube-system | - |
+| Longhorn | v1.11.1 (vendored chart bundle) | longhorn-system | ClusterIP |
+| Vault | 1.21.4 | smp-secret | 30820 |
+| ArgoCD | 9.4.0 (chart) | argocd | HTTP: 31080, HTTPS: 31443 |
+| Rancher | v2.13.x | cattle-system | HTTPS: 31443 (HTTP 31843 redirects) |
+| KEDA | 2.19.0 | keda | - |
+| ECK Operator | latest (smp-helm vendored) | smp-observability | - |
+| Prometheus / Grafana / Alertmanager | kube-prometheus-stack | smp-observability | 31777 / 32080 |
+| Elasticsearch / Kibana | 8.18.x (ECK managed) | smp-observability | 30909 / 30602 |
+| Jaeger | latest | smp-observability | 31388 |
+| OTel Collector | contrib | smp-observability | 32417 (gRPC) / 32418 (HTTP) |
+| HAProxy | 3.x | smp-ingress | 30989 (stats) |
+
+> Live versions Rancher UI'dan veya `kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | sort -u` ile teyit.
+
+---
+
+## 9. kubectl Access
+
+```bash
+# Mac'ten direkt erişim — kubeconfig fetch edildi (server URL: VIP)
+export KUBECONFIG=~/.kube/uat-doruk-config
+
+kubectl get nodes
+kubectl -n argocd get applications
+
+# KUBM-01'den direkt (thor user)
+ssh -i ~/.ssh/uat-thor thor@10.111.109.11
+sudo -u thor kubectl --kubeconfig=/etc/rancher/rke2/rke2.yaml get nodes
+```
+
+---
+
+## 10. Change Log
+
+| Tarih | Versiyon | Degisiklik |
+|-------|----------|------------|
+| 2026-04-29 | v0.x | Tier 0 VM bootstrap (29 VM thor + per-host pwd + odcinfra cleanup + dnf+reboot). Tier 1 RKE2 install (6/6 nodes Ready, kube-vip ARP, Cilium+Hubble, Longhorn vendored). |
+| 2026-04-30 | v1.0 | Tier 2 Vault HA + bootstrap (3-pod Raft, Shamir 5/3, PKI Root+Intermediate, 5 role, AppRole). Tier 3 Data Layer (etcd, Patroni HA, MongoDB RS, Redis Sentinel, RBMQ Khepri 4.2.5, SeaweedFS, Spark). Tier 4 APGW (vault-agent KV-mode cert) + ArgoCD bootstrap (chart 9.4.0) + smp-delivery parent-app + child apps (rancher, longhorn-system, elastic-operator, keda, kube-prometheus, smp-api/worker/ui/mta/mockup/observability/sre, haproxy, vault, smp-data-layer-rules). nfs-csi → longhorn cleanup global (94 dosya smp-helm). RBMQ + MongoDB + Nginx vendored RPM pattern (yum_repository PRIVATE-TOKEN bug fix). |
