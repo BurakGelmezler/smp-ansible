@@ -263,7 +263,40 @@ KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault 
 
 ---
 
-## 9. kubectl Access
+## 9. Customer Action Items (Network)
+
+UAT cluster bootstrap'i tamamlandı (29 VM + ansible + helm). Ancak APGW
+DMZ subnet'inden K8s VLAN'a routing **DC core router'da eksik** (ansible
+OS-level config yapar, L3 routing Doruk Net team görevi).
+
+### Açılması gereken DC routing kuralı
+
+| Field | Value |
+|-------|-------|
+| Source subnet | `10.111.68.0/24` (UAT APGW DMZ) |
+| Destination subnet | `10.111.109.0/24` (UAT K8s VLAN) |
+| Ports | TCP `80`, `443` (Nginx → kube-vip upstream) |
+| Yön | bidirectional (response için) |
+
+Açılana kadar: APGW Nginx reverse proxy upstream `https://10.111.109.10:443`'e timeout — `https://uat-app.aka.sm` boş cevap döner. DEV'de bu kural Doruk Net'te zaten mevcut (10.111.68.0/24 ↔ 10.111.46.0/24). UAT için yeni 3. subnet (10.111.109.0/24) eklenmesi gerek.
+
+### DNS Records (AKAyM)
+
+5 A kaydı (eğer henüz yoksa):
+
+| Hostname | Target |
+|----------|--------|
+| `uat-api.aka.sm` | `10.111.46.219` (APGW VIP) |
+| `uat-app.aka.sm` | `10.111.46.219` |
+| `uat-r.aka.sm`   | `10.111.46.219` |
+| `uat-cdn.aka.sm` | `10.111.46.219` |
+| `uat-demo.aka.sm`| `10.111.46.219` |
+
+> Bazı resolver'larda kayıtlar görünüyor (kullanıcının Mac'inde ping OK), bazılarında yok — public propagation bekleniyor olabilir.
+
+---
+
+## 10. kubectl Access
 
 ```bash
 # Mac'ten direkt erişim — kubeconfig fetch edildi (server URL: VIP)
