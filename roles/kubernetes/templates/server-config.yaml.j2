@@ -44,6 +44,17 @@ disable:
 node-label:
   - "smartmessage.com/role=control-plane"
 
+# Control-plane taint — keep workload pods off the masters when there are
+# dedicated workers. Without this taint scheduler falls back to masters,
+# pods land on a node where Longhorn manager DaemonSet doesn't run (master
+# nodes show ManagerPodMissing + missing nfs-utils package), RWX volume
+# attach fails, pod stuck ContainerCreating forever. UAT 2026-04-30 incident
+# — 30+ smp-api/worker pods Pending until taint applied manually.
+{% if (groups.get('kube_worker', []) | length) > 0 %}
+node-taint:
+  - "node-role.kubernetes.io/control-plane=:NoSchedule"
+{% endif %}
+
 # etcd snapshot
 etcd-snapshot-schedule-cron: "0 */6 * * *"
 etcd-snapshot-retention: 10
