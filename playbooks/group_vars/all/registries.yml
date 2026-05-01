@@ -40,6 +40,13 @@
 # e.g. .../packages/generic/node_exporter/1.10.2/node_exporter-1.10.2.linux-amd64.tar.gz
 artifact_base_url: "https://gitlab.com/api/v4/projects/81425559/packages/generic"
 
+# Helm Package Registry — pipeline-managed Helm chart mirror.
+# Pull pattern: helm repo add platform-artifacts <url> --username oauth2 --password <token>
+# Charts available (pipeline pushes from upstream): longhorn, cilium, kube-vip,
+# cert-manager, rancher, argo-cd, kube-prometheus-stack, eck-{operator,crds,stack},
+# jaeger-operator, opentelemetry-collector, vault, haproxy, ingress-nginx.
+gitlab_helm_repo_url: "https://gitlab.com/api/v4/projects/81425559/packages/helm/stable"
+
 # =============================================================================
 # Image registries — AYRI iki adres:
 #   product_image_registry   → SMP urunleri (smp-api, smp-worker, identity-server,

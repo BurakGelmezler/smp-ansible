@@ -248,12 +248,45 @@
     # incident — playbook re-run blocked by Longhorn PriorityClass conflict.
     - longhorn_argocd_check.rc | default(1) != 0
 
-# Legacy OCI mirror install — used when chart is published to
-# `<image_registry>/helm/longhorn` and `rke2_longhorn_chart_bundle` is unset.
-- name: Install Longhorn (OCI mirror — air-gapped / internal)
+# Airgap install via GitLab Package Registry (pipeline-managed helm chart mirror).
+# Pipeline pushes upstream charts to gitlab.com/.../packages/helm/stable;
+# `helm repo add` with deploy token auth lets `helm install` pull pinned
+# version. This is the default airgap install path when use_internal_mirror=true
+# and rke2_longhorn_chart_bundle is unset.
+- name: Add platform-artifacts helm repo (GitLab Package Registry — airgap)
   ansible.builtin.command: >
-    helm upgrade --install longhorn
-    oci://{{ image_registry }}/helm/longhorn
+    helm repo add platform-artifacts {{ gitlab_helm_repo_url }}
+    --username oauth2
+    --password {{ gitlab_deploy_token }}
+    --pass-credentials
+    --force-update
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: pa_repo_add
+  changed_when: "'has been added' in pa_repo_add.stdout or 'has been updated' in pa_repo_add.stdout"
+  no_log: true
+  when:
+    - rke2_longhorn_chart_bundle | default('') | length == 0
+    - rke2_longhorn_enabled | bool
+    - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Update platform-artifacts helm repo
+  ansible.builtin.command: helm repo update platform-artifacts
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  changed_when: false
+  when:
+    - rke2_longhorn_chart_bundle | default('') | length == 0
+    - rke2_longhorn_enabled | bool
+    - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Install Longhorn (GitLab Package Registry — airgap)
+  ansible.builtin.command: >
+    helm upgrade --install longhorn platform-artifacts/longhorn
     --namespace longhorn-system --create-namespace
     --version {{ rke2_longhorn_version }}
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
@@ -264,13 +297,11 @@
     PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
   register: longhorn_install_mirror
   changed_when: "'STATUS: deployed' in longhorn_install_mirror.stdout"
-  failed_when: false
-  # Skip OCI install when a vendored chart bundle is configured — that
-  # path takes precedence (cleaner airgap pattern).
   when:
     - rke2_longhorn_chart_bundle | default('') | length == 0
     - rke2_longhorn_enabled | bool
     - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
 
 # --- Cleanup: remove longhorn when provisioner disabled (customer migrated off NFS) ---
 - name: Remove longhorn StorageClass (provisioner disabled)
