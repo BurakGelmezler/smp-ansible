@@ -38,11 +38,13 @@ all:
         # Public LB (45.145.21.168) does failover/LB at L4 → no internal VIP.
         nginx_ha_enabled: false
 
-        # Initial cert source: static *.smartmessage.com wildcard.
-        # Switch to vault-agent KV mode after Tier 2 (Vault HA bootstrap):
-        #   nginx_tls_use_vault_agent: true
-        #   (smp/data/apgw_tls seeded by apigateway.yml Phase 2.5)
-        nginx_tls_use_vault_agent: false
+        # Vault-agent KV mode enabled (4-env parity 2026-05-01). Bootstrap seeds
+        # smp/data/certificates/apgw_tls with the *.smartmessage.com wildcard
+        # below if the KV path is empty; subsequent cert refreshes are written
+        # straight into Vault and vault-agent propagates within ~30s — no
+        # ansible re-run, no nginx restart:
+        #   vault kv put smp/certificates/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
+        nginx_tls_use_vault_agent: true
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.crt"
         nginx_tls_key_src:  "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.key"
 

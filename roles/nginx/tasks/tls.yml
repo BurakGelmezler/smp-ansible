@@ -4,7 +4,7 @@
 # =============================================================================
 # Frontend cert strategy (evaluated in order):
 #   0. nginx_tls_use_vault_agent: true → SKIP all on-disk gen here.
-#      vault-agent (KV mode, smp/data/apgw_tls) writes cert+key files itself
+#      vault-agent (KV mode, smp/data/certificates/apgw_tls) writes cert+key files itself
 #      and reloads nginx. Bootstrap (self-signed seed in Vault) is done in a
 #      separate localhost task (bootstrap-vault-cert.yml) BEFORE this role.
 #   1. nginx_tls_cert_src defined      → copy provided cert file (static)
@@ -22,7 +22,7 @@
     msg: >
       vault-agent is enabled (nginx_tls_use_vault_agent=true). cert/key at
       {{ nginx_tls_cert }} / {{ nginx_tls_key }} are written by vault-agent
-      from smp/data/apgw_tls. nginx role only handles DH params + backend CA.
+      from smp/data/certificates/apgw_tls. nginx role only handles DH params + backend CA.
   when: nginx_tls_use_vault_agent | default(false) | bool
 
 # --- Option 1: Copy provided certificate files (static) ---

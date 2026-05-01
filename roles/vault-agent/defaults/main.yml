@@ -150,7 +150,7 @@ vault_agent_certs:
   # APGW frontend TLS — KV mode (read static cert from kv-v2 store, no PKI
   # issue). Cert is either customer-provided or self-signed bootstrap (see
   # roles/nginx/tasks/bootstrap-vault-cert.yml). When the customer hands a
-  # new cert, operator writes to smp/data/apgw_tls and vault-agent picks it
+  # new cert, operator writes to smp/data/certificates/apgw_tls and vault-agent picks it
   # up at next poll cycle (~30s), atomically swaps cert/key files, runs
   # `nginx -s reload`. Zero-downtime, no ansible re-run needed.
   #
@@ -159,7 +159,7 @@ vault_agent_certs:
   apgw:
     cert_name: server
     mode: kv
-    vault_kv_path: "apgw_tls"          # under {mountPoint=smp}/data/
+    vault_kv_path: "certificates/apgw_tls"   # under {mountPoint=smp}/data/ — hierarchical KV layout (4-env parity 2026-05-01)
     output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
     cert_owner: root
     cert_group: "{{ nginx_user | default('nginx') }}"

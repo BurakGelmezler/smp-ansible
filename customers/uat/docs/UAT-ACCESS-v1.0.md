@@ -144,14 +144,14 @@ smp/data/
 ├── admin_ui/        9 entry  (rancher, argocd, grafana, haproxy_stats placeholder
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/     13 entry  (alias: smp/data/<flat> 30g eski; elastic UAT'de boş)
-├── certificates/    2 entry  (cert_password, kestrel_certpassword)
+├── certificates/    3 entry  (apgw_tls = *.aka.sm wildcard, cert_password, kestrel_certpassword)
 ├── infrastructure/  4 entry + vm_root/* (29 entry)
 └── system/          3 entry  (root_token + ansible_pki_approle + vault_unseal_keys)
 ```
 
 Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible runtime lookup için (DEV `zz-vault-runtime.yml` pattern UAT'ye sonraki MR ile yansıtılır).
 
-`apgw_tls` UAT'de henüz Vault'ta yok — vault-agent KV mode UAT APGW'da kurulu değil; chart `customers/uat/apigateway.yml`'de `nginx_tls_use_vault_agent: false`. DEV'deki gibi vault-agent setup edilirse UAT-ACCESS bootstrap script çalışır.
+`certificates/apgw_tls` UAT Vault'a seedlendi (`*.aka.sm` GoDaddy wildcard, DEV ile aynı cert, notAfter 2026-09-28). Vault-agent KV mode UAT APGW'da henüz açık değil (chart `customers/uat/apigateway.yml`'de `nginx_tls_use_vault_agent: false`); açıldığında DEV'deki gibi `vault kv put smp/certificates/apgw_tls @cert.pem ...` ile cert refresh repo commit gerektirmez.
 
 ### 6.3 Observability (`smp-observability` namespace) — LIVE credentials
 

@@ -16,16 +16,15 @@ all:
   children:
     apigateway:
       vars:
-        # APGW DMZ'de (10.12.9.x), Vault PROD subnet'te (192.168.74.x) → no route.
-        # Müşteri cert gelene kadar self-signed wildcard.
-        cert_provider: "static"
-
         # Vault-agent cert mode enabled 2026-04-29 (Bulutistan network team
         # opened DMZ 10.12.9.x → Vault 192.168.74.17:30820). Bootstrap seeds
-        # smp/data/apgw_tls with a self-signed wildcard for *.zurich.local
-        # (since no nginx_tls_cert_src yet); when customer hands over real
-        # cert later: `vault kv put smp/apgw_tls @cert.pem ...` and vault-agent
-        # propagates within 30s — no ansible re-run, no nginx restart.
+        # smp/data/certificates/apgw_tls with a self-signed wildcard for
+        # *.zurich.local (since no nginx_tls_cert_src yet); when customer hands
+        # over real cert later:
+        #   vault kv put smp/certificates/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
+        # vault-agent propagates within 30s — no ansible re-run, no nginx restart.
+        # (cert_provider is a data-layer-only setting; APGW frontend cert is
+        # entirely vault-agent-driven via nginx_tls_use_vault_agent.)
         nginx_tls_use_vault_agent: true
         nginx_vip: "10.12.9.50"
         nginx_vip_interface: "ens33"
