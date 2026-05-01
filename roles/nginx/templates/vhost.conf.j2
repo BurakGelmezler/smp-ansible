@@ -66,6 +66,16 @@ server {
     if ($request_method !~ ^(GET|HEAD)$) {
         return 405;
     }
+    # CDN — block directory listing / filer admin UI exposure
+    # SeaweedFS filer renders an HTML directory listing on / and any path
+    # ending with `/`, plus a JSON listing via ?Action=List. None of these
+    # should be reachable from the public CDN endpoint.
+    if ($request_uri ~* "[\?&]Action=List(&|$)") {
+        return 403;
+    }
+    location = / { return 403; }
+    location ~ /$ { return 403; }
+    location ~ ^/seaweedfsstatic/ { return 403; }
 {% endif %}
 
 {% for location in item.locations | default([]) %}

@@ -2,10 +2,6 @@
 # SmartMessage {{ customer_display_name }} Bookmark Script
 # Rendered by ansible role `customer-docs` — do not edit by hand.
 # Regenerate with: ansible-playbook -i customers/{{ customer }}/k8s.yml playbooks/docs.yml
-#
-# Usage:
-#   pwsh open-bookmarks.ps1           # create bookmarks only
-#   pwsh open-bookmarks.ps1 -Open     # create bookmarks + open each tab
 
 param(
     [switch]$Open = $false
@@ -17,13 +13,21 @@ $NodeIP  = "{{ customer_cluster_vip }}"
 $GwVIP   = "{{ customer_gateway_vip }}"
 {% endif %}
 
-$services = @(
-{% for svc in customer_services %}
-    @{ name = "{{ svc.name }}"; url = "{{ svc.url }}" }
+# Bookmark groups — each group becomes a Chrome subfolder under SmartMessage/$EnvName
+$groups = @(
+{% for grp in customer_service_groups %}
+    @{
+        name = "{{ grp.name }}"
+        items = @(
+{% for svc in grp.items %}
+            @{ name = "{{ svc.name }}"; url = "{{ svc.url }}" }
+{% endfor %}
+        )
+    }
 {% endfor %}
 ){% if customer_swagger_bookmarklet | default('') %}
 
-# Swagger OAuth auto-login bookmarklet (paste address bar after Swagger UI loads)
+# Swagger OAuth auto-login bookmarklet (paste in address bar after Swagger UI loads)
 $swaggerBookmarklet = "{{ customer_swagger_bookmarklet }}"
 {% endif %}
 
@@ -32,6 +36,20 @@ function Get-ChromeBookmarksPath {
     if ($IsMacOS) { return "$HOME/Library/Application Support/Google/Chrome/Default/Bookmarks" }
     if ($IsWindows) { return "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks" }
     return "$HOME/.config/google-chrome/Default/Bookmarks"
+}
+
+function New-Folder($name) {
+    [pscustomobject]@{
+        name = $name; type = "folder"
+        children = @(); date_added = (Get-Date).ToFileTime().ToString()
+    }
+}
+
+function New-Bookmark($name, $url) {
+    [pscustomobject]@{
+        name = $name; type = "url"; url = $url
+        date_added = (Get-Date).ToFileTime().ToString()
+    }
 }
 
 $bookmarksPath = Get-ChromeBookmarksPath
@@ -45,51 +63,48 @@ if (-not (Test-Path $bookmarksPath)) {
     # Ensure SmartMessage/<EnvName> folder chain
     $smp = $barFolder.children | Where-Object { $_.name -eq "SmartMessage" }
     if (-not $smp) {
-        $smp = [pscustomobject]@{
-            name = "SmartMessage"; type = "folder"
-            children = @(); date_added = (Get-Date).ToFileTime().ToString()
-        }
-        $barFolder.children += $smp
+        $smp = New-Folder "SmartMessage"
+        $barFolder.children = @($barFolder.children) + $smp
     }
     $envFolder = $smp.children | Where-Object { $_.name -eq $EnvName }
-    if (-not $envFolder) {
-        $envFolder = [pscustomobject]@{
-            name = $EnvName; type = "folder"
-            children = @(); date_added = (Get-Date).ToFileTime().ToString()
-        }
-        $smp.children = @($smp.children) + $envFolder
+    if ($envFolder) {
+        # wipe + rebuild for idempotent re-runs
+        $smp.children = @($smp.children | Where-Object { $_.name -ne $EnvName })
     }
-    # Replace children with the fresh service list (+ swagger bookmarklet if defined)
-    $entries = @()
-    $entries += $services | ForEach-Object {
-        [pscustomobject]@{
-            name = $_.name; type = "url"; url = $_.url
-            date_added = (Get-Date).ToFileTime().ToString()
-        }
-    }
-{% if customer_swagger_bookmarklet | default('') %}
-    $entries += [pscustomobject]@{
-        name = "Swagger Auto-Login"; type = "url"; url = $swaggerBookmarklet
-        date_added = (Get-Date).ToFileTime().ToString()
-    }
-{% endif %}
-    $envFolder.children = $entries
+    $envFolder = New-Folder $EnvName
+    $smp.children = @($smp.children) + $envFolder
 
-    # Chrome expects the checksum field wiped so it re-computes on next launch.
+    # Build subfolders per group
+    $totalEntries = 0
+    foreach ($g in $groups) {
+        $subFolder = New-Folder $g.name
+        $subFolder.children = $g.items | ForEach-Object { New-Bookmark $_.name $_.url }
+        $envFolder.children = @($envFolder.children) + $subFolder
+        $totalEntries += $g.items.Count
+    }
+
+{% if customer_swagger_bookmarklet | default('') %}
+    # Swagger bookmarklet (top-level inside env folder)
+    $envFolder.children = @($envFolder.children) + (New-Bookmark "Swagger Auto-Login" $swaggerBookmarklet)
+    $totalEntries += 1
+{% endif %}
+
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
         $bookmarks.checksum = ""
     }
-    $bookmarks | ConvertTo-Json -Depth 20 | Set-Content -Path $bookmarksPath -Encoding UTF8
-    Write-Host "Bookmarks updated under SmartMessage/$EnvName ($($services.Count) entries)."
+    $bookmarks | ConvertTo-Json -Depth 30 | Set-Content -Path $bookmarksPath -Encoding UTF8
+    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups)."
     Write-Host "Restart Chrome if you don't see them right away."
 }
 
 if ($Open) {
-    foreach ($svc in $services) {
-        Write-Host "Opening $($svc.name)"
-        if ($IsMacOS) { open $svc.url }
-        elseif ($IsWindows) { Start-Process $svc.url }
-        else { xdg-open $svc.url }
-        Start-Sleep -Milliseconds 250
+    foreach ($g in $groups) {
+        foreach ($svc in $g.items) {
+            Write-Host "Opening [$($g.name)] $($svc.name)"
+            if ($IsMacOS) { open $svc.url }
+            elseif ($IsWindows) { Start-Process $svc.url }
+            else { xdg-open $svc.url }
+            Start-Sleep -Milliseconds 250
+        }
     }
 }
