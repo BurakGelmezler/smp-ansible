@@ -92,19 +92,19 @@
       ansible.builtin.include_tasks: ../roles/nginx/tasks/bootstrap-vault-cert.yml
       when: nginx_tls_use_vault_agent | default(false) | bool
 
-# --- Phase 3: Nginx API Gateway ---
-- name: "Phase 3 - Nginx API Gateway"
-  hosts: apigateway
-  become: true
-  roles:
-    - role: nginx
-      tags: [nginx, apigateway, gateway]
-
-# --- Phase 3.5: vault-agent (KV-mode cert auto-renewal for APGW) ---
-# Polls smp/data/apgw_tls every ~30s, atomically swaps server.crt/server.key
-# under {{ nginx_ssl_dir }}, runs `nginx -t && systemctl reload nginx`.
-# Customer cert refresh = `vault kv put smp/apgw_tls ...` (no ansible re-run).
-- name: "Phase 3.5 - vault-agent (KV cert auto-renewal)"
+# --- Phase 3: vault-agent (KV-mode cert auto-renewal for APGW) ---
+# vault-agent MUST run before nginx role on first install — otherwise
+# `nginx_tls_use_vault_agent: true` leaves /etc/nginx/ssl/server.crt absent
+# and `Enable and start Nginx` fails, breaking the whole play. With this
+# ordering the agent renders the cert/key files first; nginx role then
+# starts cleanly.
+#
+# Polls smp/data/certificates/apgw_tls every ~30s, atomically swaps
+# server.crt/server.key under {{ nginx_ssl_dir }}, runs
+# `nginx -t && systemctl reload nginx` on cert change.
+# Customer cert refresh = `vault kv put smp/certificates/apgw_tls ...`
+# (no ansible re-run).
+- name: "Phase 3 - vault-agent (KV cert auto-renewal)"
   hosts: apigateway
   become: true
   tags: [vault-agent, apigateway, certs]
@@ -113,6 +113,16 @@
   roles:
     - role: vault-agent
       when: nginx_tls_use_vault_agent | default(false) | bool
+
+# --- Phase 3.5: Nginx API Gateway ---
+# Cert/key dosyalari Phase 3'te vault-agent tarafindan yazildi (KV mode).
+# Statik mode (vault-agent kapali) ise nginx role'u kendi cert'ini yazar.
+- name: "Phase 3.5 - Nginx API Gateway"
+  hosts: apigateway
+  become: true
+  roles:
+    - role: nginx
+      tags: [nginx, apigateway, gateway]
 
 # --- Phase 4: node_exporter (monitoring) ---
 # Prometheus scrape target for CPU/memory/disk/network metrics.
