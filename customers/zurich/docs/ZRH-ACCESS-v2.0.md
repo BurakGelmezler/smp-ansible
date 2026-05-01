@@ -132,7 +132,7 @@ vault.yml key: `vault_rke2_token`.
 |----------|--------|---------|
 | UI | `smp-app.<customer-domain>` | APGW VIP → smp-ui-root-ingress → `smp-ui.smp-ui:8080` |
 | API | `smp-api.<customer-domain>` | APGW VIP → smp-api ingress (includes `/identity/*` OIDC) |
-| Router | `smp-r.<customer-domain>` | APGW VIP → smp-campaignrouter-api (click/open tracking) |
+| Router | `smp-r.<customer-domain>` | APGW VIP → smp-router-api (smp-router ns, click/open tracking) |
 | CDN | `smp-cdn.<customer-domain>` | APGW VIP → SeaweedFS S3 `192.168.74.37:8333` |
 
 > API Gateway HTTPS/443'ten public request alır, internal K8s Ingress'e proxy'ler. Doğrudan NodePort erişimi sadece admin/debug içindir.
