@@ -12,6 +12,28 @@ customer: uat
 customer_code: "UAT"      # 3-letter code used for hostnames + doc filenames
 deployment_mode: advanced
 
+# UAT'ta smp-mta deploy edilmeyecek (kullanıcı kararı 2026-05-01).
+# Default `roles/kubernetes/defaults/main.yml::smp_imagepull_namespaces`
+# listesinde smp-mta var (DEV/ZRH/PROD için gerekli) — UAT için override
+# ile çıkarılır. Aksi halde ansible re-run'da namespace + gitlab-imagepull
+# secret yeniden yaratılır (şu anki bug — 49sn önce ns recreate oldu).
+# Plus smp-delivery/uat/smp-mta.yaml ArgoCD app silindi (commit b0a5489).
+smp_imagepull_namespaces:
+  - smp-ingress
+  - smp-api
+  - smp-worker
+  - smp-ui
+  - smp-router
+  - smp-mockup
+  # - smp-mta            # UAT'ta deploy edilmiyor
+  - smp-demo
+  - smp-observability
+  - smp-secret
+  - smp-devsecops
+  - smp-delivery
+  - smp-sre
+  - smp-ml
+
 # SMP release pinning — UAT v2.14.2'de (ZRH ile eş). Chart/role değişiklikleri
 # UAT'ta önce rehearse edilir, sonra PROD'a alınır. Upgrade için: smp_version
 # güncelle + releases/v<ver>.yml commit edilmiş olmalı.
