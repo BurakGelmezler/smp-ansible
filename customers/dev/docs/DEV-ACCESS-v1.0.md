@@ -219,7 +219,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
 | Topology | vault-0 leader + vault-1/2 voter follower |
-| KV Engine | `smp/` (v2), path: `smp/dev/` |
+| KV Engine | `smp/` (v2), flat path: `smp/data/<tech>_<configname>` |
+| Smp-app Policy | `smp/data/*` + `smp/metadata/*` (recursive read), `pki/*` + `pki_int/*` |
 | PKI Engines | `pki/` (Root CA, 10y) + `pki_int/` (Intermediate CA, 5y) |
 | AppRole | role `ansible-pki` |
 | AppRole role_id | `1ec19a30-2f21-6a5b-a752-4b945c9610d3` |
@@ -237,19 +238,35 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | 4 | `ieinwL2F+0G22Q4t+FAqFUCq0G/ggIgfDln6ggdagL4d` |
 | 5 | `sU/FV6svhLyUek99CWQ7FoK8XHqfFlFh6VXyWthdlX6/` |
 
-### Vault Secrets (KV v2 — `smp/dev/`)
-| Path | Key | Password | Aciklama |
-|------|-----|----------|----------|
-| `Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Redis DEFAULT |
-| `Dev_Redis_Mta` | password | `cozavAwEjicDreeezH0D` | Redis MTA (Dragonfly) |
-| `Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | RabbitMQ DEFAULT |
-| `Dev_Mongo_Default` | password | `46xE+aJ(7Cl<` | MongoDB DEFAULT |
-| `Dev_Mongo_History` | password | `46xE+aJ(7Cl<` | MongoDB HISTORY |
-| `Dev_Sql_Default` | password | `lS8!i1Xd1Bu895` | PostgreSQL DEFAULT |
-| `Dev_Sql_Replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL REPLICA |
-| `Dev_Sql_Common_Default` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_DEFAULT |
-| `Dev_Sql_Common_Replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_REPLICA |
-| `Dev_Elastic` | password | `QDPpZIfW9bIkGnsyfwmikCae` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27, Vault KV güncellendi |
+### Vault Secrets (KV v2 — `smp/data/<key>`, flat lowercase)
+
+> **2026-04-29 path migration:** Eski `smp/data/dev/Dev_*` formatı (env-segment + `Dev_` prefix) kaldırıldı. SmartMessage Framework MR !176/!177/!178 tüm provider'lar (Vault/AWS/Azure/Conjur) flat lowercase `smp/data/<tech>_<configname>` kullanıyor. Authoritative key listesi: `SecretConventionHelper.AllEntries[]`.
+
+| Path | Key(s) | Password | Aciklama |
+|------|--------|----------|----------|
+| `smp/data/redis_default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Redis DEFAULT |
+| `smp/data/redis_mta` | password | `cozavAwEjicDreeezH0D` | Redis MTA (Dragonfly) |
+| `smp/data/rabbit_default` | password | `bk2ygVcQRPg69DDH` | RabbitMQ DEFAULT |
+| `smp/data/mongo_default` | password | `46xE+aJ(7Cl<` | MongoDB DEFAULT |
+| `smp/data/mongo_history` | password | `46xE+aJ(7Cl<` | MongoDB HISTORY |
+| `smp/data/mongo_audience` | password | `46xE+aJ(7Cl<` | MongoDB AUDIENCE |
+| `smp/data/mongo_permission` | password | `46xE+aJ(7Cl<` | MongoDB PERMISSION |
+| `smp/data/sql_default` | password | `lS8!i1Xd1Bu895` | PostgreSQL DEFAULT |
+| `smp/data/sql_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL REPLICA |
+| `smp/data/sql_common_default` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_DEFAULT |
+| `smp/data/sql_common_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_REPLICA |
+| `smp/data/s3_default` | accessKey/secretKey/password | swfs_admin / `<vault_seaweedfs_admin_secret>` | SeaweedFS S3 |
+| `smp/data/elastic` | password | `QDPpZIfW9bIkGnsyfwmikCae` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
+| `smp/data/cert_password` | password | `<cert_pfx_password>` | Service cert PFX |
+| `smp/data/kestrel_certpassword` | password | `<cert_pfx_password>` | Kestrel TLS PFX |
+| `smp/data/ftp_default` | password | `ftp-not-in-use` | FTP (legacy) |
+| `smp/data/apgw_tls` | certificate/private_key/ca_chain | (GoDaddy `*.aka.sm` wildcard) | APGW frontend cert (vault-agent KV mode, hot-swap supported) |
+| `smp/data/dev/Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
+| `smp/data/dev/Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Compat (JB Java) |
+| `smp/data/dev/Dev_Mongo_Default` | password | `46xE+aJ(7Cl<` | Compat (JB Java) |
+| `smp/data/dev/Dev_Sql_*` | password | `lS8!i1Xd1Bu895` | Compat (JB Java) — 4 entry |
+
+> **Compat layer:** JB-wrk Java app `Spring Cloud Vault` ile `smp/data/dev/Dev_<Tech>_<Config>` legacy konvansiyonunu okuyor. JB-wrk tamamen .NET'e migrate olana kadar bu eski path'ler aynı password'lerle duplicate olarak tutuluyor. .NET app'ler artık sadece flat path'ten okur.
 
 ### Local Dev Vault Config
 ```json
@@ -261,6 +278,41 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
     "MountPoint": "smp"
   }
 }
+```
+
+### APGW Frontend Cert — Vault-managed (vault-agent KV mode)
+
+DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; vault-agent daemonu Vault'tan otomatik çekiyor:
+
+| | Detail |
+|--|--------|
+| Vault path | `smp/data/apgw_tls` |
+| Keys | `certificate`, `private_key`, `ca_chain` |
+| On-disk | `/etc/nginx/ssl/server.crt`, `server.key` (vault-agent yazar, root:nginx, 0644/0600) |
+| Polling interval | 30s (`vault_agent_static_render_interval`) |
+| Reload trigger | bundle JSON metadata.version değişince → atomic split + modulus check + `nginx -t && systemctl reload nginx` |
+
+**Flow:**
+1. **İlk kurulum** (`ansible-playbook playbooks/apigateway.yml`):
+   - Phase 2.4: ansible-pki AppRole policy `smp/data/* + smp/metadata/*` read izni
+   - Phase 2.5: bootstrap-vault-cert.yml — idempotent, Vault key yoksa:
+     - `nginx_tls_cert_src` + `nginx_tls_key_src` inventory'de varsa → onları Vault'a yaz
+     - Yoksa → 4096-bit self-signed wildcard üret, Vault'a yaz
+   - Phase 3.5: vault-agent daemon kurulur (AppRole auth, 720h periodic token)
+
+2. **Müşteri yeni cert verince** (sonraki rotation):
+   ```bash
+   vault kv put smp/apgw_tls \
+     certificate=@new-cert.pem \
+     private_key=@new-key.pem \
+     ca_chain=@chain.pem
+   ```
+   ~30 saniyede vault-agent pickup → atomic swap → nginx reload. Ansible re-run yok, downtime sıfır.
+
+**Cert'i Vault'tan görüntülemek:**
+```bash
+curl -sH "X-Vault-Token: hvs.WGi61ZyREB3ChR50Ly9iawQO" \
+  http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
 ---
