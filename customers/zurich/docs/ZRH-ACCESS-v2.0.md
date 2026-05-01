@@ -159,7 +159,7 @@ vault.yml key: `vault_rke2_token`.
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://192.168.74.50:31443` (HTTP `:31843` → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | `zU26HXjIZIbMppXEnPrTA9d2` (`kubectl -n cattle-system get secret rancher-admin-password -o jsonpath='{.data.password}' \| base64 -d`) |
+| Rancher | `https://192.168.74.50:31443` (HTTP `:31843` → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | `zU26HXjIZIbMppXEnPrTA9d2` (vault: `smp/admin_ui/rancher`; `kubectl -n cattle-system get secret rancher-admin-password -o jsonpath='{.data.password}' \| base64 -d`) |
 | ArgoCD | `http://192.168.74.50:31180` (HTTPS `:31480`) | `argocd-server.smp-delivery:443` | `admin` | `yH-ks-ZZqKvDTI1C` (initial-admin-secret) |
 | RKE2 API | `https://192.168.74.50:6443` | - | - | mTLS via kubeconfig |
 | Longhorn UI | `http://192.168.74.50:32088` | `longhorn-frontend.longhorn-system:80` | - | noauth (internal) |
@@ -168,7 +168,7 @@ vault.yml key: `vault_rke2_token`.
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `ZrhProd2026!Grafana` |
+| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `ZrhProd2026!Grafana` (vault: `smp/admin_ui/grafana`) |
 | Hubble UI | `http://192.168.74.50:31235` | `hubble-ui.kube-system:80` | - | noauth (Cilium flow visualization, eBPF-based L3/L4/L7 observability) |
 | Prometheus | `http://192.168.74.50:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP only | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
@@ -199,7 +199,7 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| HAProxy Stats | `http://192.168.74.50:30989/stats` | `haproxy.smp-ingress:8989` | `admin` | `ZrhH4pr0xyStats!2026` |
+| HAProxy Stats | `http://192.168.74.50:30989/stats` | `haproxy.smp-ingress:8989` | `admin` | `ZrhH4pr0xyStats!2026` (vault: `smp/admin_ui/haproxy_stats`) |
 | HAProxy — PG Primary | `192.168.74.50:30502` | `haproxy.smp-ingress:5002` | `odc` | `zrh_odc_87439fd996ad60c8` |
 | HAProxy — PG Replica | `192.168.74.50:30503` | `haproxy.smp-ingress:5003` | `odc` | `zrh_odc_87439fd996ad60c8` |
 | HAProxy — RMQ NoSSL | `192.168.74.50:31160` | `haproxy.smp-ingress:5672` | `smartmessage` | `zrh_smp_f084b08aec61842c` |
