@@ -17,7 +17,7 @@ Bu kurulum **devam ediyor**. Aşağıdaki bölümler tier ilerledikçe doldurula
 | Tier 0 — VM Hardening (5 yeni VM) | Hazırlanıyor |
 | Tier 0 — VM Hardening (6 K8s VM) | **Beklemede** (SSH cred mismatch, Bulutistan'dan bekleniyor) |
 | Tier 1 — K8s yeniden kurulum | Beklemede |
-| Tier 2 — smp-sre + Vault HA | Beklemede |
+| Tier 2 — smp-sre + Vault HA | ✅ TAMAMLANDI 2026-05-01 |
 | Tier 3 — SWFS + customer data CA bundle | Beklemede |
 | Tier 4 — APGW + ArgoCD altyapı | Beklemede |
 | smp-worker (ayrı onayla) | EN SON |
@@ -108,18 +108,59 @@ DNS kayıtları **Tier 4 öncesi** açılmalı.
 
 ---
 
-## 7. Vault (Tier 2'de kurulacak)
+## 7. Vault HA (Tier 2 ✅ 2026-05-01)
 
 | Bilgi | Değer |
 |-------|-------|
-| Deployment | K8s HA Raft (3-pod, namespace `vault`) |
-| Version | 1.21.x |
-| External URL | `http://10.51.165.160:30820` (Tier 1 sonrası, kube-vip aktif olunca) |
-| K8s URL | `http://vault.vault.svc.cluster.local:8200` |
-| Storage | File (Raft) |
-| KV Engine | `smp/` (v2), path: `smp/prod/` |
-| Admin Token | TBD (Tier 2 bootstrap'tan sonra `vault.yml`'a encrypt'lenir) |
-| Unseal Keys | TBD (5 share, threshold 3) — operatör güvenli yedek |
+| Deployment | K8s HA Raft, **3 pod** (vault-0/1/2), namespace `smp-secret` |
+| Helm Release | `vault` (chart `smp-helm/vault` v1.1.0, vendored hashicorp/vault 0.32.0) |
+| Vault Version | **1.21.4** |
+| External URL | `http://10.51.165.160:30820` (NodePort, kube-vip VIP) |
+| K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
+| Storage | Raft (HA), Longhorn 10Gi data + 5Gi audit per pod |
+| KV Engine | `smp/` (v2), planlanan path: `smp/prod/` |
+| PKI Engines | Root CA + Intermediate CA (vault-bootstrap aktif etti) |
+| AppRole | `pki-issue` (vault-agent için) |
+| Cluster ID | `cd6cfe35-5bf9-73c0-f022-3ca82d30e08a` |
+
+### 7.1 Credentials (vault.yml'da encrypted)
+
+```
+ansible-vault view customers/prod/group_vars/all/vault.yml \
+  --vault-password-file=~/.config/ansible/prod-vault-pass
+```
+
+| Field | Değer (vault.yml'da encrypted) |
+|-------|--------------------------------|
+| vault_root_token | `hvs.tcxizwM0A9KG9eWF7D7PlM43` (also at `smp/system/root_token`) |
+| vault_unseal_keys | 5 Shamir share, threshold 3 (vault.yml'da liste) |
+| vault_pki_approle_role_id | `6a6861b5-5d56-eced-1d56-31b892ecea75` (also at `smp/system/ansible_pki_approle.role_id`) |
+| vault_pki_approle_secret_id | `36a2e62b-95c8-2838-c5f6-e3fc6510068c` (also at `smp/system/ansible_pki_approle.secret_id`) |
+
+### Vault Hierarchical Layout (Stage 3 part 1+2, seeded 2026-05-01)
+
+PROD Vault'a DEV/UAT/ZRH pattern'ı yansıtıldı (mirror):
+
+```
+smp/data/
+├── infrastructure/  3 entry  (rke2_token, gitlab_deploy_token, vm_root subdir)
+│   └── vm_root/    13 entry  (8 K8s + 3 SWFS + 2 APGW)
+└── system/          2 entry  (root_token, ansible_pki_approle)
+```
+
+`admin_ui/` PROD'da boş — Rancher/ArgoCD/Grafana henüz deploy edilmedi (PROD kuruluyor). Deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek.
+
+`data_layer/` ertelendi — customer-provided connection bilgileri henüz `smp/prod/Prod_*` formatına yazılacak (§7.2). Stage 2 part 2 framework rollout sonrası `data_layer/<x>` migration ayrı iş.
+
+### 7.2 Customer-provided data layer connection (Tier 2 sonrası → şimdi)
+Sen vereceksin → `smp/prod/`'a yazılacak:
+- `Prod_Sql_Default` — PostgreSQL connection (host:port + creds)
+- `Prod_Sql_Replica`
+- `Prod_Mongo_Default`
+- `Prod_Mongo_History`
+- `Prod_Redis_Default`
+- `Prod_Rabbit_Default`
+- + ilgili CA cert'leri K8s Secret olarak yüklenir (`pgsql-crt-secret`, vb.)
 
 ### Customer-provided data layer connection (Tier 2 sonrası)
 Sen vereceksin → `smp/prod/`'a yazılır:
@@ -167,3 +208,4 @@ App-of-apps: `smp-helm/customers/prod/smp-delivery/parent-app.yaml`. Sync sıras
 | Tarih | Değişiklik |
 |-------|------------|
 | 2026-05-01 | v1.0 — İlk sürüm. customers/prod/ inventory + thor SSH key + vault password + 5 VM host_vars (encrypted) hazırlandı. Tier 0 öncesi. |
+| 2026-05-01 | **kubw-04 disk layout standardizasyonu** — Bulutistan teslim ettiği kubw-04, diğer 7 K8s node'undan farklı LVM layout ile geldi (70G xfs root + 93G xfs `/home`, `/mnt/data` mount yok). xfs küçültülemediği için root 70G kaldı; `rl-home` LV kaldırılıp aynı VG'de `rl-mnt_data` ext4 ~92G LV oluşturuldu, mevcut `/mnt/data` (root partition üzerindeki rke2 + longhorn dirs, ~18G) yeni LV'ye rsync ile taşındı. `/etc/fstab` güncellendi. Sonuç: 8 node tamamı `/mnt/data` ext4 ayrı LV ile çalışıyor. AD-join'e dokunulmadı (operasyonel sebepten korunuyor). |

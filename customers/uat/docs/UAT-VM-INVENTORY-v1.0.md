@@ -18,6 +18,8 @@ Toplam **29 VM**: 6 K8s + 21 data layer + 2 APGW.
 
 > **root SSH:** Tum VM'lerde KAPALI (`PermitRootLogin no` drop-in). Konsol (vCenter Web UI) hala root login destekler. SSH için `thor` user (NOPASSWD sudo + ed25519 key) kullanilir. root parolalari konsol/break-glass icin tabloda yer aliyor.
 
+> **Vault mirror (Stage 3 part 2, 2026-05-01):** Tüm 29 VM'in root + thor password'leri `smp/infrastructure/vm_root/<hostname>` path'lerinde Vault'ta da var (operator referans + ileride rotation). Tablodaki plaintext aynı duruyor.
+
 ---
 
 ## 1. K8s Cluster Node'lari
