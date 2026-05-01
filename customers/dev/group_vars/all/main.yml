@@ -21,7 +21,6 @@ customer_service_groups:
       - { name: "Platform UI",         url: "http://dev-app.aka.sm/ui/account/login" }
       - { name: "Common Swagger",      url: "http://dev-api.aka.sm/common/swagger/index.html" }
       - { name: "WebSDK Demo",         url: "http://dev-demo.aka.sm" }
-      - { name: "CDN",                 url: "http://dev-cdn.aka.sm" }
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://10.111.46.61:31843" }
@@ -58,10 +57,12 @@ customer_service_groups:
       - { name: "SeaweedFS",           url: "http://10.111.46.120:9333" }
       - { name: "Spark Master",        url: "http://10.111.46.110:8080" }
       - { name: "Spark History",       url: "http://10.111.46.110:18080" }
-  - name: "SMP Dev Tools"
+  - name: "MTA"
+    items:
+      - { name: "MTA Management",      url: "http://10.111.46.61:30880" }
+  - name: "Mockup"
     items:
       - { name: "SMSC Mockup UI",      url: "http://10.111.46.61:30088" }
-      - { name: "MTA Management",      url: "http://10.111.46.61:30880" }
   - name: "Other"
     items:
       - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
