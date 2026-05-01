@@ -120,8 +120,8 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.109.14:31443` (HTTP `:31843`) | `rancher.cattle-system:443` | `admin` | `o4r9RvqKvQXEPjD23sLhzrfB` (chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
-| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (initial) |
+| Rancher | `https://10.111.109.14:31443` (HTTP `:31843`) | `rancher.cattle-system:443` | `admin` | `o4r9RvqKvQXEPjD23sLhzrfB` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
+| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (vault: `smp/admin_ui/argocd`; initial) |
 | Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
 
@@ -153,7 +153,7 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `GCd!9o2E0KMaiG19Q2QH` |
+| Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `GCd!9o2E0KMaiG19Q2QH` (vault: `smp/admin_ui/grafana`) |
 | Prometheus | `http://10.111.109.14:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
 | Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `XFLPxESfwVagzpuGDCtMR9yf` |
