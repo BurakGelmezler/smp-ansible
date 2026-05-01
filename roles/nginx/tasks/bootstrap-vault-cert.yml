@@ -1,11 +1,11 @@
 ---
 # =============================================================================
-# APGW frontend cert bootstrap — seed Vault smp/data/apgw_tls
+# APGW frontend cert bootstrap — seed Vault smp/data/certificates/apgw_tls
 # =============================================================================
 # Runs ONCE from the ansible operator's workstation (delegate_to: localhost)
 # because APGW DMZ hosts have no route to internal Vault. Idempotent:
 #
-#   1. GET smp/data/apgw_tls
+#   1. GET smp/data/certificates/apgw_tls
 #      → 200: cert already in Vault, skip everything
 #      → 404: continue
 #   2. Pick cert source:
@@ -15,18 +15,18 @@
 #         365-day, SAN with both wildcard and bare domain)
 #   3. POST {certificate, private_key, ca_chain[], serial_number=v1} to Vault
 #
-# After this, vault-agent on APGW polls smp/data/apgw_tls every 30s, atomically
+# After this, vault-agent on APGW polls smp/data/certificates/apgw_tls every 30s, atomically
 # rewrites cert/key under /etc/nginx/ssl, runs `nginx -s reload`. When the
 # customer hands over a real cert later, the operator just runs:
 #
-#   vault kv put smp/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
+#   vault kv put smp/certificates/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
 #
 # vault-agent picks it up at next poll — zero ansible re-run, zero downtime.
 # =============================================================================
 
-- name: APGW cert bootstrap — check if Vault already has apgw_tls
+- name: APGW cert bootstrap — check if Vault already has certificates/apgw_tls
   ansible.builtin.uri:
-    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/apgw_tls"
+    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/certificates/apgw_tls"
     method: GET
     headers:
       X-Vault-Token: "{{ vault_root_token }}"
@@ -40,7 +40,7 @@
 - name: APGW cert bootstrap — short-circuit if already seeded
   ansible.builtin.debug:
     msg: >
-      smp/data/apgw_tls already present (v{{ _apgw_tls_check.json.data.metadata.version }}).
+      smp/data/certificates/apgw_tls already present (v{{ _apgw_tls_check.json.data.metadata.version }}).
       Skipping bootstrap; vault-agent will manage from here.
   when: _apgw_tls_check.status == 200
   run_once: true
@@ -188,9 +188,9 @@
   no_log: true
   when: _apgw_tls_check.status == 404
 
-- name: APGW cert bootstrap — write smp/data/apgw_tls to Vault
+- name: APGW cert bootstrap — write smp/data/certificates/apgw_tls to Vault
   ansible.builtin.uri:
-    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/apgw_tls"
+    url: "{{ vault_addr }}/v1/{{ vault_agent_mount_point | default('smp') }}/data/certificates/apgw_tls"
     method: POST
     headers:
       X-Vault-Token: "{{ vault_root_token }}"
@@ -217,7 +217,7 @@
 - name: APGW cert bootstrap — summary
   ansible.builtin.debug:
     msg: >
-      Seeded smp/data/apgw_tls with
+      Seeded smp/data/certificates/apgw_tls with
       {{ 'customer-provided' if nginx_tls_cert_src is defined else 'self-signed wildcard' }}
       cert. vault-agent on APGW will pick up at next poll (~30s) and reload nginx.
   when: _apgw_tls_check.status == 404

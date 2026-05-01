@@ -317,7 +317,7 @@ smp/data/
 ├── admin_ui/       9 entry   (rancher, argocd, grafana, haproxy_stats
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/    14 entry   (smp/prod/Prod_* legacy'den migrate edildi - framework MR !182 hazırlığı)
-├── certificates/   3 entry   (cert_password, kestrel_certpassword, apgw_tls)
+├── certificates/   3 entry   (apgw_tls = *.zurich.local self-signed, cert_password, kestrel_certpassword)
 ├── infrastructure/ 4 entry + vm_root/* (25 entry)
 └── system/         3 entry   (root_token, ansible_pki_approle, vault_unseal_keys)
 ```
