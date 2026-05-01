@@ -129,11 +129,25 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.ETgSJjqaB6AT8t6JxWmdJA7a` |
+| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.Lnnf8hC0BI9Z4E1c8SO793Ak` (also at `smp/system/root_token`) |
 
-> Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*`.
+> Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*` (ayrıca `smp/system/ansible_pki_approle`).
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
 > KV mounts: `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager).
+
+### Vault Hierarchical Layout (Stage 1.1+2.1+3.1+3.2, seeded 2026-05-01)
+
+UAT Vault'a DEV pattern'ı yansıtıldı:
+
+```
+smp/data/
+├── admin_ui/        3 entry  (rancher, argocd, grafana)
+├── data_layer/     11 entry  (alias: smp/data/<flat> 30g eski)
+├── infrastructure/  3 entry + vm_root/* (29 entry)
+└── system/          2 entry  (root_token + ansible_pki_approle)
+```
+
+Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible runtime lookup için (DEV `zz-vault-runtime.yml` pattern UAT'ye sonraki MR ile yansıtılır).
 
 ### 6.3 Observability (`smp-observability` namespace) — LIVE credentials
 
