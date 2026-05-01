@@ -1,0 +1,40 @@
+---
+# Stage 3 part 3: runtime Vault lookups override ansible-vault.yml plaintext.
+#
+# This file is loaded AFTER vault.yml (alphabetical order: m < v < z), so
+# the lookups below override the plaintext values still in vault.yml. The
+# plaintext stays as a 30-day fallback safety net while we validate Vault
+# lookup behavior across all roles.
+#
+# Chicken-egg: `vault_root_token` and `vault_pki_approle_*` MUST remain
+# plaintext in vault.yml — otherwise we'd need a token to read the token.
+# Same for `vault_unseal_keys` (Vault sealed → Vault unreachable).
+#
+# Lookup parameters:
+#   url                 = vault_pki_addr (already in main.yml: http://10.111.46.61:30820)
+#   token               = vault_root_token (from vault.yml)
+#   engine_mount_point  = "smp"
+#
+# Path layout per Stage 1.1/2/3:
+#   data_layer/<svc>     - app DB/MQ creds
+#   admin_ui/<svc>       - operator UI passwords
+#   infrastructure/<x>   - ops creds (gitlab, alertmanager)
+#
+# Eski path'ler (smp/data/<flat>) hala mevcut (30g alias) — geçiş suresince
+# data_layer/ path'inde de var. Stage 2 part 2 framework MR sonra eski path'ler silinir.
+
+# --- Data layer service passwords ---
+vault_redis_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_dragonfly_password:       "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_mta',     url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_rabbitmq_default_pass:    "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_mongodb_admin_password:   "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_postgresql_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_default',   url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+
+# --- Admin UI passwords (operator credentials, distinct from data-layer service users) ---
+vault_mssql_sa_password:        "{{ lookup('community.hashi_vault.vault_kv2_get', 'admin_ui/mssql_default',    url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_oracle_sys_password:      "{{ lookup('community.hashi_vault.vault_kv2_get', 'admin_ui/oracle_system',    url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+
+# --- Infrastructure tokens / webhooks ---
+vault_gitlab_deploy_token:      "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/gitlab_deploy_token', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.token }}"
+vault_alertmanager_slack_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_slack', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"
+vault_alertmanager_ilert_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_ilert', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"
