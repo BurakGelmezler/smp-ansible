@@ -300,7 +300,11 @@ Açılana kadar: APGW Nginx reverse proxy upstream `https://10.111.109.10:443`'e
 
 ```bash
 # Mac'ten direkt erişim — kubeconfig fetch edildi (server URL: VIP)
-export KUBECONFIG=~/.kube/uat-doruk-config
+# NOT: server URL https://10.111.109.10:6443 olmalı (kube-vip VIP).
+# Eski single-master (10.111.46.130) kubeconfig'i bayat — yenile:
+#   ssh -i ~/.ssh/uat-thor thor@10.111.109.11 'sudo cat /etc/rancher/rke2/rke2.yaml' \
+#     | sed 's|https://127.0.0.1:6443|https://10.111.109.10:6443|' > ~/.kube/uat-config
+export KUBECONFIG=~/.kube/uat-config
 
 kubectl get nodes
 kubectl -n argocd get applications
@@ -312,9 +316,10 @@ sudo -u thor kubectl --kubeconfig=/etc/rancher/rke2/rke2.yaml get nodes
 
 ---
 
-## 10. Change Log
+## 11. Change Log
 
 | Tarih | Versiyon | Degisiklik |
 |-------|----------|------------|
 | 2026-04-29 | v0.x | Tier 0 VM bootstrap (29 VM thor + per-host pwd + odcinfra cleanup + dnf+reboot). Tier 1 RKE2 install (6/6 nodes Ready, kube-vip ARP, Cilium+Hubble, Longhorn vendored). |
 | 2026-04-30 | v1.0 | Tier 2 Vault HA + bootstrap (3-pod Raft, Shamir 5/3, PKI Root+Intermediate, 5 role, AppRole). Tier 3 Data Layer (etcd, Patroni HA, MongoDB RS, Redis Sentinel, RBMQ Khepri 4.2.5, SeaweedFS, Spark). Tier 4 APGW (vault-agent KV-mode cert) + ArgoCD bootstrap (chart 9.4.0) + smp-delivery parent-app + child apps (rancher, longhorn-system, elastic-operator, keda, kube-prometheus, smp-api/worker/ui/mta/mockup/observability/sre, haproxy, vault, smp-data-layer-rules). nfs-csi → longhorn cleanup global (94 dosya smp-helm). RBMQ + MongoDB + Nginx vendored RPM pattern (yum_repository PRIVATE-TOKEN bug fix). |
+| 2026-05-01 | v1.1 | UAT pod recovery — 4 critical fix: (1) `nfs-utils` 6/6 node'a install (Longhorn ShareManager RWX zorunlu, ansible `roles/kubernetes/tasks/prereqs.yml` eklendi); (2) master taint `node-role.kubernetes.io/control-plane=:NoSchedule` (workload pod'lar master'lara düşmesin — ansible template'da zaten vardı, live cluster'a uygulandı); (3) chart values registry switch: `platform-artifacts` mirror → `development-team` CI registry (mirror sync tutmuyor, sparse tags, 404 fail; tek satır root fix `common/values-data-layer-uat.yaml`); (4) image.tag senkronizasyonu DEV → UAT (registry rotation, ~90 tag bumped, smp-api/worker/mockup); xSMTPListener Service NodePort revert (SMPMTA hostNetwork :25 ile çakışma, ingress-nginx tcp-services pattern uygulanamaz — `30806/30816/30815` NodePort katmanı geri geldi). |
