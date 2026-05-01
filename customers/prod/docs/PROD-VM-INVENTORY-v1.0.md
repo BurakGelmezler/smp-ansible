@@ -5,6 +5,8 @@
 > **Hand-maintained** — bu dosya `customer-docs` role tarafından yazılmaz (override `customers/prod/group_vars/all/main.yml`).
 > Servis/uygulama credential'ları için `PROD-ACCESS-v1.0.md`'a bakınız.
 > Bu dosya sadece **VM envanteri + OS-level erişim** içindir.
+>
+> **Vault mirror (Stage 3 part 2, 2026-05-01):** Tüm 13 VM'in root + thor password'leri `smp/infrastructure/vm_root/<hostname>` path'lerinde PROD Vault'ta da var (operator referans + ileride rotation).
 
 ---
 
