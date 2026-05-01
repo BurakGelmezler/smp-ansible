@@ -138,7 +138,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.gDRgs2QE5W9n24lV6LKMSpzB` |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.WGi61ZyREB3ChR50Ly9iawQO` (also at `smp/system/root_token`) |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` |
 | Fortify CIToken | - | - | - | `OTIxMTRkZTAtM2NkOS00NzQ2LWFjMWYtZGZiZjk2NGQ0NmIw` |
 | SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` |
@@ -265,6 +265,35 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | `smp/data/dev/Dev_Sql_*` | password | `lS8!i1Xd1Bu895` | Compat (JB Java) — 4 entry |
 
 > **Compat layer:** JB-wrk Java app `Spring Cloud Vault` ile `smp/data/dev/Dev_<Tech>_<Config>` legacy konvansiyonunu okuyor. JB-wrk tamamen .NET'e migrate olana kadar bu eski path'ler aynı password'lerle duplicate olarak tutuluyor. .NET app'ler artık sadece flat path'ten okur.
+
+### Vault Admin / Identity / System Mirror (Stage 1.1, seeded 2026-05-01)
+
+Operatör (UI) password'leri + OAuth client credentials + Vault self-reference Vault'ta da tutuluyor. Şu an **mirror** — DEV-ACCESS tablolarındaki plaintext'ler hâlâ canlı kaynak (helm chart values, K8s Secret). Stage 1.2'de VSO + helm `existingSecret` ile Vault tek source of truth olacak; o zaman bu tablolarda plaintext kolonu kaldırılır, `Vault Path` kolonu ile değiştirilir.
+
+| Path | Mevcut tablo satırı |
+|------|---------------------|
+| `smp/admin_ui/rancher` | §6.2 Rancher |
+| `smp/admin_ui/argocd` | §6.2 ArgoCD |
+| `smp/admin_ui/grafana` | §6.3 Grafana |
+| `smp/admin_ui/sonarqube` | §6.4 SonarQube |
+| `smp/admin_ui/fortify_ssc` | §6.4 Fortify SSC |
+| `smp/admin_ui/mssql_fortify_sa` | §6.4 MSSQL (Fortify DB) |
+| `smp/admin_ui/haproxy_stats` | §6.5 HAProxy Stats |
+| `smp/admin_ui/oracle_system` | §6.8 Oracle |
+| `smp/admin_ui/clickhouse` | §6.8 ClickHouse |
+| `smp/admin_ui/mssql_default` | §6.8 MSSQL |
+| `smp/admin_ui/smsc_mockup_smpp` | §6.7 SMSC Mockup SMPP |
+| `smp/identity/api_ext_client_dev` | §6.1 OAuth (CLIENT_SM_JOURNEY swagger bookmarklet'taki API_EXT) |
+| `smp/identity/client_sm_journey` | engine + journey-builder env (SmpJourneyBuilder client_secret) |
+| `smp/system/root_token` | §7 Admin Token (self-reference) |
+
+Yeni 7 admin UI servisi (Hubble/Prometheus/Jaeger/Longhorn/Kafka UI/Spark UI/SeaweedFS UI) htpasswd basic-auth ile **Stage 1.2 sonrası** eklenecek (şu an `noauth`).
+
+Migration yol haritası:
+- **Stage 1.1 ✅** (bu MR): Vault `admin_ui/`, `identity/`, `system/` path'lerine seed.
+- **Stage 1.2** (sonraki): Vault Secrets Operator (VSO) install + helm chart'larda `existingSecret` reference + 7 yeni admin UI servisi için ingress basic-auth.
+- **Stage 2**: Mevcut `smp/data/<flat>` → `smp/data_layer/<x>` rename, framework SecretConventionHelper update, 30 gün eski-path alias.
+- **Stage 3**: Infrastructure (rke2_token, thor_ssh) + per-VM root password'leri Vault'a, ansible-vault encrypted `vault.yml` minimum (sadece AppRole creds).
 
 ### Local Dev Vault Config
 ```json
