@@ -54,27 +54,28 @@ all:
         nginx_proxy_cache_inactive: "365d"
 
         # --- Stream proxy (SMTP) ---
-        # APGW :25/:465/:587 → K8s master:30806/30816/30815 (NodePort) →
-        # smp-campaign-wrk-xsmtplistener Service → pod 5805/5816/5815.
-        # ingress-nginx tcp-services pattern UYGULANMADI: SMPMTA DaemonSet
-        # hostNetwork=true olarak :25 bind ediyor (kumod outbound relay) ve
-        # ingress-nginx hostNetwork ile aynı port'ta çakışıyor. xSMTPListener
-        # NodePort üzerinden expose ediliyor — SMPMTA ile çakışma yok.
-        # DEV single-master (kube-vip yok), master IP UAT/ZRH'daki VIP yerine.
+        # FULL CHAIN:
+        #   internet:25/465/587
+        #     → FortiGate Virtual Server (port translation 25→30806 vb.)
+        #     → APGW(10.111.68.82):30806/30816/30815 [Nginx listen]
+        #     → K8s master 10.111.46.60:30806/30816/30815 (NodePort)
+        #     → smp-campaign-wrk-xsmtplistener Service
+        #     → Pod containerPort 5805/5816/5815
+        # DEV single-master (kube-vip yok), upstream master IP.
         nginx_stream_enabled: true
         nginx_stream_proxies:
-          - name: smtp-25
-            listen_port: 25
+          - name: smtp-30806
+            listen_port: 30806
             tls: false
             servers:
               - { host: "10.111.46.60", port: 30806 }
-          - name: smtps-465
-            listen_port: 465
+          - name: smtps-30816
+            listen_port: 30816
             tls: true
             servers:
               - { host: "10.111.46.60", port: 30816 }
-          - name: smtp-587
-            listen_port: 587
+          - name: smtp-30815
+            listen_port: 30815
             tls: false
             servers:
               - { host: "10.111.46.60", port: 30815 }
