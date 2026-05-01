@@ -17,7 +17,7 @@ $NodeIP  = "10.111.109.10"
 $services = @(
     # K8s Management
     @{ name = "Rancher";           url = "https://$NodeIP`:31443" }
-    @{ name = "ArgoCD";            url = "http://$NodeIP`:31180" }
+    @{ name = "ArgoCD";            url = "http://$NodeIP`:31080" }
     @{ name = "Longhorn Storage";  url = "http://$NodeIP`:32088" }
 
     # Observability
@@ -32,7 +32,7 @@ $services = @(
     @{ name = "OTel HTTP";         url = "http://$NodeIP`:32418" }
 
     # Data-layer management
-    @{ name = "RabbitMQ Mgmt";     url = "http://$NodeIP`:32466" }
+    @{ name = "RabbitMQ Mgmt";     url = "http://$NodeIP`:32173" }
     @{ name = "HAProxy Stats";     url = "http://$NodeIP`:30989/stats" }
     @{ name = "Vault";             url = "http://$NodeIP`:30820" }
 
