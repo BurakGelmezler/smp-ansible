@@ -143,10 +143,10 @@ UAT Vault'a DEV pattern'ı yansıtıldı:
 smp/data/
 ├── admin_ui/        9 entry  (rancher, argocd, grafana, haproxy_stats placeholder
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
-├── data_layer/     11 entry  (alias: smp/data/<flat> 30g eski)
+├── data_layer/     13 entry  (alias: smp/data/<flat> 30g eski; elastic UAT'de boş)
 ├── certificates/    2 entry  (cert_password, kestrel_certpassword)
-├── infrastructure/  3 entry + vm_root/* (29 entry)
-└── system/          2 entry  (root_token + ansible_pki_approle)
+├── infrastructure/  4 entry + vm_root/* (29 entry)
+└── system/          3 entry  (root_token + ansible_pki_approle + vault_unseal_keys)
 ```
 
 Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible runtime lookup için (DEV `zz-vault-runtime.yml` pattern UAT'ye sonraki MR ile yansıtılır).
