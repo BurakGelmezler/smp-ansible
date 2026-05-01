@@ -159,5 +159,13 @@ smp_imagepull_namespaces:
   - cattle-fleet-system
   - cattle-turtles-system
   - cattle-capi-system
+  - cattle-fleet-local-system
+  - cattle-fleet-clusters-system
+  - cattle-global-data
+  - cattle-impersonation-system
+  - cattle-local-user-passwords
+  - cattle-ui-plugin-system
+  - keda
+  - longhorn-system
   # smp-ml — silindi smp-helm v2.2 commit (2026-04-22), namespace artık deploy
   # edilmiyor. Tarihçe için ZRH-ACCESS v2.2 changelog'da bahsediliyor.
