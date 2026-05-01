@@ -107,7 +107,10 @@
     group: root
     mode: "0644"
     remote_src: true
-  when: cert_provider | default('static') == 'vault'
+  when:
+    - cert_provider | default('static') == 'vault'
+    - nginx_backend_tls_verify | default(false) | bool
+    - not (nginx_tls_use_vault_agent | default(false) | bool)
 
 # --- Option 3: Generate self-signed wildcard certificate (on-prem fallback) ---
 - name: Generate self-signed private key
