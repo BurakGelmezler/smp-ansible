@@ -308,18 +308,21 @@ policy:     pki-issue (capabilities=update on pki_int/issue/*)
 > `playbooks/vault-bootstrap.yml --tags pki,approle --skip-tags init,unseal`
 > ile yeniden kuruldu. role_id yeni, secret_id önceki koruyor.
 
-### Vault Hierarchical Layout (Stage 1.1+3.1+3.2, seeded 2026-05-01)
+### Vault Hierarchical Layout (Stage 1.1+3.1+3.2+cert, seeded 2026-05-01)
 
 ZRH Vault'a DEV/UAT pattern'ı yansıtıldı (mirror):
 
 ```
 smp/data/
 ├── admin_ui/        4 entry  (rancher, argocd, grafana, haproxy_stats)
+├── certificates/    1 entry  (apgw_tls — vault-agent KV mode cert+key+ca)
 ├── infrastructure/  3 entry + vm_root/* (25 entry: 24 active VMs + sprk-01 spare)
 └── system/          2 entry  (root_token, ansible_pki_approle)
 ```
 
-`data_layer/` ve `certificates/` ZRH için seed edilmedi: ZRH'de mevcut data layer secrets `smp/prod/<key>` env-prefix'li nested formatta (aşağıdaki tablo). Framework rollout sonrası `data_layer/` migration ayrı bir iş.
+`data_layer/` ZRH için seed edilmedi: ZRH'de mevcut data layer secrets `smp/prod/<key>` env-prefix nested formatta (aşağıdaki tablo). Framework rollout sonrası `data_layer/` migration ayrı bir iş.
+
+`cert_password` + `kestrel_certpassword` ZRH'de hand-managed K8s Secret olarak (chart-level reference); Vault'a seed edilmedi.
 
 ### Vault Secrets (KV v2 — `smp/prod/`)
 
