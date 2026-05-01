@@ -24,9 +24,9 @@ smp_imagepull_namespaces:
   - smp-worker
   - smp-ui
   - smp-router
-  - smp-mockup
+  # - smp-mockup        # UAT'ta deploy edilmiyor (smp-mockup-smsc kullanılmıyor)
   # - smp-mta            # UAT'ta deploy edilmiyor
-  - smp-demo
+  # - smp-demo           # UAT'ta deploy edilmiyor (smp-websdkdemo kullanılmıyor)
   - smp-observability
   - smp-secret
   - smp-devsecops
