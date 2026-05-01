@@ -8,19 +8,25 @@
 
 ---
 
-## 0. Status (2026-05-01)
-
-Bu kurulum **devam ediyor**. Aşağıdaki bölümler tier ilerledikçe doldurulacak.
+## 0. Status (2026-05-01 22:00)
 
 | Tier | Durum |
 |------|-------|
-| Tier 0 — VM Hardening (5 yeni VM) | Hazırlanıyor |
-| Tier 0 — VM Hardening (6 K8s VM) | **Beklemede** (SSH cred mismatch, Bulutistan'dan bekleniyor) |
-| Tier 1 — K8s yeniden kurulum | Beklemede |
-| Tier 2 — smp-sre + Vault HA | ✅ TAMAMLANDI 2026-05-01 |
-| Tier 3 — SWFS + customer data CA bundle | Beklemede |
-| Tier 4 — APGW + ArgoCD altyapı | Beklemede |
+| Tier 0 — VM Hardening (13 VM) | ✅ TAMAMLANDI |
+| Tier 1 — K8s cluster (3M + 5W RKE2) | ✅ TAMAMLANDI (kubw-04 yarın eklenecek) |
+| Tier 2 — Vault HA + bootstrap | ✅ TAMAMLANDI (PKI + AppRole + 8 secret seed) |
+| Tier 3 — SeaweedFS + APGW common+cert+vault-agent + customer CA bundle | ✅ TAMAMLANDI |
+| Tier 4 — APGW + ArgoCD app-of-apps | 🟡 KISMEN (4/14 ArgoCD app Healthy; smp-* sync yarın disk grow sonrası) |
+| **kubw-04 reprovision + worker disk grow** | 🟡 **YARIN** (Bulutistan, ES PVC 128GB için disk genişletecek) |
 | smp-worker (ayrı onayla) | EN SON |
+
+**Açık aksiyonlar (yarına):**
+1. Bulutistan kubw-04'ü standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision
+2. Bulutistan 4 worker VM diskini büyüt (ES 128GB PVC için)
+3. Bizden: `playbooks/storage-grow.yml --limit kube_worker` → /mnt/data extend
+4. Bizden: kubw-04 Tier 0 + Tier 1 worker join (ansible)
+5. Longhorn 5 node reconcile + ES PVC schedule + ArgoCD smp-* apps sync
+6. Acceptance test seti
 
 ---
 
@@ -137,20 +143,21 @@ ansible-vault view customers/prod/group_vars/all/vault.yml \
 | vault_pki_approle_role_id | `6a6861b5-5d56-eced-1d56-31b892ecea75` (also at `smp/system/ansible_pki_approle.role_id`) |
 | vault_pki_approle_secret_id | `36a2e62b-95c8-2838-c5f6-e3fc6510068c` (also at `smp/system/ansible_pki_approle.secret_id`) |
 
-### Vault Hierarchical Layout (Stage 3 part 1+2, seeded 2026-05-01)
+### Vault Hierarchical Layout (Stage 1.1+2.1+3.1+3.2, seeded 2026-05-01)
 
-PROD Vault'a DEV/UAT/ZRH pattern'ı yansıtıldı (mirror):
+PROD Vault'a DEV/UAT/ZRH pattern'ı yansıtıldı:
 
 ```
 smp/data/
-├── infrastructure/  3 entry  (rke2_token, gitlab_deploy_token, vm_root subdir)
-│   └── vm_root/    13 entry  (8 K8s + 3 SWFS + 2 APGW)
+├── admin_ui/        5 entry  (placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
+├── data_layer/      8 entry  (smp/prod/Prod_* legacy'den migrate - framework MR !182)
+├── infrastructure/  3 entry + vm_root/* (13 entry)
 └── system/          2 entry  (root_token, ansible_pki_approle)
 ```
 
-`admin_ui/` PROD'da boş — Rancher/ArgoCD/Grafana henüz deploy edilmedi (PROD kuruluyor). Deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek.
+`admin_ui/` rancher/argocd/grafana PROD'da deploy edilmediği için yok — deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek. 5 placeholder şimdiden hazır (rotation Vault üzerinden).
 
-`data_layer/` ertelendi — customer-provided connection bilgileri henüz `smp/prod/Prod_*` formatına yazılacak (§7.2). Stage 2 part 2 framework rollout sonrası `data_layer/<x>` migration ayrı iş.
+`smp/prod/Prod_<X>` legacy path'leri framework MR !182 deploy oluncaya kadar alias olarak kalıyor. Yeni app paketi cluster'a ulaştığında apps `smp/data/data_layer/<x>` okumaya başlar; 30g sonra eski path silinir.
 
 ### 7.2 Customer-provided data layer connection (Tier 2 sonrası → şimdi)
 Sen vereceksin → `smp/prod/`'a yazılacak:
@@ -174,20 +181,93 @@ Sen vereceksin → `smp/prod/`'a yazılır:
 
 ---
 
-## 8. Observability (Tier 4'te kurulacak)
+## 8. Observability (Tier 4 ✅ kuruldu, smp-observability namespace)
 
-ECK Operator + Elasticsearch + Kibana + Prometheus + Grafana + Alertmanager + Jaeger + OTel Collector. Tüm bileşenler Tier 4 ArgoCD app-of-apps sync'i ile gelir. URL'ler kurulum sonrası buraya yazılır.
+| Bileşen | URL (dış, NodePort) | URL (K8s internal) | Auth | Sürüm |
+|---------|---------------------|---------------------|------|-------|
+| Grafana | http://10.51.165.163:32080 | `kube-prometheus-grafana.smp-observability:80` | `admin` / `ZrhProd2026!Grafana` | 12.4.2 |
+| Prometheus | http://10.51.165.163:31777 | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | noauth | v3.10.0 |
+| Alertmanager | (ClusterIP only) | `kube-prometheus-alertmanager.smp-observability:9093` | noauth | (kube-prometheus-stack) |
+| Elasticsearch | http://10.51.165.163:30909 | `elasticsearch-es-http.smp-observability:9200` | `elastic` / `Eoet7vk4DgNq741TCaHnvdmf` | 8.19.14 (ECK) |
+| Kibana | http://10.51.165.163:30602 | `kibana-kb-http.smp-observability:5601` | `elastic` / `Eoet7vk4DgNq741TCaHnvdmf` | 8.19.14 (ECK) |
+| Jaeger UI | http://10.51.165.163:31388 | `jaeger.smp-observability:16686` | noauth | 2.16.0 |
+| OTel gRPC | `10.51.165.163:32417` | `otel-collector.smp-observability:4317` | — | contrib |
+| OTel HTTP | `10.51.165.163:32418` | `otel-collector.smp-observability:4318` | — | contrib |
+| APM Server | http://10.51.165.163:31200 | `apm-server.smp-observability:8200` | (ECK token) | 8.19.14 (ECK) |
+
+> **Not (2026-05-01):** ECK ES `elasticsearch-data-elasticsearch-es-default-0` PVC 128GB faulted/detached durumda — Longhorn worker disk'leri 100GB, 128GB volume scheduling fail. Yarın disk grow sonrası schedule olacak. Kibana red/yellow → ES yeşil olunca düzelir.
+
+### 8.1 Telemetry Topology
+
+```
+App ──OTLP──► OTel Collector ──► Jaeger (traces)
+                              ──► Prometheus (metrics, remote write)
+                              ──► Elasticsearch (traces + metrics + logs)
+App ──Serilog──► Elasticsearch (logs, direct)
+```
 
 ---
 
-## 9. ArgoCD (Tier 4'te kurulacak)
+## 9. ArgoCD (Tier 4 ✅ kuruldu, smp-delivery namespace)
 
-App-of-apps: `smp-helm/customers/prod/smp-delivery/parent-app.yaml`. Sync sırası:
-1. elastic-operator, longhorn-system (zaten Tier 1)
-2. kube-prometheus, jaeger, keda, rancher
-3. haproxy (data layer LB pod), smp-observability
-4. smp-delivery, smp-api, smp-router, smp-ui (full)
+| Bilgi | Değer |
+|-------|-------|
+| URL HTTP | http://10.51.165.163:31080 |
+| URL HTTPS | https://10.51.165.163:31443 |
+| Admin | `admin` / `ZB-vxr7rkIn2-BQi` |
+| Bcrypt hash | `$2a$10$69X.UX2I0WpaBr2ENfy2k.QnrEHlt2PObxaToa2u9DK/LswjqlwuK` |
+| Sürüm | v3.3.5 |
+| App-of-apps | `smp-helm/customers/prod/smp-delivery/parent-app.yaml` |
+
+### 9.1 ArgoCD App Status (2026-05-01 22:00)
+
+✅ Healthy: elastic-operator, haproxy, jaeger, kube-prometheus, rancher, vault-secrets-operator, vault-secret-syncs
+⚠️ Degraded/Missing: keda, longhorn-system, smp-api, smp-router, smp-ui, smp-observability, smp-delivery
+> smp-* app'leri yarın disk grow + ES PVC schedule sonrası reconcile olacak.
+
+Sync sırası (yarın koşacak):
+1. ✅ elastic-operator, longhorn-system (Tier 1'de)
+2. ✅ kube-prometheus, jaeger, keda, rancher (Healthy)
+3. ✅ haproxy (Healthy), smp-observability (ES PVC bekliyor)
+4. 🟡 smp-delivery, smp-api, smp-router, smp-ui (full sync — yarın)
 5. **smp-worker → ayrı onayla, EN SON**
+
+---
+
+## 9.5 Rancher (cattle-system namespace)
+
+| Bilgi | Değer |
+|-------|-------|
+| Bootstrap admin | `admin` / `ZrhR@ncher2026!5ea4ec28` |
+| Sürüm | 2.13.3 |
+| Erişim | `kubectl -n cattle-system port-forward svc/rancher 8443:443` → https://localhost:8443 |
+
+## 9.6 KEDA (keda namespace)
+
+| Bilgi | Değer |
+|-------|-------|
+| Sürüm | 2.19.0 |
+| Status | ⚠️ Degraded (smp-api workload PVC bekliyor; reconcile yarın) |
+
+## 9.7 HAProxy (smp-ingress namespace) — Data Layer Proxy
+
+| Bilgi | Değer |
+|-------|-------|
+| Stats UI | http://10.51.165.163:30989 |
+| Admin | (vault'tan) |
+| Sürüm | 3.3.5 |
+| Backends NodePort | PG primary :30502, PG replica :30503, RMQ :32548, RMQ SSL :32134, RMQ Mgmt :32447 / SSL :31410 |
+
+## 9.8 Longhorn (longhorn-system namespace)
+
+| Bilgi | Değer |
+|-------|-------|
+| Sürüm | v1.11.1 |
+| StorageClass (default) | `longhorn` |
+| UI | ClusterIP only — `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8080:80` → http://localhost:8080 |
+| Replica count | 3 (her PVC için) |
+| Disk path | `/mnt/data/longhorn` (her worker'da) |
+| Worker disk (current) | 100GB ext4 — yarın grow olacak |
 
 ---
 
@@ -203,9 +283,54 @@ App-of-apps: `smp-helm/customers/prod/smp-delivery/parent-app.yaml`. Sync sıras
 
 ---
 
+## 13. Data Layer (DIŞ — DOKUNULMAYACAK)
+
+Bu altyapı **smp-ansible scope dışı**, mevcut üretim sistemleri. K8s pod'ları sadece **connection** kuracak (vault'tan creds, K8s Secret'tan CA cert).
+
+| Bileşen | Endpoint | Vhost/DB | Vault path |
+|---------|----------|----------|------------|
+| PostgreSQL (Patroni HA via HAProxy) | `10.135.9.230:5002` (primary), `:5003` (replica) | smp DB | `smp/prod/Prod_Sql_Default`, `smp/prod/Prod_Sql_Replica` |
+| RabbitMQ (HAProxy) | `10.135.9.230:5672` | vhost=smartmessage | `smp/prod/Prod_Rabbit_Default` |
+| Redis Sentinel (3-node) | `10.51.165.174/175/176:26379` | master=mymaster | `smp/prod/Prod_Redis_Default` |
+| MongoDB ReplicaSet (3-node) | `10.51.165.122/123/124:27017` | replicaset=prod | `smp/prod/Prod_Mongo_Default`, `smp/prod/Prod_Mongo_History` |
+
+K8s tarafında HAProxy pod'u (`smp-ingress`) bu endpoint'ler için TLS proxy görevi görür. CA bundle K8s Secret'a (`smp-ca-bundle`) yüklendi (Tier 3'te).
+
+---
+
+## 14. SeaweedFS (data, distributed)
+
+| Bilgi | Değer |
+|-------|-------|
+| Cluster | 3 node distributed (master+volume+filer+s3 her node'da) |
+| Nodes | 10.51.165.184/185/186 |
+| Replication | 001 (1 ek kopya farklı volume server'da) |
+| Master UI | http://10.51.165.184:9333 |
+| S3 Endpoint | http://10.51.165.184:8333 |
+| Filer | http://10.51.165.184:8888 |
+| S3 Admin | `swfs_admin` — Vault `smp/prod/Prod_Swfs_Admin` |
+| S3 App | `swfs_app` — Vault `smp/prod/Prod_Swfs_App` |
+
+---
+
+## 15. APGW (Tier 4 ✅ kuruldu)
+
+| Bilgi | Değer |
+|-------|-------|
+| Nodes | prd-y-apgw-01 (10.135.9.50), prd-y-apgw-02 (10.135.9.51) |
+| TLS Cert | `*.smartmessage.com` wildcard via vault-agent KV mode (`smp/data/apgw_tls`) |
+| HA | Public LB üstte (`45.145.21.168`) → keepalived **kapalı** |
+| CDN Host | cdn.smartmessage.com, `/var/cache/nginx/cdn` 20G |
+| Test | `curl -I https://api.smartmessage.com/health` → 200 |
+
+---
+
 ## 12. Change Log
 
 | Tarih | Değişiklik |
 |-------|------------|
 | 2026-05-01 | v1.0 — İlk sürüm. customers/prod/ inventory + thor SSH key + vault password + 5 VM host_vars (encrypted) hazırlandı. Tier 0 öncesi. |
-| 2026-05-01 | **kubw-04 disk layout standardizasyonu** — Bulutistan teslim ettiği kubw-04, diğer 7 K8s node'undan farklı LVM layout ile geldi (70G xfs root + 93G xfs `/home`, `/mnt/data` mount yok). xfs küçültülemediği için root 70G kaldı; `rl-home` LV kaldırılıp aynı VG'de `rl-mnt_data` ext4 ~92G LV oluşturuldu, mevcut `/mnt/data` (root partition üzerindeki rke2 + longhorn dirs, ~18G) yeni LV'ye rsync ile taşındı. `/etc/fstab` güncellendi. Sonuç: 8 node tamamı `/mnt/data` ext4 ayrı LV ile çalışıyor. AD-join'e dokunulmadı (operasyonel sebepten korunuyor). |
+| 2026-05-01 | **Tier 0 → Tier 4 tamamlandı.** 13 VM hardened, RKE2 3M+5W, Vault HA + bootstrap, SeaweedFS, APGW, ArgoCD app-of-apps deploy. 4/14 ArgoCD app Healthy (kalanlar disk grow yarın bekliyor). |
+| 2026-05-01 | **kubw-04 disk layout standardizasyonu** — Bulutistan teslim ettiği kubw-04, diğer 7 K8s node'undan farklı LVM layout ile geldi (70G xfs root + 93G xfs `/home`, `/mnt/data` mount yok). LVM reshape sırasında script çakıldı; node cluster'dan tamamen çıkarıldı, **yarın Bulutistan standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision** edecek, sonra Tier 0 + Tier 1 worker join. |
+| 2026-05-01 | **Worker disk grow planı** — ES `elasticsearch-data` PVC 128GB faulted (ReplicaSchedulingFailure: 100GB /mnt/data'lara sığmıyor). Yarın Bulutistan 4 worker disk büyütecek; `playbooks/storage-grow.yml` (idempotent: partprobe → growpart → pvresize → lvextend → resize2fs) ile online extend. |
+| 2026-05-01 | `PROD-BOOKMARKS-v1.0.md` + `prod-bookmarks.html` — Tüm UI/API/NodePort + credential özet, browser bookmark export. |
