@@ -150,12 +150,15 @@ PROD Vault'a DEV/UAT/ZRH pattern'ı yansıtıldı:
 ```
 smp/data/
 ├── admin_ui/        5 entry  (placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
+├── certificates/    1 entry  (apgw_tls = *.smartmessage.com GoDaddy wildcard, notAfter 2027-01-27)
 ├── data_layer/      8 entry  (smp/prod/Prod_* legacy'den migrate - framework MR !182)
 ├── infrastructure/  3 entry + vm_root/* (13 entry)
 └── system/          3 entry  (root_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 `admin_ui/` rancher/argocd/grafana PROD'da deploy edilmediği için yok — deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek. 5 placeholder şimdiden hazır (rotation Vault üzerinden).
+
+`certificates/apgw_tls` PROD APGW Nginx TLS terminator için seedlendi (`*.smartmessage.com` wildcard, GoDaddy, notAfter 2027-01-27). Vault-agent KV mode kurulduğunda `vault kv put smp/certificates/apgw_tls @cert.pem ...` ile yenilenir; cert refresh artık repo commit gerektirmez. PROD'da `cert_password` / `kestrel_certpassword` entry'leri yok — cert+key dosyaları PFX-encrypted değil.
 
 `smp/prod/Prod_<X>` legacy path'leri framework MR !182 deploy oluncaya kadar alias olarak kalıyor. Yeni app paketi cluster'a ulaştığında apps `smp/data/data_layer/<x>` okumaya başlar; 30g sonra eski path silinir.
 
