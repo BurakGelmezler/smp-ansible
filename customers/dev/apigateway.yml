@@ -29,6 +29,13 @@ all:
           ansible_user: thor
           ansible_ssh_private_key_file: "~/.ssh/dev-thor"
       vars:
+        # DEV is single-APGW (no VIP, no failover). playbooks/group_vars/all
+        # sets deployment_mode=advanced globally, which would flip the role
+        # default `nginx_ha_enabled` truthy → keepalived install + fail
+        # (interface eth0 / VIP yok). Force-disable here at apigateway-group
+        # scope (precedence > playbook group_vars/all).
+        nginx_ha_enabled: false
+
         # Vault-agent cert mode (KV smp/data/apgw_tls). Enabled 2026-04-29
         # after network team opened DMZ→cluster:30820. Bootstrap (Phase 2.5)
         # seeds smp/data/apgw_tls from the customer cert files below; vault-
