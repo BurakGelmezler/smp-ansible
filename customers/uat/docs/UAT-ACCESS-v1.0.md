@@ -143,11 +143,14 @@ UAT Vault'a DEV pattern'ı yansıtıldı:
 smp/data/
 ├── admin_ui/        3 entry  (rancher, argocd, grafana)
 ├── data_layer/     11 entry  (alias: smp/data/<flat> 30g eski)
+├── certificates/    2 entry  (cert_password, kestrel_certpassword)
 ├── infrastructure/  3 entry + vm_root/* (29 entry)
 └── system/          2 entry  (root_token + ansible_pki_approle)
 ```
 
 Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible runtime lookup için (DEV `zz-vault-runtime.yml` pattern UAT'ye sonraki MR ile yansıtılır).
+
+`apgw_tls` UAT'de henüz Vault'ta yok — vault-agent KV mode UAT APGW'da kurulu değil; chart `customers/uat/apigateway.yml`'de `nginx_tls_use_vault_agent: false`. DEV'deki gibi vault-agent setup edilirse UAT-ACCESS bootstrap script çalışır.
 
 ### 6.3 Observability (`smp-observability` namespace) — LIVE credentials
 
