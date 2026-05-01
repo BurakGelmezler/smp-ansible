@@ -18,6 +18,8 @@
 
 ## 1. K8s Cluster Node'lari
 
+> **Vault mirror (Stage 3 part 1, 2026-05-01):** Tüm 23 VM'in root + thor password'leri `smp/infrastructure/vm_root/<hostname>` path'lerinde Vault'ta da var (operator referans + ileride rotation). Tablodaki plaintext aynı duruyor (hızlı erişim).
+
 | VM | OS Hostname | IP | vCPU | RAM | Disk | OS | Kernel | Role | SSH root | SSH thor | ESXi |
 |----|-------------|-----|------|-----|------|-----|--------|------|----------|----------|------|
 | DEV-X-KUBM-01 | dev-x-kubm-01 | 10.111.46.60 | 4 | 16 GB | 70 GB | Rocky 9.7 | 5.14.0-611.47.1 | master | `Lm4kTz7wRn9xPv3B` | `hmDyLpISNjoexNx2POM5` | 83 |
