@@ -1,6 +1,19 @@
 ---
 # RKE2 OS prerequisites
 
+# nfs-utils: Longhorn ShareManager (RWX volume) NFS protokolü kullanır;
+# node'larda mount.nfs binary'si gerek. Rocky 9.x minimal install'da yok.
+# Eksik olduğunda Longhorn RWX PVC'leri "MountVolume.MountDevice failed:
+# bad option; you might need a /sbin/mount.<type> helper" ile kalır
+# (UAT 2026-05-01 root cause).
+- name: Install required system packages (NFS client for Longhorn RWX)
+  ansible.builtin.dnf:
+    name:
+      - nfs-utils
+      - iscsi-initiator-utils
+    state: present
+  when: ansible_os_family == "RedHat"
+
 - name: Disable swap permanently
   ansible.builtin.command: swapoff -a
   changed_when: false
