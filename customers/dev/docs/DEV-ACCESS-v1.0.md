@@ -151,8 +151,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
 | HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` |
-| HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `smartmessage_dev_usr` ⚠️ | `lS8!i1Xd1Bu895` ⚠️ |
-| HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `smartmessage_dev_usr` ⚠️ | `lS8!i1Xd1Bu895` ⚠️ |
+| HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `lS8!i1Xd1Bu895` |
+| HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `lS8!i1Xd1Bu895` |
 | HAProxy - RMQ SSL | `10.111.46.61:32539` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | HAProxy - RMQ NoSSL | `10.111.46.61:31212` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | RabbitMQ Mgmt (SSL) | `https://10.111.46.61:30127` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
@@ -189,9 +189,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Redis (app) | `10.111.46.102:6379` | DEV-X-RDIS-01 | - | `TLZWInNxgCfhkym63d6OiJHI` |
 | RabbitMQ (direkt) | `10.111.46.103:5672/5671` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | RabbitMQ Mgmt (direkt) | `http://10.111.46.103:15672` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| PostgreSQL (direkt) | `10.111.46.105:5432` | DEV-X-PSQL-01 | `smartmessage_dev_usr` ⚠️ | `lS8!i1Xd1Bu895` ⚠️ |
-
-> ⚠️ **PG `smartmessage_dev_usr` drift**: Inventory bu kullaniciyi admin olarak tanimliyor ama live PG'de mevcut degil. Live `pg_roles`: `postgres` (super), `odc`, `replicator`, `smdev_*_usr` (per-app), `smpdev_campaign_usr`. App'ler kendi per-app user'larini kullaniyor (smdev_common_usr, smdev_storage_usr vb.). **Postgres-exporter unix-socket + 'postgres' user'a alindi** (smp-ansible MR !84/!85/!86) — pg_up=1. Inventory drift ayri MR'da temizlenecek.
+| PostgreSQL (direkt) | `10.111.46.105:5432` | DEV-X-PSQL-01 | `odc` | `lS8!i1Xd1Bu895` |
 | MSSQL | `10.111.46.104:1433` | DEV-X-MSQL-01 | `sa` | `TestMssql2026!Str0ng` |
 | Oracle (TCP) | `10.111.46.106:1521` | DEV-X-ORCL-01 | `system` (SID: `FREE`, PDB: `FREEPDB1`) | `DevOracle2027_safe` |
 | Oracle (TCPS/SSL) | `10.111.46.106:1522` | DEV-X-ORCL-01 | `system` | `DevOracle2027_safe` (wallet: `/opt/oracle/wallet`) |
