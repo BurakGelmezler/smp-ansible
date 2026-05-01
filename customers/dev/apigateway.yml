@@ -53,10 +53,13 @@ all:
         nginx_proxy_cache_max_size: "10g"
         nginx_proxy_cache_inactive: "365d"
 
-        # --- Stream proxy (SMTP) — uniform pattern with HTTP 80/443 ---
-        # APGW :25/:465/:587 → K8s master :25/:465/:587 → ingress-nginx
-        # (hostNetwork DaemonSet, tcp-services ConfigMap) → ClusterIP →
-        # smp-campaign-wrk-xsmtplistener pod (HPA scaling).
+        # --- Stream proxy (SMTP) ---
+        # APGW :25/:465/:587 → K8s master:30806/30816/30815 (NodePort) →
+        # smp-campaign-wrk-xsmtplistener Service → pod 5805/5816/5815.
+        # ingress-nginx tcp-services pattern UYGULANMADI: SMPMTA DaemonSet
+        # hostNetwork=true olarak :25 bind ediyor (kumod outbound relay) ve
+        # ingress-nginx hostNetwork ile aynı port'ta çakışıyor. xSMTPListener
+        # NodePort üzerinden expose ediliyor — SMPMTA ile çakışma yok.
         # DEV single-master (kube-vip yok), master IP UAT/ZRH'daki VIP yerine.
         nginx_stream_enabled: true
         nginx_stream_proxies:
@@ -64,17 +67,17 @@ all:
             listen_port: 25
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 25 }
+              - { host: "10.111.46.60", port: 30806 }
           - name: smtps-465
             listen_port: 465
             tls: true
             servers:
-              - { host: "10.111.46.60", port: 465 }
+              - { host: "10.111.46.60", port: 30816 }
           - name: smtp-587
             listen_port: 587
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 587 }
+              - { host: "10.111.46.60", port: 30815 }
 
         # --- Upstream backends ---
         nginx_upstreams:
