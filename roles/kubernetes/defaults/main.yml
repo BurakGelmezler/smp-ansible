@@ -149,4 +149,5 @@ smp_imagepull_namespaces:
   - smp-devsecops
   - smp-delivery
   - smp-sre
-  - smp-ml
+  # smp-ml — silindi smp-helm v2.2 commit (2026-04-22), namespace artık deploy
+  # edilmiyor. Tarihçe için ZRH-ACCESS v2.2 changelog'da bahsediliyor.

@@ -28,7 +28,6 @@ smp_imagepull_namespaces:
   # - smp-mta           # UAT'ta deploy edilmiyor
   # - smp-demo          # UAT'ta deploy edilmiyor (smp-websdkdemo kullanılmıyor)
   # - smp-devsecops     # UAT'ta deploy edilmiyor (SonarQube/Fortify DEV-only)
-  # - smp-ml            # UAT'ta deploy edilmiyor (ML henüz scope dışı)
   - smp-observability
   - smp-secret
   - smp-delivery

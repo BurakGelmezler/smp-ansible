@@ -90,10 +90,7 @@ all:
         uat-x-swfs-02: { ansible_host: 10.111.109.34 }
         uat-x-swfs-03: { ansible_host: 10.111.109.35 }
 
-    # --- Apache Spark Cluster (3-node, PROD-equivalent) ---
-    # ZRH'da kullanilmiyor (smp-ml chart silindi v2.2). UAT'ta PROD'la simetri
-    # icin korundu — smp-helm tarafinda smp-ml chart'i UAT customer values'ta
-    # enabled olacak.
+    # --- Apache Spark Cluster (3-node) ---
     spark:
       vars:
         spark_cluster_enabled: true

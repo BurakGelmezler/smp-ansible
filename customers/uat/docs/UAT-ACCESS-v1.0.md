@@ -67,7 +67,6 @@
 | `smp-secret` | HashiCorp Vault HA (3-pod Raft, NodePort 30820) |
 | `smp-delivery` | smp-platform-uat parent app marker |
 | `smp-sre` | SRE workstation pod (smp-sre helm chart) |
-| `smp-ml` | (rezerve, smp-ml chart için) |
 | `smp-router` | smp-router umbrella |
 | `smp-demo` | (rezerve) |
 | `smp-devsecops` | (rezerve, UAT'ta DEV gibi Fortify/SonarQube yok) |
