@@ -11,21 +11,28 @@ $EnvName = "UAT"
 $NodeIP  = "10.111.109.10"
 
 $services = @(
+    @{ name = "Platform UI"; url = "http://uat-app.aka.sm/ui/account/login" }
+    @{ name = "Common Swagger"; url = "http://uat-api.aka.sm/common/swagger/index.html" }
+    @{ name = "CDN"; url = "http://uat-cdn.aka.sm" }
     @{ name = "Rancher"; url = "https://10.111.109.10:31443" }
     @{ name = "ArgoCD"; url = "http://10.111.109.10:31080" }
+    @{ name = "Hubble UI"; url = "http://10.111.109.10:31235" }
     @{ name = "Longhorn Storage"; url = "http://10.111.109.10:32088" }
     @{ name = "Grafana"; url = "http://10.111.109.10:32080" }
     @{ name = "Prometheus"; url = "http://10.111.109.10:31777" }
     @{ name = "Kibana"; url = "http://10.111.109.10:30602" }
     @{ name = "Elasticsearch"; url = "http://10.111.109.10:30909" }
     @{ name = "Jaeger"; url = "http://10.111.109.10:31388" }
-    @{ name = "Hubble UI"; url = "http://10.111.109.10:31235" }
-    @{ name = "APM Server"; url = "http://10.111.109.10:31200" }
-    @{ name = "OTel gRPC"; url = "http://10.111.109.10:32417" }
-    @{ name = "OTel HTTP"; url = "http://10.111.109.10:32418" }
-    @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.10:32173" }
-    @{ name = "HAProxy Stats"; url = "http://10.111.109.10:30989/stats" }
+    @{ name = "APM (Kibana)"; url = "http://10.111.109.10:30602/app/apm" }
+    @{ name = "Uptime (Kibana)"; url = "http://10.111.109.10:30602/app/uptime" }
+    @{ name = "Synthetics (Kibana)"; url = "http://10.111.109.10:30602/app/synthetics" }
+    @{ name = "Logs (Kibana)"; url = "http://10.111.109.10:30602/app/observability-logs-explorer" }
     @{ name = "Vault"; url = "http://10.111.109.10:30820" }
+    @{ name = "HAProxy Stats"; url = "http://10.111.109.10:30989/stats" }
+    @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.10:32173" }
+    @{ name = "Spark Master"; url = "http://10.111.109.27:8080" }
+    @{ name = "Spark History"; url = "http://10.111.109.27:18080" }
+    @{ name = "SeaweedFS"; url = "http://10.111.109.33:9333" }
 )
 
 function Get-ChromeBookmarksPath {

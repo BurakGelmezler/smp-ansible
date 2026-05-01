@@ -11,21 +11,26 @@ $EnvName = "Zurich"
 $NodeIP  = "192.168.74.50"
 
 $services = @(
+    @{ name = "Platform UI"; url = "https://app.zurich.local/ui/account/login" }
+    @{ name = "Common Swagger"; url = "https://api.zurich.local/common/swagger/index.html" }
+    @{ name = "CDN"; url = "https://cdn.zurich.local" }
     @{ name = "Rancher"; url = "https://192.168.74.50:31443" }
     @{ name = "ArgoCD"; url = "http://192.168.74.50:31180" }
+    @{ name = "Hubble UI"; url = "http://192.168.74.50:31235" }
     @{ name = "Longhorn Storage"; url = "http://192.168.74.50:32088" }
     @{ name = "Grafana"; url = "http://192.168.74.50:32080" }
     @{ name = "Prometheus"; url = "http://192.168.74.50:31777" }
     @{ name = "Kibana"; url = "http://192.168.74.50:30602" }
     @{ name = "Elasticsearch"; url = "http://192.168.74.50:30909" }
     @{ name = "Jaeger"; url = "http://192.168.74.50:31388" }
-    @{ name = "Hubble UI"; url = "http://192.168.74.50:31235" }
-    @{ name = "APM Server"; url = "http://192.168.74.50:31200" }
-    @{ name = "OTel gRPC"; url = "http://192.168.74.50:32417" }
-    @{ name = "OTel HTTP"; url = "http://192.168.74.50:32418" }
-    @{ name = "RabbitMQ Mgmt"; url = "http://192.168.74.50:32466" }
-    @{ name = "HAProxy Stats"; url = "http://192.168.74.50:30989/stats" }
+    @{ name = "APM (Kibana)"; url = "http://192.168.74.50:30602/app/apm" }
+    @{ name = "Uptime (Kibana)"; url = "http://192.168.74.50:30602/app/uptime" }
+    @{ name = "Synthetics (Kibana)"; url = "http://192.168.74.50:30602/app/synthetics" }
+    @{ name = "Logs (Kibana)"; url = "http://192.168.74.50:30602/app/observability-logs-explorer" }
     @{ name = "Vault"; url = "http://192.168.74.50:30820" }
+    @{ name = "HAProxy Stats"; url = "http://192.168.74.50:30989/stats" }
+    @{ name = "RabbitMQ Mgmt"; url = "http://192.168.74.50:32466" }
+    @{ name = "SeaweedFS"; url = "http://192.168.74.37:9333" }
 )
 
 function Get-ChromeBookmarksPath {
