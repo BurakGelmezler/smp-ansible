@@ -212,6 +212,19 @@
     - rke2_longhorn_chart_bundle | default('') | length > 0
     - inventory_hostname == groups['kube_master'][0]
 
+- name: Check if Longhorn is already managed by ArgoCD (skip ansible install)
+  ansible.builtin.command: kubectl get application -n argocd longhorn-system -o name
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: longhorn_argocd_check
+  changed_when: false
+  failed_when: false
+  when:
+    - rke2_longhorn_enabled | bool
+    - rke2_longhorn_chart_bundle | default('') | length > 0
+    - inventory_hostname == groups['kube_master'][0]
+
 - name: Install Longhorn (vendored chart bundle — airgap)
   ansible.builtin.command: >
     helm upgrade --install longhorn /tmp/longhorn-chart.tgz
@@ -228,6 +241,12 @@
     - rke2_longhorn_enabled | bool
     - rke2_longhorn_chart_bundle | default('') | length > 0
     - inventory_hostname == groups['kube_master'][0]
+    # Skip if ArgoCD already manages Longhorn (UAT/ZRH/PROD post-bootstrap
+    # state). Ansible bootstraps Longhorn for Tier 1; once smp-delivery's
+    # `longhorn-system` ArgoCD app takes over, ansible re-runs would fight
+    # field manager: "conflict with argocd-controller". UAT 2026-05-01
+    # incident — playbook re-run blocked by Longhorn PriorityClass conflict.
+    - longhorn_argocd_check.rc | default(1) != 0
 
 # Legacy OCI mirror install — used when chart is published to
 # `<image_registry>/helm/longhorn` and `rke2_longhorn_chart_bundle` is unset.

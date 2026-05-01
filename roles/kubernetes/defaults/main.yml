@@ -87,6 +87,8 @@ rke2_server_firewall_ports:
 rke2_agent_firewall_ports:
   - "10250/tcp"        # kubelet
   - "30000-32767/tcp"  # NodePort services
+  - "80/tcp"           # ingress-nginx hostNetwork :80 (HTTP) — APGW reverse proxy upstream
+  - "443/tcp"          # ingress-nginx hostNetwork :443 (HTTPS) — APGW reverse proxy upstream
 
 rke2_cni_firewall_ports:
   - "8472/udp"         # VXLAN (canal/flannel)
