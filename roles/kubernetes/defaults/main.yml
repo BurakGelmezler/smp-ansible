@@ -149,5 +149,15 @@ smp_imagepull_namespaces:
   - smp-devsecops
   - smp-delivery
   - smp-sre
+  # Rancher chart creates these via embedded helm-controller; pull secret must
+  # exist BEFORE rancher pre-upgrade Job starts (uses platform-artifacts/rancher-shell
+  # image). Otherwise: ImagePullBackOff → pre-upgrade hook stuck → ArgoCD rancher app
+  # blocked → cert-manager (rancher subchart) never deploys → jaeger waits for
+  # Issuer CRD → cascade fail. Detected on PROD 2026-05-01.
+  - cattle-system
+  - fleet-system
+  - cattle-fleet-system
+  - cattle-turtles-system
+  - cattle-capi-system
   # smp-ml — silindi smp-helm v2.2 commit (2026-04-22), namespace artık deploy
   # edilmiyor. Tarihçe için ZRH-ACCESS v2.2 changelog'da bahsediliyor.
