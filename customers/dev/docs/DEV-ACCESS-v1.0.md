@@ -92,7 +92,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |----------|--------|---------|
 | UI | `dev-app.aka.sm` | smp-ui-root-ingress -> smp-ui.smp-ui:8080 |
 | API | `dev-api.aka.sm` | smp-api-ingress / smp-api-regex-ingress (smp-api ns) + smp-router-api-dev-api-ingress (smp-router ns) `/router/swagger` icin |
-| Router | `dev-r.aka.sm` | smp-router umbrella (smp-router ns) — 13 ingress: tracking pixel `/r/opener`, click handler, kisa form `/s,c,u,hv,pv,fv,j`, uzun form `/shrt,click,unsubscribe,htmlview,mpushhtmlview,formview,junk,read`, mobil `/m,/mobile`, prefix-strip `/ui/router` |
+| Router | `dev-r.aka.sm` | smp-router umbrella (smp-router ns) — 13 ingress: tracking pixel `/r/opener`, click handler, kisa form `/s,c,u,hv,pv,fv,j`, uzun form `/shrt,click,unsubscribe,htmlview,mpushhtmlview,formview,junk,read`, mobil `/m,/mobile`, prefix-strip `/ui/(campaignrouter\|router)` |
 | Demo | `dev-demo.aka.sm` | smp-websdkdemo |
 
 > API Gateway HTTPS/443'ten public request alir, internal K8s Ingress'e (NodePort 30080) proxy'ler. Dogrudan NodePort erisimi sadece admin/debug icindir.
