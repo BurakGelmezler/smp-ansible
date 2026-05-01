@@ -25,14 +25,14 @@ smp_imagepull_namespaces:
   - smp-ui
   - smp-router
   # - smp-mockup        # UAT'ta deploy edilmiyor (smp-mockup-smsc kullanılmıyor)
-  # - smp-mta            # UAT'ta deploy edilmiyor
-  # - smp-demo           # UAT'ta deploy edilmiyor (smp-websdkdemo kullanılmıyor)
+  # - smp-mta           # UAT'ta deploy edilmiyor
+  # - smp-demo          # UAT'ta deploy edilmiyor (smp-websdkdemo kullanılmıyor)
+  # - smp-devsecops     # UAT'ta deploy edilmiyor (SonarQube/Fortify DEV-only)
+  # - smp-ml            # UAT'ta deploy edilmiyor (ML henüz scope dışı)
   - smp-observability
   - smp-secret
-  - smp-devsecops
   - smp-delivery
   - smp-sre
-  - smp-ml
 
 # SMP release pinning — UAT v2.14.2'de (ZRH ile eş). Chart/role değişiklikleri
 # UAT'ta önce rehearse edilir, sonra PROD'a alınır. Upgrade için: smp_version
