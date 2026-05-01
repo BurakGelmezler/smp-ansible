@@ -1,0 +1,14 @@
+---
+# =============================================================================
+# customers/prod/group_vars/apigateway.yml
+# =============================================================================
+# DMZ-specific overrides for the apigateway group.
+# Internal DNS (10.51.165.30 in group_vars/all/main.yml) is NOT reachable from
+# the DMZ subnet (10.135.9.x). Use public resolvers here.
+# =============================================================================
+
+dns_servers:
+  - 1.1.1.1
+  - 8.8.8.8
+dns_search: ""
+upstream_dns: "{{ dns_servers }}"

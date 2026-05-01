@@ -1,0 +1,131 @@
+---
+# =============================================================================
+# SmartMessage PROD — API Gateway Inventory (Nginx, 2-node)
+# =============================================================================
+# Two APGW nodes in DMZ (10.135.9.x). Public LB at 45.145.21.168 fronts both
+# nodes for active/active load balancing — keepalived between APGW nodes is
+# DISABLED (the public LB handles failover + LB).
+#
+# TLS: real *.smartmessage.com wildcard cert from certs/smartmessage.com/.
+# After Tier 2 (Vault HA bootstrap), apgw migrates to vault-agent KV mode;
+# operator writes new cert to Vault, vault-agent reloads nginx — no ansible
+# re-run needed.
+#
+# Usage:
+#   ansible-playbook -i customers/prod/apigateway.yml \
+#     playbooks/apigateway.yml \
+#     --vault-password-file ~/.config/ansible/prod-vault-pass
+# =============================================================================
+
+all:
+  vars:
+    env: prod
+    deployment_mode: advanced
+    tls_enabled: true
+    tls_nossl_fallback: false
+
+    # APGW DMZ subnet (10.135.9.x) — internal DNS (10.51.165.30) NOT
+    # reachable from DMZ until network team opens the route. Public
+    # resolvers used until then.
+    dns_servers:
+      - 1.1.1.1
+      - 8.8.8.8
+    dns_search: ""
+
+  children:
+    apigateway:
+      vars:
+        # Public LB (45.145.21.168) does failover/LB at L4 → no internal VIP.
+        nginx_ha_enabled: false
+
+        # Initial cert source: static *.smartmessage.com wildcard.
+        # Switch to vault-agent KV mode after Tier 2 (Vault HA bootstrap):
+        #   nginx_tls_use_vault_agent: true
+        #   (smp/data/apgw_tls seeded by apigateway.yml Phase 2.5)
+        nginx_tls_use_vault_agent: false
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.crt"
+        nginx_tls_key_src:  "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.key"
+
+        # --- CDN ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "cdn.smartmessage.com"
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "20g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # --- Stream proxy (SMTP via K8s xSMTPListener NodePort) ---
+        # Public LB :25/:465/:587 → APGW :30806/:30816/:30815
+        # → K8s NodePort xSMTPListener Service
+        # NOT: K8s VIP (10.51.165.160) Tier 1'de kube-vip ile alınır.
+        # Şimdilik upstream IP'si yer tutucu (TBD), Tier 1 sonrası set edilir.
+        nginx_stream_enabled: true
+        nginx_stream_proxies:
+          - name: smtp-25
+            listen_port: 30806
+            tls: false
+            servers:
+              - { host: "10.51.165.160", port: 30806 }   # TBD: kube-vip
+          - name: smtps-465
+            listen_port: 30816
+            tls: true
+            servers:
+              - { host: "10.51.165.160", port: 30816 }
+          - name: smtp-587
+            listen_port: 30815
+            tls: false
+            servers:
+              - { host: "10.51.165.160", port: 30815 }
+
+        # --- Upstream backends (K8s ingress) ---
+        # Şimdilik kube-vip 10.51.165.160 yer tutucu, Tier 1 sonrası canlı.
+        nginx_upstreams:
+          - name: prod-https
+            servers:
+              - { host: "10.51.165.160", port: 443 }
+            keepalive: 32
+            tls: true
+          - name: prod-http
+            servers:
+              - { host: "10.51.165.160", port: 80 }
+            keepalive: 32
+            tls: false
+
+        # --- Virtual hosts ---
+        nginx_vhosts:
+          - server_name: "api.smartmessage.com"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          - server_name: "app.smartmessage.com"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass: "http://prod-http"
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
+      hosts:
+        prd-y-apgw-01:
+          ansible_host: 10.135.9.50
+        prd-y-apgw-02:
+          ansible_host: 10.135.9.51

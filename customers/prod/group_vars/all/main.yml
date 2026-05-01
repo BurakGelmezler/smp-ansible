@@ -1,0 +1,83 @@
+---
+# =============================================================================
+# SmartMessage PROD (Bulutistan) — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted).
+# Per-VM root/thor passwords live in host_vars/<host>.yml (also vault-encrypted).
+#
+# Vault password file (operator Mac, chmod 600):
+#   ~/.config/ansible/prod-vault-pass
+# =============================================================================
+
+env: prod
+customer: smartmessage
+customer_code: "PRD"      # 3-letter code (used by customer-docs role)
+deployment_mode: advanced
+
+# SMP release pinning — current dev/uat/zrh in v2.14.2.
+# Component versions resolved from releases/v2.14.2.yml via common role.
+smp_version: "2.14.2"
+
+# Airgap pull from internal mirror (gitlab platform-artifacts repo).
+# Deploy token must be exported as env var at runtime:
+#   export GITLAB_DEPLOY_TOKEN="gldt-..."
+# (group_vars/registries.yml reads the env var into ansible vars)
+use_internal_mirror: true
+
+# Safety: PROD is live. Do not auto-generate random passwords for keys
+# unexpectedly missing from Vault KV / fallback — fail loudly so an
+# operator can investigate before live credentials get rotated.
+password_manager_allow_generate: false
+
+# --- HA cluster flags (deployment_mode=advanced) ---
+# K8s data layer pieces (PG/Mongo/Redis/RMQ) are EXTERNAL — managed outside
+# Ansible scope. Cluster flags below kept for awareness; the relevant playbooks
+# (sql.yml/nosql.yml/mq.yml) are NEVER run for this environment.
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
+
+# --- TLS / PKI ---
+# Static cert pattern at first; vault_pki_addr is uncommented after Tier 2
+# (Vault HA bootstrap). cert_provider switches from "static" to "vault" then.
+tls_enabled: true
+tls_nossl_fallback: false
+cert_provider: "static"
+# vault_pki_addr: "http://10.51.165.160:30820"      # Tier 2 sonrası uncomment
+# vault_addr:     "{{ vault_pki_addr }}"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+# DNS: data subnet (10.51.165.x) reaches internal DNS (10.51.165.30 +
+# search smartmessage.com). DMZ subnet (10.135.9.x = APGW) cannot reach
+# internal DNS — APGW host_vars override with public resolvers.
+dns_servers:
+  - 10.51.165.30
+dns_search: smartmessage.com
+upstream_dns: "{{ dns_servers }}"
+
+# --- SSH ---
+# After vm-bootstrap, ansible connects as thor with ed25519 key.
+# Initial bootstrap pass uses root pwd (override on cmdline).
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/prod-thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+ansible_become: true
+ansible_become_method: sudo
+# thor has NOPASSWD sudo (vm-bootstrap), no become password needed.
+
+# vm-bootstrap: which thor pubkey to push
+vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- customer-docs ---
+# PROD docs are HAND-MAINTAINED (per-VM creds, change log, ops detail).
+customer_docs_render:
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
+
+# --- Private registry pull auth (filled in vault.yml later) ---
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"

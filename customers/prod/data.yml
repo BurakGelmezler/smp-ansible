@@ -1,0 +1,42 @@
+---
+# =============================================================================
+# SmartMessage PROD — Data Layer Inventory
+# =============================================================================
+# In this environment data layer (PostgreSQL, MongoDB, Redis, RabbitMQ) is
+# EXTERNAL — already running on customer-managed VMs. Ansible does NOT touch
+# them. Only SeaweedFS (object storage) is provisioned here.
+#
+# Customer-provided CA certs for the external data layer are loaded into K8s
+# Secrets via playbooks/customer-cert-bundle.yml (Tier 3).
+#
+# Usage:
+#   ansible-playbook -i customers/prod/data.yml playbooks/storage.yml \
+#     --vault-password-file ~/.config/ansible/prod-vault-pass --limit seaweedfs
+# =============================================================================
+
+all:
+  children:
+
+    # --- SeaweedFS distributed cluster (master + volume + filer + s3) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: true
+        seaweedfs_replication: "001"
+        seaweedfs_roles: [master, volume, filer, s3]
+      hosts:
+        prd-y-swfs-01: { ansible_host: 10.51.165.184 }
+        prd-y-swfs-02: { ansible_host: 10.51.165.185 }
+        prd-y-swfs-03: { ansible_host: 10.51.165.186 }
+
+    # --- Data layer host groups intentionally EMPTY ---
+    # PG / Mongo / Redis / RabbitMQ run on customer-managed VMs outside this
+    # repo's scope. Don't add hosts here unless ownership transfers.
+    postgresql: { hosts: {} }
+    mongodb:    { hosts: {} }
+    redis:      { hosts: {} }
+    rabbitmq:   { hosts: {} }
+
+    # --- Exporters (node-exporter on all SmartMessage-owned hosts) ---
+    exporters:
+      children:
+        seaweedfs:
