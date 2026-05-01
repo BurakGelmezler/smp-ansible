@@ -152,18 +152,29 @@ smp_mta_enabled: false
 customer_display_name: "Zurich"
 customer_cluster_vip: "192.168.74.50"
 customer_services:
-  - { name: "Rancher",          url: "https://192.168.74.50:31443" }
-  - { name: "ArgoCD",           url: "http://192.168.74.50:31180" }
-  - { name: "Longhorn Storage", url: "http://192.168.74.50:32088" }
-  - { name: "Grafana",          url: "http://192.168.74.50:32080" }
-  - { name: "Prometheus",       url: "http://192.168.74.50:31777" }
-  - { name: "Kibana",           url: "http://192.168.74.50:30602" }
-  - { name: "Elasticsearch",    url: "http://192.168.74.50:30909" }
-  - { name: "Jaeger",           url: "http://192.168.74.50:31388" }
-  - { name: "Hubble UI",        url: "http://192.168.74.50:31235" }
-  - { name: "APM Server",       url: "http://192.168.74.50:31200" }
-  - { name: "OTel gRPC",        url: "http://192.168.74.50:32417" }
-  - { name: "OTel HTTP",        url: "http://192.168.74.50:32418" }
-  - { name: "RabbitMQ Mgmt",    url: "http://192.168.74.50:32466" }
-  - { name: "HAProxy Stats",    url: "http://192.168.74.50:30989/stats" }
-  - { name: "Vault",            url: "http://192.168.74.50:30820" }
+  # Platform & API (Zurich internal domains — needs cluster network or hosts entry)
+  - { name: "Platform UI",         url: "https://app.zurich.local/ui/account/login" }
+  - { name: "Common Swagger",      url: "https://api.zurich.local/common/swagger/index.html" }
+  - { name: "CDN",                 url: "https://cdn.zurich.local" }
+  # K8s Management
+  - { name: "Rancher",             url: "https://192.168.74.50:31443" }
+  - { name: "ArgoCD",              url: "http://192.168.74.50:31180" }
+  - { name: "Hubble UI",           url: "http://192.168.74.50:31235" }
+  - { name: "Longhorn Storage",    url: "http://192.168.74.50:32088" }
+  # Observability — UI'ler (OTel/APM Server agent endpoint olduğu için bookmark'ta yok)
+  - { name: "Grafana",             url: "http://192.168.74.50:32080" }
+  - { name: "Prometheus",          url: "http://192.168.74.50:31777" }
+  - { name: "Kibana",              url: "http://192.168.74.50:30602" }
+  - { name: "Elasticsearch",       url: "http://192.168.74.50:30909" }
+  - { name: "Jaeger",              url: "http://192.168.74.50:31388" }
+  - { name: "APM (Kibana)",        url: "http://192.168.74.50:30602/app/apm" }
+  - { name: "Uptime (Kibana)",     url: "http://192.168.74.50:30602/app/uptime" }
+  - { name: "Synthetics (Kibana)", url: "http://192.168.74.50:30602/app/synthetics" }
+  - { name: "Logs (Kibana)",       url: "http://192.168.74.50:30602/app/observability-logs-explorer" }
+  # Security
+  - { name: "Vault",               url: "http://192.168.74.50:30820" }
+  # Ingress / Data-plane
+  - { name: "HAProxy Stats",       url: "http://192.168.74.50:30989/stats" }
+  - { name: "RabbitMQ Mgmt",       url: "http://192.168.74.50:32466" }
+  # External data-layer VMs
+  - { name: "SeaweedFS",           url: "http://192.168.74.37:9333" }

@@ -16,24 +16,22 @@ customer_cluster_vip: "10.111.46.61"           # NodePort entry node
 customer_gateway_vip: "10.111.68.82"           # APGW DMZ
 customer_swagger_bookmarklet: "javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','Eu7lEi(f');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','568eafb4663c4c728a01b3d400e9a58a')})();"
 customer_services:
-  # Platform & API (via APGW + public DEV domains)
+  # Platform & API (public DEV domains via APGW)
   - { name: "Platform UI",          url: "http://dev-app.aka.sm/ui/account/login" }
   - { name: "Common Swagger",       url: "http://dev-api.aka.sm/common/swagger/index.html" }
   - { name: "WebSDK Demo",          url: "http://dev-demo.aka.sm" }
+  - { name: "CDN",                  url: "http://dev-cdn.aka.sm" }
   # K8s Management
   - { name: "Rancher",              url: "https://10.111.46.61:31843" }
   - { name: "ArgoCD",               url: "http://10.111.46.61:31080" }
   - { name: "Hubble UI",            url: "http://10.111.46.61:31235" }
   - { name: "Longhorn Storage",     url: "http://10.111.46.61:32088" }
-  # Observability
+  # Observability — UI'ler (Kibana app'leri Kibana root altında, OTel/APM Server agent endpoint olduğu için bookmark'ta yok)
   - { name: "Grafana",              url: "http://10.111.46.61:32080" }
   - { name: "Prometheus",           url: "http://10.111.46.61:31777" }
   - { name: "Kibana",               url: "http://10.111.46.61:30602" }
   - { name: "Elasticsearch",        url: "http://10.111.46.61:30909" }
   - { name: "Jaeger",               url: "http://10.111.46.61:31388" }
-  - { name: "APM Server",           url: "http://10.111.46.61:31200" }
-  - { name: "OTel gRPC",            url: "http://10.111.46.61:32417" }
-  - { name: "OTel HTTP",            url: "http://10.111.46.61:32418" }
   - { name: "APM (Kibana)",         url: "http://10.111.46.61:30602/app/apm" }
   - { name: "Uptime (Kibana)",      url: "http://10.111.46.61:30602/app/uptime" }
   - { name: "Synthetics (Kibana)",  url: "http://10.111.46.61:30602/app/synthetics" }

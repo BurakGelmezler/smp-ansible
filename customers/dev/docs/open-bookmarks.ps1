@@ -15,6 +15,7 @@ $services = @(
     @{ name = "Platform UI"; url = "http://dev-app.aka.sm/ui/account/login" }
     @{ name = "Common Swagger"; url = "http://dev-api.aka.sm/common/swagger/index.html" }
     @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm" }
+    @{ name = "CDN"; url = "http://dev-cdn.aka.sm" }
     @{ name = "Rancher"; url = "https://10.111.46.61:31843" }
     @{ name = "ArgoCD"; url = "http://10.111.46.61:31080" }
     @{ name = "Hubble UI"; url = "http://10.111.46.61:31235" }
@@ -24,9 +25,6 @@ $services = @(
     @{ name = "Kibana"; url = "http://10.111.46.61:30602" }
     @{ name = "Elasticsearch"; url = "http://10.111.46.61:30909" }
     @{ name = "Jaeger"; url = "http://10.111.46.61:31388" }
-    @{ name = "APM Server"; url = "http://10.111.46.61:31200" }
-    @{ name = "OTel gRPC"; url = "http://10.111.46.61:32417" }
-    @{ name = "OTel HTTP"; url = "http://10.111.46.61:32418" }
     @{ name = "APM (Kibana)"; url = "http://10.111.46.61:30602/app/apm" }
     @{ name = "Uptime (Kibana)"; url = "http://10.111.46.61:30602/app/uptime" }
     @{ name = "Synthetics (Kibana)"; url = "http://10.111.46.61:30602/app/synthetics" }
