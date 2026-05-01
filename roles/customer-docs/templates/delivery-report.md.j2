@@ -219,14 +219,38 @@ After the certificate is delivered SmartMessage applies it to the API Gateway wi
 
 ### 8.3 Public NAT / Inbound firewall
 
-On the Customer network side, configure a public NAT + firewall rule that forwards Internet traffic to the **API Gateway VIP** (internal IP `10.12.9.50`):
+On the Customer network side, configure the public NAT / Virtual Server (FortiGate, Palo Alto, F5, etc.) so that Internet traffic reaches the **API Gateway VIP** ({% if nginx_vip is defined %}internal IP `{{ nginx_vip }}`{% else %}APGW internal VIP{% endif %}) at the listed backend ports.
 
-| Source | Destination | Port | Protocol |
-|--------|-------------|------|----------|
-| Internet (0.0.0.0/0) | APGW public IP | 443 | TCP (HTTPS) |
-| Internet (optional, for HTTP→HTTPS redirect) | APGW public IP | 80 | TCP (HTTP) |
+**Web traffic — passthrough** (NAT keeps the same port):
 
-> Keep every other port closed on the public IP. SSH, SMTP, and management ports must only be reachable via VPN or an explicit allow list.
+| Source | Public Port | Backend (APGW) Port | Protocol | Purpose |
+|--------|-------------|---------------------|----------|---------|
+| Internet (0.0.0.0/0) | 443 | 443 | TCP (HTTPS) | API + UI (TLS-terminated at APGW) |
+| Internet (optional, HTTP→HTTPS redirect) | 80 | 80 | TCP (HTTP) | UI HTTPS upgrade redirect |
+
+**SMTP listener — port translation** (NAT rewrites the port; SMP Kubernetes runs an in-cluster outbound MTA that already binds the well-known SMTP ports on every worker, so the SMP inbound listener uses dedicated NodePort numbers — the customer NAT translates 25/465/587 to those NodePorts):
+
+| Source | Public Port | Backend (APGW) Port | Protocol | Purpose |
+|--------|-------------|---------------------|----------|---------|
+| Internet (0.0.0.0/0) | 25 | **{{ smp_apgw_listen_ports.smtp | default(30806) }}** | TCP (SMTP) | Inbound bounces / DSN / external relay-back to xSMTPListener |
+| Internet (0.0.0.0/0) | 465 | **{{ smp_apgw_listen_ports.smtps | default(30816) }}** | TCP (SMTPS, implicit TLS) | SMTP API submission (TLS-wrapped) |
+| Internet (0.0.0.0/0) | 587 | **{{ smp_apgw_listen_ports.submission | default(30815) }}** | TCP (SMTP Submission, STARTTLS) | SMTP API submission (STARTTLS) |
+
+> **Why the SMTP port translation?** The Kubernetes worker nodes already run the SMP outbound mail engine (KumoMTA) on port 25/hostNetwork. The inbound listener (`smp-campaign-wrk-xsmtplistener`) is therefore exposed via Kubernetes NodePorts in the 30000-32767 range. The single rewrite at the customer-edge firewall keeps the public protocol-standard ports (`25/465/587`) for senders while sidestepping the host-port collision inside the cluster. The same numbers (`{{ smp_apgw_listen_ports.smtp | default(30806) }}/{{ smp_apgw_listen_ports.smtps | default(30816) }}/{{ smp_apgw_listen_ports.submission | default(30815) }}`) flow end-to-end from the customer firewall through the API Gateway Nginx stream proxy to the cluster.
+
+**Standard customer-side spec — short form (paste this into the firewall change request):**
+
+```
+Public IP <APGW NAT IP>      ──TCP/80   ─→  APGW VIP {% if nginx_vip is defined %}{{ nginx_vip }}{% else %}<internal>{% endif %}:80      (passthrough)
+Public IP <APGW NAT IP>      ──TCP/443  ─→  APGW VIP {% if nginx_vip is defined %}{{ nginx_vip }}{% else %}<internal>{% endif %}:443     (passthrough)
+Public IP <APGW NAT IP>      ──TCP/25   ─→  APGW VIP {% if nginx_vip is defined %}{{ nginx_vip }}{% else %}<internal>{% endif %}:{{ smp_apgw_listen_ports.smtp | default(30806) }}   (port-translate 25 → {{ smp_apgw_listen_ports.smtp | default(30806) }})
+Public IP <APGW NAT IP>      ──TCP/465  ─→  APGW VIP {% if nginx_vip is defined %}{{ nginx_vip }}{% else %}<internal>{% endif %}:{{ smp_apgw_listen_ports.smtps | default(30816) }}   (port-translate 465 → {{ smp_apgw_listen_ports.smtps | default(30816) }})
+Public IP <APGW NAT IP>      ──TCP/587  ─→  APGW VIP {% if nginx_vip is defined %}{{ nginx_vip }}{% else %}<internal>{% endif %}:{{ smp_apgw_listen_ports.submission | default(30815) }}   (port-translate 587 → {{ smp_apgw_listen_ports.submission | default(30815) }})
+```
+
+> Keep every other port closed on the public IP. SSH and management ports must only be reachable via VPN or an explicit allow list (see §8.5).
+>
+> Internal routing requirement: the APGW VMs (DMZ subnet) must have L3 reachability to the Kubernetes service VIP subnet on TCP `80, 443, {{ smp_apgw_listen_ports.smtp | default(30806) }}, {{ smp_apgw_listen_ports.smtps | default(30816) }}, {{ smp_apgw_listen_ports.submission | default(30815) }}`. ICMP is recommended but not required.
 
 ### 8.4 Outbound firewall (internal subnet)
 

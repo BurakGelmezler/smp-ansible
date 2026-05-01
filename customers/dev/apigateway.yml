@@ -62,23 +62,25 @@ all:
         #     → smp-campaign-wrk-xsmtplistener Service
         #     → Pod containerPort 5805/5816/5815
         # DEV single-master (kube-vip yok), upstream master IP.
+        # Listen + upstream port'lar standart değişkenlerden gelir (4 ortam aynı):
+        # playbooks/group_vars/all/main.yml → smp_apgw_listen_ports, smp_k8s_nodeports
         nginx_stream_enabled: true
         nginx_stream_proxies:
-          - name: smtp-30806
-            listen_port: 30806
+          - name: smtp
+            listen_port: "{{ smp_apgw_listen_ports.smtp }}"
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 30806 }
-          - name: smtps-30816
-            listen_port: 30816
+              - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.smtp }}" }
+          - name: smtps
+            listen_port: "{{ smp_apgw_listen_ports.smtps }}"
             tls: true
             servers:
-              - { host: "10.111.46.60", port: 30816 }
-          - name: smtp-30815
-            listen_port: 30815
+              - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.smtps }}" }
+          - name: smtp-submission
+            listen_port: "{{ smp_apgw_listen_ports.submission }}"
             tls: false
             servers:
-              - { host: "10.111.46.60", port: 30815 }
+              - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.submission }}" }
 
         # --- Upstream backends ---
         nginx_upstreams:

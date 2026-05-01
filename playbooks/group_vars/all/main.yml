@@ -75,3 +75,45 @@ ulimit_nproc: 65536
 #
 # Sadece release manifest'te olmayan environment-default flag'ler burada kalir:
 rabbitmq_exporter_enabled: true  # Uses built-in prometheus plugin
+
+# =============================================================================
+# SMP STANDART PORT SPEC — Customer DC Firewall Pattern
+# =============================================================================
+# Müşteri on-prem kurulumlarında DC ekibinden istenecek STANDART port mapping.
+# Tüm SMP cluster'lar (DEV/UAT/ZRH/PROD) bu pattern'i kullanır — env'lere göre
+# sadece IP'ler değişir, port'lar aynı.
+#
+# DC ekibinden istenecek minimum: aşağıdaki external port'lar APGW VIP'ye
+# yönlendirilsin (FortiGate Virtual Server / NAT). Detay runbook:
+#   docs/CUSTOMER-ONPREM-FIREWALL-SPEC.md
+#
+# Ortama özel override gerekiyorsa customer group_vars'da yazılır.
+# -----------------------------------------------------------------------------
+# External port (internet'ten gelir, customer DC firewall yönlendirmesi):
+smp_external_ports:
+  http:        80    # APGW HTTP                          (passthrough)
+  https:       443   # APGW HTTPS / API + UI              (passthrough)
+  smtp:        25    # External MTA → xSMTPListener       (FortiGate VS xlate)
+  smtps:       465   # SMTPS implicit TLS                 (FortiGate VS xlate)
+  submission:  587   # SMTP Submission STARTTLS           (FortiGate VS xlate)
+
+# APGW Nginx listen port'ları (FortiGate'in çevirip yolladığı backend portlar):
+# HTTP/S için passthrough (FortiGate aynı portla forward eder).
+# SMTP üçlüsü için FortiGate VS port translation yapar (port çakışması
+# önlenir — SMPMTA hostNetwork :25 dinliyor, APGW Nginx :25'i alamaz).
+smp_apgw_listen_ports:
+  http:        80
+  https:       443
+  smtp:        30806   # FortiGate xlate: external 25  → APGW 30806
+  smtps:       30816   # FortiGate xlate: external 465 → APGW 30816
+  submission:  30815   # FortiGate xlate: external 587 → APGW 30815
+
+# K8s NodePort target port'ları (xSMTPListener Service NodePort).
+# APGW Nginx upstream → K8s VIP:<smp_k8s_nodeports.*>.
+# Aynı port APGW listen ile = zincirin tutarlı uçtan uca tek port'u.
+smp_k8s_nodeports:
+  smtp:        30806   # → Pod containerPort 5805
+  smtps:       30816   # → Pod containerPort 5816
+  submission:  30815   # → Pod containerPort 5815
+  # http/https K8s tarafında ingress-nginx hostNetwork :80/:443 dinliyor;
+  # NodePort katmanı yok, kube-vip VIP üzerinden direkt geçiş.
