@@ -141,7 +141,8 @@ UAT Vault'a DEV pattern'ı yansıtıldı:
 
 ```
 smp/data/
-├── admin_ui/        3 entry  (rancher, argocd, grafana)
+├── admin_ui/        9 entry  (rancher, argocd, grafana, haproxy_stats placeholder
+│                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/     11 entry  (alias: smp/data/<flat> 30g eski)
 ├── certificates/    2 entry  (cert_password, kestrel_certpassword)
 ├── infrastructure/  3 entry + vm_root/* (29 entry)
