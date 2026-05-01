@@ -12,7 +12,50 @@
 env: prod
 customer: smartmessage
 customer_code: "PRD"      # 3-letter code (used by customer-docs role)
-deployment_mode: advanced
+customer_display_name: "PROD"
+# customer=smartmessage anlamlı (müşteri adı); ama dosya yolu env adıyla
+# tutuluyor (DEV/UAT/ZRH ile parity).
+customer_docs_dir: "{{ playbook_dir }}/../customers/{{ env }}/docs"
+customer_cluster_vip: "10.51.165.163"          # NodePort entry node (kubw-01)
+customer_gateway_vip: "45.145.21.168"          # APGW DMZ public LB
+customer_swagger_bookmarklet: ""               # PROD'da swagger oauth helper henüz yok
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "https://app.smartmessage.com/ui/account/login" }
+      - { name: "Common Swagger",      url: "https://api.smartmessage.com/common/swagger/index.html" }
+      - { name: "API Gateway",         url: "https://api.smartmessage.com/" }
+  - name: "K8s Management"
+    items:
+      - { name: "Rancher",             url: "https://10.51.165.163:31843" }
+      - { name: "ArgoCD",              url: "http://10.51.165.163:31080" }
+      - { name: "Hubble UI",           url: "http://10.51.165.163:31235" }
+      - { name: "Longhorn Storage",    url: "http://10.51.165.163:32088" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "http://10.51.165.163:32080" }
+      - { name: "Prometheus",          url: "http://10.51.165.163:31777" }
+      - { name: "Kibana",              url: "http://10.51.165.163:30602" }
+      - { name: "Elasticsearch",       url: "http://10.51.165.163:30909" }
+      - { name: "Jaeger",              url: "http://10.51.165.163:31388" }
+      - { name: "APM (Kibana)",        url: "http://10.51.165.163:30602/app/apm" }
+      - { name: "Uptime (Kibana)",     url: "http://10.51.165.163:30602/app/uptime" }
+      - { name: "Synthetics (Kibana)", url: "http://10.51.165.163:30602/app/synthetics" }
+      - { name: "Logs (Kibana)",       url: "http://10.51.165.163:30602/app/observability-logs-explorer" }
+  - name: "Security"
+    items:
+      - { name: "Vault (VIP)",         url: "http://10.51.165.160:30820" }
+      - { name: "Vault (worker)",      url: "http://10.51.165.163:30820" }
+  - name: "Ingress"
+    items:
+      - { name: "HAProxy Stats",       url: "http://10.51.165.163:30989" }
+  - name: "Other"
+    items:
+      - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
+      - { name: "GitHub",              url: "https://github.com/smartmessage" }
+      - { name: "vCenter (PROD)",      url: "https://10.51.165.150" }
+
+
 
 # SMP release pinning — current dev/uat/zrh in v2.14.2.
 # Component versions resolved from releases/v2.14.2.yml via common role.
@@ -38,13 +81,13 @@ redis_sentinel_enabled: false
 mongodb_replicaset_enabled: false
 
 # --- TLS / PKI ---
-# Static cert pattern at first; vault_pki_addr is uncommented after Tier 2
-# (Vault HA bootstrap). cert_provider switches from "static" to "vault" then.
+# Vault HA bootstrap completed 2026-05-01 → Vault PKI provider active.
 tls_enabled: true
 tls_nossl_fallback: false
-cert_provider: "static"
-# vault_pki_addr: "http://10.51.165.160:30820"      # Tier 2 sonrası uncomment
-# vault_addr:     "{{ vault_pki_addr }}"
+cert_provider: "vault"
+vault_pki_addr: "http://10.51.165.160:30820"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
 
 # --- OS ---
 timezone: "Europe/Istanbul"
@@ -73,11 +116,14 @@ vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
 firewall_enabled: true
 
 # --- customer-docs ---
-# PROD docs are HAND-MAINTAINED (per-VM creds, change log, ops detail).
+# PROD'da ACCESS / VM-INVENTORY hand-maintained (per-VM creds, change log,
+# ops detail). DELIVERY-REPORT ve open-bookmarks.ps1 customer-docs role
+# tarafindan render edilir (4-env parity).
 customer_docs_render:
   - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
   - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
+  - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
 
 # --- Private registry pull auth (filled in vault.yml later) ---
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"

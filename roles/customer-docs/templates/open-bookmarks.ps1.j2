@@ -19,7 +19,8 @@ $groups = @(
     @{
         name = "{{ grp.name }}"
         items = @(
-{% for svc in grp.items %}
+{# Use bracket access to avoid clash with dict.items() method in Jinja2 #}
+{% for svc in grp['items'] %}
             @{ name = "{{ svc.name }}"; url = "{{ svc.url }}" }
 {% endfor %}
         )
