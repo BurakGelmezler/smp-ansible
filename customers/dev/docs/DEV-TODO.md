@@ -31,7 +31,7 @@
 ### Data Layer SSL/TLS
 | Servis | Port | TLS | Cert | Cred |
 |--------|------|-----|------|------|
-| PostgreSQL | 5432 | ✅ | SmartMessage CA | `smartmessage_dev_usr` / `lS8!i1Xd1Bu895` |
+| PostgreSQL | 5432 | ✅ | SmartMessage CA | `odc` / `lS8!i1Xd1Bu895` |
 | MongoDB | 27017 | ✅ | SmartMessage CA | `odc` / `46xE+aJ(7Cl<` |
 | Redis | 6379 + 6380 (TLS) | ✅ | SmartMessage CA | - / `TLZWInNxgCfhkym63d6OiJHI` |
 | RabbitMQ | 5672 + 5671 (TLS) | ✅ | SmartMessage CA | `smartmessage` / `bk2ygVcQRPg69DDH` |
