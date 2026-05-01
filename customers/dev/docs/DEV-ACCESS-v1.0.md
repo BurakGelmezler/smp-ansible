@@ -308,10 +308,16 @@ Operatör (UI) password'leri + OAuth client credentials + Vault self-reference V
 Yeni 7 admin UI servisi (Hubble/Prometheus/Jaeger/Longhorn/Kafka UI/Spark UI/SeaweedFS UI) htpasswd basic-auth ile **Stage 1.2 sonrası** eklenecek (şu an `noauth`).
 
 Migration yol haritası:
-- **Stage 1.1 ✅** (bu MR): Vault `admin_ui/`, `identity/`, `system/` path'lerine seed.
-- **Stage 1.2** (sonraki): Vault Secrets Operator (VSO) install + helm chart'larda `existingSecret` reference + 7 yeni admin UI servisi için ingress basic-auth.
-- **Stage 2**: Mevcut `smp/data/<flat>` → `smp/data_layer/<x>` rename, framework SecretConventionHelper update, 30 gün eski-path alias.
-- **Stage 3**: Infrastructure (rke2_token, thor_ssh) + per-VM root password'leri Vault'a, ansible-vault encrypted `vault.yml` minimum (sadece AppRole creds).
+- **Stage 1.1 ✅**: Vault `admin_ui/`, `identity/`, `system/` path'lerine seed (mirror).
+- **Stage 1.2 ✅**: Vault Secrets Operator (VSO) install + per-NS bootstrap + 10 K8s Secret sync + Grafana pilot existingSecret. Admin UI native auth desteklemediği için ingress basic-auth iptal — NodePort erişim auth'suz, password Vault'ta mirror.
+- **Stage 2 part 1 ✅**: `smp/data/<flat>` → `data_layer/` + `certificates/` altına copy (mirror, 30 gün eski-path alias).
+- **Stage 2 part 2** (sonraki): smp.framework-repo MR — `SecretConventionHelper.AllEntries` `data_layer/` prefix kullan + Vault provider mount path. App rebuild + redeploy. 30 gün sonra eski flat path'ler silinir.
+- **Stage 3 part 1 ✅** (bu MR): Infrastructure + system creds Vault'a:
+  - `smp/system/ansible_pki_approle` (role_id + secret_id)
+  - `smp/system/vault_unseal_keys` (5/3 Shamir keys)
+  - `smp/infrastructure/gitlab_deploy_token` (registry pull)
+  - `smp/infrastructure/alertmanager_{slack,ilert}` (webhook URLs)
+- **Stage 3 part 2** (sonraki): `customers/dev/group_vars/all/vault.yml` ansible-vault dosyası küçült — sadece chicken-egg minimum (vault_root_token, AppRole). Diğer creds runtime'da Vault'tan lookup. Per-VM root password'leri DEV-VM-INVENTORY → `smp/infrastructure/vm_root/<host>`.
 
 ### Local Dev Vault Config
 ```json
