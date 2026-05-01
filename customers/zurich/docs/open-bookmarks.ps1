@@ -16,7 +16,6 @@ $groups = @(
         items = @(
             @{ name = "Platform UI"; url = "https://app.zurich.local/ui/account/login" }
             @{ name = "Common Swagger"; url = "https://api.zurich.local/common/swagger/index.html" }
-            @{ name = "CDN"; url = "https://cdn.zurich.local" }
         )
     }
     @{

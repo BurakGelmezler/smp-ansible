@@ -16,7 +16,6 @@ $groups = @(
         items = @(
             @{ name = "Platform UI"; url = "http://uat-app.aka.sm/ui/account/login" }
             @{ name = "Common Swagger"; url = "http://uat-api.aka.sm/common/swagger/index.html" }
-            @{ name = "CDN"; url = "http://uat-cdn.aka.sm" }
         )
     }
     @{
