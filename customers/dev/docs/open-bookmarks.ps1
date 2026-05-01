@@ -19,7 +19,6 @@ $groups = @(
             @{ name = "Platform UI"; url = "http://dev-app.aka.sm/ui/account/login" }
             @{ name = "Common Swagger"; url = "http://dev-api.aka.sm/common/swagger/index.html" }
             @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm" }
-            @{ name = "CDN"; url = "http://dev-cdn.aka.sm" }
         )
     }
     @{
@@ -77,10 +76,15 @@ $groups = @(
         )
     }
     @{
-        name = "SMP Dev Tools"
+        name = "MTA"
+        items = @(
+            @{ name = "MTA Management"; url = "http://10.111.46.61:30880" }
+        )
+    }
+    @{
+        name = "Mockup"
         items = @(
             @{ name = "SMSC Mockup UI"; url = "http://10.111.46.61:30088" }
-            @{ name = "MTA Management"; url = "http://10.111.46.61:30880" }
         )
     }
     @{
