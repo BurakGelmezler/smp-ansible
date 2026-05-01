@@ -145,3 +145,9 @@ redis_password: "{{ vault_redis_password | default('changeme') }}"
 mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
 rabbitmq_default_pass: "{{ vault_rabbitmq_admin_password | default('changeme') }}"
 postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+
+# SMP MTA — UAT'ta deploy edildi mi? Şu an sadece TSA + management deploy
+# edilmiş, smpmta DaemonSet (kumod) henüz scheduled değil (worker node'larda
+# `role=mta` label yok). Aktive edilirse customer-docs §8.5 (dedicated IP
+# block + PTR + SPF/DKIM/DMARC) bölümü açılır.
+smp_mta_enabled: false

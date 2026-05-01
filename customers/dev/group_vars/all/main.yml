@@ -74,3 +74,9 @@ postgresql_admin_password: "{{ vault_postgresql_admin_password | default('change
 mssql_sa_password: "{{ vault_mssql_sa_password | default('changeme') }}"
 oracle_sys_password: "{{ vault_oracle_sys_password | default('changeme') }}"
 dragonfly_password: "{{ vault_dragonfly_password | default(redis_password) }}"
+
+# SMP MTA enabled — KumoMTA DaemonSet (3 worker, role=mta label).
+# Outbound-only relay; inbound public:25 yine xSMTPListener'a gider
+# (NodePort 30806, çakışma yok). customer-docs role'una §8.5 (dedicated
+# IP block + PTR + SPF/DKIM/DMARC) section'unu aktive eder.
+smp_mta_enabled: true

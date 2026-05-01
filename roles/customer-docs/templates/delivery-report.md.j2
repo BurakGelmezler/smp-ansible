@@ -265,7 +265,61 @@ The internal PROD subnet needs egress to the following destinations:
 
 > An allow-list policy is recommended — avoid a wide `0.0.0.0/0` egress in favour of whitelisted destinations.
 
-### 8.5 Management VPN
+### 8.5 Outbound MTA — only if SMP MTA is deployed
+
+{% if smp_mta_enabled | default(false) %}
+**This section applies — SMP MTA is part of this deployment.**
+{% else %}
+**This section is informational** — SMP MTA is **not** part of this deployment. Outbound email/SMS uses the Customer's existing MTA (see §8.4 row "Customer SMTP relay"). Skip this section unless SMP MTA is enabled later.
+{% endif %}
+
+The SMP MTA (KumoMTA) is the in-cluster outbound mail engine. It runs as a DaemonSet on dedicated worker nodes (label `role=mta`), uses `hostNetwork: true`, and binds local port `25`. The **inbound** SMTP listener (`smp-campaign-wrk-xsmtplistener` — see §8.3) is a separate service: different port, different direction, no conflict.
+
+Customer DC requirements for SMP MTA outbound mail:
+
+#### 8.5.1 Dedicated public IP block (egress)
+
+SMTP IP reputation is per-IP. SmartMessage uses a dedicated `/24` (or larger) public IP block for outbound mail — assigned to the SMP MTA worker nodes via 1:1 NAT. The Customer provisions:
+
+- **A `/24` (preferred) or `/28` block** of public IPv4 addresses, dedicated to SMP MTA outbound. **Not shared** with any other Customer system.
+- **1:1 NAT** between each SMP MTA worker node (internal IP) and a public IP from this block (or a pool-NAT mapping if the egress controller supports per-message source-IP selection).
+- **Reverse DNS (PTR)** records on every public IP, in the form `mtaN.<smp-mail-domain>` (e.g. `mta1.aka.sm`, `mta2.aka.sm` …). PTR is mandatory — Gmail / Outlook / Yahoo reject senders with missing or generic PTR.
+
+#### 8.5.2 Outbound firewall
+
+```
+SMP MTA worker nodes (internal IPs)  ──TCP/25 (outbound)──→  Internet (0.0.0.0/0)
+```
+
+- TCP/25 is the **mandatory** outbound port for MTA-to-MTA delivery. Many cloud providers block TCP/25 by default — confirm with the Customer's network operations.
+- TLS is opportunistic (KumoMTA tries STARTTLS first, falls back to plaintext per recipient policy). No certificate / key delivery is required for the egress side.
+
+#### 8.5.3 Sender authentication (DNS records on `<smp-mail-domain>`)
+
+The SMP MTA signs and authenticates outbound mail from a domain SmartMessage controls (default `aka.sm`, customer-specific subdomain available). The Customer authoritative DNS only needs the **bounce sub-domain** delegation if the Customer wants the bounce return-path on its own brand:
+
+| Type | Hostname | Value | Required |
+|------|----------|-------|----------|
+| MX  | `b.<customer-mail-domain>` | `10 mx.aka.sm` (or Customer-provided MX) | ✅ |
+| TXT (SPF) | `b.<customer-mail-domain>` | `v=spf1 ip4:<egress-block-1> ip4:<egress-block-2> -all` | ✅ |
+| TXT (DKIM) | `default._domainkey.<customer-mail-domain>` | `v=DKIM1; k=rsa; p=<public-key>` | ✅ |
+| TXT (DMARC) | `_dmarc.<customer-mail-domain>` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@<customer-domain>` | ✅ |
+
+The DKIM public key is generated during deployment and shared with the Customer in the same secure channel as the wildcard cert (§8.2).
+
+#### 8.5.4 IP warm-up plan
+
+Brand-new IPs have neutral / cold reputation. Sending too much traffic too early causes deferrals. The standard SMP warm-up plan:
+
+| Day | Volume cap (per IP, per day) |
+|-----|------------------------------|
+| 1–7 | 50 → 5 000 (geometric ramp) |
+| 8–30 | 5 000 → 50 000 |
+| 31+ | unlimited (subject to ESP policy) |
+
+This is enforced internally by KumoMTA's TSA (Traffic Shaping Automation). The Customer side has no action — it is a SmartMessage-managed runbook.
+
+### 8.6 Management VPN
 
 The Customer provides management access for the SmartMessage DevOps team:
 - **VPN type:** SSL VPN or IPSec (Customer-provisioned).
@@ -273,7 +327,7 @@ The Customer provides management access for the SmartMessage DevOps team:
 - **Allowed source:** SmartMessage IP block or VPN gateway public IP (provided on request).
 - **User slots:** at least 5 concurrent operators (rotation + on-call).
 
-### 8.6 Sign-off & go-live
+### 8.7 Sign-off & go-live
 
 - Two-way signed delivery report returned to SmartMessage.
 - Open items (DNS, TLS, NAT, VPN) tracked as "pending" until completed.
