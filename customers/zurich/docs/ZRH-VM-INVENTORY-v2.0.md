@@ -196,8 +196,6 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBDMnlsisKhO4riCcwBRc1Rp+W+h5Wz8X5tYXnASk0fm
 
 ### Private Key
 
-> **UYARI:** Private key bu dokümana gömüldü. Dokümanın tutulduğu git repo'su erişim-kısıtlı private olmak zorundadır. İleride merkezi bir team password vault'a (Bitwarden / 1Password / Vaultwarden) taşınacak.
-
 ```
 -----BEGIN OPENSSH PRIVATE KEY-----
 b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW

@@ -121,8 +121,6 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFXBnd/uv2S5jUJLdqTnzJvOJPlrb1fX6BPLdzo5ijme
 
 ### Private Key
 
-> **UYARI:** Private key dokumana yazildi (kullanici istegi). Bu dosyanin git repo'suna push edilmemesi veya tutulacaksa repo'nun private olmasi gerekir.
-
 ```
 -----BEGIN OPENSSH PRIVATE KEY-----
 b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW

@@ -19,6 +19,15 @@ customer_cluster_vip: "{{ rke2_vip_address | default(kube_vip_address | default(
 # API Gateway VIP (DMZ public-facing), optional per customer
 customer_gateway_vip: ""
 
+# Per-customer bookmark service list — { name, url } objects.
+# Set in customers/<cust>/group_vars/all/main.yml. Empty default means no
+# bookmarks rendered (operator must declare what's deployed in their env).
+customer_services: []
+
+# Optional Swagger OAuth auto-login bookmarklet (a `javascript:...` string
+# that pre-fills the swagger OAuth dialog). Empty = not rendered.
+customer_swagger_bookmarklet: ""
+
 # SMP MTA (KumoMTA outbound mail engine) — toggles §8.5 of the delivery
 # report between informational ("not in scope") and active ("Customer
 # action required for dedicated IP block + PTR + SPF/DKIM/DMARC").
