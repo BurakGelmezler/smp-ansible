@@ -110,6 +110,7 @@ function Update-Bookmarks {
     # Diger
     $otherItems = @(
         New-Bookmark "GitLab"   "https://gitlab.com/smartmessage"
+        New-Bookmark "GitHub"   "https://github.com/smartmessage"
         New-Bookmark "vCenter"  "https://10.111.109.150"
         New-Bookmark "ESXi 82"  "https://10.111.109.82/ui"
         New-Bookmark "ESXi 83"  "https://10.111.109.83/ui"
