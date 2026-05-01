@@ -20,6 +20,8 @@
 
 ---
 
+> **Vault mirror (Stage 3 part 2, 2026-05-01):** Tüm 25 VM'in root + thor password'leri `smp/infrastructure/vm_root/<hostname>` path'lerinde Vault'ta da var (operator referans + ileride rotation).
+
 ## Network
 
 | Zone | CIDR | Açıklama |
