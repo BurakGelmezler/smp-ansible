@@ -318,8 +318,8 @@ smp/data/
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/    14 entry   (smp/prod/Prod_* legacy'den migrate edildi - framework MR !182 hazırlığı)
 ├── certificates/   3 entry   (cert_password, kestrel_certpassword, apgw_tls)
-├── infrastructure/ 3 entry + vm_root/* (25 entry)
-└── system/         2 entry   (root_token, ansible_pki_approle)
+├── infrastructure/ 4 entry + vm_root/* (25 entry)
+└── system/         3 entry   (root_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 `smp/prod/Prod_<X>` legacy path'leri framework MR !182 (data_layer/ prefix) deploy oluncaya kadar **alias** olarak kalıyor. Yeni app build/redeploy sonrası `smp/data/data_layer/<x>` okunur — eski path 30g sonra silinir.

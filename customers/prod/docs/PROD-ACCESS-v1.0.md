@@ -152,7 +152,7 @@ smp/data/
 ├── admin_ui/        5 entry  (placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/      8 entry  (smp/prod/Prod_* legacy'den migrate - framework MR !182)
 ├── infrastructure/  3 entry + vm_root/* (13 entry)
-└── system/          2 entry  (root_token, ansible_pki_approle)
+└── system/          3 entry  (root_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 `admin_ui/` rancher/argocd/grafana PROD'da deploy edilmediği için yok — deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek. 5 placeholder şimdiden hazır (rotation Vault üzerinden).
