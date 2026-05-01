@@ -176,32 +176,47 @@ smp_mta_enabled: false
 # --- customer-docs (bookmarks) ---
 customer_display_name: "UAT"
 customer_cluster_vip: "10.111.109.10"
-customer_services:
-  # Platform & API (public UAT domains)
-  - { name: "Platform UI",         url: "http://uat-app.aka.sm/ui/account/login" }
-  - { name: "Common Swagger",      url: "http://uat-api.aka.sm/common/swagger/index.html" }
-  - { name: "CDN",                 url: "http://uat-cdn.aka.sm" }
-  # K8s Management
-  - { name: "Rancher",             url: "https://10.111.109.10:31443" }
-  - { name: "ArgoCD",              url: "http://10.111.109.10:31080" }
-  - { name: "Hubble UI",           url: "http://10.111.109.10:31235" }
-  - { name: "Longhorn Storage",    url: "http://10.111.109.10:32088" }
-  # Observability — UI'ler (OTel/APM Server agent endpoint olduğu için bookmark'ta yok)
-  - { name: "Grafana",             url: "http://10.111.109.10:32080" }
-  - { name: "Prometheus",          url: "http://10.111.109.10:31777" }
-  - { name: "Kibana",              url: "http://10.111.109.10:30602" }
-  - { name: "Elasticsearch",       url: "http://10.111.109.10:30909" }
-  - { name: "Jaeger",              url: "http://10.111.109.10:31388" }
-  - { name: "APM (Kibana)",        url: "http://10.111.109.10:30602/app/apm" }
-  - { name: "Uptime (Kibana)",     url: "http://10.111.109.10:30602/app/uptime" }
-  - { name: "Synthetics (Kibana)", url: "http://10.111.109.10:30602/app/synthetics" }
-  - { name: "Logs (Kibana)",       url: "http://10.111.109.10:30602/app/observability-logs-explorer" }
-  # Security
-  - { name: "Vault",               url: "http://10.111.109.10:30820" }
-  # Ingress / Data-plane
-  - { name: "HAProxy Stats",       url: "http://10.111.109.10:30989/stats" }
-  - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.10:32173" }
-  # External data-layer VMs (Spark + SeaweedFS distributed)
-  - { name: "Spark Master",        url: "http://10.111.109.27:8080" }
-  - { name: "Spark History",       url: "http://10.111.109.27:18080" }
-  - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "http://uat-app.aka.sm/ui/account/login" }
+      - { name: "Common Swagger",      url: "http://uat-api.aka.sm/common/swagger/index.html" }
+      - { name: "CDN",                 url: "http://uat-cdn.aka.sm" }
+  - name: "K8s Management"
+    items:
+      - { name: "Rancher",             url: "https://10.111.109.10:31443" }
+      - { name: "ArgoCD",              url: "http://10.111.109.10:31080" }
+      - { name: "Hubble UI",           url: "http://10.111.109.10:31235" }
+      - { name: "Longhorn Storage",    url: "http://10.111.109.10:32088" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "http://10.111.109.10:32080" }
+      - { name: "Prometheus",          url: "http://10.111.109.10:31777" }
+      - { name: "Kibana",              url: "http://10.111.109.10:30602" }
+      - { name: "Elasticsearch",       url: "http://10.111.109.10:30909" }
+      - { name: "Jaeger",              url: "http://10.111.109.10:31388" }
+      - { name: "APM (Kibana)",        url: "http://10.111.109.10:30602/app/apm" }
+      - { name: "Uptime (Kibana)",     url: "http://10.111.109.10:30602/app/uptime" }
+      - { name: "Synthetics (Kibana)", url: "http://10.111.109.10:30602/app/synthetics" }
+      - { name: "Logs (Kibana)",       url: "http://10.111.109.10:30602/app/observability-logs-explorer" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "http://10.111.109.10:30820" }
+  - name: "Ingress"
+    items:
+      - { name: "HAProxy Stats",       url: "http://10.111.109.10:30989/stats" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.10:32173" }
+  - name: "Data Layer"
+    items:
+      - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }
+      - { name: "Spark Master",        url: "http://10.111.109.27:8080" }
+      - { name: "Spark History",       url: "http://10.111.109.27:18080" }
+  - name: "Other"
+    items:
+      - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
+      - { name: "GitHub",              url: "https://github.com/smartmessage" }
+      - { name: "vCenter",             url: "https://10.111.109.150" }
+      - { name: "ESXi 82",             url: "https://10.111.109.82/ui" }
+      - { name: "ESXi 83",             url: "https://10.111.109.83/ui" }

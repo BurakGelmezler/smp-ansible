@@ -19,10 +19,24 @@ customer_cluster_vip: "{{ rke2_vip_address | default(kube_vip_address | default(
 # API Gateway VIP (DMZ public-facing), optional per customer
 customer_gateway_vip: ""
 
-# Per-customer bookmark service list — { name, url } objects.
-# Set in customers/<cust>/group_vars/all/main.yml. Empty default means no
-# bookmarks rendered (operator must declare what's deployed in their env).
-customer_services: []
+# Per-customer bookmark service groups. Each group becomes a Chrome subfolder
+# under SmartMessage/<EnvName>. Override in customers/<cust>/group_vars/all/main.yml.
+#
+# Format:
+#   customer_service_groups:
+#     - name: "K8s Management"
+#       items:
+#         - { name: "Rancher", url: "https://..." }
+#
+# Default 'Other' group is shared across all envs (org links).
+customer_service_groups:
+  - name: "Other"
+    items:
+      - { name: "GitLab",   url: "https://gitlab.com/smartmessage" }
+      - { name: "GitHub",   url: "https://github.com/smartmessage" }
+      - { name: "vCenter",  url: "https://10.111.109.150" }
+      - { name: "ESXi 82",  url: "https://10.111.109.82/ui" }
+      - { name: "ESXi 83",  url: "https://10.111.109.83/ui" }
 
 # Optional Swagger OAuth auto-login bookmarklet (a `javascript:...` string
 # that pre-fills the swagger OAuth dialog). Empty = not rendered.
