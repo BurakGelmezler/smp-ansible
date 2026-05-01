@@ -116,15 +116,15 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.46.61:31843` | - | `admin` | `XJNVNXAoI9oHEP989o67` |
-| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `5XkXV7FCwC3pU76S` |
+| Rancher | `https://10.111.46.61:31843` | - | `admin` | `XJNVNXAoI9oHEP989o67` (vault: `smp/admin_ui/rancher`) |
+| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `5XkXV7FCwC3pU76S` (vault: `smp/admin_ui/argocd`) |
 | Hubble UI | `http://10.111.46.61:31235` | `hubble-ui.kube-system:80` | - | noauth |
 
 ### 6.3 Observability (`smp-observability` namespace)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://10.111.46.61:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `SmDev2027!Grafana` |
+| Grafana | `http://10.111.46.61:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `SmDev2027!Grafana` (vault: `smp/admin_ui/grafana`) |
 | Prometheus | `http://10.111.46.61:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Elasticsearch | `http://10.111.46.61:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `QDPpZIfW9bIkGnsyfwmikCae` |
 | Kibana | `http://10.111.46.61:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `QDPpZIfW9bIkGnsyfwmikCae` |
@@ -139,18 +139,18 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
 | Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.WGi61ZyREB3ChR50Ly9iawQO` (also at `smp/system/root_token`) |
-| Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` |
+| Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
 | Fortify CIToken | - | - | - | `OTIxMTRkZTAtM2NkOS00NzQ2LWFjMWYtZGZiZjk2NGQ0NmIw` |
-| SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` |
+| SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` (vault: `smp/admin_ui/sonarqube`) |
 | SonarQube Token | - | - | - | `sqa_75edbfe9758c29cba3c6280a7fed71ee9b179102` |
-| MSSQL (Fortify DB) | `10.111.46.61:31435` | `mssql.smp-devsecops:1433` | `sa` | `Rz8#kWm4vNp7Xs3!Lq9` |
+| MSSQL (Fortify DB) | `10.111.46.61:31435` | `mssql.smp-devsecops:1433` | `sa` | `Rz8#kWm4vNp7Xs3!Lq9` (vault: `smp/admin_ui/mssql_fortify_sa`) |
 | PostgreSQL (Sonar DB) | ClusterIP only | `postgresql.smp-devsecops:5432/sonarqube` | `sonarqube` | `Hv3@rLn6kWx9Qp2!Mz8` |
 
 ### 6.5 Infrastructure (Ingress & Messaging)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` |
+| HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` (vault: `smp/admin_ui/haproxy_stats`) |
 | HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `lS8!i1Xd1Bu895` |
 | HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `lS8!i1Xd1Bu895` |
 | HAProxy - RMQ SSL | `10.111.46.61:32539` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
@@ -179,7 +179,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Component | External URL / Port | K8s URL | User | Password |
 |-----------|---------------------|---------|------|----------|
 | SMSC Mockup UI | `http://10.111.46.61:30088` | `smp-mockup-smsc.smp-mockup:88` | - | noauth |
-| SMSC Mockup SMPP | `10.111.46.61:30775` | `smp-mockup-smsc.smp-mockup:2775` | `smppclient1` | `password` |
+| SMSC Mockup SMPP | `10.111.46.61:30775` | `smp-mockup-smsc.smp-mockup:2775` | `smppclient1` | `password` (vault: `smp/admin_ui/smsc_mockup_smpp`) |
 
 ### 6.8 Harici VM Servisleri (Data Layer)
 
@@ -190,11 +190,11 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | RabbitMQ (direkt) | `10.111.46.103:5672/5671` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | RabbitMQ Mgmt (direkt) | `http://10.111.46.103:15672` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | PostgreSQL (direkt) | `10.111.46.105:5432` | DEV-X-PSQL-01 | `odc` | `lS8!i1Xd1Bu895` |
-| MSSQL | `10.111.46.104:1433` | DEV-X-MSQL-01 | `sa` | `TestMssql2026!Str0ng` |
-| Oracle (TCP) | `10.111.46.106:1521` | DEV-X-ORCL-01 | `system` (SID: `FREE`, PDB: `FREEPDB1`) | `DevOracle2027_safe` |
-| Oracle (TCPS/SSL) | `10.111.46.106:1522` | DEV-X-ORCL-01 | `system` | `DevOracle2027_safe` (wallet: `/opt/oracle/wallet`) |
-| ClickHouse (Native) | `10.111.46.111:9000` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` |
-| ClickHouse (Play UI) | `http://10.111.46.111:8123/play` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` |
+| MSSQL | `10.111.46.104:1433` | DEV-X-MSQL-01 | `sa` | `TestMssql2026!Str0ng` (vault: `smp/admin_ui/mssql_default`) |
+| Oracle (TCP) | `10.111.46.106:1521` | DEV-X-ORCL-01 | `system` (SID: `FREE`, PDB: `FREEPDB1`) | `DevOracle2027_safe` (vault: `smp/admin_ui/oracle_system`) |
+| Oracle (TCPS/SSL) | `10.111.46.106:1522` | DEV-X-ORCL-01 | `system` | `DevOracle2027_safe` (vault: `smp/admin_ui/oracle_system`, wallet: `/opt/oracle/wallet`) |
+| ClickHouse (Native) | `10.111.46.111:9000` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` (vault: `smp/admin_ui/clickhouse`) |
+| ClickHouse (Play UI) | `http://10.111.46.111:8123/play` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` (vault: `smp/admin_ui/clickhouse`) |
 | Spark Master UI | `http://10.111.46.110:8080` | DEV-X-SPRK-01 | - | noauth |
 | Spark History | `http://10.111.46.110:18080` | DEV-X-SPRK-01 | - | noauth |
 | Spark Endpoint | `spark://10.111.46.110:7077` | DEV-X-SPRK-01 | - | - |
