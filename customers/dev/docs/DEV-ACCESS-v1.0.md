@@ -266,6 +266,24 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 > **Compat layer:** JB-wrk Java app `Spring Cloud Vault` ile `smp/data/dev/Dev_<Tech>_<Config>` legacy konvansiyonunu okuyor. JB-wrk tamamen .NET'e migrate olana kadar bu eski path'ler aynı password'lerle duplicate olarak tutuluyor. .NET app'ler artık sadece flat path'ten okur.
 
+### Stage 2 — Hierarchical path layout (seeded 2026-05-01, alias 30g)
+
+`smp/data/<flat>` entry'ler `data_layer/` ve `certificates/` altına **kopyalandı** (read-only mirror). Eski flat path'ler **30 gün alias** olarak kalır; framework `SecretConventionHelper.AllEntries` `data_layer/<key>` kullanacak şekilde update edildikten sonra (smp.framework-repo MR, sonraki) eski flat path'ler silinir.
+
+| Eski path | Yeni path |
+|---|---|
+| `smp/data/redis_default`          | `smp/data/data_layer/redis_default` |
+| `smp/data/redis_mta`              | `smp/data/data_layer/redis_mta` |
+| `smp/data/rabbit_default`         | `smp/data/data_layer/rabbit_default` |
+| `smp/data/mongo_{default,history,audience,permission}` | `smp/data/data_layer/mongo_*` |
+| `smp/data/sql_{default,replica,common_default,common_replica}` | `smp/data/data_layer/sql_*` |
+| `smp/data/elastic`                | `smp/data/data_layer/elastic` |
+| `smp/data/s3_default`             | `smp/data/data_layer/s3_default` |
+| `smp/data/ftp_default`            | `smp/data/data_layer/ftp_default` |
+| `smp/data/cert_password`          | `smp/data/certificates/cert_password` |
+| `smp/data/kestrel_certpassword`   | `smp/data/certificates/kestrel_certpassword` |
+| `smp/data/apgw_tls`               | `smp/data/certificates/apgw_tls` |
+
 ### Vault Admin / Identity / System Mirror (Stage 1.1, seeded 2026-05-01)
 
 Operatör (UI) password'leri + OAuth client credentials + Vault self-reference Vault'ta da tutuluyor. Şu an **mirror** — DEV-ACCESS tablolarındaki plaintext'ler hâlâ canlı kaynak (helm chart values, K8s Secret). Stage 1.2'de VSO + helm `existingSecret` ile Vault tek source of truth olacak; o zaman bu tablolarda plaintext kolonu kaldırılır, `Vault Path` kolonu ile değiştirilir.
