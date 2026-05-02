@@ -124,6 +124,30 @@
     - role: nginx
       tags: [nginx, apigateway, gateway]
 
+# --- Phase 3.7: keepalived cleanup (nginx_ha_enabled=false) ---
+# Idempotent disable + mask — eski deploy'larda keepalived install edilmiş
+# olsa bile (HA enable sonrası HA disable senaryosu) systemd unit "failed"
+# state'te lingering kalmasın. nginx_ha_enabled=true ise zaten keepalived
+# rolü Phase 2 etrafında kuruluyor, bu task skip ediliyor.
+- name: "Phase 3.7 - keepalived cleanup (HA disabled)"
+  hosts: apigateway
+  become: true
+  tags: [keepalived, apigateway, cleanup]
+  tasks:
+    - name: Stop + mask keepalived (idempotent)
+      ansible.builtin.systemd:
+        name: keepalived
+        state: stopped
+        enabled: false
+        masked: true
+      failed_when: false           # service hiç kurulu değilse hata vermesin
+      when: not (nginx_ha_enabled | default(true) | bool)
+    - name: Reset failed state (lingering "failed" status'unu temizle)
+      ansible.builtin.command: systemctl reset-failed keepalived
+      changed_when: false
+      failed_when: false
+      when: not (nginx_ha_enabled | default(true) | bool)
+
 # --- Phase 4: node_exporter (monitoring) ---
 # Prometheus scrape target for CPU/memory/disk/network metrics.
 # Port 9100 (Prometheus default). Ingress controller in smp-observability
