@@ -307,18 +307,6 @@ Operatör (UI) password'leri + OAuth client credentials + Vault self-reference V
 
 Yeni 7 admin UI servisi (Hubble/Prometheus/Jaeger/Longhorn/Kafka UI/Spark UI/SeaweedFS UI) htpasswd basic-auth ile **Stage 1.2 sonrası** eklenecek (şu an `noauth`).
 
-Migration yol haritası:
-- **Stage 1.1 ✅**: Vault `admin_ui/`, `identity/`, `system/` path'lerine seed (mirror).
-- **Stage 1.2 ✅**: Vault Secrets Operator (VSO) install + per-NS bootstrap + 10 K8s Secret sync + Grafana pilot existingSecret. Admin UI native auth desteklemediği için ingress basic-auth iptal — NodePort erişim auth'suz, password Vault'ta mirror.
-- **Stage 2 part 1 ✅**: `smp/data/<flat>` → `data_layer/` + `certificates/` altına copy (mirror, 30 gün eski-path alias).
-- **Stage 2 part 2** (sonraki): smp.framework-repo MR — `SecretConventionHelper.AllEntries` `data_layer/` prefix kullan + Vault provider mount path. App rebuild + redeploy. 30 gün sonra eski flat path'ler silinir.
-- **Stage 3 part 1 ✅**: Infrastructure + system creds Vault'a:
-  - `smp/system/ansible_pki_approle` (role_id + secret_id)
-  - `smp/system/vault_unseal_keys` (5/3 Shamir keys)
-  - `smp/infrastructure/gitlab_deploy_token` (registry pull)
-  - `smp/infrastructure/alertmanager_{slack,ilert}` (webhook URLs)
-- **Stage 3 part 2 ✅** (bu MR): 23 VM root+thor password'leri `smp/infrastructure/vm_root/<hostname>` path'lerine seed (DEV-VM-INVENTORY mirror).
-- **Stage 3 part 3** (sonraki): `customers/dev/group_vars/all/vault.yml` ansible-vault dosyası küçült — sadece chicken-egg minimum (vault_root_token, AppRole). Diğer creds runtime'da Vault'tan lookup (community.hashi_vault.vault_kv2_get).
 
 ### Local Dev Vault Config
 ```json
