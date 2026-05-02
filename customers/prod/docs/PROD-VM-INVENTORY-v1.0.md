@@ -95,7 +95,7 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 | PRD-Y-KUBW-01 | prd-y-kubw-01 | PRD-Y-KUBW-01 | 10.51.165.163 | 16 | 64 GB | worker | `lKSWJS8nSHL3P8qScC` | `fAQg4msUsnKbCIXwh8` |
 | PRD-Y-KUBW-02 | prd-y-kubw-02 | PRD-Y-KUBW-02 | 10.51.165.164 | 16 | 64 GB | worker | `ytpfl09tTPyZ51vsci` | `MgJUKba36N2Nqs46Rh` |
 | PRD-Y-KUBW-03 | prd-y-kubw-03 | PRD-Y-KUBW-03 | 10.51.165.165 | 16 | 64 GB | worker | `yHdBWGrulp1EoVuDZj` | `eSTeyp7a7o9wavc8uy` |
-| PRD-Y-KUBW-04 ⚠️ | prd-y-kubw-04 | (REPROVISION YARIN) | 10.51.165.166 | 16 | 64 GB | worker | (yarın yeni pwd) | (yarın yeni pwd) |
+| PRD-Y-KUBW-04 ✅ | prd-y-kubw-04 | prd-y-kubw-04 (reprovisioned 2026-05-02) | 10.51.165.166 | 16 | 64 GB | worker | `HUWHimTK1ZneWarNUF` | `Tp2XZSrVSk0MxcGrEV` |
 | PRD-Y-KUBW-05 | prd-y-kubw-05 | prd-y-kwrk-05 | 10.51.165.169 | 16 | 64 GB | worker | `9BTSL4uL6L7YKtRSBS` | `xxNoNA8y0sAzGHcxg1` |
 
 > Post-bootstrap pwd'ler `host_vars/<host>.yml`'da vault-encrypted. Geçici kurulum pwd'si: `Prd@12Odc2026rAssa!!`.
@@ -198,3 +198,4 @@ ansible-playbook -i customers/prod/data.yml \
 | 2026-05-01 | v1.1 — 13 VM tam liste, 8 K8s + 3 SWFS + 2 APGW; Bulutistan tüm root pwd reset → `Prd@12Odc2026rAssa!!`; per-host vault.yml encrypted. |
 | 2026-05-01 | v1.2 — kubw-04 cluster'dan çıkarıldı (disk layout farklı). Yarın Bulutistan reprovision standart layout (48G xfs root + 16G swap + 100G ext4 /mnt/data). 4 worker disk de yarın grow olacak (ES 128GB PVC için). PROD bookmarks doc + html bookmark export eklendi (`PROD-BOOKMARKS-v1.0.md` + `prod-bookmarks.html`). |
 | 2026-05-02 | v1.3 — PROD LIVE. 7 K8s node Ready (kubw-04 yarın), tüm critical service'ler Running (smp-api 13/13, smp-router 2/2, smp-ui 1/1, smp-observability 23/23 ES GREEN, KEDA 5/5, Vault HA 5/5). Public api/app 302/200. ES storage geçici 30Gi (worker disk grow sonrası 120Gi+). |
+| 2026-05-02 | v1.4 — **kubw-04 reprovisioned + cluster join + worker disk grow** ✅. Bulutistan kubw-04'ü 500GB /mnt/data ile yeniden kurdu (47G xfs root + 2G swap + 500G ext4 sdb), Tier 0 vm-bootstrap + Tier 1 RKE2 worker join çalıştırıldı. Diğer 4 worker disk online genişletildi (sda 166G→582G, /mnt/data 100G→491G — Bulutistan auto growpart+pvresize+lvextend+resize2fs). 8/8 K8s Ready, 5/5 Longhorn nodes (capacity ~2.4TB free / 2.5TB total). ES PVC 30Gi → 120Gi (3-node × 120Gi GREEN, 76 shards). Longhorn over-provisioning 100% default + replica-auto-balance best-effort. host_vars şifreleri değişmedi, Vault HA `smp/infrastructure/vm_root/prd-y-kubw-04` ile sync. |
