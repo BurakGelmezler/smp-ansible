@@ -21,6 +21,13 @@ spark.authenticate                true
 spark.authenticate.secret         {{ spark_auth_secret }}
 spark.network.crypto.enabled      true
 spark.io.encryption.enabled       true
+# Spark Master refuses to start when spark.authenticate is enabled while
+# RestSubmissionServer is on (default), because the REST endpoint cannot
+# verify spark.authenticate.secret. Disable REST when auth is on. We rely
+# on the standalone Master RPC + Web UI for cluster management; REST
+# submission is a niche feature unused in our deploys (UAT Doruk install
+# 2026-05-02).
+spark.master.rest.enabled         false
 {% endif %}
 
 {% if spark_tls_enabled | bool %}
