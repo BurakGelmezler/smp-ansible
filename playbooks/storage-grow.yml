@@ -1,0 +1,157 @@
+---
+# =============================================================================
+# Storage Grow — LVM extend + filesystem resize after VM disk expansion
+# =============================================================================
+# Bulutistan/ESXi VM'in disk'ini büyüttüğünde (örn: sda 166G → 250G), bu
+# playbook idempotent fashion'da PV/VG/LV/FS extend yapar:
+#   1. partprobe + sda3 partition'ını rescan ettirir
+#   2. pvresize ile PV'yi yeni disk boyutuna eşitler
+#   3. mnt_data LV'sini VG'deki tüm boş alanı alacak şekilde extend eder
+#   4. ext4 filesystem'ı online resize2fs ile büyütür
+#
+# Trigger:
+#   - Worker disk büyütüldüğünde (Longhorn ES 128GB volume scheduling failure
+#     gibi sorunları çözmek için)
+#   - K8s master/worker veya data layer node'unda /mnt/data dolu olduğunda
+#
+# Usage:
+#   # Sadece K8s worker'larında /mnt/data büyüt:
+#   ansible-playbook -i customers/prod/k8s.yml \
+#     playbooks/storage-grow.yml \
+#     --limit kube_worker \
+#     --vault-password-file ~/.config/ansible/prod-vault-pass
+#
+#   # Hedef: /mnt/data — varsayılan; başka bir mount için override:
+#   ansible-playbook ... -e storage_grow_mount=/data
+#
+# Idempotent: zaten max boyuttaysa pvresize/lvextend/resize2fs no-op olur.
+# Online resize: ext4 mount edilirken yapılır, downtime yok.
+# =============================================================================
+
+- name: "LVM extend + filesystem resize"
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    storage_grow_mount: "/mnt/data"
+    storage_grow_lv: "mnt_data"
+    # PV partition'ı tespit et: ana boot disk genelde sda3 (Rocky default)
+    # Inventory veya host_vars'tan override edilebilir.
+    storage_grow_partition: "/dev/sda3"
+
+  tasks:
+    - name: "Detect VG hosting target LV"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        # mount edilmiş ise /mnt/data → mapper path → vg/lv ayrıştır
+        target_dev=$(findmnt -no SOURCE "{{ storage_grow_mount }}")
+        # /dev/mapper/<vg>-<lv> → vg adı
+        bn=$(basename "$target_dev")
+        # mapper'da `--` kullanılır VG/LV ayraçında (- kaçırma); pratikte
+        # SmartMessage VM'lerinde tek tire VG-LV ayraç. lvs ile doğrula:
+        lvs --noheadings -o vg_name,lv_name,lv_path | awk -v p="$target_dev" '$3==p {print $1}'
+      register: vg_detect
+      changed_when: false
+
+    - name: "Set discovered VG name"
+      ansible.builtin.set_fact:
+        storage_grow_vg: "{{ vg_detect.stdout | trim }}"
+
+    - name: "Assert VG detected"
+      ansible.builtin.assert:
+        that:
+          - storage_grow_vg | length > 0
+        fail_msg: "VG hosting {{ storage_grow_mount }} not detected. Manual check required."
+        success_msg: "Operating on VG: {{ storage_grow_vg }}, LV: {{ storage_grow_lv }}"
+
+    - name: "Show pre-grow disk state"
+      ansible.builtin.shell: |
+        echo "=== lsblk ==="
+        lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT
+        echo "=== pvs ==="
+        pvs
+        echo "=== vgs ==="
+        vgs
+        echo "=== lvs ==="
+        lvs
+        echo "=== df -h ==="
+        df -h "{{ storage_grow_mount }}"
+      register: pre_state
+      changed_when: false
+
+    - name: "Display pre-grow state"
+      ansible.builtin.debug:
+        msg: "{{ pre_state.stdout_lines }}"
+
+    # Step 1: rescan partition table — VM disk büyüdüğünde kernel hâlâ eski
+    # boyutu görür; partprobe ile yeni boyutu kabul ettir.
+    - name: "Rescan disk partitions (partprobe)"
+      ansible.builtin.command: partprobe
+      changed_when: false
+
+    # Step 2: GPT/MBR partition'ı disk sonuna kadar genişlet (growpart).
+    # Rocky Linux 9 cloud-init ile beraber growpart geliyor. Yoksa kur:
+    - name: "Ensure cloud-utils-growpart installed"
+      ansible.builtin.dnf:
+        name: cloud-utils-growpart
+        state: present
+
+    - name: "Grow partition to fill disk (idempotent)"
+      ansible.builtin.shell: |
+        # growpart döndürür: 0=resize OK, 1=NO_CHANGE, >1 hata
+        growpart $(echo "{{ storage_grow_partition }}" | sed 's/[0-9]*$//') \
+                 $(echo "{{ storage_grow_partition }}" | grep -oE '[0-9]+$')
+      register: growpart_result
+      changed_when: '"CHANGED" in growpart_result.stdout'
+      failed_when:
+        - growpart_result.rc != 0
+        - growpart_result.rc != 1   # 1 = no change needed
+
+    # Step 3: PV resize — partition genişledikten sonra LVM'in PV
+    # metadata'sını güncelle. pvresize idempotent.
+    - name: "Resize PV (pvresize)"
+      ansible.builtin.command: "pvresize {{ storage_grow_partition }}"
+      register: pvresize_result
+      changed_when: "'successfully resized' in pvresize_result.stdout or 'changed' in pvresize_result.stdout"
+
+    # Step 4: LV extend — VG'deki tüm boş alanı mnt_data LV'sine ver.
+    - name: "Extend LV to use 100% of free VG space"
+      ansible.builtin.command: "lvextend -l +100%FREE /dev/{{ storage_grow_vg }}/{{ storage_grow_lv }}"
+      register: lvextend_result
+      changed_when: "'successfully resized' in lvextend_result.stdout or 'extended' in lvextend_result.stdout.lower()"
+      failed_when:
+        - lvextend_result.rc != 0
+        - "'matches existing size' not in lvextend_result.stderr"
+        - "'New size given' not in lvextend_result.stderr"
+
+    # Step 5: ext4 filesystem online grow — resize2fs idempotent, no umount.
+    - name: "Resize ext4 filesystem online (resize2fs)"
+      ansible.builtin.command: "resize2fs /dev/{{ storage_grow_vg }}/{{ storage_grow_lv }}"
+      register: resize2fs_result
+      changed_when: "'nothing to do' not in resize2fs_result.stdout"
+      failed_when:
+        - resize2fs_result.rc != 0
+        - "'Nothing to do' not in resize2fs_result.stderr | default('')"
+
+    # Verification
+    - name: "Show post-grow disk state"
+      ansible.builtin.shell: |
+        echo "=== lsblk ==="
+        lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT
+        echo "=== df -h ==="
+        df -h "{{ storage_grow_mount }}"
+      register: post_state
+      changed_when: false
+
+    - name: "Display post-grow state"
+      ansible.builtin.debug:
+        msg: "{{ post_state.stdout_lines }}"
+
+    - name: "Notify Longhorn to rescan node disk capacity (best-effort)"
+      ansible.builtin.debug:
+        msg: |
+          {{ storage_grow_mount }} expanded. Longhorn node CRD will reconcile
+          the new capacity within ~30s (longhorn-manager polls /mnt/data via
+          DiskInfo every storage update interval). To force immediate rescan,
+          patch node CRD or restart longhorn-manager pod for this node:
+            kubectl -n longhorn-system rollout restart daemonset longhorn-manager

@@ -1,6 +1,6 @@
 # SmartMessage PROD — VM Inventory & OS-level Access
 
-**Version:** 1.1 | **Tarih:** 2026-05-01 | **Ortam:** PROD | **DC:** Bulutistan (Y)
+**Version:** 1.2 | **Tarih:** 2026-05-01 | **Ortam:** PROD | **DC:** Bulutistan (Y)
 
 > **Hand-maintained** — bu dosya `customer-docs` role tarafından yazılmaz (override `customers/prod/group_vars/all/main.yml`).
 > Servis/uygulama credential'ları için `PROD-ACCESS-v1.0.md`'a bakınız.
@@ -95,7 +95,7 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 | PRD-Y-KUBW-01 | prd-y-kubw-01 | PRD-Y-KUBW-01 | 10.51.165.163 | 16 | 64 GB | worker | `lKSWJS8nSHL3P8qScC` | `fAQg4msUsnKbCIXwh8` |
 | PRD-Y-KUBW-02 | prd-y-kubw-02 | PRD-Y-KUBW-02 | 10.51.165.164 | 16 | 64 GB | worker | `ytpfl09tTPyZ51vsci` | `MgJUKba36N2Nqs46Rh` |
 | PRD-Y-KUBW-03 | prd-y-kubw-03 | PRD-Y-KUBW-03 | 10.51.165.165 | 16 | 64 GB | worker | `yHdBWGrulp1EoVuDZj` | `eSTeyp7a7o9wavc8uy` |
-| PRD-Y-KUBW-04 | prd-y-kubw-04 | PRD-Y-KUBW-04 | 10.51.165.166 | 16 | 64 GB | worker | `HUWHimTK1ZneWarNUF` | `Tp2XZSrVSk0MxcGrEV` |
+| PRD-Y-KUBW-04 ⚠️ | prd-y-kubw-04 | (REPROVISION YARIN) | 10.51.165.166 | 16 | 64 GB | worker | (yarın yeni pwd) | (yarın yeni pwd) |
 | PRD-Y-KUBW-05 | prd-y-kubw-05 | prd-y-kwrk-05 | 10.51.165.169 | 16 | 64 GB | worker | `9BTSL4uL6L7YKtRSBS` | `xxNoNA8y0sAzGHcxg1` |
 
 > Post-bootstrap pwd'ler `host_vars/<host>.yml`'da vault-encrypted. Geçici kurulum pwd'si: `Prd@12Odc2026rAssa!!`.
@@ -195,3 +195,6 @@ ansible-playbook -i customers/prod/data.yml \
 | Tarih | Değişiklik |
 |-------|------------|
 | 2026-05-01 | v1.0 — İlk sürüm. 5 yeni VM (2 APGW + 3 SWFS) envanteri. K8s 6 VM cred bekleniyor. 3. master eklenecek. |
+| 2026-05-01 | v1.1 — 13 VM tam liste, 8 K8s + 3 SWFS + 2 APGW; Bulutistan tüm root pwd reset → `Prd@12Odc2026rAssa!!`; per-host vault.yml encrypted. |
+| 2026-05-01 | v1.2 — kubw-04 cluster'dan çıkarıldı (disk layout farklı). Yarın Bulutistan reprovision standart layout (48G xfs root + 16G swap + 100G ext4 /mnt/data). 4 worker disk de yarın grow olacak (ES 128GB PVC için). PROD bookmarks doc + html bookmark export eklendi (`PROD-BOOKMARKS-v1.0.md` + `prod-bookmarks.html`). |
+| 2026-05-02 | v1.3 — PROD LIVE. 7 K8s node Ready (kubw-04 yarın), tüm critical service'ler Running (smp-api 13/13, smp-router 2/2, smp-ui 1/1, smp-observability 23/23 ES GREEN, KEDA 5/5, Vault HA 5/5). Public api/app 302/200. ES storage geçici 30Gi (worker disk grow sonrası 120Gi+). |
