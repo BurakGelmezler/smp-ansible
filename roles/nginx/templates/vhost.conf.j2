@@ -107,6 +107,11 @@ server {
 {% if nginx_backend_tls_ca is defined %}
         proxy_ssl_trusted_certificate {{ nginx_backend_tls_ca }};
 {% endif %}
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_ssl_name $host;
         proxy_ssl_server_name on;
 {% endif %}
 {% if location.client_max_body_size is defined %}
