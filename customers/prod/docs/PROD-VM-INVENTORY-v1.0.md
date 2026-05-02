@@ -95,10 +95,18 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 | PRD-Y-KUBW-01 | prd-y-kubw-01 | PRD-Y-KUBW-01 | 10.51.165.163 | 16 | 64 GB | worker | `lKSWJS8nSHL3P8qScC` | `fAQg4msUsnKbCIXwh8` |
 | PRD-Y-KUBW-02 | prd-y-kubw-02 | PRD-Y-KUBW-02 | 10.51.165.164 | 16 | 64 GB | worker | `ytpfl09tTPyZ51vsci` | `MgJUKba36N2Nqs46Rh` |
 | PRD-Y-KUBW-03 | prd-y-kubw-03 | PRD-Y-KUBW-03 | 10.51.165.165 | 16 | 64 GB | worker | `yHdBWGrulp1EoVuDZj` | `eSTeyp7a7o9wavc8uy` |
-| PRD-Y-KUBW-04 | prd-y-kubw-04 | PRD-Y-KUBW-04 | 10.51.165.166 | 16 | 64 GB | worker | `HUWHimTK1ZneWarNUF` | `Tp2XZSrVSk0MxcGrEV` |
+| PRD-Y-KUBW-04 ✅ | prd-y-kubw-04 | prd-y-kubw-04 (reprovisioned 2026-05-02) | 10.51.165.166 | 16 | 64 GB | worker | `HUWHimTK1ZneWarNUF` | `Tp2XZSrVSk0MxcGrEV` |
 | PRD-Y-KUBW-05 | prd-y-kubw-05 | prd-y-kwrk-05 | 10.51.165.169 | 16 | 64 GB | worker | `9BTSL4uL6L7YKtRSBS` | `xxNoNA8y0sAzGHcxg1` |
 
 > Post-bootstrap pwd'ler `host_vars/<host>.yml`'da vault-encrypted. Geçici kurulum pwd'si: `Prd@12Odc2026rAssa!!`.
+>
+> **Disk layout (LVM, 2026-05-02 grow sonrası):**
+> - **kubw-01/02/03/05**: sda **582G** (boot 1G EFI + 1G xfs + 580G LVM → 48G root xfs + 16G swap + **500G ext4 `/mnt/data`**) — Bulutistan online disk extend (growpart+pvresize+lvextend+resize2fs auto)
+> - **kubw-04**: sda 50G + **sdb 500G** (boot + 47G root xfs + 2G swap; sdb 500G ext4 `/mnt/data`) — reprovisioned 2026-05-02
+> - kubm-01/02/03: sda 166G standart (48G root + 16G swap + 100G `/mnt/data` — masters'ta extend yok, K8s control plane data layer kullanmaz)
+>
+> **Longhorn capacity** (5 worker × 491G mnt-data after 25% reserve): **~2.4TB usable, ~2.7TB total**
+>
 > **Hostname rename listesi (6 host):**
 > - PRD-Y-KUBM-01/02 (UPPERCASE → lowercase)
 > - PRD-Y-KUBW-02/03/04 (UPPERCASE → lowercase)
@@ -195,3 +203,5 @@ ansible-playbook -i customers/prod/data.yml \
 | Tarih | Değişiklik |
 |-------|------------|
 | 2026-05-01 | v1.0 — İlk sürüm. 5 yeni VM (2 APGW + 3 SWFS) envanteri. K8s 6 VM cred bekleniyor. 3. master eklenecek. |
+| 2026-05-02 | **kubw-04 reprovisioned** ✅ — Bulutistan 500GB /mnt/data ile yeniden kurdu (47G root xfs + 2G swap + 500G ext4 sdb), AD-joined, kernel updated. Tier 0 vm-bootstrap + Tier 1 RKE2 worker join çalıştırıldı. 8/8 K8s node Ready, 5/5 Longhorn nodes (kubw-04 482GB free). Şifreler değişmedi (host_vars + Vault HA `smp/infrastructure/vm_root/prd-y-kubw-04` aynı, vm-bootstrap host_vars'tan VM'e set etti). |
+| 2026-05-02 | **Worker disk grow** ✅ — kubw-01/02/03/05 disk 166G → 582G online genişletildi (Bulutistan auto growpart+pvresize+lvextend+resize2fs). Tüm 5 worker `/mnt/data` artık 491G ext4 → **Longhorn capacity 2.4TB free / 2.7TB total**. ES PVC 30Gi → 120Gi (3-node × 120Gi GREEN). Longhorn over-provisioning 100% default + replica-auto-balance best-effort. |
