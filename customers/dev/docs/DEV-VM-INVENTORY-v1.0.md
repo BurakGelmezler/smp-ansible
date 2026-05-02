@@ -66,7 +66,6 @@
 |----|-------------|-----|------|-----|-----|--------|--------|----------|----------|------|
 | DEV-X-SWFS-01 | dev-x-swfs-01 | 10.111.46.120 | 4 | 8 GB | Rocky 9.7 | 5.14.0-611.47.1 | SeaweedFS S3 (:9333 :8333 :8888) | `sm2027dev99` | `Eosxmuxxxl5FlaELvelp` | 83 |
 | DEV-X-SFTP-01 | dev-x-sftp-01 | 10.111.68.81 | 1 | 4 GB | Rocky 9.7 | 5.14.0-611.47.1 | SFTP (:22) | `Hn4kTz7wRm9xLv3B` | `Rk7mWz3nTp9xLv4B` | 83 |
-| DEV-X-NFSS-01 | dev-x-nfss-01 | 10.111.46.90 | 1 | 4 GB | Rocky 9.7 | 5.14.0-611.47.1 | NFS Server (`/data/nfs/dev-smp`) | `Rx4mTz7nWp3kLv9H` | `Lx9nWp4kTz7mRv3B` | 82 |
 
 ### 2.6 Analytics / ML
 
