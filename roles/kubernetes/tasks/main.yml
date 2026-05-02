@@ -10,6 +10,15 @@
   ansible.builtin.include_tasks: prereqs.yml
   tags: [rke2, prereqs]
 
+# /var/lib/{rancher,longhorn} ayri /mnt/data LVM'ine bind mount (root partition
+# OS-only kalsin). VM template'inde /mnt/data ayri disk olarak hazir olmasi
+# gerek (ZRH/UAT/PROD VM provisioning standardi). DEV'de eski layout
+# korunmasi icin guard default false. Ortam group_vars'da true set edilir.
+- name: K8s data dir bind mount /mnt/data
+  ansible.builtin.include_tasks: data-disk-bind.yml
+  when: k8s_data_dir_use_mnt | default(false) | bool
+  tags: [rke2, prereqs, mnt]
+
 - name: Firewall (servers)
   ansible.posix.firewalld:
     port: "{{ item }}"

@@ -1,0 +1,74 @@
+---
+# =============================================================================
+# K8s data dir bind mount → /mnt/data (FRESH INSTALL ONLY)
+# =============================================================================
+# RKE2 default install /var/lib/rancher (containerd images + RKE2 config) +
+# /var/lib/longhorn (replicas) altinda data tutar — root partition (37G).
+# Bu task ayri /mnt/data LVM'ine bind mount yapar:
+#
+#   /mnt/data/rancher  → /var/lib/rancher  (containerd snapshots, GBs)
+#   /mnt/data/longhorn → /var/lib/longhorn (replicas, GBs-TBs)
+#
+# /var/lib/kubelet KASITLI olarak BIND EDILMEZ — pod ephemeral data
+# (configmap volumes, emptyDir, NFS PVC mount points) kubelet stop
+# sonrasi temizlenir, pod restart'ta yeniden olusur. Root partition'da
+# kalmasi guvenli (max ~5G).
+#
+# IDEMPOTENT: bind zaten varsa skip. /etc/fstab'a yazar (reboot persist).
+#
+# YALNIZ FRESH INSTALL ICIN: Mevcut cluster data'sini /var/lib altinda
+# tutuyorsa, bu task'i calistirmadan ONCE manuel migration gerekir
+# (rke2 stop → rsync → bu task → rke2 start). Aksi halde bind mount
+# original data'yi gizler, RKE2 baslayamaz.
+#
+# Guard variable: k8s_data_dir_use_mnt (default: false). ZRH/UAT/PROD
+# group_vars'da true set edilir. DEV'de false (mevcut VM template /mnt/data
+# yok, eski layout korunur).
+# =============================================================================
+
+- name: "data-disk-bind | /mnt/data mount edilmis mi kontrol"
+  ansible.builtin.command: findmnt -n /mnt/data
+  register: _mnt_data_mount
+  changed_when: false
+  failed_when: false
+
+- name: "data-disk-bind | /mnt/data yoksa fail (VM template eksik)"
+  ansible.builtin.fail:
+    msg: |
+      /mnt/data ayri filesystem olarak mount edilmemis.
+      VM template'inde ayri disk + LVM + ext4 hazir olmasi gerekiyor.
+      ZRH/UAT/PROD VM provisioning'i kontrol et.
+  when: _mnt_data_mount.rc != 0
+
+- name: "data-disk-bind | /mnt/data altinda hedef dizinler"
+  ansible.builtin.file:
+    path: "/mnt/data/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - rancher
+    - longhorn
+
+- name: "data-disk-bind | /var/lib/{{ item }} dizini (bind hedefi)"
+  ansible.builtin.file:
+    path: "/var/lib/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - rancher
+    - longhorn
+
+- name: "data-disk-bind | bind mount + /etc/fstab (idempotent)"
+  ansible.posix.mount:
+    path: "/var/lib/{{ item }}"
+    src: "/mnt/data/{{ item }}"
+    fstype: none
+    opts: bind
+    state: mounted
+  loop:
+    - rancher
+    - longhorn

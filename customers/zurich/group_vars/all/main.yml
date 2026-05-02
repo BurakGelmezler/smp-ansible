@@ -42,6 +42,13 @@ redis_sentinel_enabled: true
 mongodb_replicaset_enabled: true
 mongodb_replicaset_name: "smp-rs-prod"
 
+# K8s data dir → /mnt/data ayri LVM (root partition OS-only kalsin).
+# VM template'inde 1TB /mnt/data ext4 hazir. RKE2/Longhorn data oraya bind
+# mount edilir (roles/kubernetes/tasks/data-disk-bind.yml). Yeni install'da
+# otomatik gelir; mevcut ZRH cluster icin tek seferlik manuel migration
+# yapildi (rke2 stop → rsync → bind → rke2 start, 2026-05-02).
+k8s_data_dir_use_mnt: true
+
 # RabbitMQ — Zurich vhost + application user used by SMP .NET clients
 rabbitmq_vhost: "smp_zurich_prod"
 rabbitmq_app_user: "smartmessage"
