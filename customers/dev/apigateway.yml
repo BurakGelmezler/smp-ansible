@@ -114,7 +114,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-admin
             servers:
@@ -123,7 +123,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-api
             servers:
@@ -132,7 +132,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-botconnector
             servers:
@@ -141,7 +141,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-channelconnector
             servers:
@@ -150,7 +150,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-flowdriver
             servers:
@@ -159,7 +159,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-identityserver
             servers:
@@ -168,7 +168,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-mediaserver
             servers:
@@ -177,7 +177,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-monitor
             servers:
@@ -186,7 +186,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-reporter
             servers:
@@ -195,7 +195,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
           - name: connect-storage
             servers:
@@ -204,7 +204,7 @@ all:
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
-            tls: false
+            tls: true
 
         # --- Virtual hosts ---
         nginx_vhosts:
@@ -218,28 +218,28 @@ all:
             locations:
               # Connect services (VM-based, K8s'e tasinana kadar)
               - path: /connect/web/
-                proxy_pass: "http://connect-web/"
+                proxy_pass: "https://connect-web/"
               - path: /connect/admin/
-                proxy_pass: "http://connect-admin/"
+                proxy_pass: "https://connect-admin/"
               - path: /connect/api/
-                proxy_pass: "http://connect-api/"
+                proxy_pass: "https://connect-api/"
               - path: /connect/botconnector/
-                proxy_pass: "http://connect-botconnector/"
+                proxy_pass: "https://connect-botconnector/"
               - path: /connect/channelconnector/
-                proxy_pass: "http://connect-channelconnector/"
+                proxy_pass: "https://connect-channelconnector/"
               - path: /connect/flowdriver/
-                proxy_pass: "http://connect-flowdriver/"
+                proxy_pass: "https://connect-flowdriver/"
               - path: /connect/identityserver/
-                proxy_pass: "http://connect-identityserver/"
+                proxy_pass: "https://connect-identityserver/"
               - path: /connect/media/
-                proxy_pass: "http://connect-mediaserver/"
+                proxy_pass: "https://connect-mediaserver/"
               - path: /connect/monitor/
-                proxy_pass: "http://connect-monitor/"
+                proxy_pass: "https://connect-monitor/"
                 websocket: true
               - path: /connect/reporter/
-                proxy_pass: "http://connect-reporter/"
+                proxy_pass: "https://connect-reporter/"
               - path: /connect/storage/
-                proxy_pass: "http://connect-storage/"
+                proxy_pass: "https://connect-storage/"
                 client_max_body_size: "500m"
               # SMP services (K8s Ingress)
               - path: /health
@@ -270,13 +270,13 @@ all:
             client_max_body_size: "100m"
             locations:
               - path: /connect/web/
-                proxy_pass: "http://connect-web/"
+                proxy_pass: "https://connect-web/"
               - path: /connect/admin/
-                proxy_pass: "http://connect-admin/"
+                proxy_pass: "https://connect-admin/"
               - path: /connect/api/
-                proxy_pass: "http://connect-api/"
+                proxy_pass: "https://connect-api/"
               - path: /connect/monitor/
-                proxy_pass: "http://connect-monitor/"
+                proxy_pass: "https://connect-monitor/"
                 websocket: true
               - path: /health
                 return: "200 'OK'"
