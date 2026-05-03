@@ -1,0 +1,262 @@
+---
+# =============================================================================
+# Vault KV Seed (Hierarchy) — full 5-category seed for SMP envs
+# =============================================================================
+# Bir tek playbook ile Vault KV hierarchy'sinin TAMAMINI seed eder. Mevcut
+# parça parça mekanizmayı (vault-bootstrap → system, password-manager →
+# infrastructure/data_layer, nginx role → certificates, manuel → admin_ui)
+# bir noktada toplar.
+#
+# Hierarchy (smp/ KV v2 mount):
+#   smp/system/         — operator-only (root_token, ansible_pki_approle, unseal_keys)
+#   smp/infrastructure/ — cluster-wide (rke2_token, gitlab_deploy_token, vm_root/<host>,
+#                         alertmanager_slack, alertmanager_ilert, ...)
+#   smp/certificates/   — TLS materials (apgw_tls, cert_password, kestrel_certpassword)
+#   smp/admin_ui/       — UI admin creds (grafana, rancher, argocd, sonarqube, ...)
+#   smp/data_layer/     — app runtime creds (sql_*, mongo_*, redis_*, rabbit_*, elastic,
+#                         s3_default, ftp_default) — framework yeni convention
+#
+# Idempotency:
+#   - Var olan key'ler korunur (skip), eksik olanlar:
+#       * vault_<key>_<field> Ansible var'ı varsa → onu kullan
+#       * yoksa + password_manager_allow_generate=true → random generate
+#       * yoksa + generate disabled → fail (operatör elle dolduracak)
+#
+# Usage:
+#   ansible-playbook -i customers/prod/k8s.yml \
+#     playbooks/vault-seed-hierarchy.yml \
+#     --vault-password-file=~/.config/ansible/prod-vault-pass
+#
+# Required base vars (customers/<env>/group_vars/all/vault.yml içinde encrypted):
+#   vault_root_token                       (Vault auth)
+#   vault_pki_addr                         (Vault address; default kube-vip:30820)
+#   vault_seed_admin_ui_passwords          (dict: grafana/rancher/argocd/... → password)
+#   vault_seed_infrastructure_secrets      (dict: rke2_token, gitlab_deploy_token, ...)
+#   vault_seed_data_layer_secrets          (dict: sql_default, mongo_default, ...)
+# =============================================================================
+
+- name: "Vault seed — hierarchy (system/infrastructure/certificates/admin_ui/data_layer)"
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    vault_addr: "{{ vault_pki_addr | default('http://' ~ hostvars[groups['kube_master'][0]].ansible_host ~ ':30820') }}"
+    vault_token: "{{ vault_root_token }}"
+    smp_kv_mount: "smp"
+
+    # ------------------------------------------------------------------
+    # Default seed entries per category. Per-customer override in
+    # group_vars/all/vault-seed.yml (or vault.yml).
+    # ------------------------------------------------------------------
+    vault_seed_entries:
+
+      # -------- system/ (operator) ----------
+      # NOT: root_token, ansible_pki_approle, vault_unseal_keys vault-bootstrap
+      # tarafından yaratılır — bu playbook görünür referans bırakır (idempotent
+      # → mevcut değer korunur).
+      - { category: "system", key: "root_token",
+          source: "var", var_name: "vault_root_token", field: "token" }
+      - { category: "system", key: "ansible_pki_approle",
+          source: "vars", vars_map: { role_id: "vault_pki_approle_role_id",
+                                      secret_id: "vault_pki_approle_secret_id" } }
+
+      # -------- infrastructure/ (cluster-wide) ----------
+      - { category: "infrastructure", key: "rke2_token",
+          source: "var", var_name: "vault_rke2_token", field: "token" }
+      - { category: "infrastructure", key: "gitlab_deploy_token",
+          source: "var", var_name: "vault_gitlab_deploy_token", field: "token" }
+
+      # -------- certificates/ (TLS materials) ----------
+      # apgw_tls roles/nginx/bootstrap-vault-cert.yml tarafından yaratılır
+      # (cert+key+chain). Bu playbook'ta sadece password helper'ları:
+      - { category: "certificates", key: "cert_password",
+          source: "generate_or_var", var_name: "vault_cert_pfx_password" }
+      - { category: "certificates", key: "kestrel_certpassword",
+          source: "generate_or_var", var_name: "vault_kestrel_cert_password" }
+
+      # -------- admin_ui/ (UI admin creds) ----------
+      # Her UI için { username: "admin", password: "<generated|var>" }
+      - { category: "admin_ui", key: "grafana",            source: "admin_ui_user" }
+      - { category: "admin_ui", key: "rancher",            source: "admin_ui_user" }
+      - { category: "admin_ui", key: "argocd",             source: "admin_ui_user" }
+      - { category: "admin_ui", key: "prometheus",         source: "admin_ui_user" }
+      - { category: "admin_ui", key: "jaeger",             source: "admin_ui_user" }
+      - { category: "admin_ui", key: "longhorn",           source: "admin_ui_user" }
+      - { category: "admin_ui", key: "seaweed_ui",         source: "admin_ui_user" }
+      - { category: "admin_ui", key: "hubble_ui",          source: "admin_ui_user" }
+      - { category: "admin_ui", key: "haproxy_stats",      source: "admin_ui_user" }
+      - { category: "admin_ui", key: "kibana",             source: "admin_ui_user" }
+      - { category: "admin_ui", key: "fortify_ssc",        source: "admin_ui_user" }
+      - { category: "admin_ui", key: "sonarqube",          source: "admin_ui_user" }
+      - { category: "admin_ui", key: "mssql_fortify_sa",   source: "admin_ui_user" }
+      - { category: "admin_ui", key: "smsc_mockup_smpp",   source: "admin_ui_user" }
+
+      # -------- data_layer/ (app runtime) ----------
+      # vault-seed.yml ile eşit liste. Framework ileride bu path'e geçecek.
+      - { category: "data_layer", key: "sql_default",
+          source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
+      - { category: "data_layer", key: "sql_replica",
+          source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
+      - { category: "data_layer", key: "sql_common_default",
+          source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
+      - { category: "data_layer", key: "sql_common_replica",
+          source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
+      - { category: "data_layer", key: "mongo_default",
+          source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
+      - { category: "data_layer", key: "mongo_history",
+          source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
+      - { category: "data_layer", key: "mongo_audience",
+          source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
+      - { category: "data_layer", key: "mongo_permission",
+          source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
+      - { category: "data_layer", key: "redis_default",
+          source: "generate_or_var", var_name: "vault_redis_password" }
+      - { category: "data_layer", key: "redis_mta",
+          source: "generate_or_var", var_name: "vault_redis_password" }
+      - { category: "data_layer", key: "rabbit_default",
+          source: "generate_or_var", var_name: "vault_smp_rmq_smartmessage_password" }
+      - { category: "data_layer", key: "elastic",
+          source: "k8s_secret",
+          k8s_namespace: "smp-observability",
+          k8s_secret: "elasticsearch-es-elastic-user",
+          k8s_field: "elastic" }
+      - { category: "data_layer", key: "s3_default",
+          source: "vars",
+          vars_map: { accessKey: "vault_seaweedfs_admin_access",
+                      secretKey: "vault_seaweedfs_admin_secret",
+                      password:  "vault_seaweedfs_admin_secret" } }
+      - { category: "data_layer", key: "ftp_default",
+          source: "literal", literal: { password: "ftp-not-in-use" } }
+
+  tasks:
+
+    # ----------------------------------------------------------------------
+    # Step 0: KV v2 mount mevcut mu — yoksa oluştur (idempotent)
+    # ----------------------------------------------------------------------
+    - name: "Ensure kv-v2 engine enabled at {{ smp_kv_mount }}/"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/sys/mounts/{{ smp_kv_mount }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          type: kv
+          options: { version: "2" }
+        status_code: [204, 400]   # 400 = already exists
+
+    # ----------------------------------------------------------------------
+    # Step 1: Mevcut Vault key'lerini oku (idempotent skip için)
+    # ----------------------------------------------------------------------
+    - name: "Read existing Vault entry for each seed item"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ item.category }}/{{ item.key }}"
+        method: GET
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: _existing
+      loop: "{{ vault_seed_entries }}"
+      loop_control:
+        label: "{{ item.category }}/{{ item.key }}"
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step 2: Eksik olanlar için değer çöz (var / generate / k8s_secret / ...)
+    # ----------------------------------------------------------------------
+    - name: "Resolve target value for missing entries"
+      ansible.builtin.set_fact:
+        _resolved_entries: >-
+          {{
+            _resolved_entries | default([]) + [
+              {
+                'category': item.item.category,
+                'key':      item.item.key,
+                'present':  (item.status == 200),
+                'data':     (item.json.data.data if item.status == 200 else
+                             (
+                               {item.item.field | default('password'): hostvars['localhost'][item.item.var_name]}
+                                 if item.item.source == 'var' and item.item.var_name in hostvars['localhost']
+                               else (item.item.literal
+                                 if item.item.source == 'literal'
+                               else (
+                                 dict(item.item.vars_map.items() | map('first') |
+                                      zip(item.item.vars_map.values() |
+                                          map('extract', hostvars['localhost'])))
+                                   if item.item.source == 'vars'
+                               else (
+                                 {'username': 'admin',
+                                  'password': lookup('ansible.builtin.password', '/dev/null',
+                                              length=24,
+                                              chars=['ascii_letters','digits'])}
+                                   if item.item.source == 'admin_ui_user'
+                                       and (password_manager_allow_generate | default(false) | bool)
+                               else (
+                                 {'password': hostvars['localhost'][item.item.var_name]}
+                                   if item.item.source == 'generate_or_var'
+                                       and item.item.var_name in hostvars['localhost']
+                                       and hostvars['localhost'][item.item.var_name] | length > 0
+                               else (
+                                 {'password': lookup('ansible.builtin.password', '/dev/null',
+                                              length=24,
+                                              chars=['ascii_letters','digits'])}
+                                   if item.item.source == 'generate_or_var'
+                                       and (password_manager_allow_generate | default(false) | bool)
+                               else None
+                               ))))))
+                            )
+              }
+            ]
+          }}
+      loop: "{{ _existing.results }}"
+      loop_control:
+        label: "{{ item.item.category }}/{{ item.item.key }}"
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step 3: Eksik + değeri çözülemeyen entry'ler — fail (operatör doldursun)
+    # ----------------------------------------------------------------------
+    - name: "Assert no entry has unresolved value (would write empty)"
+      ansible.builtin.fail:
+        msg: |
+          Vault seed entry {{ item.category }}/{{ item.key }} missing AND no
+          value resolved (var not set + generate disabled). Action:
+            - set the matching ansible var (vault_*) in vault.yml, or
+            - run with `-e password_manager_allow_generate=true` (fresh install)
+      loop: "{{ _resolved_entries }}"
+      loop_control:
+        label: "{{ item.category }}/{{ item.key }}"
+      when:
+        - not item.present
+        - item.data is none
+
+    # ----------------------------------------------------------------------
+    # Step 4: Sadece eksik entry'leri yaz (idempotent: present=true → skip)
+    # ----------------------------------------------------------------------
+    - name: "Write missing Vault entries"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ item.category }}/{{ item.key }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data: "{{ item.data }}"
+        status_code: 200
+      loop: "{{ _resolved_entries }}"
+      loop_control:
+        label: "{{ item.category }}/{{ item.key }}"
+      when: not item.present
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step 5: Özet rapor
+    # ----------------------------------------------------------------------
+    - name: "Seed summary"
+      ansible.builtin.debug:
+        msg: |
+          Vault hierarchy seed complete.
+          Total entries:    {{ _resolved_entries | length }}
+          Already present:  {{ _resolved_entries | selectattr('present') | list | length }}
+          Newly written:    {{ _resolved_entries | rejectattr('present') | list | length }}
+          Categories:       {{ _resolved_entries | map(attribute='category') | unique | list | join(', ') }}
