@@ -23,9 +23,10 @@ all:
 
     # Control plane HA (kube-vip ARP)
     # K8s API + ingress hostNetwork tek IP'den. APGW upstream bu VIP'e baglanir.
-    # IP: Doruk network ekibinden istenecek — 10.111.109.10 placeholder.
-    # Bulutistan ticket: "Doruk K8s control plane VIP — boş bir 10.111.109.x".
-    rke2_vip_address: "10.111.109.10"           # TBD — confirm with Doruk
+    # VIP verified live 2026-05-03: kubm-01 ens192'de bind ('deprecated' flag
+    # ile — no kube-vip DaemonSet). VIP bind mekanizmasi ayri task'ta
+    # incelenecek (kube-vip helm release vs alternative).
+    rke2_vip_address: "10.111.109.10"
     # NIC name on Doruk UAT VMs is `ens192` (verified via `ip addr`).
     # Wrong interface name → kube-vip CrashLoopBackOff (Link not found) →
     # VIP never bound → master/worker joins fail with

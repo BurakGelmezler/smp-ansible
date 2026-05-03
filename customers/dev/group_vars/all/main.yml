@@ -9,6 +9,15 @@
 env: dev
 deployment_mode: basic
 
+# Safety: never auto-generate a missing password — fail the play instead so
+# operator investigates before live cred rotation. Same as UAT/PROD/ZRH.
+password_manager_allow_generate: false
+
+# DNS search suffix (parite UAT/PROD ile). data.yml/k8s.yml DNS server'ları
+# zaten 10.111.74.10 (SmartMessage internal DNS) — bu server smartmessage.com
+# zone'unu serve eder.
+dns_search: "smartmessage.com"
+
 # --- customer-docs (bookmarks + access md) variables ---
 customer: dev
 customer_display_name: "DEV"
