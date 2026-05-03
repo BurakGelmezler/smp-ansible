@@ -1,9 +1,21 @@
 ---
-# kube-vip static pod for control plane HA
+# kube-vip static pod for control-plane HA
+#
+# Manifest kubelet'in static pod dizinine ({{ rke2_static_pods_dir }}) yazilir.
+# Kubelet bu dizini node boot'ta tarar; her control-plane node'da bagimsiz
+# kube-vip pod'u doner. Leader election (vip_leaderelection=true) ile lease
+# holder VIP'i ARP ile bind eder. Lease holder kaybolursa lease_duration=15s
+# sonrasi baska pod devralir → gercek HA.
+#
+# ESKI YAPI (2026-05'e kadar): manifest server/manifests/ altindaydi → RKE2
+# Addon controller'i tek bir cluster-wide Pod objesi olarak deploy ediyordu,
+# scheduler tek master'a sabitliyor, leader dustugunde re-schedule + image
+# pull + lease timeout = 30s-2dk VIP unreachable. Bu task UAT 2026-05-03 audit
+# sonrasi yeniden yazildi.
 
-- name: Create manifests directory (RKE2 auto-deploys from here)
+- name: Ensure static pod manifests directory (kubelet auto-loads from here)
   ansible.builtin.file:
-    path: "{{ rke2_manifests_dir }}"
+    path: "{{ rke2_static_pods_dir }}"
     state: directory
     owner: root
     group: root
@@ -12,7 +24,17 @@
 - name: Render kube-vip static pod manifest
   ansible.builtin.template:
     src: kube-vip.yml.j2
-    dest: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    dest: "{{ rke2_static_pods_dir }}/kube-vip.yaml"
     owner: root
     group: root
     mode: "0644"
+
+# Migration cleanup: eski yapida manifest server/manifests/ altindaydi → RKE2
+# Addon controller'i bunu Addon CR olarak deploy ediyordu. Yeni yerinde static
+# pod calistigi anda eski Addon CR'i ayni isimde (kube-vip) bir Pod yaratacagi
+# icin catismayi onlemek adina dosyayi siliyoruz. RKE2 Addon controller dosya
+# silinince ilgili Addon CR'i ve Pod'u 1 dk icinde temizler.
+- name: Remove legacy kube-vip Addon manifest (server/manifests)
+  ansible.builtin.file:
+    path: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    state: absent

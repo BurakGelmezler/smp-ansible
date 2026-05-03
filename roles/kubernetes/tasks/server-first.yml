@@ -1,15 +1,24 @@
 ---
 # First master — RKE2 server bootstrap
 #
-# CRITICAL: kube-vip static pod manifest MUST be deployed BEFORE rke2-server starts.
-# Reason: RKE2 reads /var/lib/rancher/rke2/server/manifests/ at bootstrap and loads
-#         all static pods into the embedded containerd. If the manifest is created
-#         AFTER kube-apiserver is up, kube-vip still works (kubelet picks up the
-#         file), ama additional masters VIP'i hemen arayacağı için race olur.
+# CRITICAL: kube-vip static pod manifest MUST be in place BEFORE rke2-server
+# starts. rke2-server kubelet'i kendi icinde calistirir; kubelet boot'ta
+# {{ rke2_static_pods_dir }} dizinini tarar ve oradaki manifest'leri direkt
+# containerd uzerinden ayaga kaldirir. Manifest geç gelirse master[1..N]
+# `dial 10.111.109.10:9345: no route to host` hatasi ile join'e takilir
+# (VIP henuz bind edilmemis olur).
 
-- name: Ensure manifests directory (static pods)
+- name: Ensure RKE2 manifests directory (Addon controller dir — HelmChartConfigs)
   ansible.builtin.file:
     path: "{{ rke2_manifests_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ensure static pod manifests directory (kubelet)
+  ansible.builtin.file:
+    path: "{{ rke2_static_pods_dir }}"
     state: directory
     owner: root
     group: root
@@ -21,10 +30,20 @@
 - name: Pre-deploy kube-vip static pod manifest (control-plane VIP)
   ansible.builtin.template:
     src: kube-vip.yml.j2
-    dest: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    dest: "{{ rke2_static_pods_dir }}/kube-vip.yaml"
     owner: root
     group: root
     mode: "0644"
+  when:
+    - rke2_vip_enabled | bool
+    - rke2_vip_address | length > 0
+
+# Migration cleanup: bkz. roles/kubernetes/tasks/kube-vip.yml — eski Addon
+# manifest'i temizlenmeli ki yeni static pod ile catismasin.
+- name: Remove legacy kube-vip Addon manifest (server/manifests)
+  ansible.builtin.file:
+    path: "{{ rke2_manifests_dir }}/kube-vip.yaml"
+    state: absent
   when:
     - rke2_vip_enabled | bool
     - rke2_vip_address | length > 0

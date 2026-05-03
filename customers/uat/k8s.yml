@@ -21,11 +21,12 @@ all:
     # Burada SADECE env-ozel degerler kalir: VIP, token (vault'tan), Longhorn replica.
     rke2_token: "{{ vault_rke2_token }}"        # from vault.yml
 
-    # Control plane HA (kube-vip ARP)
+    # Control plane HA (kube-vip ARP — kubelet static pod, leader election)
     # K8s API + ingress hostNetwork tek IP'den. APGW upstream bu VIP'e baglanir.
-    # VIP verified live 2026-05-03: kubm-01 ens192'de bind ('deprecated' flag
-    # ile — no kube-vip DaemonSet). VIP bind mekanizmasi ayri task'ta
-    # incelenecek (kube-vip helm release vs alternative).
+    # roles/kubernetes/tasks/kube-vip.yml manifest'i her master'da
+    # /mnt/data/rancher/rke2/agent/pod-manifests/kube-vip.yaml altina yazar →
+    # kubelet bagimsiz pod calistirir → leader VIP'i bind eder, dustugunde
+    # 15s lease timeout sonrasi diger master devralir (gercek HA).
     rke2_vip_address: "10.111.109.10"
     # NIC name on Doruk UAT VMs is `ens192` (verified via `ip addr`).
     # Wrong interface name → kube-vip CrashLoopBackOff (Link not found) →
