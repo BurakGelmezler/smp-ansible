@@ -23,6 +23,19 @@
     owner: "{{ spark_user }}"
     group: "{{ spark_group }}"
     mode: "0644"
+    # GitLab Generic Package Registry requires auth even for "public-link" URLs.
+    # Pass the same deploy token used elsewhere via PRIVATE-TOKEN header
+    # (works for glpat- PATs and group/project deploy tokens). Header is only
+    # added when URL points at gitlab.com/api/v4 — pure-Maven mirrors stay
+    # anonymous. Without this, get_url returns HTTP 401 and Tier 3 fails at
+    # bigdata phase (UAT Doruk install 2026-05-01).
+    headers: >-
+      {{
+        {'PRIVATE-TOKEN': gitlab_deploy_token}
+        if (item.url is search('gitlab.com/api/v4'))
+           and (gitlab_deploy_token | default('') | length > 0)
+        else {}
+      }}
   loop: "{{ spark_connector_jars | selectattr('enabled', 'equalto', true) | list }}"
   loop_control:
     label: "{{ item.name }}"

@@ -40,6 +40,13 @@ cert_remote_dir: /etc/smartmessage/certs
 # Certificate TTL (Vault format)
 cert_default_ttl: "2160h"  # 90 days
 
+# Idempotency: skip cert reissue if existing cert has more than this many days
+# left before expiry. With cert_default_ttl=90d this means the role only
+# refreshes certs in the final 30 days of their lifetime — Tier 3 retries
+# stay fast (no per-host openssl/PFX/kdb churn).
+# Override per playbook with `-e cert_force_renew=true` to force reissue.
+cert_renew_before_days: 30
+
 # --- Service-to-PKI-Role Mapping ---
 # Maps inventory group name -> { cert_name, vault_role, cert_group }
 # cert_name:  output file prefix (backward compatible with certificates role)
