@@ -1,5 +1,16 @@
 ---
-# kube-vip static pod (control plane HA via ARP)
+# kube-vip static pod (control-plane HA via ARP, leader election)
+#
+# Bu manifest kubelet tarafindan dogrudan okunur ({{ rke2_static_pods_dir }}).
+# Her control-plane node'da bagimsiz pod doner, lease ile leader secilir,
+# leader VIP'i ARP ile bind eder. Leader dustugunde 15s lease timeout sonrasi
+# baska pod devralir. Mirror pod olarak `kubectl get pods -n kube-system`
+# ciktisinda gorunur ama yonetimi kubelet'tedir (scheduler/api-server'a bagimli
+# degil — chicken-and-egg sorununu cozer).
+#
+# nodeSelector/tolerations kasten YOK: static pod scheduler'dan gecmiyor,
+# kubelet manifest dosyasini buldugu node'da kosulsuz calistirir. Bu manifest
+# Ansible tarafindan sadece kube_master node'larina kopyalanir → host-side filter.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -54,20 +65,6 @@ spec:
       ip: 127.0.0.1
   hostNetwork: true
   priorityClassName: system-node-critical
-  nodeSelector:
-    node-role.kubernetes.io/control-plane: "true"
-  tolerations:
-    - key: node-role.kubernetes.io/control-plane
-      operator: Exists
-      effect: NoSchedule
-    - key: node.kubernetes.io/not-ready
-      operator: Exists
-      effect: NoSchedule
-    - key: node.cloudprovider.kubernetes.io/uninitialized
-      operator: Exists
-      effect: NoSchedule
-    - key: CriticalAddonsOnly
-      operator: Exists
   volumes:
     - hostPath:
         path: /etc/rancher/rke2/rke2.yaml
