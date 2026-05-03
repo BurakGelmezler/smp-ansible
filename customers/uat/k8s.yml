@@ -43,7 +43,9 @@ all:
     # Airgap: vendored chart bundle in smp-helm repo. Ansible copies the
     # tarball to first master then `helm upgrade --install <local-file>`.
     # No internet pull, no OCI mirror dependency.
-    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.9.1.tgz"
+    # TODO: cross-repo dependency — platform-artifacts mirror'a chart bundle
+    # push edilince bu satir kaldirilip role default OCI install'a donulebilir.
+    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.11.1.tgz"
 
     # CNI = Cilium (matches dev/zurich).
     rke2_cni: "cilium"
