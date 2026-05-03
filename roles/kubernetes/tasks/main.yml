@@ -10,7 +10,28 @@
   ansible.builtin.include_tasks: prereqs.yml
   tags: [rke2, prereqs]
 
-- name: Firewall (servers)
+# RKE2 resmi tavsiyesi (RHEL/Rocky): firewalld disable. Cilium + iptables
+# (kube-proxy KUBE-* zincirleri) cluster içi filtrelemeyi zaten yapıyor.
+# firewalld üstüne bindirince port listesi eksik kalırsa hard-to-diagnose
+# bug'lar oluyor — örn. ingress-nginx admission webhook hostNetwork :8443'ün
+# açılmaması nedeniyle kube-apiserver → webhook chain 502 atması (PROD 2026-05-03).
+- name: Disable + mask firewalld (RKE2 best practice)
+  ansible.builtin.systemd:
+    name: firewalld
+    state: stopped
+    enabled: false
+    masked: true
+  when:
+    - firewall_enabled | default(true) | bool
+    - rke2_firewalld_disable | default(true) | bool
+    - ansible_os_family == "RedHat"
+  failed_when: false  # firewalld paket olarak yoksa skip
+  tags: [rke2, firewall]
+
+# Legacy path — firewalld'yi enabled tutmak isteyen ortamlar (compliance
+# / müşteri kilidi) için. Default'ta kullanılmaz; rke2_firewalld_disable=false
+# yapılırsa devreye girer ve tüm gerekli portları açar.
+- name: Firewall (servers, legacy port-open mode)
   ansible.posix.firewalld:
     port: "{{ item }}"
     permanent: true
@@ -19,10 +40,11 @@
   loop: "{{ rke2_server_firewall_ports + rke2_cni_firewall_ports }}"
   when:
     - firewall_enabled | default(true) | bool
+    - not (rke2_firewalld_disable | default(true) | bool)
     - inventory_hostname in groups['kube_master']
   tags: [rke2, firewall]
 
-- name: Firewall (agents)
+- name: Firewall (agents, legacy port-open mode)
   ansible.posix.firewalld:
     port: "{{ item }}"
     permanent: true
@@ -31,10 +53,11 @@
   loop: "{{ rke2_agent_firewall_ports + rke2_cni_firewall_ports }}"
   when:
     - firewall_enabled | default(true) | bool
+    - not (rke2_firewalld_disable | default(true) | bool)
     - inventory_hostname in groups['kube_worker']
   tags: [rke2, firewall]
 
-- name: Open pod/service CIDR on firewall trusted zone
+- name: Open pod/service CIDR on firewall trusted zone (legacy port-open mode)
   ansible.posix.firewalld:
     source: "{{ item }}"
     zone: trusted
@@ -44,7 +67,9 @@
   loop:
     - "{{ rke2_cluster_cidr }}"
     - "{{ rke2_service_cidr }}"
-  when: firewall_enabled | default(true) | bool
+  when:
+    - firewall_enabled | default(true) | bool
+    - not (rke2_firewalld_disable | default(true) | bool)
   tags: [rke2, firewall]
 
 # --- Server (control-plane) ---
