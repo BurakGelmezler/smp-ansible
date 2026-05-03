@@ -81,7 +81,16 @@ rke2_static_pods_dir: "{{ rke2_data_dir }}/agent/pod-manifests"
 rke2_kubeconfig_mode: "0644"                 # readable by thor user
 rke2_kubeconfig_path: /etc/rancher/rke2/rke2.yaml
 
-# Firewall ports
+# Firewalld policy
+# Default: disable + mask firewalld on all RKE2 nodes (RKE2 official guidance for
+# RHEL/Rocky). Cilium + kube-proxy iptables (KUBE-* chains) provide cluster filtering;
+# host firewalld on top causes silent webhook/CNI breakage when port lists drift
+# (e.g. ingress-nginx :8443 admission webhook — PROD 2026-05-03 incident).
+# Set false to keep firewalld and use the legacy port-open path below.
+rke2_firewalld_disable: true
+
+# Firewall ports — only used when rke2_firewalld_disable=false (legacy mode).
+# Keep current with every new hostNetwork service in the cluster.
 rke2_server_firewall_ports:
   - "6443/tcp"         # kube-apiserver
   - "9345/tcp"         # RKE2 supervisor (node registration)
@@ -95,6 +104,7 @@ rke2_agent_firewall_ports:
   - "30000-32767/tcp"  # NodePort services
   - "80/tcp"           # ingress-nginx hostNetwork :80 (HTTP) — APGW reverse proxy upstream
   - "443/tcp"          # ingress-nginx hostNetwork :443 (HTTPS) — APGW reverse proxy upstream
+  - "8443/tcp"         # ingress-nginx admission webhook (hostNetwork) — kube-apiserver dials this
 
 rke2_cni_firewall_ports:
   - "8472/udp"         # VXLAN (canal/flannel)
