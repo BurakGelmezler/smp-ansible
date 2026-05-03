@@ -213,7 +213,10 @@
     - inventory_hostname == groups['kube_master'][0]
 
 - name: Check if Longhorn is already managed by ArgoCD (skip ansible install)
-  ansible.builtin.command: kubectl get application -n argocd longhorn-system -o name
+  # 4-env standart: ArgoCD 'smp-delivery' namespace'inde calisir (PROD/DEV/UAT/ZRH).
+  # Eski 'argocd' ns referansi 2026-05-03 migration'da temizlendi.
+  # `-A` ile cross-namespace search — release-name nerede olursa olsun bul.
+  ansible.builtin.shell: kubectl get applications.argoproj.io -A -o name 2>/dev/null | grep -E '/longhorn-system$' || true
   environment:
     KUBECONFIG: "{{ rke2_kubeconfig_path }}"
     PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
@@ -246,7 +249,8 @@
     # `longhorn-system` ArgoCD app takes over, ansible re-runs would fight
     # field manager: "conflict with argocd-controller". UAT 2026-05-01
     # incident — playbook re-run blocked by Longhorn PriorityClass conflict.
-    - longhorn_argocd_check.rc | default(1) != 0
+    # stdout boşsa app yok → install OK; doluysa app var → skip.
+    - (longhorn_argocd_check.stdout | default('') | trim | length) == 0
 
 # Legacy OCI mirror install — used when chart is published to
 # `<image_registry>/helm/longhorn` and `rke2_longhorn_chart_bundle` is unset.
