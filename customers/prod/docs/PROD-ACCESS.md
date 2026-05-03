@@ -8,25 +8,27 @@
 
 ---
 
-## 0. Status (2026-05-01 22:00)
+## 0. Status (2026-05-02 14:00)
 
 | Tier | Durum |
 |------|-------|
 | Tier 0 — VM Hardening (13 VM) | ✅ TAMAMLANDI |
-| Tier 1 — K8s cluster (3M + 5W RKE2) | ✅ TAMAMLANDI (kubw-04 yarın eklenecek) |
-| Tier 2 — Vault HA + bootstrap | ✅ TAMAMLANDI (PKI + AppRole + 8 secret seed) |
+| Tier 1 — K8s cluster (3M + 4W RKE2; kubw-04 yarın) | ✅ TAMAMLANDI |
+| Tier 2 — Vault HA + bootstrap | ✅ TAMAMLANDI (PKI + AppRole + 14 Prod_* secret seed) |
 | Tier 3 — SeaweedFS + APGW common+cert+vault-agent + customer CA bundle | ✅ TAMAMLANDI |
-| Tier 4 — APGW + ArgoCD app-of-apps | 🟡 KISMEN (4/14 ArgoCD app Healthy; smp-* sync yarın disk grow sonrası) |
-| **kubw-04 reprovision + worker disk grow** | 🟡 **YARIN** (Bulutistan, ES PVC 128GB için disk genişletecek) |
-| smp-worker (ayrı onayla) | EN SON |
+| Tier 4 — APGW + ArgoCD app-of-apps | ✅ TAMAMLANDI (smp-api/router/ui/observability hepsi Running) |
+| **kubw-04 reprovision + worker disk grow** | 🟡 **YARIN** (Bulutistan, ES storage 30→120Gi+ için) |
+| smp-worker (ayrı onayla) | ⏳ EN SON (sen onay verince) |
 
-**Açık aksiyonlar (yarına):**
-1. Bulutistan kubw-04'ü standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision
-2. Bulutistan 4 worker VM diskini büyüt (ES 128GB PVC için)
-3. Bizden: `playbooks/storage-grow.yml --limit kube_worker` → /mnt/data extend
-4. Bizden: kubw-04 Tier 0 + Tier 1 worker join (ansible)
-5. Longhorn 5 node reconcile + ES PVC schedule + ArgoCD smp-* apps sync
-6. Acceptance test seti
+**Açık aksiyonlar:**
+1. **Bulutistan (yarın):** kubw-04'ü standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision
+2. **Bulutistan (yarın):** 4 worker VM diskini büyüt (ES storage'i 30→120Gi+ geri çıkarmak için)
+3. **Bizden (Bulutistan sonrası):** `playbooks/storage-grow.yml --limit kube_worker` → /mnt/data extend
+4. **Bizden:** kubw-04 Tier 0 + Tier 1 worker join (ansible)
+5. **Bizden:** Longhorn 5 node reconcile + ES PVC 30→120Gi sync
+6. **Acceptance test:** `swaks` SMTP test + ArgoCD app diff temiz + 5 node Longhorn replica spread
+7. **smp-worker:** kullanıcı onayı sonrası deploy
+8. **Cosmetic backlog:** Rancher 2.13.3 turtles auto-install disable (chart-level feature flag research + MR)
 
 ---
 
@@ -292,12 +294,14 @@ Bu altyapı **smp-ansible scope dışı**, mevcut üretim sistemleri. K8s pod'la
 
 | Bileşen | Endpoint | Vhost/DB | Vault path |
 |---------|----------|----------|------------|
-| PostgreSQL (Patroni HA via HAProxy) | `10.135.9.230:5002` (primary), `:5003` (replica) | smp DB | `smp/prod/Prod_Sql_Default`, `smp/prod/Prod_Sql_Replica` |
-| RabbitMQ (HAProxy) | `10.135.9.230:5672` | vhost=smartmessage | `smp/prod/Prod_Rabbit_Default` |
+| PostgreSQL Patroni cluster | LSAPP-BLTPGR-01/02/03 (`10.51.165.177/178/179:5432`) | DB: `smpcampaign` (app) + `smpcommon` (shared); user: smpcampaign / smpcommon | `smp/prod/Prod_Sql_Default`, `Prod_Sql_Replica`, `Prod_Sql_Common_Default`, `Prod_Sql_Common_Replica` |
+| RabbitMQ cluster | LSAPP-BLTRAB-01/02/03 (`10.51.165.202/203/204:5672`) | vhost=smartmessage, user=smartmessage | `smp/prod/Prod_Rabbit_Default` |
 | Redis Sentinel (3-node) | `10.51.165.174/175/176:26379` | master=mymaster | `smp/prod/Prod_Redis_Default` |
-| MongoDB ReplicaSet (3-node) | `10.51.165.122/123/124:27017` | replicaset=prod | `smp/prod/Prod_Mongo_Default`, `smp/prod/Prod_Mongo_History` |
+| MongoDB ReplicaSet (3-node) | `10.51.165.122/123/124:27017` | replicaset=prod, user=odcsmp, db=smartmessage, SCRAM-SHA-1 | `smp/prod/Prod_Mongo_Default`, `Prod_Mongo_History` (per-app: `Prod_Mongo_Audience`, `Prod_Mongo_Permission`) |
 
-K8s tarafında HAProxy pod'u (`smp-ingress`) bu endpoint'ler için TLS proxy görevi görür. CA bundle K8s Secret'a (`smp-ca-bundle`) yüklendi (Tier 3'te).
+K8s pod'lar `haproxy.smp-ingress.svc.cluster.local` üzerinden PG (5002 primary / 5003 replica) ve RMQ (5672) clusterlarına bağlanır. Mongo + Redis K8s pod'lar doğrudan cluster IP'lerine gider (HAProxy'den geçmez). TLS OFF tüm data layer için.
+
+K8s HAProxy `replica_pgsql` backend'i Patroni-aware regex `(primary|replica)` ile çalışır — 2 replica fail durumunda primary read pool'una eklenir (cascade fail önler).
 
 ---
 
@@ -337,3 +341,11 @@ K8s tarafında HAProxy pod'u (`smp-ingress`) bu endpoint'ler için TLS proxy gö
 | 2026-05-01 | **kubw-04 disk layout standardizasyonu** — Bulutistan teslim ettiği kubw-04, diğer 7 K8s node'undan farklı LVM layout ile geldi (70G xfs root + 93G xfs `/home`, `/mnt/data` mount yok). LVM reshape sırasında script çakıldı; node cluster'dan tamamen çıkarıldı, **yarın Bulutistan standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision** edecek, sonra Tier 0 + Tier 1 worker join. |
 | 2026-05-01 | **Worker disk grow planı** — ES `elasticsearch-data` PVC 128GB faulted (ReplicaSchedulingFailure: 100GB /mnt/data'lara sığmıyor). Yarın Bulutistan 4 worker disk büyütecek; `playbooks/storage-grow.yml` (idempotent: partprobe → growpart → pvresize → lvextend → resize2fs) ile online extend. |
 | 2026-05-01 | `PROD-BOOKMARKS-v1.0.md` + `prod-bookmarks.html` — Tüm UI/API/NodePort + credential özet, browser bookmark export. |
+| 2026-05-02 | **Vault path schema** — Framework PROD'da `smp/prod/Prod_<Tech>_<Name>` arıyor (audit log'la doğrulandı: Sql_Default, Sql_Replica, Sql_Common_Default/Replica, Mongo_Default/History/Audience/Permission, Rabbit_Default, Redis_Default, Redis_Mta, Elastic, Ftp_Default, S3_Default). Yeni framework kod (`smp/data_layer/`) PROD'a henüz deploy edilmedi → eski Prod_ prefix path'leri kullanılacak. Vault'ta 14 entry restore edildi. |
+| 2026-05-02 | **K8s HAProxy backend IP fix (smp-helm MR !234)** — PROD K8s HAProxy yanlışlıkla ZRH IP'leriyle deploy edilmişti (10.51.165.20-22 PG, 10.51.165.29-31 RMQ). Gerçek backend'ler eklendi: PG `LSAPP-BLTPGR-01/02/03` (10.51.165.177-179:5432), RMQ `LSAPP-BLTRAB-01/02/03` (10.51.165.202-204). Chart `replica_pgsql` rstring `(primary\|replica)` ile Patroni-aware fallback (replica fail durumunda primary read pool'una eklenir). |
+| 2026-05-02 | **PROD chart data layer override (smp-helm MR !237)** — `customers/prod/values/_data-layer.yaml`'a Zurich pattern user/db/host config eklendi (NO PASSWORDS — framework Vault'tan okur). Pod env'lar artık DEV defaults yerine PROD-specific değerlere sahip (User=smpcommon/smpcampaign, DB=smpcommon/smpcampaign, vhost=smartmessage, Mongo replicaSet=prod/SCRAM-SHA-1). `pullPolicy: Always` (dev-latest mutable tag için). |
+| 2026-05-02 | **ES PVC 120Gi → 30Gi (smp-helm MR !239 + !241)** — Chart default 120Gi PROD worker'lara sığmıyor (max 65G free /mnt/data). Önce 50Gi (Longhorn over-provisioning 100% blokladı), sonra 30Gi'a düşürüldü. Longhorn `storage-over-provisioning-percentage: 200%` set. Disk grow sonrası storage 120Gi+'a geri çıkar. |
+| 2026-05-02 | **Misc fixes** — vault-snapshot-token secret oluşturuldu (vault-raft-snapshot CronJob için), alertmanager-slack-webhook + alertmanager-ilert-prom-prod placeholder secrets, cattle-system 388 Error helm-operation pod cleanup, rancher-turtles app uninstalled + `rancher-turtles-version` setting boşaltıldı (auto-install loop'u kırıldı). |
+| 2026-05-02 | **KEDA images mirror** — `keda-admission-webhooks:2.19.0` + `keda-metrics-apiserver:2.19.0` `ghcr.io/kedacore/*`'dan `registry.gitlab.com/smartmessage/platform-artifacts/*`'a skopeo ile mirror'landı. Mac → gitlab.com upload yavaş (30dk+ takıldı), PROD worker (kubw-01) üzerinde skopeo install + push 1dk altında tamamlandı. KEDA 5/5 Running. |
+| 2026-05-02 | **CDN bucket** — SeaweedFS S3 PUT-on-write ile bucket auto-create yapar. Manuel bucket creation gereksiz. `cdn.smartmessage.com/` 403 (intentional dir-listing block); gerçek file path `/cdn/test.png` 404 dönmesi normal (henüz upload yok). |
+| 2026-05-02 | **PROD LIVE** ✅ (smp-worker hariç) — 7 K8s node Ready (kubw-04 yarın), smp-api 13/13 Running (eventaction PG+Mongo+Rabbit Healthy), smp-router 2/2, smp-ui 1/1, smp-observability 23/23 (ES GREEN status, 3 nodes, 76 shards), smp-secret 5/5 Vault HA, KEDA 5/5, longhorn 43/43, kube-system 50/50. Tek artık: cattle-system rancher-turtles auto-install loop (4 cosmetic Error pod, Rancher 2.13.3 chart-level feature flag fix gerek — service-impact yok). |

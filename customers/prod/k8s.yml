@@ -2,23 +2,10 @@
 # =============================================================================
 # SmartMessage PROD — K8s Cluster Inventory (3 master + 5 worker)
 # =============================================================================
-# STATUS (2026-05-01):
-#
-#   • prd-y-kubm-03 (10.51.165.168)   ← FRESH, SSH OK with Prd@12Odc2026rAssa!!
-#   • prd-y-kubw-05 (10.51.165.169)   ← FRESH, hostname is currently
-#                                       'prd-y-kwrk-05' — rename via
-#                                       playbooks/hostname-rename.yml
-#                                       to 'prd-y-kubw-05'.
-#
-#   • prd-y-kubm-01 / 02 (.161 / .162)         ← SSH LOCKED, cred unknown
-#   • prd-y-kubw-01 / 02 / 03 / 04 (.163-.166) ← SSH LOCKED
-#       (Bulutistan ekibinden ya rotate edilmiş root pwd ya thor key
-#       beklenecek — alternatif: console üstünden pwd reset.)
-#
-# Tier 1 (kubernetes.yml) bu inventory ile koşulacak. Önce 6 locked node'un
-# cred'i çözülmeli. "Wipe + reinstall" stratejisinde RKE2 uninstall + bare
-# Ansible kurulum yapılır → bunun için root SSH gerekir; o yüzden cred ya da
-# console reset şart.
+# STATUS (2026-05-03 verified live via thor SSH):
+# Tüm 8 node Ready, RKE2 v1.35.3+rke2r3, 2+ gün uptime. Hostname'ler
+# inventory ile birebir uyumlu. SSH thor user + ~/.ssh/prod-thor key ile
+# tüm node'larda çalışıyor.
 # =============================================================================
 
 all:
@@ -30,30 +17,23 @@ all:
     rke2_longhorn_enabled: true
     rke2_longhorn_replica_count: 3
     rke2_longhorn_set_default_sc: true
+    # Airgap: vendored chart bundle in smp-helm repo (UAT ile parite).
+    # OCI mirror'a düşmeden local tarball'dan helm install yapar.
+    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.9.1.tgz"
     rke2_cni: cilium
     gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 
   children:
     kube_master:
       hosts:
-        prd-y-kubm-01:
-          ansible_host: 10.51.165.161   # SSH locked
-        prd-y-kubm-02:
-          ansible_host: 10.51.165.162   # SSH locked
-        prd-y-kubm-03:
-          ansible_host: 10.51.165.168   # OK
+        prd-y-kubm-01: { ansible_host: 10.51.165.161 }
+        prd-y-kubm-02: { ansible_host: 10.51.165.162 }
+        prd-y-kubm-03: { ansible_host: 10.51.165.168 }
 
     kube_worker:
       hosts:
-        prd-y-kubw-01:
-          ansible_host: 10.51.165.163   # SSH locked
-        prd-y-kubw-02:
-          ansible_host: 10.51.165.164   # SSH locked
-        prd-y-kubw-03:
-          ansible_host: 10.51.165.165   # SSH locked
-        prd-y-kubw-04:
-          ansible_host: 10.51.165.166   # SSH locked
-        prd-y-kubw-05:
-          ansible_host: 10.51.165.169   # OK — current OS hostname is
-                                        # 'prd-y-kwrk-05', rename via
-                                        # hostname-rename.yml.
+        prd-y-kubw-01: { ansible_host: 10.51.165.163 }
+        prd-y-kubw-02: { ansible_host: 10.51.165.164 }
+        prd-y-kubw-03: { ansible_host: 10.51.165.165 }
+        prd-y-kubw-04: { ansible_host: 10.51.165.166 }
+        prd-y-kubw-05: { ansible_host: 10.51.165.169 }

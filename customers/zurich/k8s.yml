@@ -27,11 +27,9 @@ all:
     rke2_longhorn_replica_count: 3              # 3 worker mevcut
     rke2_longhorn_set_default_sc: true          # 'longhorn' = cluster default SC
 
-    # CNI = Cilium (matches dev). Role default is already "cilium" — this
-    # explicit line documents the expectation for Zurich operators.
-    # TODO(zurich-cni-swap): the current cluster was bootstrapped with canal
-    # before the default flipped. Next re-deploy picks up Cilium automatically;
-    # in-place swap would need RKE2 CNI removal + `helm install cilium`.
+    # CNI = Cilium (verified live 2026-05-03: 6/6 cilium DS Ready,
+    # /etc/cni/net.d sadece 05-cilium.conflist, RKE2 config cni: ["cilium"],
+    # canal/calico kalıntı yok).
     rke2_cni: "cilium"
 
   children:

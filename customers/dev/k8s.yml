@@ -1,49 +1,52 @@
 ---
 # =============================================================================
-# DEV Environment - Kubernetes Cluster
+# DEV Environment - Kubernetes Cluster (RKE2)
 # =============================================================================
-# Basic K8s topology: 1 master + 3 worker (no control-plane HA).
-# Hostname convention: dev-x-{kubm|kubw}-NN
+# Topology: 1 master + 3 worker (HA yok — DEV single control-plane).
+# Live cluster: v1.35.3+rke2r3, Cilium CNI, Longhorn default SC (3 worker x replica 3),
+# Pod CIDR 10.42.0.0/16, Service CIDR 10.43.0.0/16 — hepsi role default.
+#
+# Common config: group_vars/all/main.yml (env, TLS, DNS, timezone, customer-docs)
+# Credentials:   group_vars/all/vault.yml (ansible-vault encrypted)
 #
 # Usage:
-#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml \
+#     --vault-password-file ~/.config/ansible/dev-vault-pass
 # =============================================================================
 
 all:
   vars:
-    env: dev
-    deployment_mode: basic
-    tls_enabled: false
-    firewall_enabled: false
+    # SSH (group_vars/all'a taşıma data.yml/apigateway.yml host-scope SSH ile çakışacağı
+    # için burada bırakıldı; geniş refactor ayrı task)
     ansible_user: thor
     ansible_ssh_private_key_file: "~/.ssh/dev-thor"
     ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
-    dns_servers:
-      - "10.111.74.10"
-      - "8.8.8.8"
 
-    # Kubernetes settings
-    kube_version: "1.32"
-    # kube_cni_plugin is a legacy kubeadm-role variable and no longer used.
-    # Actual CNI is Cilium (+ Hubble), deployed via Helm after RKE2 bootstrap.
-    # For the rke2 role, CNI is set via `rke2_cni` (role default: cilium).
-    kube_pod_network_cidr: "10.244.0.0/16"
-    kube_service_cidr: "10.96.0.0/12"
-    kube_nodeport_range: "30000-32767"
-    kube_metrics_server_enabled: true
-    kube_helm_enabled: true
+    # --- RKE2 customer-specific overrides only ---
+    # Version/channel/CNI/ingress/CIDR hepsi roles/kubernetes/defaults/main.yml'den.
+    # Live state ile birebir uyumlu (v1.35.3+rke2r3, 10.42/10.43, cilium, longhorn).
+    rke2_token: "{{ vault_rke2_token | default('') }}"   # vault.yml'da yoksa role default ('') ile devam
+
+    # Control plane HA: DEV single-master, kube-vip kapalı.
+    # UAT/PROD/ZRH bu değeri true yapar ve VIP IP/interface set eder.
+    rke2_vip_enabled: false
+
+    # Longhorn block storage (live: 9 günden beri default SC).
+    # 3 worker var → role default replica 3 OK, explicit pin parite için.
+    rke2_longhorn_enabled: true
+    rke2_longhorn_replica_count: 3
+    rke2_longhorn_set_default_sc: true
+
+    # CNI = Cilium (matches uat/prod/zurich + live cluster).
+    rke2_cni: "cilium"
 
   children:
     kube_master:
       hosts:
-        dev-x-kubm-01:
-          ansible_host: 10.111.46.60
+        dev-x-kubm-01: { ansible_host: 10.111.46.60 }
 
     kube_worker:
       hosts:
-        dev-x-kubw-01:
-          ansible_host: 10.111.46.61
-        dev-x-kubw-02:
-          ansible_host: 10.111.46.62
-        dev-x-kubw-03:
-          ansible_host: 10.111.46.63
+        dev-x-kubw-01: { ansible_host: 10.111.46.61 }
+        dev-x-kubw-02: { ansible_host: 10.111.46.62 }
+        dev-x-kubw-03: { ansible_host: 10.111.46.63 }
