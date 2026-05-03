@@ -10,9 +10,11 @@
   ansible.builtin.include_tasks: tls.yml
   when: seaweedfs_tls_enabled | bool
 
-- name: Configure SeaweedFS
-  ansible.builtin.include_tasks: configure.yml
-
+# Firewall must be opened BEFORE configure.yml. configure.yml starts services
+# and waits for ports; raft master quorum requires cross-host 9333 reachability.
+# Opening firewall after configure.yml causes wait_for filer to timeout (60s)
+# because raft never elects a leader → firewall task itself never runs (UAT
+# Doruk install 2026-05-01).
 - name: Configure firewall
   ansible.posix.firewalld:
     port: "{{ item }}"
@@ -21,3 +23,6 @@
     immediate: true
   loop: "{{ seaweedfs_firewall_ports }}"
   when: firewall_enabled | default(true) | bool
+
+- name: Configure SeaweedFS
+  ansible.builtin.include_tasks: configure.yml

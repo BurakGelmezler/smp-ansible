@@ -86,14 +86,18 @@
 - name: Extract Spark tarball
   ansible.builtin.unarchive:
     src: "/tmp/{{ spark_tarball_name }}"
-    dest: /opt/
+    # dest must equal the extraction target — ansible's unarchive uses dest
+    # to enumerate files for ownership/SELinux context. Using `dest: /opt/`
+    # combined with `-C /opt/spark-X` extra_opt confuses the module: it scans
+    # /opt/<stripped-entries> (e.g. /opt/conf) instead of the actual target,
+    # producing "Failed to retrieve selinux context: /opt/conf/" (UAT Doruk
+    # install 2026-05-01).
+    dest: "/opt/spark-{{ spark_version }}"
     remote_src: true
     owner: "{{ spark_user }}"
     group: "{{ spark_group }}"
     extra_opts:
       - --strip-components=1
-      - -C
-      - "/opt/spark-{{ spark_version }}"
   when: not spark_installed.stat.exists
 
 - name: Create symlink /opt/spark
