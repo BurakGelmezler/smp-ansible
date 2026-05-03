@@ -19,7 +19,9 @@ all:
     rke2_longhorn_set_default_sc: true
     # Airgap: vendored chart bundle in smp-helm repo (UAT ile parite).
     # OCI mirror'a düşmeden local tarball'dan helm install yapar.
-    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.9.1.tgz"
+    # TODO: cross-repo dependency — platform-artifacts mirror'a chart bundle
+    # push edilince bu satir kaldirilip role default OCI install'a donulebilir.
+    rke2_longhorn_chart_bundle: "{{ playbook_dir }}/../../smp-helm/longhorn-system/charts/longhorn-1.11.1.tgz"
     rke2_cni: cilium
     gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 
