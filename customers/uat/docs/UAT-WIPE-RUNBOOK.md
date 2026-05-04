@@ -390,3 +390,75 @@ ansible-playbook -vvv -i customers/uat/k8s.yml playbooks/kubernetes.yml \
 |-------|------------|
 | 2026-05-04 | İlk sürüm — UAT wipe + reinstall ilk uygulamadan derlendi. |
 | 2026-05-04 07:06 | 5 attempt notu eklendi: RKE2 install script sessizce fail (binary kurmadı, systemd unit yok). Debug planı + workaround. |
+| 2026-05-04 11:30 | **WIPE + REINSTALL TAMAMLANDI** — 6. attempt başarılı. Root cause: RKE2 RPM kuruluydu, manuel cleanup `/usr/lib/systemd/system/rke2-*` ve `/usr/bin/rke2`'yi sildi. `dnf reinstall rke2-server rke2-agent rke2-common rke2-selinux` ile dosyalar geri geldi → ansible playbook 134 task / failed=0. Vault helm + ansible canonical Tier 2 + ArgoCD + 18 app apply yapıldı. Eksik: vault-seed (no_log fatal — sabah debug). |
+
+---
+
+## Final Cluster State (2026-05-04 11:30) — TAMAM
+
+### ✅ Başarılı
+- **6 node Ready** (3 master + 3 worker), RKE2 v1.35.3+rke2r3
+- **Longhorn 1.11.1** — 27 pod Running, default StorageClass
+- **Cilium 1.19.1** + **ingress-nginx 1.14.5** + **CoreDNS 1.13.1** + **metrics-server 0.8.0**
+- **Vault HA** — 3 pod Running, **5/3 Shamir + Sealed=false** + raft cluster + PKI Root + Intermediate CA + 5 PKI roles + AppRole (ansible canonical Tier 2 ile)
+- **ArgoCD** chart 1.0.0 (umbrella) / app v3.3.8, 8 controller pod Running, repo-smp-helm secret aktif
+- **18 Argo Application** apply'lı, 11 Synced+Healthy
+
+### ⚠️ Eksik (sabah ~30dk)
+- **Vault KV seed** — `vault-seed-hierarchy.yml` `no_log: true` censored fatal. Yeni token override + `-vvv` ile retry.
+- **gitlab-imagepull pod restart** — cattle-fleet-system / cattle-system / cattle-turtles-system pod'larda ImagePullBackOff (secret eklendi ama eski pod restart awk syntax fail oldu); manuel `kubectl delete pod -n <ns> --all`.
+- Vault seed sonrası **smp-api/router/worker Init:0/1 pod'ları otomatik ayağa kalkar**.
+
+### Yeni Vault keys (vault.yml'a güncellenecek)
+
+```yaml
+vault_root_token: "hvs.NzaMERI3gl3GWr2me4zTuRmm"
+vault_unseal_keys:
+  - "PBlcemrtr7vy6e8VrDiqoh9BmXVJkMBnz8/HHGDDHHiV"
+  - "Pt0SPE1OcY1jLFyBvXhN+l1wR6NJ5QSgMw6KWs0jDojL"
+  - "qcLFqgD3az/NZM/TdEziUUyOu3Jfnzx2PtuJyplkLa78"
+  - "wzNedOXMGHmOsE4wtiyEdzGgp+lM6W+jg+uhPuIOrB6U"
+  - "5G5Gqzk0IUy0IdVkRZoR8bAf9UgyT/Hnq8LhreF/BPt4"
+vault_pki_approle_role_id: "7779e9a2-fe4f-3d1b-5918-569f5ddd7787"
+vault_pki_approle_secret_id: "8502e3ae-175b-7286-58a6-df1fc8376210"
+```
+
+Ham keys file: master `/tmp/vault-bootstrap-keys.yml` (mode 0600).
+
+### Sabah devam runbook
+
+```bash
+ssh thor@10.111.109.11
+sudo bash
+cd /opt/wipe/smp-ansible
+
+# 1) Vault seed retry (verbose)
+ansible-playbook -i customers/uat/k8s.yml playbooks/vault-seed-hierarchy.yml \
+  --vault-password-file /opt/wipe/uat-vault-pass \
+  -e firewall_enabled=false \
+  -e vault_root_token=hvs.NzaMERI3gl3GWr2me4zTuRmm -vvv 2>&1 | tee /opt/wipe/seed-debug.log
+
+grep -B 5 -A 10 'failed\|fatal' /opt/wipe/seed-debug.log
+
+# 2) Cattle pod restart
+KC="/usr/local/bin/kubectl --kubeconfig=/etc/rancher/rke2/rke2.yaml"
+for ns in cattle-system cattle-fleet-system cattle-turtles-system; do
+  $KC -n $ns delete pod --all --grace-period=0 --force
+done
+
+# 3) smp-api/router/worker pod restart (Vault seed sonrası)
+for ns in smp-api smp-router smp-worker smp-observability; do
+  $KC -n $ns delete pod --all --grace-period=0 --force
+done
+
+# 4) Final smoke
+$KC get pods -A --no-headers | awk '$4!="Running" && $4!="Completed"' | wc -l
+```
+
+### Root cause summary (gelecek wipe'lar için kritik)
+
+> **RKE2 RPM ile kurulu cluster'da manuel filesystem cleanup `/usr/lib/systemd/system/rke2-*` ve `/usr/bin/rke2`'yi siler ama RPM database'inde paket "kurulu" göründüğünden ansible "Run RKE2 install" task'ı `dnf install` skip eder (Nothing to do) → binary + systemd unit eksik kalır → "Enable and start rke2-server" fatal.**
+>
+> **Fix:** wipe sonrası `dnf reinstall -y rke2-server rke2-agent rke2-common rke2-selinux` (RPM database'i yeniden binary yazımı tetikler).
+>
+> **Veya daha temiz:** wipe öncesi `dnf remove -y rke2-*` ile RPM uninstall yap (cleanup script + RPM uninstall paralel).
