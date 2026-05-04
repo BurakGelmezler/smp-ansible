@@ -67,8 +67,14 @@ rke2_token: ""                               # MUST be set in vault.yml (vault_r
 rke2_install_dir: /usr/local/bin
 rke2_config_dir: /etc/rancher/rke2
 # data-dir → OS disk küçük ise /mnt/data'ya al. Tüm state (etcd, containerd
-# images, kubelet, log) bu yolda saklanır.
+# images, server data) bu yolda saklanır. AMA kubelet root-dir AYRI flag —
+# RKE2 default'unda /var/lib/kubelet'e yazıyor (data-dir bunu kontrol etmiyor).
 rke2_data_dir: /mnt/data/rancher/rke2
+# Kubelet root-dir — pod state, ConfigMap/Secret subpath mounts, CSI mount
+# points buraya yazılır. /var/lib/kubelet RKE2 default'u; aşağıdaki override
+# ile /mnt/data/kubelet'e taşınır. Tüm install folder'ı (server data + kubelet)
+# /mnt/data altında konsolide olur.
+rke2_kubelet_root_dir: /mnt/data/kubelet
 # RKE2 Addon controller dizini — HelmChartConfig override'lari ve cluster-wide
 # K8s objeleri (Addon CR olarak deploy edilir).
 rke2_manifests_dir: "{{ rke2_data_dir }}/server/manifests"

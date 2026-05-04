@@ -7,8 +7,14 @@ server: "https://{{ rke2_vip_address }}:9345"
 
 write-kubeconfig-mode: "{{ rke2_kubeconfig_mode }}"
 
-# data-dir — tüm state (etcd, containerd, kubelet) bu yolda
+# data-dir — server state (etcd, containerd, manifests) bu yolda
 data-dir: "{{ rke2_data_dir }}"
+
+# kubelet root-dir — pod state + ConfigMap/Secret subpath + CSI mount points.
+# RKE2 default /var/lib/kubelet; override ile /mnt/data/kubelet'e alınır
+# (install folder konsolidasyonu — /var/lib OS-only kalır).
+kubelet-arg:
+  - "root-dir={{ rke2_kubelet_root_dir }}"
 
 # Networking
 cluster-cidr: "{{ rke2_cluster_cidr }}"
