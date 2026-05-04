@@ -348,8 +348,45 @@ ArgoCD apps fail olursa:
 
 ---
 
+## Bilinen blocker — sabah debug
+
+### Attempt #5 (2026-05-04 07:06) — `Run RKE2 install` sessizce fail
+
+Tüm 6 node'da:
+- Ansible task `kubernetes : Run RKE2 install (server)` 14s sürdü, return 0
+- AMA `/usr/local/bin/rke2` **kurulmadı** + `rke2-server.service` systemd unit YOK
+- Sonraki task `Enable and start rke2-server` fatal: `Could not find the requested service rke2-server: host`
+
+**Olası root cause** (debug için):
+- RKE2 install script (`https://get.rke2.io` veya internal mirror) çalıştı ama binary copy / systemd unit yaratma adımı sessizce fail oldu (return 0).
+- `INSTALL_RKE2_VERSION`, `INSTALL_RKE2_TYPE`, `INSTALL_RKE2_ARTIFACT_PATH` env var'ları eksik / yanlış olabilir.
+- `use_internal_mirror: true` ile platform-artifacts'tan tarball çekme: `Download RKE2 airgap images tarball` task fatal verdi (3 master, run sırasında log'da görüldü) ama install task yine de "ok" geçti.
+
+**Sabah debug komutları:**
+```bash
+# Node'da manuel çalıştır + log al
+ssh thor@10.111.109.11 "sudo bash -x /tmp/rke2-install.sh 2>&1 | tee /tmp/rke2-install-debug.log"
+
+# veya ansible -vvv ile
+ansible-playbook -vvv -i customers/uat/k8s.yml playbooks/kubernetes.yml \
+  --tags rke2 --limit kube_master[0] \
+  -e firewall_enabled=false
+```
+
+**Geçici workaround** (sabah denenecek):
+- `roles/kubernetes/tasks/install.yml` içinde `Run RKE2 install` task'a `register: rke2_install` + `failed_when: rke2_install.rc != 0` ekle (sessiz fail'i yakalar).
+- Veya manuel bir master'a curl ile install + diğerleri join.
+
+### Şu anki cluster state (sabah uyandığında)
+
+- 6 node temiz wipe + reboot edilmiş (rke2_proc=0, /etc/rancher boş, /usr/local/bin/rke2 yok)
+- `/opt/wipe/` master 1 (10.111.109.11) altında: `smp-ansible/`, `smp-helm/`, `uat-vault-pre-wipe.snap` (902KB), `uat-vault-pass`, `vault-restore.sh`, `argocd-bootstrap.sh`, `tier1.log` (5 attempt log'u dahil)
+- Vault snapshot 3 yedek (Windows Documents + Windows tmp + master /opt/wipe)
+- Vault root token + 5 unseal key `customers/uat/group_vars/all/vault.yml` encrypted
+
 ## Change Log
 
 | Tarih | Değişiklik |
 |-------|------------|
 | 2026-05-04 | İlk sürüm — UAT wipe + reinstall ilk uygulamadan derlendi. |
+| 2026-05-04 07:06 | 5 attempt notu eklendi: RKE2 install script sessizce fail (binary kurmadı, systemd unit yok). Debug planı + workaround. |
