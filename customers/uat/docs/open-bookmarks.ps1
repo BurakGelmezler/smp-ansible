@@ -10,6 +10,7 @@ param(
 $EnvName = "UAT"
 $NodeIP  = "10.111.109.10"
 
+# Bookmark groups — each group becomes a Chrome subfolder under SmartMessage/$EnvName
 $groups = @(
     @{
         name = "Platform & API"
@@ -56,7 +57,7 @@ $groups = @(
     @{
         name = "MQ"
         items = @(
-            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.10:32173" }
+            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.10:31672" }
         )
     }
     @{
@@ -78,7 +79,7 @@ $groups = @(
         )
     }
 )
-
+# --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
 function Get-ChromeBookmarksPath {
     if ($IsMacOS) { return "$HOME/Library/Application Support/Google/Chrome/Default/Bookmarks" }
     if ($IsWindows) { return "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks" }
@@ -107,18 +108,21 @@ if (-not (Test-Path $bookmarksPath)) {
     $bookmarks = Get-Content $bookmarksPath -Raw | ConvertFrom-Json
     $barFolder = $bookmarks.roots.bookmark_bar
 
+    # Ensure SmartMessage/<EnvName> folder chain
     $smp = $barFolder.children | Where-Object { $_.name -eq "SmartMessage" }
     if (-not $smp) {
         $smp = New-Folder "SmartMessage"
         $barFolder.children = @($barFolder.children) + $smp
     }
-    $existing = $smp.children | Where-Object { $_.name -eq $EnvName }
-    if ($existing) {
+    $envFolder = $smp.children | Where-Object { $_.name -eq $EnvName }
+    if ($envFolder) {
+        # wipe + rebuild for idempotent re-runs
         $smp.children = @($smp.children | Where-Object { $_.name -ne $EnvName })
     }
     $envFolder = New-Folder $EnvName
     $smp.children = @($smp.children) + $envFolder
 
+    # Build subfolders per group
     $totalEntries = 0
     foreach ($g in $groups) {
         $subFolder = New-Folder $g.name
@@ -126,6 +130,7 @@ if (-not (Test-Path $bookmarksPath)) {
         $envFolder.children = @($envFolder.children) + $subFolder
         $totalEntries += $g.items.Count
     }
+
 
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
         $bookmarks.checksum = ""

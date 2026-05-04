@@ -1,0 +1,144 @@
+# =============================================================================
+# DEV Vault seed payload (consumed by playbooks/vault-seed-hierarchy.yml)
+# =============================================================================
+# Bu dosya `vault_seed_*` dict'lerini barındırır. Playbook çalıştığında
+# `infrastructure/vm_root/<host>`, `infrastructure/ssh_keys/<name>` ve
+# (gelecekte) `data_layer/*`, `admin_ui/*`, `certificates/*` path'leri
+# idempotent olarak Vault'a yazılır. **DEV-VM-INVENTORY.md tek source of
+# truth değil — bu dosya canonical.** İleride MD'deki plaintext kolonları
+# kaldırılacak (Stage 4).
+#
+# Run:
+#   ansible-playbook -i customers/dev/k8s.yml \
+#     playbooks/vault-seed-hierarchy.yml \
+#     -e password_manager_allow_generate=false
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 22 DEV VM root + thor passwords
+# -----------------------------------------------------------------------------
+vault_seed_infrastructure_vm_root:
+  # K8s cluster (4 VM)
+  dev-x-kubm-01:
+    ip: "10.111.46.60"
+    root_password: "Lm4kTz7wRn9xPv3B"
+    thor_password: "hmDyLpISNjoexNx2POM5"
+  dev-x-kubw-01:
+    ip: "10.111.46.61"
+    root_password: "Rx7nTz4kWp9mLv3B"
+    thor_password: "sDwDJIXAfAVi5I7zDxlO"
+  dev-x-kubw-02:
+    ip: "10.111.46.62"
+    root_password: "Tn9mLz4wRk7nPv3B"
+    thor_password: "Km7nWz3rTp8xLv4B"
+  dev-x-kubw-03:
+    ip: "10.111.46.63"
+    root_password: "Vk4mTz7nRx9wLv3B"
+    thor_password: "Np8mWz3kTp7rLv4B"
+
+  # SQL data layer (3 VM)
+  dev-x-msql-01:
+    ip: "10.111.46.104"
+    root_password: "Odc123456!"
+    thor_password: "m9oWN0mzrihYZoxD2FxB"
+  dev-x-psql-01:
+    ip: "10.111.46.105"
+    root_password: "Rn9kTz4wLx7mPv3B"
+    thor_password: "Vk7mWz3nTp8xLv4B"
+  dev-x-orcl-01:
+    ip: "10.111.46.106"
+    root_password: "Bm4kTz7wRn9xLv3B"
+    thor_password: "Kp8mWz3nTp7rLv4B"
+
+  # NoSQL / Cache (3 VM)
+  dev-x-mong-01:
+    ip: "10.111.46.101"
+    root_password: "Km4nTz7wRx9pLv3B"
+    thor_password: "Hp3mWz8nTp7kLv4B"
+  dev-x-rdis-01:
+    ip: "10.111.46.102"
+    root_password: "Wn7kTz4rLx9mPv3B"
+    thor_password: "Rk8mTz3wNp7xLv4B"
+  dev-x-drgf-01:
+    ip: "10.111.46.121"
+    root_password: "Bm8tLx6wRn3kVz9P"
+    thor_password: "Wk4mRz8nTp3xLv7H"
+
+  # Messaging (3 VM)
+  dev-x-rbmq-01:
+    ip: "10.111.46.103"
+    root_password: "Tx4mLz9nWp7kRv3B"
+    thor_password: "Lk3nWz8rTp9mLv4B"
+  dev-x-ibmq-01:
+    ip: "10.111.46.107"
+    root_password: "Tm7kWz4nRx9pLv3B"
+    thor_password: "Rk8mNz3wTp7xLv4B"
+  dev-x-kfka-01:
+    ip: "10.111.46.108"
+    root_password: "Vk9mTz4nWx7rLp3B"
+    thor_password: "Hm3kWz8nTp7xRv4B"
+
+  # Storage (2 VM)
+  dev-x-swfs-01:
+    ip: "10.111.46.120"
+    root_password: "sm2027dev99"
+    thor_password: "Eosxmuxxxl5FlaELvelp"
+  dev-x-sftp-01:
+    ip: "10.111.68.81"
+    root_password: "Hn4kTz7wRm9xLv3B"
+    thor_password: "Rk7mWz3nTp9xLv4B"
+
+  # Analytics (2 VM)
+  dev-x-clch-01:
+    ip: "10.111.46.111"
+    root_password: "Bn6kTz3wLx8pMv7R"
+    thor_password: "Wp4mRz8nTk3xLv9H"
+  dev-x-sprk-01:
+    ip: "10.111.46.110"
+    root_password: "Rx7nLp3wTm9kVz4B"
+    thor_password: "Kw9nTz4rLp7xMv3B"
+
+  # Gateway (1 VM)
+  dev-x-apgw-01:
+    ip: "10.111.68.82"
+    root_password: "Kv7nWx3rTp9mLz4B"
+    thor_password: "Np7kTz3wRm9xLv4B"
+
+  # Ansible runners (4 VM)
+  dev-x-ansb-01:
+    ip: "10.111.46.140"
+    root_password: "Bm9kTp4wLx7rVz3B"
+    thor_password: "Zx7mTp4nWk9rLv3B"
+  dev-x-ansb-02:
+    ip: "10.111.46.141"
+    root_password: "Np3mTz8wRk7xLv4B"
+    thor_password: "Rn8kWp3mTx7rLv4B"
+  dev-x-ansb-03:
+    ip: "10.111.46.142"
+    root_password: "Wk7mTx4nLp9rVz3B"
+    thor_password: "Lk4mTx9nWp7rKv3B"
+  dev-x-ansb-04:
+    ip: "10.111.46.143"
+    root_password: "Kp8mTz3wNr7xLv4B"
+    thor_password: "Vk3mTn7xWp9rLv4B"
+
+# -----------------------------------------------------------------------------
+# Shared SSH keys (passwordless thor login — 22 VM ortak)
+# -----------------------------------------------------------------------------
+vault_seed_infrastructure_ssh_keys:
+  thor:
+    algorithm: "ed25519"
+    fingerprint: "SHA256:37TXrutGUaRoPK/rymNmS+xM0ZEW4jzHEEmSsG+HATo"
+    comment: "thor@dev-all"
+    public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFXBnd/uv2S5jUJLdqTnzJvOJPlrb1fX6BPLdzo5ijme thor@dev-all"
+    private_key: |
+      -----BEGIN OPENSSH PRIVATE KEY-----
+      b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+      QyNTUxOQAAACBVwZ3f7r9kuY1CS3ak58ybziT5a29X1+gTy3c6OYo5ngAAAJC93tkYvd7Z
+      GAAAAAtzc2gtZWQyNTUxOQAAACBVwZ3f7r9kuY1CS3ak58ybziT5a29X1+gTy3c6OYo5ng
+      AAAEBTH1jwAapD5LN7OeJPqpbj+azdQSPriZHcv5h9qZcTj1XBnd/uv2S5jUJLdqTnzJvO
+      JPlrb1fX6BPLdzo5ijmeAAAADHRob3JAZGV2LWFsbAE=
+      -----END OPENSSH PRIVATE KEY-----
+    sudo_rule: "thor ALL=(ALL) NOPASSWD:ALL"
+    local_path: "~/.ssh/dev-thor"

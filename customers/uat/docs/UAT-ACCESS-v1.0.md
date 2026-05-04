@@ -178,10 +178,10 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 | HAProxy Stats | `http://10.111.109.14:30989` | `haproxy.smp-ingress:8989` | smp-ingress credentials |
 | HAProxy → PG Primary | `10.111.109.14:30502` | `haproxy.smp-ingress:5002` | `Uat_Sql_Default` |
 | HAProxy → PG Replica | `10.111.109.14:30503` | `haproxy.smp-ingress:5003` | `Uat_Sql_Replica` |
-| HAProxy → RMQ SSL | `10.111.109.14:32517` | `haproxy.smp-ingress:5671` | `Uat_Rabbit_Default` |
-| HAProxy → RMQ NoSSL | `10.111.109.14:31088` | `haproxy.smp-ingress:5672` | `Uat_Rabbit_Default` |
-| RabbitMQ Mgmt (via HAProxy, SSL) | `https://10.111.109.14:31929` | `haproxy.smp-ingress:15671` | `Uat_Rabbit_Default` |
-| RabbitMQ Mgmt (via HAProxy, NoSSL) | `http://10.111.109.14:32173` | `haproxy.smp-ingress:15672` | `Uat_Rabbit_Default` |
+| HAProxy → RMQ SSL | `10.111.109.14:30671` | `haproxy.smp-ingress:5671` | `Uat_Rabbit_Default` |
+| HAProxy → RMQ NoSSL | `10.111.109.14:30672` | `haproxy.smp-ingress:5672` | `Uat_Rabbit_Default` |
+| RabbitMQ Mgmt (via HAProxy, SSL) | `https://10.111.109.14:31671` | `haproxy.smp-ingress:15671` | `Uat_Rabbit_Default` |
+| RabbitMQ Mgmt (via HAProxy, NoSSL) | `http://10.111.109.14:31672` | `haproxy.smp-ingress:15672` | `Uat_Rabbit_Default` |
 | SMPMTA Mgmt | `http://10.111.109.14:30880` | `smp-mta-management.smp-mta:5080` | `admin` / `viewer` (basic auth) |
 | Dragonfly (MTA Redis) | `10.111.109.14:31379` | `dragonfly-nodeport.smp-mta:6379` | vault: MTA dragonfly pwd |
 | Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | noauth |

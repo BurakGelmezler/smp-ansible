@@ -56,7 +56,7 @@ $groups = @(
     @{
         name = "MQ"
         items = @(
-            @{ name = "RabbitMQ Mgmt"; url = "http://192.168.74.50:32466" }
+            @{ name = "RabbitMQ Mgmt"; url = "http://192.168.74.50:31672" }
         )
     }
     @{

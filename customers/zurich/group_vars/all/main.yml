@@ -181,7 +181,7 @@ customer_service_groups:
       - { name: "HAProxy Stats",       url: "http://192.168.74.50:30989/stats" }
   - name: "MQ"
     items:
-      - { name: "RabbitMQ Mgmt",       url: "http://192.168.74.50:32466" }
+      - { name: "RabbitMQ Mgmt",       url: "http://192.168.74.50:31672" }
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://192.168.74.37:9333" }

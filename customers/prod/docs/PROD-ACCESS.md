@@ -261,7 +261,7 @@ Sync sırası (yarın koşacak):
 | Stats UI | http://10.51.165.163:30989 |
 | Admin | (vault'tan) |
 | Sürüm | 3.3.5 |
-| Backends NodePort | PG primary :30502, PG replica :30503, RMQ :32548, RMQ SSL :32134, RMQ Mgmt :32447 / SSL :31410 |
+| Backends NodePort | PG primary :30502, PG replica :30503, RMQ :30672, RMQ SSL :30671, RMQ Mgmt :31672 / SSL :31671 |
 
 ## 9.8 Longhorn (longhorn-system namespace)
 

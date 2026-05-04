@@ -206,7 +206,7 @@ customer_service_groups:
       - { name: "HAProxy Stats",       url: "http://10.111.109.10:30989/stats" }
   - name: "MQ"
     items:
-      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.10:32173" }
+      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.10:31672" }
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }

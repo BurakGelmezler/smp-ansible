@@ -118,8 +118,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.46.61:31843` | - | `admin` | `XJNVNXAoI9oHEP989o67` (vault: `smp/admin_ui/rancher`) |
-| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `5XkXV7FCwC3pU76S` (vault: `smp/admin_ui/argocd`) |
+| Rancher | `https://10.111.46.61:31843` | - | `admin` | `jlAQxygXW0W9TkbtgY6k` (vault: `smp/admin_ui/rancher`, k8s: `cattle-system/rancher-admin-password`) |
+| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `TP3IsPYI7hkydY8W` (vault: `smp/admin_ui/argocd`) |
 | Hubble UI | `http://10.111.46.61:31235` | `hubble-ui.kube-system:80` | - | noauth |
 
 ### 6.3 Observability (`smp-observability` namespace)
@@ -155,10 +155,10 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` (vault: `smp/admin_ui/haproxy_stats`) |
 | HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `lS8!i1Xd1Bu895` |
 | HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `lS8!i1Xd1Bu895` |
-| HAProxy - RMQ SSL | `10.111.46.61:32539` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| HAProxy - RMQ NoSSL | `10.111.46.61:31212` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:30127` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:32291` | `haproxy.smp-ingress:15672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| HAProxy - RMQ SSL | `10.111.46.61:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| HAProxy - RMQ NoSSL | `10.111.46.61:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | Campaign XSMTPListener | `10.111.46.61:30806/30815/30816/32576` | `smp-campaign-wrk-xsmtplistener.smp-worker` | - | - |
 | API Gateway | `10.111.68.82` | VM (DEV-X-APGW-01), ESXi 82 | - | - |
 | Kafka | `10.111.46.108:9092` | VM (DEV-X-KFKA-01) | - | - |
@@ -261,7 +261,6 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | `smp/data/elastic` | password | `QDPpZIfW9bIkGnsyfwmikCae` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
 | `smp/data/cert_password` | password | `<cert_pfx_password>` | Service cert PFX |
 | `smp/data/kestrel_certpassword` | password | `<cert_pfx_password>` | Kestrel TLS PFX |
-| `smp/data/ftp_default` | password | `ftp-not-in-use` | FTP (legacy) |
 | `smp/data/apgw_tls` | certificate/private_key/ca_chain | (GoDaddy `*.aka.sm` wildcard) | APGW frontend cert (vault-agent KV mode, hot-swap supported) |
 | `smp/data/dev/Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
 | `smp/data/dev/Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Compat (JB Java) |
@@ -270,23 +269,22 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 > **Compat layer:** JB-wrk Java app `Spring Cloud Vault` ile `smp/data/dev/Dev_<Tech>_<Config>` legacy konvansiyonunu okuyor. JB-wrk tamamen .NET'e migrate olana kadar bu eski path'ler aynı password'lerle duplicate olarak tutuluyor. .NET app'ler artık sadece flat path'ten okur.
 
-### Stage 2 — Hierarchical path layout (seeded 2026-05-01, alias 30g)
+### Stage 2 — Hierarchical path layout (canonical: `smp/<category>/<key>`)
 
-`smp/data/<flat>` entry'ler `data_layer/` ve `certificates/` altına **kopyalandı** (read-only mirror). Eski flat path'ler **30 gün alias** olarak kalır; framework `SecretConventionHelper.AllEntries` `data_layer/<key>` kullanacak şekilde update edildikten sonra (smp.framework-repo MR, sonraki) eski flat path'ler silinir.
+Canonical layout (vault-seed-hierarchy.yml referans): tüm kategoriler `smp/` mount'unun **root altında** (KV v2). Compat layer için flat (`smp/<key>`) ve env-prefixed (`smp/<env>/<Env>_<Tech>_<Config>`) path'ler de aynı değerle yazılır (Step 4b/4c — Step 4c sadece `vault_seed_compat_env` set edilirse).
 
-| Eski path | Yeni path |
-|---|---|
-| `smp/data/redis_default`          | `smp/data/data_layer/redis_default` |
-| `smp/data/redis_mta`              | `smp/data/data_layer/redis_mta` |
-| `smp/data/rabbit_default`         | `smp/data/data_layer/rabbit_default` |
-| `smp/data/mongo_{default,history,audience,permission}` | `smp/data/data_layer/mongo_*` |
-| `smp/data/sql_{default,replica,common_default,common_replica}` | `smp/data/data_layer/sql_*` |
-| `smp/data/elastic`                | `smp/data/data_layer/elastic` |
-| `smp/data/s3_default`             | `smp/data/data_layer/s3_default` |
-| `smp/data/ftp_default`            | `smp/data/data_layer/ftp_default` |
-| `smp/data/cert_password`          | `smp/data/certificates/cert_password` |
-| `smp/data/kestrel_certpassword`   | `smp/data/certificates/kestrel_certpassword` |
-| `smp/data/apgw_tls`               | `smp/data/certificates/apgw_tls` |
+| Kategori | Path | İçerik |
+|---|---|---|
+| **Operator** | `smp/system/<key>` | root_token, ansible_pki_approle, unseal_keys |
+| **Cluster-wide** | `smp/infrastructure/<key>` | rke2_token, gitlab_deploy_token, vm_root/`<hostname>`, ssh_keys/thor, alertmanager_* |
+| **TLS** | `smp/certificates/<key>` | apgw_tls, cert_password, kestrel_certpassword |
+| **UI Admin** | `smp/admin_ui/<key>` | grafana, rancher, argocd, prometheus, jaeger, longhorn, kibana, sonarqube, fortify_ssc, mssql_*, oracle_system, clickhouse, smsc_mockup_smpp, haproxy_stats |
+| **App runtime** | `smp/data_layer/<key>` | sql_*, mongo_*, redis_*, rabbit_default, elastic, s3_default |
+| **Identity** | `smp/identity/<key>` | api_ext_client_dev, client_sm_journey |
+| Compat (legacy) | `smp/<key>` | data_layer mirror (Step 4b — middle-version framework) |
+| Compat (oldest) | `smp/<env>/<Env>_<Tech>_<Config>` | data_layer mirror (Step 4c — only with `vault_seed_compat_env` set; UAT/PROD/ZRH legacy) |
+
+> **DEV'de Step 4c uygulanmıyor** (env=dev compat'a ihtiyaç yok), ama legacy `smp/data/dev/Dev_*` entry'leri JB-wrk Java (Spring Cloud Vault) için manuel duplicate ediliyor. JB-wrk .NET'e migrate olunca bu path'ler silinir.
 
 ### Vault Admin / Identity / System Mirror (Stage 1.1, seeded 2026-05-01)
 
@@ -432,6 +430,31 @@ kubectl exec -n smp-secret vault-0 -- vault operator unseal <KEY_1>
 kubectl exec -n smp-secret vault-0 -- vault operator unseal <KEY_2>
 kubectl exec -n smp-secret vault-0 -- vault operator unseal <KEY_3>
 ```
+
+### Rancher Admin Password Rotation
+**Mekanizma:** `smp-helm/rancher/templates/admin-password-bootstrap-job.yaml` Helm `post-install` hook olarak fresh install'da çalışır:
+1. `cattle-system/bootstrap-secret`'tan login
+2. 24-char random password üretir → `/v3/users?action=changepassword` API ile uygular
+3. EULA accept
+4. Yeni password'ü `cattle-system/rancher-admin-password` Secret'ına yazar (idempotent)
+
+**Operatör tarafından okuma:**
+```bash
+kubectl -n cattle-system get secret rancher-admin-password \
+  -o jsonpath='{.data.password}' | base64 -d
+```
+
+**Manuel reset (Job çalışmadıysa veya password kaybedildiyse):**
+```bash
+kubectl -n cattle-system exec deploy/rancher -- reset-password
+# Çıktıdaki yeni password'ü secret'a yaz:
+kubectl -n cattle-system create secret generic rancher-admin-password \
+  --from-literal=password='<YENI_PWD>' --dry-run=client -o yaml | kubectl apply -f -
+# Vault'u da güncelle:
+vault kv put smp/admin_ui/rancher username=admin password='<YENI_PWD>'
+```
+
+> **Bilinen sorun (2026-05-04):** ArgoCD app `customers/dev/smp-delivery/rancher.yaml` `SkipHooks=true` kullandığı için bootstrap Job tetiklenmiyor. `nodeport-patch` artık gereksiz (chart values'ta `service.nodePort` set edilmiş durumda). Fix: SkipHooks kaldır + nodeport-patch.yaml chart'tan sil.
 
 ---
 

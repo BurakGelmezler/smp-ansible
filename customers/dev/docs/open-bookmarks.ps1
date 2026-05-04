@@ -36,7 +36,6 @@ $groups = @(
             @{ name = "Grafana"; url = "http://10.111.46.61:32080" }
             @{ name = "Prometheus"; url = "http://10.111.46.61:31777" }
             @{ name = "Kibana"; url = "http://10.111.46.61:30602" }
-            @{ name = "Elasticsearch"; url = "http://10.111.46.61:30909" }
             @{ name = "Jaeger"; url = "http://10.111.46.61:31388" }
             @{ name = "APM (Kibana)"; url = "http://10.111.46.61:30602/app/apm" }
             @{ name = "Uptime (Kibana)"; url = "http://10.111.46.61:30602/app/uptime" }
@@ -61,7 +60,7 @@ $groups = @(
     @{
         name = "MQ"
         items = @(
-            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.46.61:32291" }
+            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.46.61:31672" }
             @{ name = "Kafka UI"; url = "http://10.111.46.108:8080" }
             @{ name = "IBM MQ Console"; url = "https://10.111.46.107:9443/ibmmq/console/" }
         )

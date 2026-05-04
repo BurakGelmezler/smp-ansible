@@ -14,7 +14,7 @@
 #   smp/certificates/   — TLS materials (apgw_tls, cert_password, kestrel_certpassword)
 #   smp/admin_ui/       — UI admin creds (grafana, rancher, argocd, sonarqube, ...)
 #   smp/data_layer/     — app runtime creds (sql_*, mongo_*, redis_*, rabbit_*, elastic,
-#                         s3_default, ftp_default) — framework yeni convention
+#                         s3_default) — framework yeni convention
 #
 # Idempotency:
 #   - Var olan key'ler korunur (skip), eksik olanlar:
@@ -83,6 +83,11 @@
       - { category: "infrastructure", key: "gitlab_deploy_token",
           source: "var", var_name: "vault_gitlab_deploy_token", field: "token" }
 
+      # NOT: VM root/thor pwd ve SSH key seed'i `infrastructure_vm_root` ve
+      # `infrastructure_ssh_keys` task block'lar tarafindan dinamik olarak
+      # `vault_seed_entries`'a eklenir (Step Pre-A/Pre-B). Customer
+      # group_vars/all/vault-seed.yml icindeki dict'lerden okur.
+
       # -------- certificates/ (TLS materials) ----------
       # apgw_tls roles/nginx/bootstrap-vault-cert.yml tarafından yaratılır
       # (cert+key+chain). Bu playbook'ta sadece password helper'ları:
@@ -142,10 +147,64 @@
           vars_map: { accessKey: "vault_seaweedfs_admin_access",
                       secretKey: "vault_seaweedfs_admin_secret",
                       password:  "vault_seaweedfs_admin_secret" } }
-      - { category: "data_layer", key: "ftp_default",
-          source: "literal", literal: { password: "ftp-not-in-use" } }
 
   tasks:
+
+    # ----------------------------------------------------------------------
+    # Step Pre-A: VM root/thor pwd dict'inden infrastructure/vm_root/<host>
+    # entries dinamik olarak ekle. Format:
+    #   vault_seed_infrastructure_vm_root:
+    #     dev-x-kubm-01: { ip: "10.111.46.60", root_password: "...", thor_password: "..." }
+    #     dev-x-kubw-01: { ip: "10.111.46.61", root_password: "...", thor_password: "..." }
+    # ----------------------------------------------------------------------
+    - name: "Append vm_root/<host> entries from vault_seed_infrastructure_vm_root"
+      ansible.builtin.set_fact:
+        vault_seed_entries: >-
+          {{
+            vault_seed_entries + [
+              {
+                'category': 'infrastructure',
+                'key': 'vm_root/' ~ item.key,
+                'source': 'literal',
+                'literal': item.value
+              }
+            ]
+          }}
+      loop: "{{ (vault_seed_infrastructure_vm_root | default({})) | dict2items }}"
+      loop_control:
+        label: "vm_root/{{ item.key }}"
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step Pre-B: SSH key seed'i (her customer'da farklı olabilir, örn DEV
+    # `thor`, ZRH `zrh-ops`). Format:
+    #   vault_seed_infrastructure_ssh_keys:
+    #     thor:
+    #       algorithm: "ed25519"
+    #       fingerprint: "SHA256:..."
+    #       comment: "thor@dev-all"
+    #       public_key: "ssh-ed25519 AAAA..."
+    #       private_key: "-----BEGIN OPENSSH PRIVATE KEY-----\n..."
+    #       sudo_rule: "thor ALL=(ALL) NOPASSWD:ALL"
+    #       local_path: "~/.ssh/dev-thor"
+    # ----------------------------------------------------------------------
+    - name: "Append ssh_keys/<name> entries from vault_seed_infrastructure_ssh_keys"
+      ansible.builtin.set_fact:
+        vault_seed_entries: >-
+          {{
+            vault_seed_entries + [
+              {
+                'category': 'infrastructure',
+                'key': 'ssh_keys/' ~ item.key,
+                'source': 'literal',
+                'literal': item.value
+              }
+            ]
+          }}
+      loop: "{{ (vault_seed_infrastructure_ssh_keys | default({})) | dict2items }}"
+      loop_control:
+        label: "ssh_keys/{{ item.key }}"
+      no_log: true
 
     # ----------------------------------------------------------------------
     # Step 0: KV v2 mount mevcut mu — yoksa oluştur (idempotent)
