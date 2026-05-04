@@ -14,6 +14,70 @@
     state: present
   when: ansible_os_family == "RedHat"
 
+# /var/lib install folder politikası: tüm K8s + Longhorn state /mnt/data altında.
+# RKE2 server data-dir → {{ rke2_data_dir }} (default /mnt/data/rancher/rke2)
+# Kubelet root-dir → {{ rke2_kubelet_root_dir }} (default /mnt/data/kubelet)
+# Longhorn data-dir → /mnt/data/longhorn (helm chart values)
+#
+# Aşağıdaki dizinler RKE2/kubelet/Longhorn'un default'larında /var/lib altına
+# yazıyordu. Yeniden install öncesi temizlenir; symlink ile /mnt/data hedefine
+# bağlanır → tüm component'ler default path görüyor ama fiziksel data
+# /mnt/data altında.
+- name: Ensure /mnt/data target dirs exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ rke2_kubelet_root_dir }}"
+    - "/mnt/data/longhorn"
+    - "{{ rke2_data_dir | dirname }}"
+
+- name: Stat /var/lib/{kubelet,longhorn,rancher} (detect symlink vs dir)
+  ansible.builtin.stat:
+    path: "/var/lib/{{ item }}"
+  register: _var_lib_paths
+  loop:
+    - kubelet
+    - longhorn
+    - rancher
+  loop_control:
+    label: "/var/lib/{{ item }}"
+
+- name: Remove /var/lib/{kubelet,longhorn,rancher} stale dirs (only if regular dir, not symlink)
+  ansible.builtin.file:
+    path: "/var/lib/{{ item.item }}"
+    state: absent
+  loop: "{{ _var_lib_paths.results }}"
+  loop_control:
+    label: "/var/lib/{{ item.item }}"
+  when:
+    - item.stat.exists | default(false)
+    - not (item.stat.islnk | default(false))
+
+- name: Symlink /var/lib/kubelet → {{ rke2_kubelet_root_dir }} (compat for hardcoded paths)
+  ansible.builtin.file:
+    src: "{{ rke2_kubelet_root_dir }}"
+    dest: /var/lib/kubelet
+    state: link
+    force: true
+
+- name: Symlink /var/lib/longhorn → /mnt/data/longhorn (chart hostPath compat)
+  ansible.builtin.file:
+    src: /mnt/data/longhorn
+    dest: /var/lib/longhorn
+    state: link
+    force: true
+
+- name: Symlink /var/lib/rancher → {{ rke2_data_dir | dirname }} (RKE2 fallback compat)
+  ansible.builtin.file:
+    src: "{{ rke2_data_dir | dirname }}"
+    dest: /var/lib/rancher
+    state: link
+    force: true
+
 - name: Disable swap permanently
   ansible.builtin.command: swapoff -a
   changed_when: false
