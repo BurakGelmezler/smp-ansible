@@ -144,7 +144,7 @@ smp/data/
 ├── admin_ui/        9 entry  (rancher, argocd, grafana, haproxy_stats placeholder
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/     13 entry  (alias: smp/data/<flat> 30g eski; elastic UAT'de boş)
-├── certificates/    3 entry  (apgw_tls = *.aka.sm wildcard, cert_password, kestrel_certpassword)
+├── certificates/    1 entry  (apgw_tls = *.aka.sm wildcard; PFX bundles passwordless)
 ├── infrastructure/  4 entry + vm_root/* (29 entry)
 └── system/          3 entry  (root_token + ansible_pki_approle + vault_unseal_keys)
 ```

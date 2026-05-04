@@ -28,11 +28,10 @@ vault_pki_approle_mount: "approle"
 # --- Certificate Environment ---
 cert_env: "{{ 'prod' if env == 'prod' else 'sandbox' }}"
 
-# PFX password per cert environment (backward compatible with existing certs)
-cert_pfx_passwords:
-  sandbox: "mvoK1e8klh34t9biSfDp"
-  prod: "AQD6hOTjF20jM4QUfTTT"
-cert_pfx_password: "{{ cert_pfx_passwords[cert_env] }}"
+# PFX bundle is password-less now. Older configs used cert_pfx_password —
+# removed 2026-05-04 (passwordless PFX simplifies app config; .NET reads
+# PFX without -p arg, IBM MQ stash uses kdb-only password).
+cert_pfx_password: ""
 
 # Target directory on remote hosts (same as certificates role)
 cert_remote_dir: /etc/smartmessage/certs
