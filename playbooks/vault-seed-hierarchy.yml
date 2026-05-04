@@ -47,6 +47,20 @@
     vault_token: "{{ vault_root_token }}"
     smp_kv_mount: "smp"
 
+    # ----------------------------------------------------------------------
+    # Legacy framework path compat (image rebuild ile temizlenecek)
+    # ----------------------------------------------------------------------
+    # Framework SecretConventionHelper.cs git history'sinde 3 farklı path:
+    #   - data_layer/<key>            (newest, 2026-05-01) — canonical
+    #   - <key>                       (middle: flat lowercase, no env)
+    #   - <env>/<Env>_<Tech>_<Config> (oldest: env segment + capital prefix)
+    # Image registry'deki dev-latest tag'i her customer'da farklı framework
+    # binary'sini içeriyor. Image rebuild olana kadar 3 path'e de yazıyoruz.
+    # vault_seed_compat_env: customer group_vars/all/main.yml'da set edilir
+    # (uat, prod, zrh vb.). Sadece data_layer kategorisi için yazılır.
+    vault_seed_compat_paths_enabled: true
+    vault_seed_compat_env: "{{ env | default('') }}"
+
     # ------------------------------------------------------------------
     # Default seed entries per category. Per-customer override in
     # group_vars/all/vault-seed.yml (or vault.yml).
@@ -247,6 +261,55 @@
       loop_control:
         label: "{{ item.category }}/{{ item.key }}"
       when: not item.present
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step 4b: Compat — flat lowercase path (smp/<key>)
+    # Framework middle version (no env, no prefix) bu path'i okur.
+    # Sadece data_layer kategorisindeki entry'ler için.
+    # ----------------------------------------------------------------------
+    - name: "Compat: write data_layer entries to flat path smp/<key>"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ item.key }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data: "{{ item.data }}"
+        status_code: 200
+      loop: "{{ _resolved_entries }}"
+      loop_control:
+        label: "flat:{{ item.key }}"
+      when:
+        - vault_seed_compat_paths_enabled | bool
+        - item.category == 'data_layer'
+        - item.data is not none
+      no_log: true
+
+    # ----------------------------------------------------------------------
+    # Step 4c: Compat — env-prefixed Capital path (smp/<env>/<Env>_<Tech>_<Config>)
+    # Framework eldest version (UAT/PROD/ZRH legacy) bu path'i okur.
+    # Sadece data_layer kategorisindeki entry'ler için.
+    # vault_seed_compat_env (uat/prod/zrh) set edilmemişse bu task atlar.
+    # Key formatı: sql_default -> Sql_Default, sql_common_default -> Sql_Common_Default
+    # ----------------------------------------------------------------------
+    - name: "Compat: write data_layer entries to env-prefixed path smp/<env>/<Env>_<Tech>_<Config>"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/{{ vault_seed_compat_env }}/{{ vault_seed_compat_env | capitalize }}_{{ item.key.split('_') | map('capitalize') | join('_') }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data: "{{ item.data }}"
+        status_code: 200
+      loop: "{{ _resolved_entries }}"
+      loop_control:
+        label: "envcap:{{ vault_seed_compat_env }}/{{ vault_seed_compat_env | capitalize }}_{{ item.key.split('_') | map('capitalize') | join('_') }}"
+      when:
+        - vault_seed_compat_paths_enabled | bool
+        - vault_seed_compat_env | length > 0
+        - item.category == 'data_layer'
+        - item.data is not none
       no_log: true
 
     # ----------------------------------------------------------------------
