@@ -259,9 +259,6 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | `smp/data/sql_common_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_REPLICA |
 | `smp/data/s3_default` | accessKey/secretKey/password | swfs_admin / `<vault_seaweedfs_admin_secret>` | SeaweedFS S3 |
 | `smp/data/elastic` | password | `QDPpZIfW9bIkGnsyfwmikCae` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
-| `smp/data/cert_password` | password | `<cert_pfx_password>` | Service cert PFX |
-| `smp/data/kestrel_certpassword` | password | `<cert_pfx_password>` | Kestrel TLS PFX |
-| `smp/data/ftp_default` | password | `ftp-not-in-use` | FTP (legacy) |
 | `smp/data/apgw_tls` | certificate/private_key/ca_chain | (GoDaddy `*.aka.sm` wildcard) | APGW frontend cert (vault-agent KV mode, hot-swap supported) |
 | `smp/data/dev/Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
 | `smp/data/dev/Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Compat (JB Java) |
@@ -274,19 +271,18 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 `smp/data/<flat>` entry'ler `data_layer/` ve `certificates/` altına **kopyalandı** (read-only mirror). Eski flat path'ler **30 gün alias** olarak kalır; framework `SecretConventionHelper.AllEntries` `data_layer/<key>` kullanacak şekilde update edildikten sonra (smp.framework-repo MR, sonraki) eski flat path'ler silinir.
 
-| Eski path | Yeni path |
-|---|---|
-| `smp/data/redis_default`          | `smp/data/data_layer/redis_default` |
-| `smp/data/redis_mta`              | `smp/data/data_layer/redis_mta` |
-| `smp/data/rabbit_default`         | `smp/data/data_layer/rabbit_default` |
-| `smp/data/mongo_{default,history,audience,permission}` | `smp/data/data_layer/mongo_*` |
-| `smp/data/sql_{default,replica,common_default,common_replica}` | `smp/data/data_layer/sql_*` |
-| `smp/data/elastic`                | `smp/data/data_layer/elastic` |
-| `smp/data/s3_default`             | `smp/data/data_layer/s3_default` |
-| `smp/data/ftp_default`            | `smp/data/data_layer/ftp_default` |
-| `smp/data/cert_password`          | `smp/data/certificates/cert_password` |
-| `smp/data/kestrel_certpassword`   | `smp/data/certificates/kestrel_certpassword` |
-| `smp/data/apgw_tls`               | `smp/data/certificates/apgw_tls` |
+| Kategori | Path | İçerik |
+|---|---|---|
+| **Operator** | `smp/system/<key>` | root_token, ansible_pki_approle, unseal_keys |
+| **Cluster-wide** | `smp/infrastructure/<key>` | rke2_token, gitlab_deploy_token, vm_root/`<hostname>`, ssh_keys/thor, alertmanager_* |
+| **TLS** | `smp/certificates/<key>` | apgw_tls (PFX bundles passwordless — no cert_password) |
+| **UI Admin** | `smp/admin_ui/<key>` | grafana, rancher, argocd, prometheus, jaeger, longhorn, kibana, sonarqube, fortify_ssc, mssql_*, oracle_system, clickhouse, smsc_mockup_smpp, haproxy_stats |
+| **App runtime** | `smp/data_layer/<key>` | sql_*, mongo_*, redis_*, rabbit_default, elastic, s3_default |
+| **Identity** | `smp/identity/<key>` | api_ext_client_dev, client_sm_journey |
+| Compat (legacy) | `smp/<key>` | data_layer mirror (Step 4b — middle-version framework) |
+| Compat (oldest) | `smp/<env>/<Env>_<Tech>_<Config>` | data_layer mirror (Step 4c — only with `vault_seed_compat_env` set; UAT/PROD/ZRH legacy) |
+
+> **DEV'de Step 4c uygulanmıyor** (env=dev compat'a ihtiyaç yok), ama legacy `smp/data/dev/Dev_*` entry'leri JB-wrk Java (Spring Cloud Vault) için manuel duplicate ediliyor. JB-wrk .NET'e migrate olunca bu path'ler silinir.
 
 ### Vault Admin / Identity / System Mirror (Stage 1.1, seeded 2026-05-01)
 

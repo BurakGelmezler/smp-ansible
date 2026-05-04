@@ -11,7 +11,7 @@
 #   smp/system/         — operator-only (root_token, ansible_pki_approle, unseal_keys)
 #   smp/infrastructure/ — cluster-wide (rke2_token, gitlab_deploy_token, vm_root/<host>,
 #                         alertmanager_slack, alertmanager_ilert, ...)
-#   smp/certificates/   — TLS materials (apgw_tls, cert_password, kestrel_certpassword)
+#   smp/certificates/   — TLS materials (apgw_tls only — PFX is passwordless)
 #   smp/admin_ui/       — UI admin creds (grafana, rancher, argocd, sonarqube, ...)
 #   smp/data_layer/     — app runtime creds (sql_*, mongo_*, redis_*, rabbit_*, elastic,
 #                         s3_default, ftp_default) — framework yeni convention
@@ -85,11 +85,9 @@
 
       # -------- certificates/ (TLS materials) ----------
       # apgw_tls roles/nginx/bootstrap-vault-cert.yml tarafından yaratılır
-      # (cert+key+chain). Bu playbook'ta sadece password helper'ları:
-      - { category: "certificates", key: "cert_password",
-          source: "generate_or_var", var_name: "vault_cert_pfx_password" }
-      - { category: "certificates", key: "kestrel_certpassword",
-          source: "generate_or_var", var_name: "vault_kestrel_cert_password" }
+      # (cert+key+chain). PFX bundle artık passwordless — eski
+      # cert_password / kestrel_certpassword path'leri 2026-05-04'te
+      # kaldırıldı.
 
       # -------- admin_ui/ (UI admin creds) ----------
       # Her UI için { username: "admin", password: "<generated|var>" }
