@@ -118,8 +118,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.46.61:31843` | - | `admin` | `XJNVNXAoI9oHEP989o67` (vault: `smp/admin_ui/rancher`) |
-| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `5XkXV7FCwC3pU76S` (vault: `smp/admin_ui/argocd`) |
+| Rancher | `https://10.111.46.61:31843` | - | `admin` | `NmRyDnEuRojUKRB5fDKpREC8` (vault: `smp/admin_ui/rancher`, k8s: `cattle-system/rancher-admin-password` — chart bootstrap Job) |
+| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `jN7quqJPFWCXA9is` (vault: `smp/admin_ui/argocd`) |
 | Hubble UI | `http://10.111.46.61:31235` | `hubble-ui.kube-system:80` | - | noauth |
 
 ### 6.3 Observability (`smp-observability` namespace)
@@ -140,7 +140,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.Slee0D3Cb1vSbnLFSrK2ewcU` (also at `smp/system/root_token`) |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.8K7aIWnEyeAgs8UyMdP39HhT` (also at `smp/system/root_token`) |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
 | Fortify CIToken | - | - | - | `OTIxMTRkZTAtM2NkOS00NzQ2LWFjMWYtZGZiZjk2NGQ0NmIw` |
 | SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` (vault: `smp/admin_ui/sonarqube`) |
@@ -214,8 +214,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Admin Token | `hvs.Slee0D3Cb1vSbnLFSrK2ewcU` |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIL1uA38kEHjYuslaT8R4xhGnzw1cym70Hs2kx8dqNJN4Gh4KHGh2cy53MzRVVzhlSzJsYXppVnBCN0x3dG5zNTk` |
+| Admin Token | `hvs.8K7aIWnEyeAgs8UyMdP39HhT` |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI` |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
 | Topology | vault-0 leader + vault-1/2 voter follower |
@@ -230,15 +230,15 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 > **2026-04-25 migration**: Legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) → chart-managed 3-pod StatefulSet HA Raft (longhorn PVC). Fresh init produced new keys + root token; KV data restored from backup; PKI re-bootstrapped via `playbooks/vault-bootstrap.yml` (new Root + Intermediate CA, 7 PKI roles). Old token + unseal keys NO LONGER VALID. ArgoCD-managed via `customers/dev/smp-delivery/vault.yaml`.
 
 ### Unseal Keys (5/3 Shamir)
-> **2026-05-04 13:36 fresh install**: DEV cluster tam wipe + reinstall (kernel 5.14.0-611.49.1, RKE2 v1.35.3+rke2r3, data-dir `/mnt/data/rancher/rke2`). Vault HashiCorp upstream chart 0.32.0 ile clean install. **Önceki tüm Vault keys + root token GEÇERSİZ** — sadece aşağıdaki keys ve `hvs.Slee0D3...` çalışır.
+> **2026-05-04 17:02 second wipe + reinstall**: DEV cluster wipe edildi (root partition'da yanlış data-dir → tüm RKE2 + Longhorn /mnt/data'ya), Vault HashiCorp chart fresh init. **Önceki tüm Vault keys + root token GEÇERSİZ** — sadece aşağıdaki keys ve `hvs.8K7aIWnEy...` çalışır.
 
 | # | Key |
 |---|-----|
-| 1 | `eU10URUmpBUd/SwnHGu/IeVPXWyc4PlxMPPyAF+il+tP` |
-| 2 | `CWyxd0XXdb9f1hBP8x143uaHsgO2KGg9++1lBbNR3UhC` |
-| 3 | `xSWcaAJC0g7G/X4t+5ZtIkm8gjX2eqPQunTPEaiBYONA` |
-| 4 | `xGHY3R2Q/t79xDE/YtpukqlBCkCpXAZH4AglfU0kjH8S` |
-| 5 | `bgUXQVO6uBYFmVVLZNkw4rdJOVk4X/q1gxVHiSthcHAg` |
+| 1 | `jwTwsCk6XzMq0VoREwp3phUQdyeEK312XYL6C2FfGo10` |
+| 2 | `ClyNR4gF6W8BZvAGgIfcHEI0g73ME5XCMh4z176894rh` |
+| 3 | `gic7rRMd9FR0FXpbb4ezphjus5MfPZbALoIU/2WUOx/m` |
+| 4 | `yuom5KgslCpWnfr2nqpdoc1dYYbmy1M1tZ1SViwknSbz` |
+| 5 | `INZMy9lFJxeltbgqUzDDEkmt5B7c8KwjFiD/sQU8MpKh` |
 
 ### Vault Secrets (KV v2 — `smp/data/<key>`, flat lowercase)
 
@@ -351,7 +351,7 @@ DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; va
 
 **Cert'i Vault'tan görüntülemek:**
 ```bash
-curl -sH "X-Vault-Token: hvs.Slee0D3Cb1vSbnLFSrK2ewcU" \
+curl -sH "X-Vault-Token: hvs.8K7aIWnEyeAgs8UyMdP39HhT" \
   http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
