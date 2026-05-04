@@ -29,7 +29,7 @@ customer_service_groups:
     items:
       - { name: "Platform UI",         url: "http://dev-app.aka.sm/ui/account/login" }
       - { name: "Common Swagger",      url: "http://dev-api.aka.sm/common/swagger/index.html" }
-      - { name: "WebSDK Demo",         url: "http://dev-demo.aka.sm/wsdl/dashboard" }
+      - { name: "WebSDK Demo",         url: "http://dev-demo.aka.sm/wsdk/dashboard" }
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://10.111.46.61:31843" }
