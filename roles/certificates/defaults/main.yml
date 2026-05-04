@@ -13,11 +13,9 @@
 # sandbox = all non-prod, prod = prod
 cert_env: "{{ 'prod' if env == 'prod' else 'sandbox' }}"
 
-# PFX password per cert environment
-cert_pfx_passwords:
-  sandbox: "mvoK1e8klh34t9biSfDp"
-  prod: "AQD6hOTjF20jM4QUfTTT"
-cert_pfx_password: "{{ cert_pfx_passwords[cert_env] }}"
+# PFX bundle is password-less (2026-05-04). Empty string keeps openssl
+# pkcs12 -export call valid (-passout pass:) without prompting.
+cert_pfx_password: ""
 
 # Source directory (on Ansible controller)
 cert_source_dir: "{{ playbook_dir }}/../certs"

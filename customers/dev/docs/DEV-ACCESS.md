@@ -259,8 +259,6 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | `smp/data/sql_common_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_REPLICA |
 | `smp/data/s3_default` | accessKey/secretKey/password | swfs_admin / `<vault_seaweedfs_admin_secret>` | SeaweedFS S3 |
 | `smp/data/elastic` | password | `QDPpZIfW9bIkGnsyfwmikCae` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
-| `smp/data/cert_password` | password | `<cert_pfx_password>` | Service cert PFX |
-| `smp/data/kestrel_certpassword` | password | `<cert_pfx_password>` | Kestrel TLS PFX |
 | `smp/data/apgw_tls` | certificate/private_key/ca_chain | (GoDaddy `*.aka.sm` wildcard) | APGW frontend cert (vault-agent KV mode, hot-swap supported) |
 | `smp/data/dev/Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
 | `smp/data/dev/Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Compat (JB Java) |
@@ -277,7 +275,7 @@ Canonical layout (vault-seed-hierarchy.yml referans): tüm kategoriler `smp/` mo
 |---|---|---|
 | **Operator** | `smp/system/<key>` | root_token, ansible_pki_approle, unseal_keys |
 | **Cluster-wide** | `smp/infrastructure/<key>` | rke2_token, gitlab_deploy_token, vm_root/`<hostname>`, ssh_keys/thor, alertmanager_* |
-| **TLS** | `smp/certificates/<key>` | apgw_tls, cert_password, kestrel_certpassword |
+| **TLS** | `smp/certificates/<key>` | apgw_tls (PFX bundles passwordless — no cert_password) |
 | **UI Admin** | `smp/admin_ui/<key>` | grafana, rancher, argocd, prometheus, jaeger, longhorn, kibana, sonarqube, fortify_ssc, mssql_*, oracle_system, clickhouse, smsc_mockup_smpp, haproxy_stats |
 | **App runtime** | `smp/data_layer/<key>` | sql_*, mongo_*, redis_*, rabbit_default, elastic, s3_default |
 | **Identity** | `smp/identity/<key>` | api_ext_client_dev, client_sm_journey |
