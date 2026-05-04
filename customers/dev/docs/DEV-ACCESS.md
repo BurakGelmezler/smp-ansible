@@ -13,7 +13,7 @@
 | Environment | DEV |
 | K8s Version | v1.35.2+rke2r1 |
 | Container Runtime | containerd 2.1.5-k3s1 |
-| CNI | Cilium v1.19.2 + Hubble (eBPF, KubeProxy disabled) |
+| CNI | Cilium v1.19.3 + Hubble (eBPF, **KubeProxy enabled** — 2026-05-04 drift fix UAT/PROD parite) |
 | OS | Rocky Linux 9.7 (Blue Onyx) |
 | Kernel | 5.14.0-611.36.1.el9_7.x86_64 |
 | Pod CIDR | 10.42.0.0/16 |
@@ -138,7 +138,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.WGi61ZyREB3ChR50Ly9iawQO` (also at `smp/system/root_token`) |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.jS8nT2JuVFL8reYdUfjUoBuk` (also at `smp/system/root_token`) |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
 | Fortify CIToken | - | - | - | `OTIxMTRkZTAtM2NkOS00NzQ2LWFjMWYtZGZiZjk2NGQ0NmIw` |
 | SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` (vault: `smp/admin_ui/sonarqube`) |
@@ -212,7 +212,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Admin Token | `hvs.WGi61ZyREB3ChR50Ly9iawQO` |
+| Admin Token | `hvs.jS8nT2JuVFL8reYdUfjUoBuk` |
 | App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIL1uA38kEHjYuslaT8R4xhGnzw1cym70Hs2kx8dqNJN4Gh4KHGh2cy53MzRVVzhlSzJsYXppVnBCN0x3dG5zNTk` |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
@@ -228,13 +228,15 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 > **2026-04-25 migration**: Legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) → chart-managed 3-pod StatefulSet HA Raft (longhorn PVC). Fresh init produced new keys + root token; KV data restored from backup; PKI re-bootstrapped via `playbooks/vault-bootstrap.yml` (new Root + Intermediate CA, 7 PKI roles). Old token + unseal keys NO LONGER VALID. ArgoCD-managed via `customers/dev/smp-delivery/vault.yaml`.
 
 ### Unseal Keys (5/3 Shamir)
+> **2026-05-04 second reinit**: İlk wipe (00:34) sonrası Vault HA cluster split-brain'e düştü (kubw-01 disk %90 dolu yüzünden vault-2 mount fail → leader kayboldu). 10:55'te Vault sts replicas=0 + tüm data-vault-* PVC'ler silindi → 3-pod fresh init. **Eski 2026-04-25 ve 00:34 keys/tokens artık geçersiz** — sadece aşağıdaki keys ve `hvs.jS8nT2J...` çalışır.
+
 | # | Key |
 |---|-----|
-| 1 | `JmitimCuIjCimSVVrgkPJq9srVFtcRkqkfNnWTtxmud3` |
-| 2 | `s7bNsBJHNxgVqe0bkxr81BVsl5Z7WRxJTIxuGPTQ5aNX` |
-| 3 | `eGP6glBwO9IDc5enWwMVSj90mJyUOab+vo1k4OWnN8GU` |
-| 4 | `ieinwL2F+0G22Q4t+FAqFUCq0G/ggIgfDln6ggdagL4d` |
-| 5 | `sU/FV6svhLyUek99CWQ7FoK8XHqfFlFh6VXyWthdlX6/` |
+| 1 | `dBEzDuFJiwV1VZefsqBWgzU50XQTufnhNv1OQ4kMjXrI` |
+| 2 | `7odLPhUEL8A14++fKk+xtG04f4/ZK7dFMJ+8EOoF73Do` |
+| 3 | `vJHj2zoXZAiXGbLSPH7JuzQ7UqbsM36RqjPo/XhN2+CF` |
+| 4 | `maX701p7PS0gTb8HXrZJ67g/n+IrhQQP70wbKBSTh7oN` |
+| 5 | `JJpMRBmeKBNBJ8vou5ml5kFPSc91TucbgqLLOVcPgw/3` |
 
 ### Vault Secrets (KV v2 — `smp/data/<key>`, flat lowercase)
 
@@ -351,7 +353,7 @@ DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; va
 
 **Cert'i Vault'tan görüntülemek:**
 ```bash
-curl -sH "X-Vault-Token: hvs.WGi61ZyREB3ChR50Ly9iawQO" \
+curl -sH "X-Vault-Token: hvs.jS8nT2JuVFL8reYdUfjUoBuk" \
   http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
@@ -362,7 +364,8 @@ curl -sH "X-Vault-Token: hvs.WGi61ZyREB3ChR50Ly9iawQO" \
 | Component | Version | Namespace | NodePort |
 |-----------|---------|-----------|----------|
 | RKE2 (K8s) | v1.35.2+rke2r1 | - | API: 6443 |
-| Cilium (CNI) | v1.19.2 | kube-system | - |
+| Cilium (CNI) | v1.19.3 (KPR=false) | kube-system | - |
+| Longhorn | v1.11.1 (clean install 2026-05-04, Helm release `longhorn`) | longhorn-system | UI: 32088 |
 | Hubble UI | v1.19.2 | kube-system | 31235 |
 | CoreDNS | v1.14.1 | kube-system | - |
 | Ingress Nginx | v1.14.3 (hardened3) | kube-system | HTTP: 30080, HTTPS: 30443 |
