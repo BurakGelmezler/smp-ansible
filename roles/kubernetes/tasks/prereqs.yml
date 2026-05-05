@@ -46,7 +46,12 @@
   loop_control:
     label: "/var/lib/{{ item }}"
 
-- name: Remove /var/lib/{kubelet,longhorn,rancher} stale dirs (only if regular dir, not symlink)
+# Symlink approach kubelet ile uyumsuz çıktı (UAT 2026-05-05): hostPath
+# mount'unda symlink resolve edildiğinde Longhorn replica spawn fail (engine
+# instance manager NotFound). Bind-mount kubelet'in DirectoryOrCreate /
+# regular dir kontrolüyle uyumlu — fiziksel byte yine /mnt/data altında ama
+# /var/lib/<dir> regular directory olarak görünür.
+- name: Remove /var/lib/{kubelet,longhorn,rancher} symlinks (legacy → bind-mount migration)
   ansible.builtin.file:
     path: "/var/lib/{{ item.item }}"
     state: absent
@@ -54,29 +59,33 @@
   loop_control:
     label: "/var/lib/{{ item.item }}"
   when:
-    - item.stat.exists | default(false)
-    - not (item.stat.islnk | default(false))
+    - item.stat.islnk | default(false)
 
-- name: Symlink /var/lib/kubelet → {{ rke2_kubelet_root_dir }} (compat for hardcoded paths)
+- name: Ensure /var/lib/{kubelet,longhorn,rancher} regular dirs exist
   ansible.builtin.file:
-    src: "{{ rke2_kubelet_root_dir }}"
-    dest: /var/lib/kubelet
-    state: link
-    force: true
+    path: "/var/lib/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - kubelet
+    - longhorn
+    - rancher
 
-- name: Symlink /var/lib/longhorn → /mnt/data/longhorn (chart hostPath compat)
-  ansible.builtin.file:
-    src: /mnt/data/longhorn
-    dest: /var/lib/longhorn
-    state: link
-    force: true
-
-- name: Symlink /var/lib/rancher → {{ rke2_data_dir | dirname }} (RKE2 fallback compat)
-  ansible.builtin.file:
-    src: "{{ rke2_data_dir | dirname }}"
-    dest: /var/lib/rancher
-    state: link
-    force: true
+- name: Bind-mount /mnt/data/<sub> → /var/lib/<sub> (persistent via fstab)
+  ansible.posix.mount:
+    src: "/mnt/data/{{ item.target }}"
+    path: "/var/lib/{{ item.lib }}"
+    fstype: none
+    opts: bind
+    state: mounted
+  loop:
+    - { lib: "kubelet",  target: "kubelet" }
+    - { lib: "longhorn", target: "longhorn" }
+    - { lib: "rancher",  target: "rancher" }
+  loop_control:
+    label: "/var/lib/{{ item.lib }} → /mnt/data/{{ item.target }}"
 
 - name: Disable swap permanently
   ansible.builtin.command: swapoff -a
