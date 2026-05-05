@@ -28,8 +28,14 @@ customer_gateway_vip: ""
 #       items:
 #         - { name: "Rancher", url: "https://..." }
 #
-# Default 'Other' group is shared across all envs (org links).
-customer_service_groups:
+# Empty default — every env defines its own list.
+customer_service_groups: []
+
+# Shared bookmark groups — rendered at SmartMessage/ root level (sibling to
+# each env folder), not inside any specific env. Use this for org-wide links
+# that aren't env-specific (GitLab/GitHub/vCenter/ESXi). Inherited by every
+# env unless explicitly overridden.
+customer_shared_groups:
   - name: "Other"
     items:
       - { name: "GitLab",   url: "https://gitlab.com/smartmessage" }

@@ -72,13 +72,9 @@ customer_service_groups:
   - name: "Mockup"
     items:
       - { name: "SMSC Mockup UI",      url: "http://10.111.46.61:30088" }
-  - name: "Other"
-    items:
-      - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
-      - { name: "GitHub",              url: "https://github.com/smartmessage" }
-      - { name: "vCenter",             url: "https://10.111.109.150" }
-      - { name: "ESXi 82",             url: "https://10.111.109.82/ui" }
-      - { name: "ESXi 83",             url: "https://10.111.109.83/ui" }
+# 'Other' (GitLab/GitHub/vCenter/ESXi) shared bookmark group lives in
+# roles/customer-docs/defaults/main.yml::customer_shared_groups — rendered
+# at SmartMessage/ root level (sibling to env folders), not env-specific.
 
 # Pin to SMP release manifest — roles/common include_vars yukler, her exporter/
 # data-service role default'i versions dict'i okur, DEV playbook run'lari
