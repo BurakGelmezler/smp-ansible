@@ -120,7 +120,7 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.109.14:31443` (HTTP `:31843`) | `rancher.cattle-system:443` | `admin` | `o4r9RvqKvQXEPjD23sLhzrfB` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
+| Rancher | `https://10.111.109.10:31843`) | `rancher.cattle-system:443` | `admin` | `tv0Hzc8zJLMOOPLumpmndTZ8` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
 | ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (vault: `smp/admin_ui/argocd`; initial) |
 | Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |

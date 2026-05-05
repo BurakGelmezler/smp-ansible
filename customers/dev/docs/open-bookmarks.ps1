@@ -11,14 +11,14 @@ $EnvName = "DEV"
 $NodeIP  = "10.111.46.61"
 $GwVIP   = "10.111.68.82"
 
-# Bookmark groups — each group becomes a Chrome subfolder under SmartMessage/$EnvName
+# Env-specific bookmark groups — Chrome subfolder under SmartMessage/$EnvName/<group>
 $groups = @(
     @{
         name = "Platform & API"
         items = @(
             @{ name = "Platform UI"; url = "http://dev-app.aka.sm/ui/account/login" }
             @{ name = "Common Swagger"; url = "http://dev-api.aka.sm/common/swagger/index.html" }
-            @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm/wsdk" }
+            @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm" }
         )
     }
     @{
@@ -36,7 +36,6 @@ $groups = @(
             @{ name = "Grafana"; url = "http://10.111.46.61:32080" }
             @{ name = "Prometheus"; url = "http://10.111.46.61:31777" }
             @{ name = "Kibana"; url = "http://10.111.46.61:30602" }
-            @{ name = "Elasticsearch"; url = "http://10.111.46.61:30909" }
             @{ name = "Jaeger"; url = "http://10.111.46.61:31388" }
             @{ name = "APM (Kibana)"; url = "http://10.111.46.61:30602/app/apm" }
             @{ name = "Uptime (Kibana)"; url = "http://10.111.46.61:30602/app/uptime" }
@@ -87,6 +86,12 @@ $groups = @(
             @{ name = "SMSC Mockup UI"; url = "http://10.111.46.61:30088" }
         )
     }
+)
+
+# Shared bookmark groups — rendered at SmartMessage/<group> root level
+# (sibling to env folders). Cross-env org links (GitLab/GitHub/vCenter/ESXi)
+# that aren't tied to a specific cluster.
+$sharedGroups = @(
     @{
         name = "Other"
         items = @(
@@ -100,8 +105,6 @@ $groups = @(
 )
 # Swagger OAuth auto-login bookmarklet (paste in address bar after Swagger UI loads)
 $swaggerBookmarklet = "javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','Eu7lEi(f');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','568eafb4663c4c728a01b3d400e9a58a')})();"
-
-$rapidocBookmarklet = "javascript:(function(){const rd = document.querySelector('rapi-doc');if(!rd || !rd.shadowRoot){alert('RapiDoc bulunamadı!');return;}const f = (selector, v) => {const e = rd.shadowRoot.querySelector(selector);if(e){const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e, v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}};f('#input-oauth2-password-api-key-user','KULLANICI_ADI');f('#input-oauth2-password-api-key-password','SIFRE');f('input.oauth2.password.oauth-client-id','CLIENT_ID');f('input.oauth2.password.oauth-client-secret', 'CLIENT_SECRET');})();"
 
 # --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
 function Get-ChromeBookmarksPath {
@@ -146,7 +149,7 @@ if (-not (Test-Path $bookmarksPath)) {
     $envFolder = New-Folder $EnvName
     $smp.children = @($smp.children) + $envFolder
 
-    # Build subfolders per group
+    # Build env-local subfolders under SmartMessage/$EnvName/
     $totalEntries = 0
     foreach ($g in $groups) {
         $subFolder = New-Folder $g.name
@@ -157,22 +160,43 @@ if (-not (Test-Path $bookmarksPath)) {
 
     # Swagger bookmarklet (top-level inside env folder)
     $envFolder.children = @($envFolder.children) + (New-Bookmark "Swagger Auto-Login" $swaggerBookmarklet)
-    # Rapidoc bookmarklet (top-level inside env folder)
-    $envFolder.children = @($envFolder.children) + (New-Bookmark "Rapidoc Auto-Login" $rapidocBookmarklet)
     $totalEntries += 1
+
+    # Shared groups — sibling to env folder, NOT inside it. Idempotent: each
+    # shared group is wiped + rebuilt so re-runs don't accumulate duplicates.
+    $sharedEntries = 0
+    foreach ($g in $sharedGroups) {
+        $existing = $smp.children | Where-Object { $_.name -eq $g.name }
+        if ($existing) {
+            $smp.children = @($smp.children | Where-Object { $_.name -ne $g.name })
+        }
+        $sharedFolder = New-Folder $g.name
+        $sharedFolder.children = $g.items | ForEach-Object { New-Bookmark $_.name $_.url }
+        $smp.children = @($smp.children) + $sharedFolder
+        $sharedEntries += $g.items.Count
+    }
 
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
         $bookmarks.checksum = ""
     }
     $bookmarks | ConvertTo-Json -Depth 30 | Set-Content -Path $bookmarksPath -Encoding UTF8
-    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups)."
+    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups) + SmartMessage/<shared> ($sharedEntries entries across $($sharedGroups.Count) groups)."
     Write-Host "Restart Chrome if you don't see them right away."
 }
 
 if ($Open) {
     foreach ($g in $groups) {
         foreach ($svc in $g.items) {
-            Write-Host "Opening [$($g.name)] $($svc.name)"
+            Write-Host "Opening [$EnvName/$($g.name)] $($svc.name)"
+            if ($IsMacOS) { open $svc.url }
+            elseif ($IsWindows) { Start-Process $svc.url }
+            else { xdg-open $svc.url }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    foreach ($g in $sharedGroups) {
+        foreach ($svc in $g.items) {
+            Write-Host "Opening [shared/$($g.name)] $($svc.name)"
             if ($IsMacOS) { open $svc.url }
             elseif ($IsWindows) { Start-Process $svc.url }
             else { xdg-open $svc.url }
