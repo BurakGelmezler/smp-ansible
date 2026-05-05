@@ -142,7 +142,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----------|--------------|---------|------|----------|
 | Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.8K7aIWnEyeAgs8UyMdP39HhT` (also at `smp/system/root_token`) |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
-| Fortify CIToken | - | - | - | `OTIxMTRkZTAtM2NkOS00NzQ2LWFjMWYtZGZiZjk2NGQ0NmIw` |
+| Fortify CIToken | - | - | - | `ZTg5ZDk3NjMtMmU3MC00NGNiLTk2YzctZmYzMjMzYTVjMGI5` (decoded: `e89d9763-2e70-44cb-96c7-ff3233a5c0b9`, vault: `smp/admin_ui/fortify_ci`, expires 2027-05-04) |
+| GitHub Runner PAT | - | - | - | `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` (admin:org scope, vault: `smp/admin_ui/github_runner`, no expiration) — `smp-dev-cluster` runner group, 3 ephemeral pod, smartmessage org-level |
 | SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` (vault: `smp/admin_ui/sonarqube`) |
 | SonarQube Token | - | - | - | `sqa_75edbfe9758c29cba3c6280a7fed71ee9b179102` |
 | MSSQL (Fortify DB) | `10.111.46.61:31435` | `mssql.smp-devsecops:1433` | `sa` | `Rz8#kWm4vNp7Xs3!Lq9` (vault: `smp/admin_ui/mssql_fortify_sa`) |
