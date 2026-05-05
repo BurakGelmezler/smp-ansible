@@ -185,10 +185,6 @@ customer_service_groups:
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://192.168.74.37:9333" }
-  - name: "Other"
-    items:
-      - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
-      - { name: "GitHub",              url: "https://github.com/smartmessage" }
-      - { name: "vCenter",             url: "https://10.111.109.150" }
-      - { name: "ESXi 82",             url: "https://10.111.109.82/ui" }
-      - { name: "ESXi 83",             url: "https://10.111.109.83/ui" }
+# 'Other' (GitLab/GitHub/vCenter/ESXi) shared bookmark group lives in
+# roles/customer-docs/defaults/main.yml::customer_shared_groups — rendered
+# at SmartMessage/ root level (sibling to env folders), not env-specific.
