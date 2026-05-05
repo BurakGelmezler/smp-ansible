@@ -155,7 +155,6 @@ customer_service_groups:
   - name: "Platform & API"
     items:
       - { name: "Platform UI",         url: "https://app.zurich.local/ui/account/login" }
-      - { name: "Common Swagger",      url: "https://api.zurich.local/common/swagger/index.html" }
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://192.168.74.50:31443" }
