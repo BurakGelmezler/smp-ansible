@@ -12,7 +12,17 @@
 # hostNetwork=true (otherwise the controller would inherit host /etc/resolv.conf
 # and lose the kube-dns / coredns service domain).
 #
-# service.enabled=false: with hostNetwork the upstream Service is redundant.
+# tolerations: master nodes have control-plane:NoSchedule taint by default.
+# Without the matching toleration the DaemonSet would only schedule on workers,
+# leaving master VIP IPs (kube-vip ARP) without an :443 listener — APGW
+# upstream pointing at the cluster VIP gets connection refused → 502 Bad
+# Gateway (UAT 2026-05-05 incident, https://uat-app.aka.sm/ unreachable
+# until ingress-nginx pods existed on masters).
+#
+# service.enabled=true + NodePort 30080/30443: even with hostNetwork the
+# upstream Service is useful as a stable backend address — APGW chains that
+# don't have direct VIP routing can hit `<any-node-IP>:30443` and let
+# kube-proxy/Cilium route to a healthy ingress pod. Belt-and-suspenders.
 #
 # SMTP (xSMTPListener) ingress-nginx tcp-services üzerinden YAPILMAZ.
 # Sebep: SMPMTA DaemonSet hostNetwork=true olarak :25 bind ediyor (kumod
@@ -32,5 +42,16 @@ spec:
       kind: DaemonSet
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - key: "node-role.kubernetes.io/control-plane"
+          operator: "Exists"
+          effect: "NoSchedule"
+        - key: "node-role.kubernetes.io/master"
+          operator: "Exists"
+          effect: "NoSchedule"
       service:
-        enabled: false
+        enabled: true
+        type: NodePort
+        nodePorts:
+          http: 30080
+          https: 30443
