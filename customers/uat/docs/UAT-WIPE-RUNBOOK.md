@@ -235,7 +235,7 @@ done
 # 3.8 Verify — tüm 3 pod sealed=false, ESKİ root token çalışıyor
 $KC -n smp-secret exec vault-0 -c vault -- vault status | grep -E "Sealed|HA"
 $KC -n smp-secret exec vault-0 -c vault -- \
-  sh -c "VAULT_TOKEN=hvs.Lnnf8hC0BI9Z4E1c8SO793Ak vault kv list smp/"
+  sh -c "VAULT_TOKEN=hvs.Q1FE8zmlxrrarGwJwptonpEg vault kv list smp/"
 # Beklenen: smp/admin_ui/, smp/data_layer/, smp/certificates/, ... (eski içerik)
 ```
 
