@@ -129,7 +129,7 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.Lnnf8hC0BI9Z4E1c8SO793Ak` (also at `smp/system/root_token`) |
+| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (also at `smp/system/root_token`) |
 
 > Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*` (ayrıca `smp/system/ansible_pki_approle`).
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
@@ -210,7 +210,7 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 |-----|-------|
 | URL | `http://10.111.109.10:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Root token | `hvs.ETgSJjqaB6AT8t6JxWmdJA7a` |
+| Root token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` |
 | Storage | File (replicated via Raft, 3 pod) |
 | KV v2 mounts | `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager) |
 | PKI mounts | `pki/` (Root CA), `pki_int/` (Intermediate, signed by Root) |
