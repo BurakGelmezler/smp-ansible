@@ -101,6 +101,8 @@ $groups = @(
 # Swagger OAuth auto-login bookmarklet (paste in address bar after Swagger UI loads)
 $swaggerBookmarklet = "javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','Eu7lEi(f');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','568eafb4663c4c728a01b3d400e9a58a')})();"
 
+$rapidocBookmarklet = "javascript:(function(){const rd = document.querySelector('rapi-doc');if(!rd || !rd.shadowRoot){alert('RapiDoc bulunamadı!');return;}const f = (selector, v) => {const e = rd.shadowRoot.querySelector(selector);if(e){const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e, v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}};f('#input-oauth2-password-api-key-user','KULLANICI_ADI');f('#input-oauth2-password-api-key-password','SIFRE');f('input.oauth2.password.oauth-client-id','CLIENT_ID');f('input.oauth2.password.oauth-client-secret', 'CLIENT_SECRET');})();"
+
 # --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
 function Get-ChromeBookmarksPath {
     if ($IsMacOS) { return "$HOME/Library/Application Support/Google/Chrome/Default/Bookmarks" }
@@ -155,6 +157,8 @@ if (-not (Test-Path $bookmarksPath)) {
 
     # Swagger bookmarklet (top-level inside env folder)
     $envFolder.children = @($envFolder.children) + (New-Bookmark "Swagger Auto-Login" $swaggerBookmarklet)
+    # Rapidoc bookmarklet (top-level inside env folder)
+    $envFolder.children = @($envFolder.children) + (New-Bookmark "Rapidoc Auto-Login" $rapidocBookmarklet)
     $totalEntries += 1
 
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
