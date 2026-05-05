@@ -209,5 +209,5 @@ customer_service_groups:
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }
-      - { name: "Spark Master",        url: "http://10.111.109.27:8080" }
-      - { name: "Spark History",       url: "http://10.111.109.27:18080" }
+      - { name: "Spark Master",        url: "http://10.111.109.36:8080" }
+      - { name: "Spark History",       url: "http://10.111.109.36:18080" }

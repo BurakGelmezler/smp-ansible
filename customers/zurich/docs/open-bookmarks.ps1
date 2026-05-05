@@ -62,6 +62,8 @@ $groups = @(
         name = "Data Layer"
         items = @(
             @{ name = "SeaweedFS"; url = "http://192.168.74.37:9333" }
+            @{ name = "Spark Master"; url = "http://192.168.74.42:8080" }
+            @{ name = "Spark History"; url = "http://192.168.74.42:18080" }
         )
     }
 )
