@@ -36,7 +36,6 @@ customer_service_groups:
       - { name: "Grafana",             url: "http://10.51.165.163:32080" }
       - { name: "Prometheus",          url: "http://10.51.165.163:31777" }
       - { name: "Kibana",              url: "http://10.51.165.163:30602" }
-      - { name: "Elasticsearch",       url: "http://10.51.165.163:30909" }
       - { name: "Jaeger",              url: "http://10.51.165.163:31388" }
       - { name: "APM (Kibana)",        url: "http://10.51.165.163:30602/app/apm" }
       - { name: "Uptime (Kibana)",     url: "http://10.51.165.163:30602/app/uptime" }

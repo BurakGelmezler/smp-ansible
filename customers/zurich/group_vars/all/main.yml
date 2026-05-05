@@ -167,7 +167,6 @@ customer_service_groups:
       - { name: "Grafana",             url: "http://192.168.74.50:32080" }
       - { name: "Prometheus",          url: "http://192.168.74.50:31777" }
       - { name: "Kibana",              url: "http://192.168.74.50:30602" }
-      - { name: "Elasticsearch",       url: "http://192.168.74.50:30909" }
       - { name: "Jaeger",              url: "http://192.168.74.50:31388" }
       - { name: "APM (Kibana)",        url: "http://192.168.74.50:30602/app/apm" }
       - { name: "Uptime (Kibana)",     url: "http://192.168.74.50:30602/app/uptime" }
