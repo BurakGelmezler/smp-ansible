@@ -183,7 +183,7 @@ customer_service_groups:
       - { name: "Common Swagger",      url: "http://uat-api.aka.sm/common/swagger/index.html" }
   - name: "K8s Management"
     items:
-      - { name: "Rancher",             url: "https://10.111.109.10:31443" }
+      - { name: "Rancher",             url: "https://10.111.109.10:31843" }
       - { name: "ArgoCD",              url: "http://10.111.109.10:31080" }
       - { name: "Hubble UI",           url: "http://10.111.109.10:31235" }
       - { name: "Longhorn Storage",    url: "http://10.111.109.10:32088" }
@@ -206,16 +206,9 @@ customer_service_groups:
       - { name: "HAProxy Stats",       url: "http://10.111.109.10:30989/stats" }
   - name: "MQ"
     items:
-      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.10:32173" }
+      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.30:15672" }
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }
       - { name: "Spark Master",        url: "http://10.111.109.27:8080" }
       - { name: "Spark History",       url: "http://10.111.109.27:18080" }
-  - name: "Other"
-    items:
-      - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
-      - { name: "GitHub",              url: "https://github.com/smartmessage" }
-      - { name: "vCenter",             url: "https://10.111.109.150" }
-      - { name: "ESXi 82",             url: "https://10.111.109.82/ui" }
-      - { name: "ESXi 83",             url: "https://10.111.109.83/ui" }

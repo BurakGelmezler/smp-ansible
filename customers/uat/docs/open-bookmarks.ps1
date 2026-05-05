@@ -10,6 +10,7 @@ param(
 $EnvName = "UAT"
 $NodeIP  = "10.111.109.10"
 
+# Env-specific bookmark groups — Chrome subfolder under SmartMessage/$EnvName/<group>
 $groups = @(
     @{
         name = "Platform & API"
@@ -21,7 +22,7 @@ $groups = @(
     @{
         name = "K8s Management"
         items = @(
-            @{ name = "Rancher"; url = "https://10.111.109.10:31443" }
+            @{ name = "Rancher"; url = "https://10.111.109.10:31843" }
             @{ name = "ArgoCD"; url = "http://10.111.109.10:31080" }
             @{ name = "Hubble UI"; url = "http://10.111.109.10:31235" }
             @{ name = "Longhorn Storage"; url = "http://10.111.109.10:32088" }
@@ -56,7 +57,7 @@ $groups = @(
     @{
         name = "MQ"
         items = @(
-            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.10:32173" }
+            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.109.30:15672" }
         )
     }
     @{
@@ -67,6 +68,12 @@ $groups = @(
             @{ name = "Spark History"; url = "http://10.111.109.27:18080" }
         )
     }
+)
+
+# Shared bookmark groups — rendered at SmartMessage/<group> root level
+# (sibling to env folders). Cross-env org links (GitLab/GitHub/vCenter/ESXi)
+# that aren't tied to a specific cluster.
+$sharedGroups = @(
     @{
         name = "Other"
         items = @(
@@ -78,7 +85,7 @@ $groups = @(
         )
     }
 )
-
+# --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
 function Get-ChromeBookmarksPath {
     if ($IsMacOS) { return "$HOME/Library/Application Support/Google/Chrome/Default/Bookmarks" }
     if ($IsWindows) { return "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Bookmarks" }
@@ -107,18 +114,21 @@ if (-not (Test-Path $bookmarksPath)) {
     $bookmarks = Get-Content $bookmarksPath -Raw | ConvertFrom-Json
     $barFolder = $bookmarks.roots.bookmark_bar
 
+    # Ensure SmartMessage/<EnvName> folder chain
     $smp = $barFolder.children | Where-Object { $_.name -eq "SmartMessage" }
     if (-not $smp) {
         $smp = New-Folder "SmartMessage"
         $barFolder.children = @($barFolder.children) + $smp
     }
-    $existing = $smp.children | Where-Object { $_.name -eq $EnvName }
-    if ($existing) {
+    $envFolder = $smp.children | Where-Object { $_.name -eq $EnvName }
+    if ($envFolder) {
+        # wipe + rebuild for idempotent re-runs
         $smp.children = @($smp.children | Where-Object { $_.name -ne $EnvName })
     }
     $envFolder = New-Folder $EnvName
     $smp.children = @($smp.children) + $envFolder
 
+    # Build env-local subfolders under SmartMessage/$EnvName/
     $totalEntries = 0
     foreach ($g in $groups) {
         $subFolder = New-Folder $g.name
@@ -127,18 +137,42 @@ if (-not (Test-Path $bookmarksPath)) {
         $totalEntries += $g.items.Count
     }
 
+
+    # Shared groups — sibling to env folder, NOT inside it. Idempotent: each
+    # shared group is wiped + rebuilt so re-runs don't accumulate duplicates.
+    $sharedEntries = 0
+    foreach ($g in $sharedGroups) {
+        $existing = $smp.children | Where-Object { $_.name -eq $g.name }
+        if ($existing) {
+            $smp.children = @($smp.children | Where-Object { $_.name -ne $g.name })
+        }
+        $sharedFolder = New-Folder $g.name
+        $sharedFolder.children = $g.items | ForEach-Object { New-Bookmark $_.name $_.url }
+        $smp.children = @($smp.children) + $sharedFolder
+        $sharedEntries += $g.items.Count
+    }
+
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
         $bookmarks.checksum = ""
     }
     $bookmarks | ConvertTo-Json -Depth 30 | Set-Content -Path $bookmarksPath -Encoding UTF8
-    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups)."
+    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups) + SmartMessage/<shared> ($sharedEntries entries across $($sharedGroups.Count) groups)."
     Write-Host "Restart Chrome if you don't see them right away."
 }
 
 if ($Open) {
     foreach ($g in $groups) {
         foreach ($svc in $g.items) {
-            Write-Host "Opening [$($g.name)] $($svc.name)"
+            Write-Host "Opening [$EnvName/$($g.name)] $($svc.name)"
+            if ($IsMacOS) { open $svc.url }
+            elseif ($IsWindows) { Start-Process $svc.url }
+            else { xdg-open $svc.url }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    foreach ($g in $sharedGroups) {
+        foreach ($svc in $g.items) {
+            Write-Host "Opening [shared/$($g.name)] $($svc.name)"
             if ($IsMacOS) { open $svc.url }
             elseif ($IsWindows) { Start-Process $svc.url }
             else { xdg-open $svc.url }
