@@ -52,6 +52,17 @@ server {
 
 {% if item.cors | default(false) %}
     # CORS
+    # Strip upstream's Access-Control-* headers first — IdentityServer + every
+    # SMP API set their own Access-Control-Allow-Origin: *. Without proxy_hide_header
+    # the browser sees `Access-Control-Allow-Origin: *, *` (concatenated) and
+    # rejects with "header contains multiple values '*, *', but only one is
+    # allowed" (UAT 2026-05-05 incident, login broken from
+    # https://uat-app.aka.sm/ → /identity/utility/authMethods).
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Allow-Credentials;
+    proxy_hide_header Access-Control-Max-Age;
     add_header 'Access-Control-Allow-Origin' '{{ item.cors_origin | default("*") }}' always;
     add_header 'Access-Control-Allow-Methods' '{{ item.cors_methods | default("GET,POST,PUT,DELETE,OPTIONS") }}' always;
     add_header 'Access-Control-Allow-Headers' '{{ item.cors_headers | default("Authorization,Content-Type") }}' always;
