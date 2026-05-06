@@ -16,25 +16,26 @@ all:
   children:
     apigateway:
       vars:
-        # Vault-agent cert mode enabled 2026-04-29 (Bulutistan network team
-        # opened DMZ 10.12.9.x → Vault 192.168.74.17:30820). Bootstrap seeds
-        # smp/data/certificates/apgw_tls with a self-signed wildcard for
-        # *.zurich.local (since no nginx_tls_cert_src yet); when customer hands
-        # over real cert later:
-        #   vault kv put smp/certificates/apgw_tls @cert.pem @key.pem ca_chain=@chain.pem
-        # vault-agent propagates within 30s — no ansible re-run, no nginx restart.
-        # (cert_provider is a data-layer-only setting; APGW frontend cert is
-        # entirely vault-agent-driven via nginx_tls_use_vault_agent.)
-        nginx_tls_use_vault_agent: true
+        # GoDaddy *.aka.sm wildcard (DEV/UAT shared) — repo'da
+        # smp-ansible/certs/aka.sm/wildcard.{crt,key}. Browser native trust
+        # (GoDaddy CA), self-signed/Vault-PKI workaround'larına ihtiyaç yok.
+        # Müşteri customer cert teslim edene kadar ZRH testi *.aka.sm DNS
+        # üzerinden yapılır: zrh-{api,app,r,cdn}.aka.sm A kayıtları aka.sm
+        # zone'una eklenir → APGW VIP 10.12.9.50 (FortiGate Virtual Server
+        # ile customer'ın public IP'sine NAT'lanır müşteri ortamına geçince).
+        # Customer cert geldiğinde sadece nginx_tls_cert_src/key_src
+        # değişir + vhost server_name'ler customer domain'e flip; Vault
+        # PKI tarafına dönmek istenirse nginx_tls_use_vault_agent: true +
+        # vault kv put smp/certificates/apgw_tls ile provision.
+        nginx_tls_use_vault_agent: false
+        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
+        nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
         nginx_vip: "10.12.9.50"
         nginx_vip_interface: "ens33"
-        nginx_tls_self_signed_domain: "*.zurich.local"
-        nginx_tls_self_signed_org: "Zurich"
-        nginx_tls_self_signed_days: 3650
 
         # --- CDN ---
         nginx_cdn_enabled: true
-        nginx_cdn_host: "cdn.zurich.local"
+        nginx_cdn_host: "zrh-cdn.aka.sm"
 
         # --- CDN proxy cache ---
         nginx_proxy_cache_enabled: true
@@ -96,7 +97,7 @@ all:
         # ingress; the K8s Ingress resources (smp-api / smp-ui)
         # dispatch by Host header to the right backend service.
         nginx_vhosts:
-          - server_name: "api.zurich.local"
+          - server_name: "zrh-api.aka.sm"
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -108,7 +109,7 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "app.zurich.local"
+          - server_name: "zrh-app.aka.sm"
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -120,7 +121,7 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "r.zurich.local"
+          - server_name: "zrh-r.aka.sm"
             listen_both: true
             locations:
               - path: /

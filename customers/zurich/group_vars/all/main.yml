@@ -114,14 +114,23 @@ gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 # Customer's external hostnames must resolve to the ingress VIP from inside
 # the cluster so IdentityServer can self-talk via its public Authority URL
 # (root cause of 2026-04-27 ZRH login error "Name or service not known").
-# Public DNS-backed customers (DEV/UAT/PROD-base) leave this map empty.
+# Public DNS-backed customers (DEV/UAT/PROD-base) leave this map empty —
+# their external hostnames already resolve via aka.sm public zone.
 # Reference: smp-helm/docs/CUSTOMER-CERT-ROLLOUT.md → A.3
+#
+# 2026-05-06: switched ZRH from self-signed *.zurich.local to GoDaddy
+# *.aka.sm wildcard (DEV/UAT shared) — temporary "test domain" until
+# customer hands over real domain. Browser native trust → no CA bundle
+# workaround needed. Once aka.sm public DNS A records exist
+# (zrh-{api,app,r,cdn}.aka.sm → APGW VIP 10.12.9.50), this hosts-plugin
+# entry can be DROPPED entirely (kept here as fallback if external DNS
+# lookup is slow/unreachable from cluster nodes).
 coredns_extra_hosts:
   "192.168.74.50":
-    - api.zurich.local
-    - app.zurich.local
-    - r.zurich.local
-    - cdn.zurich.local
+    - zrh-api.aka.sm
+    - zrh-app.aka.sm
+    - zrh-r.aka.sm
+    - zrh-cdn.aka.sm
 
 # --- Localhost-loopback exporter TLS overrides (DEV ile parite) ---
 # Exporter'lar localhost'a baglanir; TLS-on cert SAN'da localhost olmadigi icin
@@ -154,8 +163,8 @@ customer_cluster_vip: "192.168.74.50"
 customer_service_groups:
   - name: "Platform & API"
     items:
-      - { name: "Platform UI",         url: "https://app.zurich.local/ui/account/login" }
-      # - { name: "Common Swagger",    url: "https://api.zurich.local/common/swagger/index.html" }  # 2026-05-06: 404 — swagger henüz deploy edilmedi (UAT/PROD ile parite içiniz aktive)
+      - { name: "Platform UI",         url: "https://zrh-app.aka.sm/ui/account/login" }
+      # - { name: "Common Swagger",    url: "https://zrh-api.aka.sm/common/swagger/index.html" }  # 2026-05-06: 404 — swagger henüz deploy edilmedi (UAT/PROD ile parite içiniz aktive)
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://192.168.74.50:31443" }
