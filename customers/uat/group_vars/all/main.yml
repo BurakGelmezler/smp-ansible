@@ -180,7 +180,7 @@ customer_service_groups:
   - name: "Platform & API"
     items:
       - { name: "Platform UI",         url: "http://uat-app.aka.sm/ui/account/login" }
-      - { name: "Common Swagger",      url: "http://uat-api.aka.sm/common/swagger/index.html" }
+      # - { name: "Common Swagger",    url: "http://uat-api.aka.sm/common/swagger/index.html" }  # 2026-05-06: 404 — UAT'ta swagger ingress route henüz deploy edilmedi
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://10.111.109.10:31843" }
@@ -205,9 +205,11 @@ customer_service_groups:
       - { name: "HAProxy Stats",       url: "http://10.111.109.10:30989/stats" }
   - name: "MQ"
     items:
-      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.30:15672" }
+      - { name: "RabbitMQ Mgmt",       url: "http://10.111.109.30:15672" }   # 2026-05-06: haproxy NodePort 31672 cluster-out'tan reachable degil; direct VM IP kullaniliyor (rbmq-01)
   - name: "Data Layer"
     items:
       - { name: "SeaweedFS",           url: "http://10.111.109.33:9333" }
       - { name: "Spark Master",        url: "http://10.111.109.36:8080" }
       - { name: "Spark History",       url: "http://10.111.109.36:18080" }
+# Not deployed in UAT (DEV-only services): Kafka UI, IBM MQ Console, ClickHouse, MTA Mgmt,
+# SMSC Mockup, SonarQube, Fortify SSC. Aktive edilirse DEV bookmark pattern'i kullan.
