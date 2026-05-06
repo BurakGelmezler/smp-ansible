@@ -187,11 +187,11 @@ Sen vereceksin → `smp/prod/`'a yazılır:
 
 | Bileşen | URL (dış, NodePort) | URL (K8s internal) | Auth | Sürüm |
 |---------|---------------------|---------------------|------|-------|
-| Grafana | http://10.51.165.163:32080 | `kube-prometheus-grafana.smp-observability:80` | `admin` / `DagFYmJcIEKyYjVkXQL4#038e` | 12.4.2 |
+| Grafana | http://10.51.165.163:32080 | `kube-prometheus-grafana.smp-observability:80` | `admin` / `ZrhProd2026!Grafana` (vault: `smp/admin_ui/grafana`) | 12.4.2 |
 | Prometheus | http://10.51.165.163:31777 | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | noauth | v3.10.0 |
 | Alertmanager | (ClusterIP only) | `kube-prometheus-alertmanager.smp-observability:9093` | noauth | (kube-prometheus-stack) |
-| Elasticsearch | http://10.51.165.163:30909 | `elasticsearch-es-http.smp-observability:9200` | `elastic` / `BQGTErv1sdLxS7CBeUDHmySC` | 8.19.14 (ECK 3.3.2) |
-| Kibana | http://10.51.165.163:30602 | `kibana-kb-http.smp-observability:5601` | `elastic` / `BQGTErv1sdLxS7CBeUDHmySC` | 8.19.14 (ECK 3.3.2) |
+| Elasticsearch | http://10.51.165.163:30909 | `elasticsearch-es-http.smp-observability:9200` | `elastic` / `TWmq43JU91T60AX0nDocApE1` (ECK auto-rotated 2026-05-06 ES CR sync) | 8.19.14 (ECK 3.3.2) |
+| Kibana | http://10.51.165.163:30602 | `kibana-kb-http.smp-observability:5601` | `elastic` / `TWmq43JU91T60AX0nDocApE1` | 8.19.14 (ECK 3.3.2) |
 | Jaeger UI | http://10.51.165.163:31388 | `jaeger.smp-observability:16686` | noauth | 2.16.0 |
 | OTel gRPC | `10.51.165.163:32417` | `otel-collector.smp-observability:4317` | — | contrib |
 | OTel HTTP | `10.51.165.163:32418` | `otel-collector.smp-observability:4318` | — | contrib |
@@ -216,7 +216,7 @@ App ──Serilog──► Elasticsearch (logs, direct)
 |-------|-------|
 | URL HTTP | http://10.51.165.163:31080 |
 | URL HTTPS | https://10.51.165.163:31443 |
-| Admin | `admin` / `yp!vCIgRmT7ry00Vwcic` (vault: `smp/admin_ui/argocd`) |
+| Admin | `admin` / `fOSlMbjn2E9gUQYw` (vault: `smp/admin_ui/argocd`; bootstrap secret `argocd-initial-admin-secret`) |
 | Sürüm | v3.3.5 |
 | App-of-apps | `smp-helm/customers/prod/smp-delivery/parent-app.yaml` |
 
@@ -234,7 +234,7 @@ App ──Serilog──► Elasticsearch (logs, direct)
 
 | Bilgi | Değer |
 |-------|-------|
-| Admin | `admin` / `1cbZBvHeUsRBt#VlARZo` (vault: `smp/admin_ui/rancher`) |
+| Admin | `admin` / `oy3F3JmO1k2zjQVRtEjiiWEZ` (vault: `smp/admin_ui/rancher`; live: `kubectl -n cattle-system get secret rancher-admin-password -o jsonpath='{.data.password}' \| base64 -d`) |
 | Sürüm | v2.14.0 |
 | URL HTTP | http://10.51.165.163:31380 (HTTPS `:31843` redirect) |
 | URL HTTPS | https://10.51.165.163:31843 ⚠️ Mac'ten unreachable (network/firewall) — port-forward gerekirse: `kubectl -n cattle-system port-forward svc/rancher 8443:443` |
@@ -251,7 +251,7 @@ App ──Serilog──► Elasticsearch (logs, direct)
 | Bilgi | Değer |
 |-------|-------|
 | Stats UI | http://10.51.165.163:30989 |
-| Admin | `admin` / `Qm3!vZk7pRs9Wn2` (vault: `smp/admin_ui/haproxy_stats`) |
+| Admin | `admin` / `ZJl09DajPwt1wmfiu6qbCmni` (vault: `smp/admin_ui/haproxy_stats`; VSS-managed K8s Secret `smp-ingress/haproxy-stats-from-vault`) |
 | Sürüm | 3.3.5 |
 | Backends NodePort | PG primary :30502, PG replica :30503, RMQ NoSSL :30672, RMQ SSL :30671, RMQ Mgmt NoSSL :31672 / SSL :31671 |
 | Backend Health (2026-05-06) | ✅ PG primary UP via PGR-02 (Patroni leader); ✅ replica 3/3 UP; ✅ RMQ SSL+NoSSL+Mgmt 3/3 UP |
@@ -342,3 +342,4 @@ K8s HAProxy `replica_pgsql` backend'i Patroni-aware regex `(primary|replica)` il
 | 2026-05-02 | **CDN bucket** — SeaweedFS S3 PUT-on-write ile bucket auto-create yapar. Manuel bucket creation gereksiz. `cdn.smartmessage.com/` 403 (intentional dir-listing block); gerçek file path `/cdn/test.png` 404 dönmesi normal (henüz upload yok). |
 | 2026-05-02 | **PROD LIVE** ✅ (smp-worker hariç) — 7 K8s node Ready (kubw-04 yarın), smp-api 13/13 Running (eventaction PG+Mongo+Rabbit Healthy), smp-router 2/2, smp-ui 1/1, smp-observability 23/23 (ES GREEN status, 3 nodes, 76 shards), smp-secret 5/5 Vault HA, KEDA 5/5, longhorn 43/43, kube-system 50/50. Tek artık: cattle-system rancher-turtles auto-install loop (4 cosmetic Error pod, Rancher 2.13.3 chart-level feature flag fix gerek — service-impact yok). |
 | 2026-05-06 | v1.1 — **Deep-check refresh.** Status §0 güncellendi (live tier durumu + 6 açık konu). Component versions: ECK Operator 3.3.2, ES/Kibana 8.19.14 (ECK 3.3.2), Rancher v2.13.3→**v2.14.0**. Live passwords sync: Elastic `BQGTErv1sdLxS7CBeUDHmySC` (eskisi `Eoet7vk4DgNq741TCaHnvdmf` doc-only, drift), Grafana `DagFYmJcIEKyYjVkXQL4#038e` (eskisi ZRH placeholder), ArgoCD `yp!vCIgRmT7ry00Vwcic` (vault-managed), Rancher `1cbZBvHeUsRBt#VlARZo`, HAProxy stats `Qm3!vZk7pRs9Wn2`. ArgoCD app status: 15 Synced+Healthy / 1 Synced+Progressing (smp-api) / 1 OutOfSync (smp-observability LDAP drift). HAProxy backends: PG primary UP via PGR-02 (Patroni leader-aware), replica 3/3 UP, RMQ 3/3 UP. Bookmark `https://10.51.165.163:31843` (Rancher) Mac'ten unreachable — port-forward not eklendi. Pair edilen smp-helm MR'ları: !292 (VSO chart key fix `vaultBootstrapNamespaces`), !293 (vault-secret-syncs 4 std VSS parite UAT). |
+| 2026-05-06 | v1.2 — **Live truth correction (CLAUDE.md memory was stale).** v1.1 commit'inde admin passwords CLAUDE.md project memory'den okundu, bunlar canli K8s Secret'lerden farkliydi. Live passwords ile dogru degerler: Elastic `TWmq43JU91T60AX0nDocApE1` (ECK ES CR sync sirasinda 2026-05-06 yeniden rotate edildi), Grafana `ZrhProd2026!Grafana` (chart-managed, hic rotate edilmemis), ArgoCD `fOSlMbjn2E9gUQYw` (`argocd-initial-admin-secret` 2026-05-01'den beri ayni), Rancher `oy3F3JmO1k2zjQVRtEjiiWEZ` (chart bootstrap rotated), HAProxy stats `ZJl09DajPwt1wmfiu6qbCmni` (Vault `smp/admin_ui/haproxy_stats` source-of-truth). **Ek olarak Vault sync:** PROD vault `smp/admin_ui/{argocd,grafana,rancher,haproxy_stats}` username=admin + password=<live> ile yeniden seed edildi (eskiden `smpadmin` htpasswd schema vardi, drift); `smp/data_layer/elastic` + `smp/prod/Prod_Elastic` placeholder→`TWmq43J…`. UAT/ZRH vault admin_ui'lari da live K8s Secret'leriyle eslendirildi (drift fix). |
