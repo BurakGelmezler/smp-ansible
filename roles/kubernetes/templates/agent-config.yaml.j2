@@ -12,5 +12,15 @@ kubelet-arg:
   - "root-dir={{ rke2_kubelet_root_dir }}"
 
 # Node labels
+# - Built-in `smartmessage.com/role=worker` for the worker pool selector.
+# - Extra labels via `kube_node_extra_labels` (host_var or group_var) — list of
+#   `key=value` strings. Used e.g. to mark MTA-eligible workers with `role=mta`
+#   so the smp-helm/smp-mta KumoMTA DaemonSet (nodeSelector: role=mta) schedules
+#   pods on them. Without this label the DS pods stay 0/0 (DEV 2026-05-06
+#   incident — kubectl label is non-idempotent and lost on node reinstall;
+#   declarative ansible state is the right place).
 node-label:
   - "smartmessage.com/role=worker"
+{% for lbl in (kube_node_extra_labels | default([])) %}
+  - "{{ lbl }}"
+{% endfor %}

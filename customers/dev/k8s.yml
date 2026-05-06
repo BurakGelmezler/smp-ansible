@@ -46,6 +46,15 @@ all:
         dev-x-kubm-01: { ansible_host: 10.111.46.60 }
 
     kube_worker:
+      vars:
+        # All 3 DEV workers are MTA-eligible — smp-helm/smp-mta KumoMTA
+        # DaemonSet (nodeSelector: role=mta) schedules pods here. Single
+        # source of truth: agent-config.yaml.j2 templates this into
+        # `node-label`, eliminating the manual `kubectl label` drift that
+        # broke MTA deploy on 2026-05-06 (DS DESIRED=0 / scheduled=0 until
+        # labels were applied by hand).
+        kube_node_extra_labels:
+          - "role=mta"
       hosts:
         dev-x-kubw-01: { ansible_host: 10.111.46.61 }
         dev-x-kubw-02: { ansible_host: 10.111.46.62 }
