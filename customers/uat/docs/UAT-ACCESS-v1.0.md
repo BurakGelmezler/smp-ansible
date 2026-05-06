@@ -121,7 +121,7 @@
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
 | Rancher | `https://10.111.109.10:31843`) | `rancher.cattle-system:443` | `admin` | `tv0Hzc8zJLMOOPLumpmndTZ8` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
-| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (vault: `smp/admin_ui/argocd`; initial) |
+| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31443`) | `argocd-server.smp-delivery:80` | `admin` | `anwKk8SeeJ5G3BSA` (vault: `smp/admin_ui/argocd`; rotated post-wipe) |
 | Hubble UI | `http://10.111.109.10:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
 
@@ -160,8 +160,8 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 | Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `GCd!9o2E0KMaiG19Q2QH` (vault: `smp/admin_ui/grafana`) |
 | Prometheus | `http://10.111.109.14:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
-| Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `XFLPxESfwVagzpuGDCtMR9yf` |
-| Kibana | `http://10.111.109.14:30602` | `kibana-nodeport.smp-observability:5601` (ECK) | `elastic` | `XFLPxESfwVagzpuGDCtMR9yf` |
+| Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `zGV8445P8TLW4K0Vxp9dNXjb` (ECK auto-rotated 2026-05-05 wipe+reinstall) |
+| Kibana | `http://10.111.109.14:30602` | `kibana-nodeport.smp-observability:5601` (ECK) | `elastic` | `zGV8445P8TLW4K0Vxp9dNXjb` (ECK auto-rotated 2026-05-05) |
 | Jaeger UI | `http://10.111.109.14:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
 | APM Server | `http://10.111.109.14:31200` | `apm-server.smp-observability:8200` | - | noauth (agent ingestion) |
 | OTel Collector gRPC | `10.111.109.14:32417` | `otel-collector.smp-observability:4317` | - | - |
@@ -245,27 +245,27 @@ KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault 
 
 ---
 
-## 8. Component Versions (LIVE K8s — 2026-04-30)
+## 8. Component Versions (LIVE K8s — 2026-05-06)
 
 | Bileşen | Sürüm | Namespace | NodePort |
 |---------|-------|-----------|----------|
 | RKE2 | v1.35.3+rke2r3 | - | API: 6443 (VIP) |
-| Cilium (CNI) | v1.19.x | kube-system | - |
-| Hubble UI | v1.19.x | kube-system | 31235 |
-| Hubble Relay | v1.19.x | kube-system | - |
+| Cilium (CNI) | v1.19.2 | kube-system | - |
+| Hubble UI | v1.19.2 | kube-system | 31235 |
+| Hubble Relay | v1.19.2 | kube-system | - |
 | KubeProxy | Disabled (Cilium KPR) | - | - |
 | CoreDNS | (RKE2 default) | kube-system | - |
 | Ingress Nginx | (RKE2 default, hostNetwork) | kube-system | HTTP: 30080, HTTPS: 30443 |
 | Metrics Server | (RKE2 default) | kube-system | - |
-| Longhorn | v1.11.1 (vendored chart bundle) | longhorn-system | ClusterIP |
+| Longhorn | v1.11.1 (vendored chart bundle) | longhorn-system | UI: 32088 |
 | Vault | 1.21.4 | smp-secret | 30820 |
-| ArgoCD | 9.4.0 (chart) | argocd | HTTP: 31080, HTTPS: 31443 |
-| Rancher | v2.13.x | cattle-system | HTTPS: 31443 (HTTP 31843 redirects) |
+| ArgoCD | 9.4.16 (chart) → ArgoCD v3.3.5 | smp-delivery | HTTP: 31080, HTTPS: 31443 |
+| Rancher | v2.14.0 | cattle-system | HTTP: 31380, HTTPS: 31843 |
 | KEDA | 2.19.0 | keda | - |
-| ECK Operator | latest (smp-helm vendored) | smp-observability | - |
+| ECK Operator | 3.3.2 | smp-observability | - |
 | Prometheus / Grafana / Alertmanager | kube-prometheus-stack | smp-observability | 31777 / 32080 |
-| Elasticsearch / Kibana | 8.18.x (ECK managed) | smp-observability | 30909 / 30602 |
-| Jaeger | latest | smp-observability | 31388 |
+| Elasticsearch / Kibana | **9.3.3** (ECK managed) | smp-observability | 30909 / 30602 |
+| Jaeger | v2.16.0 | smp-observability | 31388 |
 | OTel Collector | contrib | smp-observability | 32417 (gRPC) / 32418 (HTTP) |
 | HAProxy | 3.x | smp-ingress | 30989 (stats) |
 
@@ -340,3 +340,5 @@ sudo -u thor kubectl --kubeconfig=/etc/rancher/rke2/rke2.yaml get nodes
 | 2026-04-29 | v0.x | Tier 0 VM bootstrap (29 VM thor + per-host pwd + odcinfra cleanup + dnf+reboot). Tier 1 RKE2 install (6/6 nodes Ready, kube-vip ARP, Cilium+Hubble, Longhorn vendored). |
 | 2026-04-30 | v1.0 | Tier 2 Vault HA + bootstrap (3-pod Raft, Shamir 5/3, PKI Root+Intermediate, 5 role, AppRole). Tier 3 Data Layer (etcd, Patroni HA, MongoDB RS, Redis Sentinel, RBMQ Khepri 4.2.5, SeaweedFS, Spark). Tier 4 APGW (vault-agent KV-mode cert) + ArgoCD bootstrap (chart 9.4.0) + smp-delivery parent-app + child apps (rancher, longhorn-system, elastic-operator, keda, kube-prometheus, smp-api/worker/ui/mta/mockup/observability/sre, haproxy, vault, smp-data-layer-rules). nfs-csi → longhorn cleanup global (94 dosya smp-helm). RBMQ + MongoDB + Nginx vendored RPM pattern (yum_repository PRIVATE-TOKEN bug fix). |
 | 2026-05-01 | v1.1 | UAT pod recovery — 4 critical fix: (1) `nfs-utils` 6/6 node'a install (Longhorn ShareManager RWX zorunlu, ansible `roles/kubernetes/tasks/prereqs.yml` eklendi); (2) master taint `node-role.kubernetes.io/control-plane=:NoSchedule` (workload pod'lar master'lara düşmesin — ansible template'da zaten vardı, live cluster'a uygulandı); (3) chart values registry switch: `platform-artifacts` mirror → `development-team` CI registry (mirror sync tutmuyor, sparse tags, 404 fail; tek satır root fix `common/values-data-layer-uat.yaml`); (4) image.tag senkronizasyonu DEV → UAT (registry rotation, ~90 tag bumped, smp-api/worker/mockup); xSMTPListener Service NodePort revert (SMPMTA hostNetwork :25 ile çakışma, ingress-nginx tcp-services pattern uygulanamaz — `30806/30816/30815` NodePort katmanı geri geldi). |
+| 2026-05-05 | v1.2 | ECK rolling upgrade ES + Kibana 8.19.14 → **9.3.3** (chart-managed). ECK auto-rotated `elastic` user password (`zGV8445P8TLW4K0Vxp9dNXjb`). Heartbeat pod restart picked up new pwd. UAT cluster wipe + reinstall completed. Rancher v2.13 → **v2.14.0**. Longhorn worker disks 200→300GB (`/mnt/data` 187→285GB) for ES storage. |
+| 2026-05-06 | v1.3 | Doc refresh vs live cluster — passwords (Elastic + ArgoCD post-wipe rotation), versions (Rancher v2.14, ECK 3.3.2, ArgoCD chart 9.4.16, ES/Kibana 9.3.3, Jaeger v2.16.0). VSO chart bootstrap key fix (smp-helm !292): `namespaces:` → `vaultBootstrapNamespaces:` parity. |
