@@ -47,19 +47,31 @@ all:
 
         # --- Upstream backends (K8s cluster ingress) ---
         # RKE2 ingress-nginx runs as DaemonSet with hostPort 80/443 on every
-        # node, and kube-vip owns 192.168.74.50 across all three masters. So
-        # the gateway routes straight at the VIP; no NodePort indirection.
+        # node. Originally APGW pointed at the kube-vip VIP 192.168.74.50,
+        # but that path goes via the DMZ→PROD gateway (10.12.9.1) and the
+        # gateway's ARP cache for the VIP can go stale on kube-vip failover
+        # (2026-05-06 zrh-app/zrh-api 000 timeout — VIP holder migrated
+        # after ingress DaemonSet rolling restart). Workers always run an
+        # ingress pod (DaemonSet + master toleration since 2026-05-06),
+        # have stable IPs, and both ports are reachable from DMZ — pin the
+        # upstreams to all three worker IPs for round-robin LB. Masters
+        # NOT included: their :80 is blocked by firewalld (no inbound HTTP
+        # on control-plane), only :443 reachable.
         nginx_upstreams:
           - name: zrh-https
             servers:
-              - { host: "192.168.74.50", port: 443 }
+              - { host: "192.168.74.17", port: 443 }
+              - { host: "192.168.74.18", port: 443 }
+              - { host: "192.168.74.19", port: 443 }
             lb_method: ""
             keepalive: 32
             tls: true
 
           - name: zrh-http
             servers:
-              - { host: "192.168.74.50", port: 80 }
+              - { host: "192.168.74.17", port: 80 }
+              - { host: "192.168.74.18", port: 80 }
+              - { host: "192.168.74.19", port: 80 }
             lb_method: ""
             keepalive: 32
             tls: false
