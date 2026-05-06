@@ -18,7 +18,7 @@ $groups = @(
         items = @(
             @{ name = "Platform UI"; url = "http://dev-app.aka.sm/ui/account/login" }
             @{ name = "Common Swagger"; url = "http://dev-api.aka.sm/common/swagger/index.html" }
-            @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm" }
+            @{ name = "WebSDK Demo"; url = "http://dev-demo.aka.sm/wsdk/" }
         )
     }
     @{
@@ -60,7 +60,7 @@ $groups = @(
     @{
         name = "MQ"
         items = @(
-            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.46.61:32291" }
+            @{ name = "RabbitMQ Mgmt"; url = "http://10.111.46.61:31672" }
             @{ name = "Kafka UI"; url = "http://10.111.46.108:8080" }
             @{ name = "IBM MQ Console"; url = "https://10.111.46.107:9443/ibmmq/console/" }
         )
