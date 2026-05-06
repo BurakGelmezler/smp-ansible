@@ -173,7 +173,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----------|---------------------|---------|------|----------|
 | SMPMTA SMTP | `10.111.46.61/62/63:25` (hostNetwork, DaemonSet her worker'da) | - | - | - |
 | SMPMTA HTTP API | ClusterIP only | `smpmta.smp-mta:8000` | - | - |
-| MTA Management | `http://10.111.46.61:30880` | `smp-mta-management.smp-mta:5080` | `admin` / `viewer` | Basic auth - RBAC'li (admin + viewer roles) |
+| MTA Management | `http://10.111.46.61:30880` | `smp-mta-management.smp-mta:5080` | `admin` | `SmMta2027!Admin` (vault: `smp/admin_ui/mta_management.admin_password`) — diğer roller: `operator/SmMta2027!Op`, `viewer/SmMta2027!View`, `smp-api/SmMta2027!Api` |
 | TSA (Traffic Shaping) | ClusterIP only | `smpmta-tsa.smp-mta:8008` | - | - |
 | Dragonfly (MTA Redis) | `10.111.46.61:31379` | `dragonfly-nodeport.smp-mta:6379` | - | `cozavAwEjicDreeezH0D` |
 
