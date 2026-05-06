@@ -1,6 +1,6 @@
 # SmartMessage PROD — Access Reference
 
-**Version:** 1.0 | **Tarih:** 2026-05-01 | **Ortam:** PROD | **DC:** Bulutistan (Y)
+**Version:** 1.1 | **Tarih:** 2026-05-06 | **Ortam:** PROD | **DC:** Bulutistan (Y)
 
 > **Hand-maintained** — `customer-docs` role tarafından yazılmaz.
 > VM envanteri + per-VM SSH cred için: `PROD-VM-INVENTORY-v1.0.md`.
@@ -8,27 +8,24 @@
 
 ---
 
-## 0. Status (2026-05-02 14:00)
+## 0. Status (2026-05-06 22:30)
 
 | Tier | Durum |
 |------|-------|
 | Tier 0 — VM Hardening (13 VM) | ✅ TAMAMLANDI |
-| Tier 1 — K8s cluster (3M + 4W RKE2; kubw-04 yarın) | ✅ TAMAMLANDI |
-| Tier 2 — Vault HA + bootstrap | ✅ TAMAMLANDI (PKI + AppRole + 14 Prod_* secret seed) |
+| Tier 1 — K8s cluster (3M + 5W RKE2) | ✅ TAMAMLANDI |
+| Tier 2 — Vault HA + bootstrap | ✅ TAMAMLANDI (PKI 7 role + AppRole + 14 Prod_* seed + 14 data_layer alias + admin_ui placeholder 9 entry) |
 | Tier 3 — SeaweedFS + APGW common+cert+vault-agent + customer CA bundle | ✅ TAMAMLANDI |
-| Tier 4 — APGW + ArgoCD app-of-apps | ✅ TAMAMLANDI (smp-api/router/ui/observability hepsi Running) |
-| **kubw-04 reprovision + worker disk grow** | 🟡 **YARIN** (Bulutistan, ES storage 30→120Gi+ için) |
-| smp-worker (ayrı onayla) | ⏳ EN SON (sen onay verince) |
+| Tier 4 — APGW + ArgoCD app-of-apps | ✅ TAMAMLANDI (smp-api/router/ui/observability hepsi Running, 17 ArgoCD app deployed) |
+| **smp-worker (ayrı onayla)** | ⏳ HENÜZ DEPLOY EDİLMEDİ (`smp-worker` namespace boş — kullanıcı onayı bekleniyor) |
 
-**Açık aksiyonlar:**
-1. **Bulutistan (yarın):** kubw-04'ü standart layout (48G xfs root + 100G ext4 /mnt/data) ile reprovision
-2. **Bulutistan (yarın):** 4 worker VM diskini büyüt (ES storage'i 30→120Gi+ geri çıkarmak için)
-3. **Bizden (Bulutistan sonrası):** `playbooks/storage-grow.yml --limit kube_worker` → /mnt/data extend
-4. **Bizden:** kubw-04 Tier 0 + Tier 1 worker join (ansible)
-5. **Bizden:** Longhorn 5 node reconcile + ES PVC 30→120Gi sync
-6. **Acceptance test:** `swaks` SMTP test + ArgoCD app diff temiz + 5 node Longhorn replica spread
-7. **smp-worker:** kullanıcı onayı sonrası deploy
-8. **Cosmetic backlog:** Rancher 2.13.3 turtles auto-install disable (chart-level feature flag research + MR)
+**Açık konular (2026-05-06 deep-check tespitleri):**
+1. **ES default-2 stuck Init 8h** — `ad-bind-from-vault` Secret eksik; ES CR'da LDAP block drift. Fix: smp-observability sync (LDAP off chart parity).
+2. **Heartbeat 401** — ECK rotated `elastic` password, pod stale env. Fix: `kubectl -n smp-observability rollout restart deploy/heartbeat`.
+3. **VSO chart key bug fixed** (smp-helm !292) — `namespaces:` → `vaultBootstrapNamespaces:`; per-NS `vault-default` VaultAuth artık chart-managed.
+4. **vault-secret-syncs PROD genişletildi** (smp-helm !293) — 4 std VSS (rancher-bootstrap, argocd-admin, grafana-admin, haproxy-stats) UAT/DEV ile parite.
+5. **Prometheus 42/86 target DOWN** — data layer external exporter'ları (postgres, mongodb, redis, rabbitmq, etcd, seaweed, patroni, nginx, node-exporter) PROD data VM'lerinde ya kurulmadı ya cluster reach edemedi. Ayrı session işi.
+6. **cattle-turtles ErrImagePull** — `rancher-clusterctl-configmap-cleanup` Job airgap incompat. Rancher Settings'ten Turtles full disable + helm uninstall planı.
 
 ---
 
@@ -190,17 +187,17 @@ Sen vereceksin → `smp/prod/`'a yazılır:
 
 | Bileşen | URL (dış, NodePort) | URL (K8s internal) | Auth | Sürüm |
 |---------|---------------------|---------------------|------|-------|
-| Grafana | http://10.51.165.163:32080 | `kube-prometheus-grafana.smp-observability:80` | `admin` / `ZrhProd2026!Grafana` | 12.4.2 |
+| Grafana | http://10.51.165.163:32080 | `kube-prometheus-grafana.smp-observability:80` | `admin` / `DagFYmJcIEKyYjVkXQL4#038e` | 12.4.2 |
 | Prometheus | http://10.51.165.163:31777 | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | noauth | v3.10.0 |
 | Alertmanager | (ClusterIP only) | `kube-prometheus-alertmanager.smp-observability:9093` | noauth | (kube-prometheus-stack) |
-| Elasticsearch | http://10.51.165.163:30909 | `elasticsearch-es-http.smp-observability:9200` | `elastic` / `Eoet7vk4DgNq741TCaHnvdmf` | 8.19.14 (ECK) |
-| Kibana | http://10.51.165.163:30602 | `kibana-kb-http.smp-observability:5601` | `elastic` / `Eoet7vk4DgNq741TCaHnvdmf` | 8.19.14 (ECK) |
+| Elasticsearch | http://10.51.165.163:30909 | `elasticsearch-es-http.smp-observability:9200` | `elastic` / `BQGTErv1sdLxS7CBeUDHmySC` | 8.19.14 (ECK 3.3.2) |
+| Kibana | http://10.51.165.163:30602 | `kibana-kb-http.smp-observability:5601` | `elastic` / `BQGTErv1sdLxS7CBeUDHmySC` | 8.19.14 (ECK 3.3.2) |
 | Jaeger UI | http://10.51.165.163:31388 | `jaeger.smp-observability:16686` | noauth | 2.16.0 |
 | OTel gRPC | `10.51.165.163:32417` | `otel-collector.smp-observability:4317` | — | contrib |
 | OTel HTTP | `10.51.165.163:32418` | `otel-collector.smp-observability:4318` | — | contrib |
 | APM Server | http://10.51.165.163:31200 | `apm-server.smp-observability:8200` | (ECK token) | 8.19.14 (ECK) |
 
-> **Not (2026-05-01):** ECK ES `elasticsearch-data-elasticsearch-es-default-0` PVC 128GB faulted/detached durumda — Longhorn worker disk'leri 100GB, 128GB volume scheduling fail. Yarın disk grow sonrası schedule olacak. Kibana red/yellow → ES yeşil olunca düzelir.
+> **Not (2026-05-06):** ES default-2 stuck Init 8h — `ad-bind-from-vault` Secret eksik (LDAP drift). 2 of 3 nodes Running, cluster GREEN (42 primary / 84 active shards). Heartbeat pod 401 Unauthorized — ECK rotated elastic password, pod stale env. Fix planı için §0 Status'a bak.
 
 ### 8.1 Telemetry Topology
 
@@ -219,23 +216,17 @@ App ──Serilog──► Elasticsearch (logs, direct)
 |-------|-------|
 | URL HTTP | http://10.51.165.163:31080 |
 | URL HTTPS | https://10.51.165.163:31443 |
-| Admin | `admin` / `ZB-vxr7rkIn2-BQi` |
-| Bcrypt hash | `$2a$10$69X.UX2I0WpaBr2ENfy2k.QnrEHlt2PObxaToa2u9DK/LswjqlwuK` |
+| Admin | `admin` / `yp!vCIgRmT7ry00Vwcic` (vault: `smp/admin_ui/argocd`) |
 | Sürüm | v3.3.5 |
 | App-of-apps | `smp-helm/customers/prod/smp-delivery/parent-app.yaml` |
 
-### 9.1 ArgoCD App Status (2026-05-01 22:00)
+### 9.1 ArgoCD App Status (2026-05-06 22:30)
 
-✅ Healthy: elastic-operator, haproxy, jaeger, kube-prometheus, rancher, vault-secrets-operator, vault-secret-syncs
-⚠️ Degraded/Missing: keda, longhorn-system, smp-api, smp-router, smp-ui, smp-observability, smp-delivery
-> smp-* app'leri yarın disk grow + ES PVC schedule sonrası reconcile olacak.
+✅ Synced+Healthy (15): elastic-operator, haproxy, jaeger, keda, kube-prometheus, longhorn-system, rancher, smp-data-layer-rules, smp-delivery, smp-router, smp-sre, smp-ui, vault, vault-secret-syncs, vault-secrets-operator
+🟡 Synced+Progressing (1): smp-api (workload reconciliation)
+🔴 OutOfSync+Progressing (1): smp-observability — ES CR LDAP block drift; sync planı §0 Status'ta.
 
-Sync sırası (yarın koşacak):
-1. ✅ elastic-operator, longhorn-system (Tier 1'de)
-2. ✅ kube-prometheus, jaeger, keda, rancher (Healthy)
-3. ✅ haproxy (Healthy), smp-observability (ES PVC bekliyor)
-4. 🟡 smp-delivery, smp-api, smp-router, smp-ui (full sync — yarın)
-5. **smp-worker → ayrı onayla, EN SON**
+> **smp-worker app henüz deploy edilmedi** (kullanıcı onayı bekleniyor) — namespace mevcut, içi boş.
 
 ---
 
@@ -243,36 +234,37 @@ Sync sırası (yarın koşacak):
 
 | Bilgi | Değer |
 |-------|-------|
-| Bootstrap admin | `admin` / `ZrhR@ncher2026!5ea4ec28` |
-| Sürüm | 2.13.3 |
-| Erişim | `kubectl -n cattle-system port-forward svc/rancher 8443:443` → https://localhost:8443 |
+| Admin | `admin` / `1cbZBvHeUsRBt#VlARZo` (vault: `smp/admin_ui/rancher`) |
+| Sürüm | v2.14.0 |
+| URL HTTP | http://10.51.165.163:31380 (HTTPS `:31843` redirect) |
+| URL HTTPS | https://10.51.165.163:31843 ⚠️ Mac'ten unreachable (network/firewall) — port-forward gerekirse: `kubectl -n cattle-system port-forward svc/rancher 8443:443` |
 
 ## 9.6 KEDA (keda namespace)
 
 | Bilgi | Değer |
 |-------|-------|
 | Sürüm | 2.19.0 |
-| Status | ⚠️ Degraded (smp-api workload PVC bekliyor; reconcile yarın) |
+| Status | ✅ Synced+Healthy (5/5 Running) |
 
 ## 9.7 HAProxy (smp-ingress namespace) — Data Layer Proxy
 
 | Bilgi | Değer |
 |-------|-------|
 | Stats UI | http://10.51.165.163:30989 |
-| Admin | (vault'tan) |
+| Admin | `admin` / `Qm3!vZk7pRs9Wn2` (vault: `smp/admin_ui/haproxy_stats`) |
 | Sürüm | 3.3.5 |
-| Backends NodePort | PG primary :30502, PG replica :30503, RMQ :32548, RMQ SSL :32134, RMQ Mgmt :32447 / SSL :31410 |
+| Backends NodePort | PG primary :30502, PG replica :30503, RMQ NoSSL :30672, RMQ SSL :30671, RMQ Mgmt NoSSL :31672 / SSL :31671 |
+| Backend Health (2026-05-06) | ✅ PG primary UP via PGR-02 (Patroni leader); ✅ replica 3/3 UP; ✅ RMQ SSL+NoSSL+Mgmt 3/3 UP |
 
 ## 9.8 Longhorn (longhorn-system namespace)
 
 | Bilgi | Değer |
 |-------|-------|
 | Sürüm | v1.11.1 |
-| StorageClass (default) | `longhorn` |
+| StorageClass (default) | `longhorn` (numberOfReplicas=3, dataLocality=best-effort, fsType=ext4) |
 | UI | ClusterIP only — `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8080:80` → http://localhost:8080 |
 | Replica count | 3 (her PVC için) |
 | Disk path | `/mnt/data/longhorn` (her worker'da) |
-| Worker disk (current) | 100GB ext4 — yarın grow olacak |
 
 ---
 
@@ -349,3 +341,4 @@ K8s HAProxy `replica_pgsql` backend'i Patroni-aware regex `(primary|replica)` il
 | 2026-05-02 | **KEDA images mirror** — `keda-admission-webhooks:2.19.0` + `keda-metrics-apiserver:2.19.0` `ghcr.io/kedacore/*`'dan `registry.gitlab.com/smartmessage/platform-artifacts/*`'a skopeo ile mirror'landı. Mac → gitlab.com upload yavaş (30dk+ takıldı), PROD worker (kubw-01) üzerinde skopeo install + push 1dk altında tamamlandı. KEDA 5/5 Running. |
 | 2026-05-02 | **CDN bucket** — SeaweedFS S3 PUT-on-write ile bucket auto-create yapar. Manuel bucket creation gereksiz. `cdn.smartmessage.com/` 403 (intentional dir-listing block); gerçek file path `/cdn/test.png` 404 dönmesi normal (henüz upload yok). |
 | 2026-05-02 | **PROD LIVE** ✅ (smp-worker hariç) — 7 K8s node Ready (kubw-04 yarın), smp-api 13/13 Running (eventaction PG+Mongo+Rabbit Healthy), smp-router 2/2, smp-ui 1/1, smp-observability 23/23 (ES GREEN status, 3 nodes, 76 shards), smp-secret 5/5 Vault HA, KEDA 5/5, longhorn 43/43, kube-system 50/50. Tek artık: cattle-system rancher-turtles auto-install loop (4 cosmetic Error pod, Rancher 2.13.3 chart-level feature flag fix gerek — service-impact yok). |
+| 2026-05-06 | v1.1 — **Deep-check refresh.** Status §0 güncellendi (live tier durumu + 6 açık konu). Component versions: ECK Operator 3.3.2, ES/Kibana 8.19.14 (ECK 3.3.2), Rancher v2.13.3→**v2.14.0**. Live passwords sync: Elastic `BQGTErv1sdLxS7CBeUDHmySC` (eskisi `Eoet7vk4DgNq741TCaHnvdmf` doc-only, drift), Grafana `DagFYmJcIEKyYjVkXQL4#038e` (eskisi ZRH placeholder), ArgoCD `yp!vCIgRmT7ry00Vwcic` (vault-managed), Rancher `1cbZBvHeUsRBt#VlARZo`, HAProxy stats `Qm3!vZk7pRs9Wn2`. ArgoCD app status: 15 Synced+Healthy / 1 Synced+Progressing (smp-api) / 1 OutOfSync (smp-observability LDAP drift). HAProxy backends: PG primary UP via PGR-02 (Patroni leader-aware), replica 3/3 UP, RMQ 3/3 UP. Bookmark `https://10.51.165.163:31843` (Rancher) Mac'ten unreachable — port-forward not eklendi. Pair edilen smp-helm MR'ları: !292 (VSO chart key fix `vaultBootstrapNamespaces`), !293 (vault-secret-syncs 4 std VSS parite UAT). |
