@@ -112,6 +112,19 @@ server {
 {% if item.set_channel_header | default(false) %}
         proxy_set_header X-Channel-Request $channel_request;
         add_header X-Channel-Request $channel_request always;
+{% if item.cors | default(false) %}
+        # CORS-LOC: nginx 'add_header' does NOT merge from parent server block
+        # when this location has its own add_header directives. Repeat the
+        # CORS headers here so /identity/utility/authMethods (and every other
+        # X-Channel-Request location) actually returns Access-Control-* on
+        # GET/POST/etc. Without this, browser sees "No 'Access-Control-Allow
+        # -Origin' header is present" (DEV 2026-05-06 incident — UAT/ZRH not
+        # affected because their location / blocks have no own add_header).
+        add_header 'Access-Control-Allow-Origin' '{{ item.cors_origin | default("*") }}' always;
+        add_header 'Access-Control-Allow-Methods' '{{ item.cors_methods | default("GET,POST,PUT,DELETE,OPTIONS") }}' always;
+        add_header 'Access-Control-Allow-Headers' '{{ item.cors_headers | default("Authorization,Content-Type") }}' always;
+        add_header 'Access-Control-Max-Age' '{{ item.cors_max_age | default(600) }}' always;
+{% endif %}
 {% endif %}
 {% if location.proxy_ssl | default(false) or item.upstream_tls | default(false) %}
         proxy_ssl_verify {{ 'on' if nginx_backend_tls_verify | default(false) else 'off' }};
