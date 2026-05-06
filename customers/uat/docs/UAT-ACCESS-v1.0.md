@@ -122,14 +122,14 @@
 |-----------|--------------|---------|------|----------|
 | Rancher | `https://10.111.109.10:31843`) | `rancher.cattle-system:443` | `admin` | `tv0Hzc8zJLMOOPLumpmndTZ8` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
 | ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31481`) | `argocd-server.argocd:80` | `admin` | `uPWTyhAOBFB8CwwB` (vault: `smp/admin_ui/argocd`; initial) |
-| Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | - | noauth |
+| Hubble UI | `http://10.111.109.10:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
 
 ### 6.2 Vault (`smp-secret` namespace)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault API/UI | `http://10.111.109.10:30820` (VIP de OK, NodePort her node) | `vault.smp-secret:8200` | token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (also at `smp/system/root_token`) |
+| Vault API/UI | `http://10.111.109.10:30820` (NodePort her node) | `vault.vault:8200` | token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (smp-app policy, KV-RO, 30d period). Eski root: ~~`hvs.Q1FE8zmlxrrarGwJwptonpEg`~~, ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ — wipe sonrası rotated. |
 
 > Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*` (ayrıca `smp/system/ansible_pki_approle`).
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
@@ -175,16 +175,14 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 
 | Component | External URL | K8s URL | Vault KV / Source |
 |-----------|--------------|---------|-------------------|
-| HAProxy Stats | `http://10.111.109.14:30989` | `haproxy.smp-ingress:8989` | smp-ingress credentials |
-| HAProxy → PG Primary | `10.111.109.14:30502` | `haproxy.smp-ingress:5002` | `Uat_Sql_Default` |
-| HAProxy → PG Replica | `10.111.109.14:30503` | `haproxy.smp-ingress:5003` | `Uat_Sql_Replica` |
-| HAProxy → RMQ SSL | `10.111.109.14:32517` | `haproxy.smp-ingress:5671` | `Uat_Rabbit_Default` |
-| HAProxy → RMQ NoSSL | `10.111.109.14:31088` | `haproxy.smp-ingress:5672` | `Uat_Rabbit_Default` |
-| RabbitMQ Mgmt (via HAProxy, SSL) | `https://10.111.109.14:31929` | `haproxy.smp-ingress:15671` | `Uat_Rabbit_Default` |
-| RabbitMQ Mgmt (via HAProxy, NoSSL) | `http://10.111.109.14:32173` | `haproxy.smp-ingress:15672` | `Uat_Rabbit_Default` |
-| SMPMTA Mgmt | `http://10.111.109.14:30880` | `smp-mta-management.smp-mta:5080` | `admin` / `viewer` (basic auth) |
-| Dragonfly (MTA Redis) | `10.111.109.14:31379` | `dragonfly-nodeport.smp-mta:6379` | vault: MTA dragonfly pwd |
-| Hubble UI | `http://10.111.109.14:31235` | `hubble-ui.kube-system:80` | noauth |
+| HAProxy Stats | `http://10.111.109.10:30989` | `haproxy.smp-ingress:8989` | smp-ingress credentials |
+| HAProxy → PG Primary | `10.111.109.10:30502` | `haproxy.smp-ingress:5002` | `Uat_Sql_Default` |
+| HAProxy → PG Replica | `10.111.109.10:30503` | `haproxy.smp-ingress:5003` | `Uat_Sql_Replica` |
+| HAProxy → RMQ SSL | `10.111.109.10:30671` | `haproxy.smp-ingress:5671` | `Uat_Rabbit_Default` |
+| HAProxy → RMQ NoSSL | `10.111.109.10:30672` | `haproxy.smp-ingress:5672` | `Uat_Rabbit_Default` |
+| RabbitMQ Mgmt (via HAProxy, SSL) | `https://10.111.109.10:31671` | `haproxy.smp-ingress:15671` | `Uat_Rabbit_Default` (NodePort cluster-out reachable degil → direkt VM IP kullan) |
+| RabbitMQ Mgmt (via HAProxy, NoSSL) | `http://10.111.109.10:31672` | `haproxy.smp-ingress:15672` | `Uat_Rabbit_Default` (NodePort cluster-out reachable degil → direkt VM IP kullan) |
+| Hubble UI | `http://10.111.109.10:31235` | `hubble-ui.kube-system:80` | noauth |
 | API Gateway VIP | `https://10.111.46.219` (keepalived) | VM (UAT-X-APGW-01/02) | TLS via Vault KV `smp/data/apgw_tls` |
 
 ### 6.5 Harici VM Servisleri (Data Layer — direkt VM)
@@ -204,15 +202,17 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 
 ---
 
-## 7. Vault (`smp-secret` namespace)
+## 7. Vault (`vault` namespace)
 
 | Key | Value |
 |-----|-------|
 | URL | `http://10.111.109.10:30820` |
-| K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Root token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` |
-| Storage | File (replicated via Raft, 3 pod) |
-| KV v2 mounts | `smp/` (apgw_tls + app secrets), `smp-admin/` (password-manager) |
+| K8s URL | `http://vault.vault.svc.cluster.local:8200` |
+| App Token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (KV-RO, 30d period) |
+| Eski tokens (geçersiz) | ~~`hvs.Q1FE8zmlxrrarGwJwptonpEg`~~, ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ |
+| Version | 1.21.4 |
+| Storage | Raft (3 pod HA, vault-0/1/2) |
+| KV v2 mounts | `smp/` (apgw_tls + app secrets, `smp/uat/Uat_*`) |
 | PKI mounts | `pki/` (Root CA), `pki_int/` (Intermediate, signed by Root) |
 | Auth | `approle` (`ansible-pki` role) + `token` |
 

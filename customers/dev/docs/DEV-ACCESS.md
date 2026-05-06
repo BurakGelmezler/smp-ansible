@@ -112,7 +112,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----------|--------------|---------|------|----------|
 | Platform UI | `http://dev-app.aka.sm/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
 | Common Swagger | `http://dev-api.aka.sm/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
-| WebSDK Demo | `http://dev-demo.aka.sm` | `smp-websdkdemo.smp-demo` | - | - |
+| WebSDK Demo | `http://dev-demo.aka.sm/wsdk/` | `smp-websdkdemo.smp-demo` | - | - |
 
 ### 6.2 K8s Management
 
@@ -140,7 +140,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.8K7aIWnEyeAgs8UyMdP39HhT` (also at `smp/system/root_token`) |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.cVSpgqILYerrVJaWsWFsGrwO` (raft-snapshot service token, root policy, 32d TTL — 2026-05-04 wipe sonrası) |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
 | Fortify CIToken | - | - | - | `ZTg5ZDk3NjMtMmU3MC00NGNiLTk2YzctZmYzMjMzYTVjMGI5` (decoded: `e89d9763-2e70-44cb-96c7-ff3233a5c0b9`, vault: `smp/admin_ui/fortify_ci`, expires 2027-05-04) |
 | GitHub Runner PAT | - | - | - | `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` (admin:org scope, vault: `smp/admin_ui/github_runner`, no expiration) — `smp-dev-cluster` runner group, 3 ephemeral pod, smartmessage org-level |
@@ -156,10 +156,10 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` (vault: `smp/admin_ui/haproxy_stats`) |
 | HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `lS8!i1Xd1Bu895` |
 | HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `lS8!i1Xd1Bu895` |
-| HAProxy - RMQ SSL | `10.111.46.61:32539` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| HAProxy - RMQ NoSSL | `10.111.46.61:31212` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:30127` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:32291` | `haproxy.smp-ingress:15672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| HAProxy - RMQ SSL | `10.111.46.61:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| HAProxy - RMQ NoSSL | `10.111.46.61:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
 | Campaign XSMTPListener | `10.111.46.61:30806/30815/30816/32576` | `smp-campaign-wrk-xsmtplistener.smp-worker` | - | - |
 | API Gateway | `10.111.68.82` | VM (DEV-X-APGW-01), ESXi 82 | - | - |
 | Kafka | `10.111.46.108:9092` | VM (DEV-X-KFKA-01) | - | - |
@@ -215,8 +215,9 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Admin Token | `hvs.8K7aIWnEyeAgs8UyMdP39HhT` |
+| Admin Token (raft-snapshot, root, 32d TTL) | `hvs.cVSpgqILYerrVJaWsWFsGrwO` |
 | App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI` |
+| Eski tokens (geçersiz — wipe sonrası rotate) | ~~`hvs.8K7aIWnEyeAgs8UyMdP39HhT`~~, ~~`hvs.gDRgs2QE5W9n24lV6LKMSpzB`~~, ~~`hvs.tN1wUwe6o3YSVBVCsk3w0PKJ`~~ |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
 | Topology | vault-0 leader + vault-1/2 voter follower |
@@ -231,7 +232,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 > **2026-04-25 migration**: Legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) → chart-managed 3-pod StatefulSet HA Raft (longhorn PVC). Fresh init produced new keys + root token; KV data restored from backup; PKI re-bootstrapped via `playbooks/vault-bootstrap.yml` (new Root + Intermediate CA, 7 PKI roles). Old token + unseal keys NO LONGER VALID. ArgoCD-managed via `customers/dev/smp-delivery/vault.yaml`.
 
 ### Unseal Keys (5/3 Shamir)
-> **2026-05-04 17:02 second wipe + reinstall**: DEV cluster wipe edildi (root partition'da yanlış data-dir → tüm RKE2 + Longhorn /mnt/data'ya), Vault HashiCorp chart fresh init. **Önceki tüm Vault keys + root token GEÇERSİZ** — sadece aşağıdaki keys ve `hvs.8K7aIWnEy...` çalışır.
+> **2026-05-04 17:02 second wipe + reinstall**: DEV cluster wipe edildi (root partition'da yanlış data-dir → tüm RKE2 + Longhorn /mnt/data'ya), Vault HashiCorp chart fresh init. **Önceki tüm Vault keys + root token GEÇERSİZ** — sadece aşağıdaki keys + `hvs.cVSpg...` admin token çalışır (eski `hvs.8K7aIW...` da invalid oldu).
 
 | # | Key |
 |---|-----|
@@ -352,7 +353,7 @@ DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; va
 
 **Cert'i Vault'tan görüntülemek:**
 ```bash
-curl -sH "X-Vault-Token: hvs.8K7aIWnEyeAgs8UyMdP39HhT" \
+curl -sH "X-Vault-Token: hvs.cVSpgqILYerrVJaWsWFsGrwO" \
   http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
