@@ -24,7 +24,9 @@ $groups = @(
     @{
         name = "K8s Management"
         items = @(
-            @{ name = "Rancher"; url = "https://10.51.165.163:31843" }
+            # Rancher HTTPS NodePort 31843 — Mac'ten unreachable (Bulutistan firewall).
+            # Local: kubectl -n cattle-system port-forward svc/rancher 8443:443 -> https://localhost:8443
+            @{ name = "Rancher (port-forward to localhost:8443)"; url = "https://localhost:8443" }
             @{ name = "ArgoCD"; url = "http://10.51.165.163:31080" }
             @{ name = "Hubble UI"; url = "http://10.51.165.163:31235" }
             @{ name = "Longhorn Storage"; url = "http://10.51.165.163:32088" }
@@ -55,6 +57,8 @@ $groups = @(
         name = "Ingress"
         items = @(
             @{ name = "HAProxy Stats"; url = "http://10.51.165.163:30989" }
+            @{ name = "RabbitMQ Mgmt (HAProxy NoSSL)"; url = "http://10.51.165.163:31672" }
+            @{ name = "RabbitMQ Mgmt (HAProxy SSL)"; url = "https://10.51.165.163:31671" }
         )
     }
     @{
@@ -62,7 +66,8 @@ $groups = @(
         items = @(
             @{ name = "GitLab"; url = "https://gitlab.com/smartmessage" }
             @{ name = "GitHub"; url = "https://github.com/smartmessage" }
-            @{ name = "vCenter (PROD)"; url = "https://10.51.165.150" }
+            # vCenter 10.51.165.150 internal-only (Bulutistan management network)
+            @{ name = "vCenter (internal-only, VPN gerekli)"; url = "https://10.51.165.150" }
         )
     }
 )
