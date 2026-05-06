@@ -64,3 +64,14 @@ node-taint:
 # etcd snapshot
 etcd-snapshot-schedule-cron: "0 */6 * * *"
 etcd-snapshot-retention: 10
+
+# etcd /metrics endpoint exposed on :2381 — required for Prometheus
+# `etcd-rke2` scrape job (kube-prometheus has its own kubeEtcd that
+# proxies via apiserver; this opens direct scrape too). Note: in RKE2
+# 1.35 the bind ends up on 127.0.0.1:2381 even with this flag, so the
+# scrape works only from a local agent on the master itself, not from
+# Prometheus pods on workers. DEV single-master happens to work because
+# its kube-vip VIP is on the same node as Prometheus tolerations land on;
+# UAT/ZRH 3-master HA still has this caveat — kube-prometheus-stack's
+# kubeEtcd job is the more portable path.
+etcd-expose-metrics: true
