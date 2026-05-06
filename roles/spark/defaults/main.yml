@@ -167,12 +167,22 @@ spark_daemon_heap: "1g"
 # Sysctl / limits
 spark_nofile_limit: 65536
 
+# HTTPS PrometheusServlet ports — Spark 3.5+ master/worker UI auto-redirects
+# from the HTTP webui port to the HTTPS PrometheusServlet port (8080->8480,
+# 8081->8481). Without these open in firewalld the Prometheus scrape (which
+# follows the redirect) fails with "no route to host". UAT 2026-05-06: 3
+# spark scrape targets DOWN until 8480/8481 was added.
+spark_master_https_port: 8480
+spark_worker_https_port: 8481
+
 # Firewall
 spark_firewall_ports:
   - "{{ spark_master_port }}/tcp"
   - "{{ spark_master_webui_port }}/tcp"
   - "{{ spark_master_rest_port }}/tcp"
+  - "{{ spark_master_https_port }}/tcp"
   - "{{ spark_worker_port }}/tcp"
   - "{{ spark_worker_webui_port }}/tcp"
+  - "{{ spark_worker_https_port }}/tcp"
   - "{{ spark_history_port }}/tcp"
   - "{{ spark_blockmanager_port }}/tcp"
