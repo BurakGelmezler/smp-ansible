@@ -112,19 +112,25 @@ server {
 {% if item.set_channel_header | default(false) %}
         proxy_set_header X-Channel-Request $channel_request;
         add_header X-Channel-Request $channel_request always;
+{% endif %}
 {% if item.cors | default(false) %}
-        # CORS-LOC: nginx 'add_header' does NOT merge from parent server block
-        # when this location has its own add_header directives. Repeat the
-        # CORS headers here so /identity/utility/authMethods (and every other
-        # X-Channel-Request location) actually returns Access-Control-* on
-        # GET/POST/etc. Without this, browser sees "No 'Access-Control-Allow
-        # -Origin' header is present" (DEV 2026-05-06 incident — UAT/ZRH not
-        # affected because their location / blocks have no own add_header).
+        # CORS-LOC: emit unconditionally inside every location (DEV/UAT/ZRH
+        # parity — same template output across all envs). nginx 'add_header'
+        # does NOT merge from parent server block when this location has its
+        # OWN add_header directives, so server-level CORS would silently drop
+        # in any location with `add_header X-Channel-Request ...` (or future
+        # location-level headers). Repeating CORS here keeps the response
+        # contract identical regardless of whether the location adds extra
+        # headers — extra duplicate add_header lines on UAT/ZRH are harmless
+        # (nginx emits one Access-Control-Allow-Origin per response since
+        # both lines have the same value). DEV 2026-05-06 incident: browser
+        # blocked /identity/utility/authMethods because its catch-all
+        # `location /` had its own X-Channel-Request add_header, dropping
+        # the server-level CORS chain.
         add_header 'Access-Control-Allow-Origin' '{{ item.cors_origin | default("*") }}' always;
         add_header 'Access-Control-Allow-Methods' '{{ item.cors_methods | default("GET,POST,PUT,DELETE,OPTIONS") }}' always;
         add_header 'Access-Control-Allow-Headers' '{{ item.cors_headers | default("Authorization,Content-Type") }}' always;
         add_header 'Access-Control-Max-Age' '{{ item.cors_max_age | default(600) }}' always;
-{% endif %}
 {% endif %}
 {% if location.proxy_ssl | default(false) or item.upstream_tls | default(false) %}
         proxy_ssl_verify {{ 'on' if nginx_backend_tls_verify | default(false) else 'off' }};
