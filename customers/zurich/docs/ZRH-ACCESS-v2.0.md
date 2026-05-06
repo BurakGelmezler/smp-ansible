@@ -202,10 +202,10 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | HAProxy Stats | `http://192.168.74.50:30989/stats` | `haproxy.smp-ingress:8989` | `admin` | `ZrhH4pr0xyStats!2026` (vault: `smp/admin_ui/haproxy_stats`) |
 | HAProxy — PG Primary | `192.168.74.50:30502` | `haproxy.smp-ingress:5002` | `odc` | `zrh_odc_87439fd996ad60c8` |
 | HAProxy — PG Replica | `192.168.74.50:30503` | `haproxy.smp-ingress:5003` | `odc` | `zrh_odc_87439fd996ad60c8` |
-| HAProxy — RMQ NoSSL | `192.168.74.50:31160` | `haproxy.smp-ingress:5672` | `smartmessage` | `zrh_smp_f084b08aec61842c` |
-| HAProxy — RMQ SSL | `192.168.74.50:32347` | `haproxy.smp-ingress:5671` | `smartmessage` | same |
-| RabbitMQ Mgmt (NoSSL) | `http://192.168.74.50:32466` | `haproxy.smp-ingress:15672` | `smartmessage` | same |
-| RabbitMQ Mgmt (SSL) | `https://192.168.74.50:31535` | `haproxy.smp-ingress:15671` | `smartmessage` | same |
+| HAProxy — RMQ NoSSL | `192.168.74.50:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `zrh_smp_f084b08aec61842c` |
+| HAProxy — RMQ SSL | `192.168.74.50:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | same |
+| RabbitMQ Mgmt (NoSSL) | `http://192.168.74.50:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | same (DEV/UAT parite NodePort) |
+| RabbitMQ Mgmt (SSL) | `https://192.168.74.50:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | same (DEV/UAT parite NodePort) |
 | API Gateway | `10.12.9.50` (VIP) | VM (APGW-01/02 keepalived A/P) | - | - |
 
 ### 6.6 Harici VM Servisleri (Data Layer — direkt erişim)
