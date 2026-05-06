@@ -107,6 +107,22 @@ customer_docs_render:
   - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
 
+# --- Interim test domain (§8.0 of delivery report) ---
+# 2026-05-06: ZRH switched from self-signed *.zurich.local to SmartMessage's
+# GoDaddy *.aka.sm wildcard cert (DEV/UAT shared) for browser-native-trust
+# functional testing before the customer ships their own DNS + cert.
+# Public DNS A records (zrh-{api,app,r,cdn}.aka.sm → 10.12.9.50 APGW VIP)
+# managed by SmartMessage in the aka.sm zone (added 2026-05-06).
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://zrh-app.aka.sm/ui/account/login" }
+  - { label: "Identity health",           url: "https://zrh-api.aka.sm/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://zrh-api.aka.sm/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://zrh-r.aka.sm/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://zrh-cdn.aka.sm/<bucket>/<key>" }
+customer_interim_test_dns_target: "10.12.9.50"
+customer_interim_test_cert_provider: "GoDaddy *.aka.sm wildcard (publicly trusted, DEV/UAT shared)"
+customer_interim_test_cert_expiry: "2026-09-28"
+
 # --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 

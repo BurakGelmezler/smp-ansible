@@ -1,8 +1,8 @@
 # SmartMessage Platform — Delivery Report
 
-**Customer:** ZURICH
+**Customer:** Zurich
 **Deployment:** PROD
-**Rendered:** 2026-04-22T12:17:19Z
+**Rendered:** 2026-05-06T14:32:19Z
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -15,11 +15,11 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 | Category | Status |
 |----------|--------|
-| Kubernetes cluster (RKE2) | ✅ 6 nodes (3 control-plane + 3 worker) |
+| Kubernetes cluster (RKE2) | ✅ 0 nodes (0 control-plane + 0 worker) |
 | Cluster networking | ✅ Cilium + Hubble |
 | Cluster storage | ✅ Longhorn (distributed block, 3 replicas) |
-| Data layer (HA) | ✅ PostgreSQL × 3, MongoDB × 3, Redis × 3, RabbitMQ × 3, etcd × 3 |
-| Object storage | ✅ SeaweedFS × 1 (S3) |
+| Data layer (HA) | ✅ PostgreSQL × 0, MongoDB × 0, Redis × 0, RabbitMQ × 0, etcd × 0 |
+| Object storage | ✅ SeaweedFS × 0 (S3) |
 | TLS PKI | ✅ HashiCorp Vault (Root + Intermediate CA) |
 | Observability | ✅ Elastic stack + Prometheus/Grafana + Jaeger + APM + OpenTelemetry |
 | Cluster management UI | ✅ Rancher |
@@ -41,10 +41,10 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
                     v
   +-----------------------------------------+
   |    KUBERNETES CLUSTER (RKE2)            |
-  |    Control-plane VIP: 192.168.74.50     |
+  |    Control-plane VIP: ?     |
   |                                         |
-  |    3 x control-plane nodes (etcd HA)   |
-  |    3 x worker nodes                    |
+  |    0 x control-plane nodes (etcd HA)   |
+  |    0 x worker nodes                    |
   |    CNI: Cilium + Hubble                 |
   |    Storage: Longhorn (3 replicas)       |
   +-----------------------------------------+
@@ -52,7 +52,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
                     v
        +------------+------------+
        |                         |
-  Data Layer (15 VMs)      Object Storage (1 VMs)
+  Data Layer (0 VMs)      Object Storage (0 VMs)
   PostgreSQL, MongoDB,         SeaweedFS (S3)
   Redis, RabbitMQ, etcd
 ```
@@ -70,9 +70,9 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 | Metric | Value |
 |--------|-------|
-| Total virtual machines | 24 |
-| Kubernetes nodes | 6 |
-| Data-layer VMs | 15 |
+| Total virtual machines | 2 |
+| Kubernetes nodes | 0 |
+| Data-layer VMs | 0 |
 | Operating system | Rocky Linux 9.7 |
 
 ---
@@ -140,39 +140,39 @@ The following URLs become available to end users once the Customer has completed
 
 ## 7. Observability Access
 
-All dashboards are reachable from the Customer internal network via VIP `192.168.74.50`.
+All dashboards are reachable from the Customer internal network via VIP `?`.
 
 | Service | Port | URL |
 |---------|------|-----|
-| Grafana | 32080 | `http://192.168.74.50:32080` |
-| Prometheus | 31777 | `http://192.168.74.50:31777` |
-| Kibana | 30602 | `http://192.168.74.50:30602` |
-| Elasticsearch | 30909 | `http://192.168.74.50:30909` |
-| Jaeger UI | 31388 | `http://192.168.74.50:31388` |
-| APM Server | 31200 | `http://192.168.74.50:31200` |
-| Rancher | 31443 (HTTPS) | `https://192.168.74.50:31443` |
-| ArgoCD | 31180 | `http://192.168.74.50:31180` |
-| Longhorn | 32088 | `http://192.168.74.50:32088` |
+| Grafana | 32080 | `http://?:32080` |
+| Prometheus | 31777 | `http://?:31777` |
+| Kibana | 30602 | `http://?:30602` |
+| Elasticsearch | 30909 | `http://?:30909` |
+| Jaeger UI | 31388 | `http://?:31388` |
+| APM Server | 31200 | `http://?:31200` |
+| Rancher | 31443 (HTTPS) | `https://?:31443` |
+| ArgoCD | 31180 | `http://?:31180` |
+| Longhorn | 32088 | `http://?:32088` |
 
 ### 7.1 Metric Coverage — Host Exporters
 
-Host-side Prometheus exporters are installed by sm.ansible on every data-layer VM. In-cluster Prometheus scrapes them via `additionalScrapeConfigs` (GitOps-managed in smp-helm `customers/zurich/values/kube-prometheus.yaml`).
+Host-side Prometheus exporters are installed by sm.ansible on every data-layer VM. In-cluster Prometheus scrapes them via `additionalScrapeConfigs` (GitOps-managed in smp-helm `customers/zrh/values/kube-prometheus.yaml`).
 
 | Host grubu | Exporter | Port | Metric örnekleri |
 |---|---|---|---|
-| All 24 VMs | node_exporter | 9100 | CPU, mem, disk, network, filesystem |
-| Etcd ×3 | etcd built-in `/metrics` | 2379 | leader elections, raft proposals, DB size, fsync duration |
-| PSQL ×3 | postgres_exporter | 9187 | `pg_up`, replication lag, connections, query stats |
-| PSQL ×3 | Patroni built-in | 8008 | `patroni_primary`, `patroni_xlog_location` |
-| MongoDB ×3 | mongodb_exporter | 9216 | `mongodb_up`, oplog lag, connections |
-| Redis ×3 | redis_exporter | 9121 | `redis_up`, memory, keyspace, replication |
-| RabbitMQ ×3 | rabbitmq_prometheus plugin | 15692 | queue depth, connections, messages in/out |
-| Nginx ×2 (APGW) | nginx stub_status (exporter) | 9113 | connections, requests, bandwidth |
-| SeaweedFS | master/volume/filer/s3 -metricsPort | 9321–9324 | volume ops, filer latency, S3 calls |
+| All VMs | node_exporter | 9100 | CPU, mem, disk, network, filesystem |
+| Etcd | etcd built-in `/metrics` | 2379 | leader elections, raft proposals, DB size, fsync duration |
+| PSQL | postgres_exporter | 9187 | `pg_up`, replication lag, connections, query stats |
+| PSQL (Patroni) | Patroni built-in | 8008 | `patroni_primary`, `patroni_xlog_location` |
+| MongoDB | mongodb_exporter | 9216 | `mongodb_up`, oplog lag, connections |
+| Redis | redis_exporter | 9121 | `redis_up`, memory, keyspace, replication |
+| RabbitMQ | rabbitmq_prometheus plugin | 15692 | queue depth, connections, messages in/out |
+| Nginx (APGW) | nginx stub_status (exporter) | 9113 | connections, requests, bandwidth |
+| SeaweedFS | master/volume/filer/s3 `-metricsPort` | 9321–9324 | volume ops, filer latency, S3 calls |
 
 ### 7.2 Grafana Dashboards
 
-kube-prometheus-stack default dashboard'ları (Kubernetes resources, nodes, pods, API server, etcd, kubelet) + eklenen müşteri-specific panolar (Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster, Longhorn capacity, SMP API/Worker business metrics) Grafana'ya provision edilir (ConfigMap `grafana_dashboard=1` label).
+kube-prometheus-stack default dashboards (Kubernetes resources, nodes, pods, API server, etcd, kubelet) + customer-specific panels (Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster, Longhorn capacity, SMP API/Worker business metrics) are provisioned to Grafana via ConfigMap (`grafana_dashboard=1` label).
 
 Credentials are provided in a sealed envelope at project hand-over and can be refreshed from Vault KV / K8s Secrets at any time (see `ZRH-ACCESS-v2.0.md` in the operator bundle).
 
@@ -181,6 +181,24 @@ Credentials are provided in a sealed envelope at project hand-over and can be re
 ## 8. Customer Action Items
 
 Items below must be completed by the Customer before the platform can be published to end users. SmartMessage will begin the go-live fit-gap test as soon as these are done.
+
+### 8.0 Interim Test Access
+
+Until the Customer-provided DNS + TLS certificate land (§8.1, §8.2), the platform is reachable through a SmartMessage-operated test domain so the Customer can begin functional acceptance testing immediately. No browser warnings — a publicly-trusted wildcard certificate is served from the API Gateway.
+
+| URL | Purpose |
+|-----|---------|
+| `https://zrh-app.aka.sm/ui/account/login` | Platform UI (login) |
+| `https://zrh-api.aka.sm/identity/utility/authMethods` | Identity health |
+| `https://zrh-api.aka.sm/common/swagger/index.html` | REST API (Swagger) |
+| `https://zrh-r.aka.sm/<short-id>` | Tracking / Router |
+| `https://zrh-cdn.aka.sm/<bucket>/<key>` | CDN / Media (SeaweedFS S3) |
+
+**Public DNS:** the interim hostnames resolve to `10.12.9.50` (the API Gateway VIP / forwarded public IP) via SmartMessage's public DNS zone (`aka.sm`).
+
+**Certificate:** GoDaddy *.aka.sm wildcard (publicly trusted, DEV/UAT shared), valid through 2026-09-28. Browser native trust — no certificate installation required on Customer workstations.
+
+When the Customer hands over the production domain + wildcard cert (§8.1, §8.2), the platform pivots to the new hostnames in a single ~5-minute APGW reconfigure (Ansible) + chart sync (ArgoCD); the cluster, data, and platform services are unaffected. The interim records can stay live in parallel for a soak period if requested.
 
 ### 8.1 Public DNS records
 
@@ -213,14 +231,38 @@ After the certificate is delivered SmartMessage applies it to the API Gateway wi
 
 ### 8.3 Public NAT / Inbound firewall
 
-On the Customer network side, configure a public NAT + firewall rule that forwards Internet traffic to the **API Gateway VIP** (internal IP `10.12.9.50`):
+On the Customer network side, configure the public NAT / Virtual Server (FortiGate, Palo Alto, F5, etc.) so that Internet traffic reaches the **API Gateway VIP** (APGW internal VIP) at the listed backend ports.
 
-| Source | Destination | Port | Protocol |
-|--------|-------------|------|----------|
-| Internet (0.0.0.0/0) | APGW public IP | 443 | TCP (HTTPS) |
-| Internet (optional, for HTTP→HTTPS redirect) | APGW public IP | 80 | TCP (HTTP) |
+**Web traffic — passthrough** (NAT keeps the same port):
 
-> Keep every other port closed on the public IP. SSH, SMTP, and management ports must only be reachable via VPN or an explicit allow list.
+| Source | Public Port | Backend (APGW) Port | Protocol | Purpose |
+|--------|-------------|---------------------|----------|---------|
+| Internet (0.0.0.0/0) | 443 | 443 | TCP (HTTPS) | API + UI (TLS-terminated at APGW) |
+| Internet (optional, HTTP→HTTPS redirect) | 80 | 80 | TCP (HTTP) | UI HTTPS upgrade redirect |
+
+**SMTP listener — port translation** (NAT rewrites the port; SMP Kubernetes runs an in-cluster outbound MTA that already binds the well-known SMTP ports on every worker, so the SMP inbound listener uses dedicated NodePort numbers — the customer NAT translates 25/465/587 to those NodePorts):
+
+| Source | Public Port | Backend (APGW) Port | Protocol | Purpose |
+|--------|-------------|---------------------|----------|---------|
+| Internet (0.0.0.0/0) | 25 | **30806** | TCP (SMTP) | Inbound bounces / DSN / external relay-back to xSMTPListener |
+| Internet (0.0.0.0/0) | 465 | **30816** | TCP (SMTPS, implicit TLS) | SMTP API submission (TLS-wrapped) |
+| Internet (0.0.0.0/0) | 587 | **30815** | TCP (SMTP Submission, STARTTLS) | SMTP API submission (STARTTLS) |
+
+> **Why the SMTP port translation?** The Kubernetes worker nodes already run the SMP outbound mail engine (KumoMTA) on port 25/hostNetwork. The inbound listener (`smp-campaign-wrk-xsmtplistener`) is therefore exposed via Kubernetes NodePorts in the 30000-32767 range. The single rewrite at the customer-edge firewall keeps the public protocol-standard ports (`25/465/587`) for senders while sidestepping the host-port collision inside the cluster. The same numbers (`30806/30816/30815`) flow end-to-end from the customer firewall through the API Gateway Nginx stream proxy to the cluster.
+
+**Standard customer-side spec — short form (paste this into the firewall change request):**
+
+```
+Public IP <APGW NAT IP>      ──TCP/80   ─→  APGW VIP <internal>:80      (passthrough)
+Public IP <APGW NAT IP>      ──TCP/443  ─→  APGW VIP <internal>:443     (passthrough)
+Public IP <APGW NAT IP>      ──TCP/25   ─→  APGW VIP <internal>:30806   (port-translate 25 → 30806)
+Public IP <APGW NAT IP>      ──TCP/465  ─→  APGW VIP <internal>:30816   (port-translate 465 → 30816)
+Public IP <APGW NAT IP>      ──TCP/587  ─→  APGW VIP <internal>:30815   (port-translate 587 → 30815)
+```
+
+> Keep every other port closed on the public IP. SSH and management ports must only be reachable via VPN or an explicit allow list (see §8.5).
+>
+> Internal routing requirement: the APGW VMs (DMZ subnet) must have L3 reachability to the Kubernetes service VIP subnet on TCP `80, 443, 30806, 30816, 30815`. ICMP is recommended but not required.
 
 ### 8.4 Outbound firewall (internal subnet)
 
@@ -235,7 +277,57 @@ The internal PROD subnet needs egress to the following destinations:
 
 > An allow-list policy is recommended — avoid a wide `0.0.0.0/0` egress in favour of whitelisted destinations.
 
-### 8.5 Management VPN
+### 8.5 Outbound MTA — only if SMP MTA is deployed
+
+**This section is informational** — SMP MTA is **not** part of this deployment. Outbound email/SMS uses the Customer's existing MTA (see §8.4 row "Customer SMTP relay"). Skip this section unless SMP MTA is enabled later.
+
+The SMP MTA (KumoMTA) is the in-cluster outbound mail engine. It runs as a DaemonSet on dedicated worker nodes (label `role=mta`), uses `hostNetwork: true`, and binds local port `25`. The **inbound** SMTP listener (`smp-campaign-wrk-xsmtplistener` — see §8.3) is a separate service: different port, different direction, no conflict.
+
+Customer DC requirements for SMP MTA outbound mail:
+
+#### 8.5.1 Dedicated public IP block (egress)
+
+SMTP IP reputation is per-IP. SmartMessage uses a dedicated `/24` (or larger) public IP block for outbound mail — assigned to the SMP MTA worker nodes via 1:1 NAT. The Customer provisions:
+
+- **A `/24` (preferred) or `/28` block** of public IPv4 addresses, dedicated to SMP MTA outbound. **Not shared** with any other Customer system.
+- **1:1 NAT** between each SMP MTA worker node (internal IP) and a public IP from this block (or a pool-NAT mapping if the egress controller supports per-message source-IP selection).
+- **Reverse DNS (PTR)** records on every public IP, in the form `mtaN.<smp-mail-domain>` (e.g. `mta1.aka.sm`, `mta2.aka.sm` …). PTR is mandatory — Gmail / Outlook / Yahoo reject senders with missing or generic PTR.
+
+#### 8.5.2 Outbound firewall
+
+```
+SMP MTA worker nodes (internal IPs)  ──TCP/25 (outbound)──→  Internet (0.0.0.0/0)
+```
+
+- TCP/25 is the **mandatory** outbound port for MTA-to-MTA delivery. Many cloud providers block TCP/25 by default — confirm with the Customer's network operations.
+- TLS is opportunistic (KumoMTA tries STARTTLS first, falls back to plaintext per recipient policy). No certificate / key delivery is required for the egress side.
+
+#### 8.5.3 Sender authentication (DNS records on `<smp-mail-domain>`)
+
+The SMP MTA signs and authenticates outbound mail from a domain SmartMessage controls (default `aka.sm`, customer-specific subdomain available). The Customer authoritative DNS only needs the **bounce sub-domain** delegation if the Customer wants the bounce return-path on its own brand:
+
+| Type | Hostname | Value | Required |
+|------|----------|-------|----------|
+| MX  | `b.<customer-mail-domain>` | `10 mx.aka.sm` (or Customer-provided MX) | ✅ |
+| TXT (SPF) | `b.<customer-mail-domain>` | `v=spf1 ip4:<egress-block-1> ip4:<egress-block-2> -all` | ✅ |
+| TXT (DKIM) | `default._domainkey.<customer-mail-domain>` | `v=DKIM1; k=rsa; p=<public-key>` | ✅ |
+| TXT (DMARC) | `_dmarc.<customer-mail-domain>` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@<customer-domain>` | ✅ |
+
+The DKIM public key is generated during deployment and shared with the Customer in the same secure channel as the wildcard cert (§8.2).
+
+#### 8.5.4 IP warm-up plan
+
+Brand-new IPs have neutral / cold reputation. Sending too much traffic too early causes deferrals. The standard SMP warm-up plan:
+
+| Day | Volume cap (per IP, per day) |
+|-----|------------------------------|
+| 1–7 | 50 → 5 000 (geometric ramp) |
+| 8–30 | 5 000 → 50 000 |
+| 31+ | unlimited (subject to ESP policy) |
+
+This is enforced internally by KumoMTA's TSA (Traffic Shaping Automation). The Customer side has no action — it is a SmartMessage-managed runbook.
+
+### 8.6 Management VPN
 
 The Customer provides management access for the SmartMessage DevOps team:
 - **VPN type:** SSL VPN or IPSec (Customer-provisioned).
@@ -243,7 +335,7 @@ The Customer provides management access for the SmartMessage DevOps team:
 - **Allowed source:** SmartMessage IP block or VPN gateway public IP (provided on request).
 - **User slots:** at least 5 concurrent operators (rotation + on-call).
 
-### 8.6 Sign-off & go-live
+### 8.7 Sign-off & go-live
 
 - Two-way signed delivery report returned to SmartMessage.
 - Open items (DNS, TLS, NAT, VPN) tracked as "pending" until completed.

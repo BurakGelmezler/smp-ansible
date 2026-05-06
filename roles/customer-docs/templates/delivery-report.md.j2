@@ -188,6 +188,24 @@ Credentials are provided in a sealed envelope at project hand-over and can be re
 
 Items below must be completed by the Customer before the platform can be published to end users. SmartMessage will begin the go-live fit-gap test as soon as these are done.
 
+{% if customer_interim_test_urls | length > 0 %}
+### 8.0 Interim Test Access
+
+Until the Customer-provided DNS + TLS certificate land (§8.1, §8.2), the platform is reachable through a SmartMessage-operated test domain so the Customer can begin functional acceptance testing immediately. No browser warnings — a publicly-trusted wildcard certificate is served from the API Gateway.
+
+| URL | Purpose |
+|-----|---------|
+{% for u in customer_interim_test_urls %}
+| `{{ u.url }}` | {{ u.label }} |
+{% endfor %}
+
+**Public DNS:** the interim hostnames resolve to `{{ customer_interim_test_dns_target | default('the APGW public NAT') }}` (the API Gateway VIP / forwarded public IP){% if customer_interim_test_dns_target %} via SmartMessage's public DNS zone (`aka.sm`){% endif %}.
+
+**Certificate:** {{ customer_interim_test_cert_provider | default('SmartMessage-operated publicly-trusted wildcard') }}{% if customer_interim_test_cert_expiry %}, valid through {{ customer_interim_test_cert_expiry }}{% endif %}. Browser native trust — no certificate installation required on Customer workstations.
+
+When the Customer hands over the production domain + wildcard cert (§8.1, §8.2), the platform pivots to the new hostnames in a single ~5-minute APGW reconfigure (Ansible) + chart sync (ArgoCD); the cluster, data, and platform services are unaffected. The interim records can stay live in parallel for a soak period if requested.
+
+{% endif %}
 ### 8.1 Public DNS records
 
 The Customer creates the following records on the authoritative DNS provider for `<customer-domain>`. All records point at the **API Gateway public NAT** IP (shared by SmartMessage after signature).

@@ -146,14 +146,15 @@ vault.yml key: `vault_rke2_token`.
 
 ### 6.1 Platform & API
 
-| Component | External URL (temp) | Customer URL (after DNS) | K8s URL | User | Password |
-|-----------|---------------------|--------------------------|---------|------|----------|
-| Platform UI | `http://192.168.74.50:32200` | `https://smp-app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
-| Router UI | `http://192.168.74.50:32201` | `https://smp-r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
-| Common Swagger | cluster-internal until API Gateway | `https://smp-api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
-| Identity (OIDC) | - | `https://smp-api.<customer-domain>/identity/*` | `smp-identityserver-api.smp-api:5016` | - | - |
+| Component | Interim URL (`zrh-*.aka.sm`) | Customer URL (after DNS) | K8s URL | User | Password |
+|-----------|-------------------------------|--------------------------|---------|------|----------|
+| Platform UI | `https://zrh-app.aka.sm/ui/account/login` | `https://smp-app.<customer-domain>/ui/account/login` | `smp-ui.smp-ui:8080` | - | - |
+| Router UI | `https://zrh-r.aka.sm/router` | `https://smp-r.<customer-domain>/router` | `smp-router-ui.smp-ui:8080` | - | - |
+| Common Swagger | `https://zrh-api.aka.sm/common/swagger/index.html` | `https://smp-api.<customer-domain>/common/swagger/index.html` | `smp-common-api.smp-api:5036` | - | - |
+| Identity (OIDC) | `https://zrh-api.aka.sm/identity/*` | `https://smp-api.<customer-domain>/identity/*` | `smp-identityserver-api.smp-api:5016` | - | - |
+| CDN (S3) | `https://zrh-cdn.aka.sm/<bucket>/<key>` | `https://smp-cdn.<customer-domain>/<bucket>/<key>` | `seaweedfs-s3.smp-data:8333` | - | - |
 
-> **Temp NodePorts 32200 / 32201** customer DNS + wildcard TLS APGW'ye bağlanana kadar stop-gap (§11).
+> **Interim test domain (`zrh-*.aka.sm`)** SmartMessage-operated, GoDaddy `*.aka.sm` wildcard cert (browser native trust). Public DNS (Cloudflare) → APGW VIP `10.12.9.50`. Customer kendi domain + wildcard cert teslim edene kadar bu domain üzerinden test/UAT yapılır. Geçişte sadece APGW vhost server_name + cert dosyası swap; cluster ve veri katmanı dokunulmaz. (2026-05-06: previous self-signed `*.zurich.local` decommissioned.)
 
 ### 6.2 K8s Management
 
@@ -317,7 +318,7 @@ smp/data/
 ├── admin_ui/       9 entry   (rancher, argocd, grafana, haproxy_stats
 │                              + 5 placeholder: hubble_ui, prometheus, jaeger, longhorn, seaweed_ui)
 ├── data_layer/    14 entry   (smp/prod/Prod_* legacy'den migrate edildi - framework MR !182 hazırlığı)
-├── certificates/   1 entry   (apgw_tls = *.zurich.local self-signed; PFX bundles passwordless)
+├── certificates/   1 entry   (apgw_tls historical, retired 2026-05-06 in favour of GoDaddy *.aka.sm wildcard at certs/aka.sm/wildcard.{crt,key} loaded by APGW directly via nginx_tls_cert_src)
 ├── infrastructure/ 4 entry + vm_root/* (25 entry)
 └── system/         3 entry   (root_token, ansible_pki_approle, vault_unseal_keys)
 ```

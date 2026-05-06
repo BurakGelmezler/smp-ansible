@@ -55,6 +55,25 @@ customer_swagger_bookmarklet: ""
 # In future this can be auto-derived from `smp-mta` ArgoCD app presence.
 smp_mta_enabled: false
 
+# Interim test domain — SmartMessage-operated *.aka.sm hostnames published
+# at the customer's APGW VIP via the public aka.sm zone (wildcard cert
+# certs/aka.sm/wildcard.{crt,key} = GoDaddy publicly-trusted). Lets the
+# Customer begin functional/UAT testing in a browser BEFORE their own DNS +
+# wildcard cert (§8.1 + §8.2) lands. Empty list → §8.0 of the delivery
+# report is skipped (suitable for customers who deliver DNS+cert up-front).
+# When set, also populate the supporting metadata fields:
+customer_interim_test_urls: []
+# Example for Zurich:
+#   customer_interim_test_urls:
+#     - { label: "Platform UI",          url: "https://zrh-app.aka.sm/ui/account/login" }
+#     - { label: "Identity health",      url: "https://zrh-api.aka.sm/identity/utility/authMethods" }
+#     - { label: "Common Swagger",       url: "https://zrh-api.aka.sm/common/swagger/index.html" }
+#     - { label: "Tracking / Router",    url: "https://zrh-r.aka.sm/<short-id>" }
+#     - { label: "CDN / Media",          url: "https://zrh-cdn.aka.sm/<bucket>/<key>" }
+customer_interim_test_dns_target: ""        # e.g. "10.12.9.50" — APGW VIP / public NAT
+customer_interim_test_cert_provider: ""     # e.g. "GoDaddy *.aka.sm wildcard"
+customer_interim_test_cert_expiry: ""       # e.g. "2026-09-28"
+
 # Which documents to render — disable ones not ready yet with `enabled: false`
 customer_docs_render:
   - { name: "open-bookmarks.ps1",               template: "open-bookmarks.ps1.j2",  enabled: true }

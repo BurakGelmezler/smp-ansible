@@ -15,7 +15,7 @@ $groups = @(
     @{
         name = "Platform & API"
         items = @(
-            @{ name = "Platform UI"; url = "https://app.zurich.local/ui/account/login" }
+            @{ name = "Platform UI"; url = "https://zrh-app.aka.sm/ui/account/login" }
         )
     }
     @{
@@ -62,10 +62,6 @@ $groups = @(
         name = "Data Layer"
         items = @(
             @{ name = "SeaweedFS"; url = "http://192.168.74.37:9333" }
-            # Spark not deployed in ZRH (192.168.74.42 firewalled/down — re-enable
-            # if Spark is ever provisioned).
-            # @{ name = "Spark Master"; url = "http://192.168.74.42:8080" }
-            # @{ name = "Spark History"; url = "http://192.168.74.42:18080" }
         )
     }
 )
