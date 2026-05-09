@@ -91,6 +91,61 @@ vault_bootstrap_pki_role_defaults:
   key_bits: "2048"
   max_ttl: "2160h"                          # 90 days
 
+# --- Kubernetes auth (VSO + AppRole-less workload identity) ---
+# Bootstrapped by k8s-auth.yml. Uses a legacy long-lived ServiceAccount token
+# (kubernetes/v1 Secret with annotation kubernetes.io/service-account.name)
+# bound to the vault SA — survives restarts, never expires (unlike `kubectl
+# create token` which caps at 24h on most clusters).
+vault_bootstrap_k8s_auth_path: "kubernetes"
+vault_bootstrap_k8s_auth_description: "VSO + AppRole-less workload identity"
+# Vault talks to K8s API via in-cluster service (always reachable from pods).
+vault_bootstrap_k8s_auth_host: "https://kubernetes.default.svc:443"
+# RKE2 issuer differs from upstream K8s — disable_iss_validation pattern keeps
+# parity across clusters without env-specific config.
+vault_bootstrap_k8s_auth_issuer: "https://kubernetes.default.svc.cluster.local"
+vault_bootstrap_k8s_auth_disable_iss_validation: true
+# Legacy SA-token Secret that holds the reviewer JWT. Created by this role.
+vault_bootstrap_k8s_auth_token_reviewer_secret: "vault-token-reviewer"
+# SA the vault pods run as (must have system:auth-delegator ClusterRole bound;
+# helm chart already does this).
+vault_bootstrap_k8s_auth_target_sa: "vault"
+
+# --- smp-app policy (consumed by VSO via kubernetes auth method) ---
+vault_bootstrap_k8s_app_policy_name: "smp-app"
+vault_bootstrap_k8s_app_policy: |
+  # KV-RO across the whole smp/ mount (admin_ui/*, data_layer/*, certificates/*,
+  # infrastructure/*, system/*, plus per-env Env_Tech_Config aliases).
+  path "smp/data/*"     { capabilities = ["read", "list"] }
+  path "smp/metadata/*" { capabilities = ["read", "list"] }
+
+# --- VSO kubernetes role (binds SAs in N namespaces -> smp-app policy) ---
+vault_bootstrap_k8s_role_name: "vault-secrets-operator-role"
+vault_bootstrap_k8s_role_audience: "vault"
+vault_bootstrap_k8s_role_ttl: "24h"
+vault_bootstrap_k8s_role_max_ttl: "24h"
+vault_bootstrap_k8s_role_policies: "{{ vault_bootstrap_k8s_app_policy_name }}"
+# `*` allows any SA name in the listed namespaces. Lock this down per-NS if
+# you need finer-grained policy mapping.
+vault_bootstrap_k8s_role_bound_sa_names: "*"
+# Bound namespaces — must include every NS where a VSS lives. Override per env.
+vault_bootstrap_k8s_role_bound_namespaces:
+  - vault-secrets-operator
+  - smp-secret
+  - smp-observability
+  - smp-delivery
+  - smp-ingress
+  - smp-api
+  - smp-worker
+  - smp-ui
+  - smp-router
+  - smp-sre
+  - smp-mta
+  - smp-mockup
+  - smp-devsecops
+  - cattle-system
+  - longhorn-system
+  - kube-system
+
 # --- AppRole ---
 vault_bootstrap_approle_role_name: "ansible-pki"
 vault_bootstrap_approle_policy_name: "pki-issue"

@@ -6,9 +6,11 @@
 #   - operator init → unseal keys + root token
 #   - unseal all 3 pods + raft join
 #   - PKI Root CA + Intermediate CA (sign-intermediate workflow)
-#   - 5 PKI roles (data-server-only, data-cluster-svr-cli, data-client-only,
-#     ingress-tls, kestrel-app)
+#   - 7 PKI roles (data-server-only, data-cluster-svr-cli, data-client-only,
+#     ingress-tls, kestrel-app, smtp-app, identity-signing)
 #   - AppRole auth + pki-issue policy + ansible-pki role
+#   - Kubernetes auth method + smp-app policy + vault-secrets-operator-role
+#     (long-lived SA-token Secret pattern; survives 24h kubectl-token TTL)
 #
 # Usage (first install — generates new keys, prints them to stdout):
 #   ansible-playbook -i inventory/customers/<env>/k8s.yml \

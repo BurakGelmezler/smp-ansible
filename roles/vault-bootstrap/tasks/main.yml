@@ -53,6 +53,13 @@
       tags: [vault-bootstrap, approle]
   tags: [vault-bootstrap, approle]
 
+- name: Include kubernetes auth tasks (VSO + workload identity)
+  ansible.builtin.include_tasks:
+    file: k8s-auth.yml
+    apply:
+      tags: [vault-bootstrap, k8s-auth]
+  tags: [vault-bootstrap, k8s-auth]
+
 - name: Final summary
   ansible.builtin.debug:
     msg:
