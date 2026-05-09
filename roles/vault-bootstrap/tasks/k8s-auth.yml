@@ -1,54 +1,34 @@
 ---
 # Kubernetes auth method bootstrap (VSO + AppRole-less workload identity).
 #
-# Pattern: legacy long-lived ServiceAccount-token Secret as `token_reviewer_jwt`
-# so Vault can call K8s TokenReview API across pod restarts and SA token
-# rotations. `kubectl create token` would cap at 24h on most clusters, which
-# silently breaks all VSS resources at the 24h mark — use the Secret pattern.
+# Pattern: Vault uses its OWN pod ServiceAccount's projected JWT (mounted at
+# /var/run/secrets/kubernetes.io/serviceaccount/token, kubelet-managed) to
+# call the K8s TokenReview API. No external `token_reviewer_jwt` is set —
+# `disable_local_ca_jwt` defaults to false so Vault picks up the in-pod
+# token automatically and kubelet rotates it transparently.
 #
-# Idempotent: re-runs detect existing auth method / Secret / policy / role and
-# only patch changed fields.
+# Why this pattern (vs explicit `token_reviewer_jwt`):
+#   - `kubectl create token <SA>` caps at 24h TTL on K8s 1.22+ → silently
+#     breaks all VSS at the 24h mark (PROD measured this 2026-05-09).
+#   - Legacy SA-token Secret (kubernetes/v1 + service-account.name annotation)
+#     works but adds a static long-lived credential to the cluster.
+#   - In-pod projected token rotates automatically, no Secret to manage,
+#     no expiry surprises. ZRH cluster has run on this pattern since
+#     2026-04-22 without incident.
+#
+# Prereq (already satisfied by the upstream hashicorp/vault helm chart):
+#   - vault ServiceAccount in `smp-secret` namespace
+#   - ClusterRoleBinding `vault-server-binding` -> `system:auth-delegator`
+#     (grants TokenReview API access to vault SA)
+#
+# Idempotent: re-runs detect existing auth method / policy / role and only
+# update changed fields.
 
 - name: Include kubectl helper
   ansible.builtin.include_tasks: _kubectl.yml
 
 # ---------------------------------------------------------------------------
-# 1) Long-lived reviewer JWT (SA-token Secret pattern)
-# ---------------------------------------------------------------------------
-
-- name: Apply long-lived reviewer-JWT Secret (SA-token pattern)
-  ansible.builtin.shell: |
-    set -e
-    cat <<'EOF' | {{ _kubectl_base }} apply -f -
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: {{ vault_bootstrap_k8s_auth_token_reviewer_secret }}
-      namespace: {{ vault_bootstrap_namespace }}
-      annotations:
-        kubernetes.io/service-account.name: {{ vault_bootstrap_k8s_auth_target_sa }}
-    type: kubernetes.io/service-account-token
-    EOF
-  changed_when: false
-
-- name: Wait for kubelet to populate reviewer-JWT token field
-  ansible.builtin.shell: >
-    {{ _kubectl_base }} get secret {{ vault_bootstrap_k8s_auth_token_reviewer_secret }}
-    -o jsonpath='{.data.token}'
-  register: _reviewer_jwt_b64
-  retries: 10
-  delay: 2
-  until: _reviewer_jwt_b64.stdout | length > 0
-  changed_when: false
-  no_log: true
-
-- name: Decode reviewer JWT
-  ansible.builtin.set_fact:
-    _reviewer_jwt: "{{ _reviewer_jwt_b64.stdout | b64decode }}"
-  no_log: true
-
-# ---------------------------------------------------------------------------
-# 2) Kubernetes auth method
+# 1) Kubernetes auth method
 # ---------------------------------------------------------------------------
 
 - name: Check existing auth methods
@@ -72,10 +52,13 @@
   no_log: true
 
 # ---------------------------------------------------------------------------
-# 3) auth/kubernetes/config (host + CA + reviewer JWT)
+# 2) auth/kubernetes/config (host + CA, NO external reviewer JWT)
 # ---------------------------------------------------------------------------
+# Explicit empty `token_reviewer_jwt=""` clears any leftover from a previous
+# bootstrap that set it (e.g. before this role standardized on the local-CA-JWT
+# pattern). Vault then uses its own in-pod SA token for TokenReview API calls.
 
-- name: Configure kubernetes auth method
+- name: Configure kubernetes auth method (vault uses its own SA token)
   ansible.builtin.shell: >
     {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
     sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
@@ -83,11 +66,22 @@
     auth/{{ vault_bootstrap_k8s_auth_path }}/config
     kubernetes_host="{{ vault_bootstrap_k8s_auth_host }}"
     kubernetes_ca_cert=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-    token_reviewer_jwt="{{ _reviewer_jwt }}"
-    issuer="{{ vault_bootstrap_k8s_auth_issuer }}"
+    token_reviewer_jwt=""
+    issuer=""
     disable_iss_validation={{ vault_bootstrap_k8s_auth_disable_iss_validation | string | lower }}'
   changed_when: false
   no_log: true
+
+# ---------------------------------------------------------------------------
+# 3) Cleanup: legacy `vault-token-reviewer` Secret (if present from older
+#    revisions of this role that wrote an explicit reviewer JWT).
+# ---------------------------------------------------------------------------
+
+- name: Remove legacy vault-token-reviewer Secret (no longer needed)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} delete secret {{ vault_bootstrap_k8s_auth_legacy_reviewer_secret }}
+    --ignore-not-found=true
+  changed_when: false
 
 # ---------------------------------------------------------------------------
 # 4) smp-app policy (KV-RO consumed by VSO)
@@ -126,7 +120,7 @@
     msg:
       - "Vault kubernetes auth bootstrapped:"
       - "  path:           auth/{{ vault_bootstrap_k8s_auth_path }}/"
-      - "  reviewer JWT:   {{ vault_bootstrap_namespace }}/{{ vault_bootstrap_k8s_auth_token_reviewer_secret }} (long-lived)"
+      - "  reviewer JWT:   <none — vault uses its own pod SA's projected token>"
       - "  policy:         {{ vault_bootstrap_k8s_app_policy_name }}"
       - "  role:           {{ vault_bootstrap_k8s_role_name }} ({{ vault_bootstrap_k8s_role_bound_namespaces | length }} NSes)"
       - "VSS resources can now login via SA tokens with audience={{ vault_bootstrap_k8s_role_audience }}."
