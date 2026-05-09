@@ -1,0 +1,132 @@
+---
+# Kubernetes auth method bootstrap (VSO + AppRole-less workload identity).
+#
+# Pattern: legacy long-lived ServiceAccount-token Secret as `token_reviewer_jwt`
+# so Vault can call K8s TokenReview API across pod restarts and SA token
+# rotations. `kubectl create token` would cap at 24h on most clusters, which
+# silently breaks all VSS resources at the 24h mark — use the Secret pattern.
+#
+# Idempotent: re-runs detect existing auth method / Secret / policy / role and
+# only patch changed fields.
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+# ---------------------------------------------------------------------------
+# 1) Long-lived reviewer JWT (SA-token Secret pattern)
+# ---------------------------------------------------------------------------
+
+- name: Apply long-lived reviewer-JWT Secret (SA-token pattern)
+  ansible.builtin.shell: |
+    set -e
+    cat <<'EOF' | {{ _kubectl_base }} apply -f -
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: {{ vault_bootstrap_k8s_auth_token_reviewer_secret }}
+      namespace: {{ vault_bootstrap_namespace }}
+      annotations:
+        kubernetes.io/service-account.name: {{ vault_bootstrap_k8s_auth_target_sa }}
+    type: kubernetes.io/service-account-token
+    EOF
+  changed_when: false
+
+- name: Wait for kubelet to populate reviewer-JWT token field
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} get secret {{ vault_bootstrap_k8s_auth_token_reviewer_secret }}
+    -o jsonpath='{.data.token}'
+  register: _reviewer_jwt_b64
+  retries: 10
+  delay: 2
+  until: _reviewer_jwt_b64.stdout | length > 0
+  changed_when: false
+  no_log: true
+
+- name: Decode reviewer JWT
+  ansible.builtin.set_fact:
+    _reviewer_jwt: "{{ _reviewer_jwt_b64.stdout | b64decode }}"
+  no_log: true
+
+# ---------------------------------------------------------------------------
+# 2) Kubernetes auth method
+# ---------------------------------------------------------------------------
+
+- name: Check existing auth methods
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault auth list -format=json'
+  register: _auth_list
+  changed_when: false
+  no_log: true
+
+- name: Enable kubernetes auth method
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault auth enable
+    -path={{ vault_bootstrap_k8s_auth_path }}
+    -description="{{ vault_bootstrap_k8s_auth_description }}"
+    kubernetes'
+  when: "(vault_bootstrap_k8s_auth_path + '/') not in (_auth_list.stdout | from_json | dict2items | map(attribute='key') | list)"
+  no_log: true
+
+# ---------------------------------------------------------------------------
+# 3) auth/kubernetes/config (host + CA + reviewer JWT)
+# ---------------------------------------------------------------------------
+
+- name: Configure kubernetes auth method
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write
+    auth/{{ vault_bootstrap_k8s_auth_path }}/config
+    kubernetes_host="{{ vault_bootstrap_k8s_auth_host }}"
+    kubernetes_ca_cert=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    token_reviewer_jwt="{{ _reviewer_jwt }}"
+    issuer="{{ vault_bootstrap_k8s_auth_issuer }}"
+    disable_iss_validation={{ vault_bootstrap_k8s_auth_disable_iss_validation | string | lower }}'
+  changed_when: false
+  no_log: true
+
+# ---------------------------------------------------------------------------
+# 4) smp-app policy (KV-RO consumed by VSO)
+# ---------------------------------------------------------------------------
+
+- name: Write smp-app policy
+  # base64-encoded heredoc to survive YAML folding + shell quoting
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'echo {{ vault_bootstrap_k8s_app_policy | b64encode }} | base64 -d > /tmp/smp-app.hcl;
+    VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault policy write
+    {{ vault_bootstrap_k8s_app_policy_name }} /tmp/smp-app.hcl'
+  changed_when: false
+
+# ---------------------------------------------------------------------------
+# 5) VSO kubernetes role (binds SAs -> policy)
+# ---------------------------------------------------------------------------
+
+- name: Create/update VSO kubernetes role
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write
+    auth/{{ vault_bootstrap_k8s_auth_path }}/role/{{ vault_bootstrap_k8s_role_name }}
+    bound_service_account_names="{{ vault_bootstrap_k8s_role_bound_sa_names }}"
+    bound_service_account_namespaces="{{ vault_bootstrap_k8s_role_bound_namespaces | join(',') }}"
+    audience="{{ vault_bootstrap_k8s_role_audience }}"
+    policies="{{ vault_bootstrap_k8s_role_policies }}"
+    ttl={{ vault_bootstrap_k8s_role_ttl }}
+    token_max_ttl={{ vault_bootstrap_k8s_role_max_ttl }}'
+  changed_when: false
+
+- name: Display kubernetes auth summary
+  ansible.builtin.debug:
+    msg:
+      - "Vault kubernetes auth bootstrapped:"
+      - "  path:           auth/{{ vault_bootstrap_k8s_auth_path }}/"
+      - "  reviewer JWT:   {{ vault_bootstrap_namespace }}/{{ vault_bootstrap_k8s_auth_token_reviewer_secret }} (long-lived)"
+      - "  policy:         {{ vault_bootstrap_k8s_app_policy_name }}"
+      - "  role:           {{ vault_bootstrap_k8s_role_name }} ({{ vault_bootstrap_k8s_role_bound_namespaces | length }} NSes)"
+      - "VSS resources can now login via SA tokens with audience={{ vault_bootstrap_k8s_role_audience }}."
