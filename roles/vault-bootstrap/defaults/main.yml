@@ -92,23 +92,24 @@ vault_bootstrap_pki_role_defaults:
   max_ttl: "2160h"                          # 90 days
 
 # --- Kubernetes auth (VSO + AppRole-less workload identity) ---
-# Bootstrapped by k8s-auth.yml. Uses a legacy long-lived ServiceAccount token
-# (kubernetes/v1 Secret with annotation kubernetes.io/service-account.name)
-# bound to the vault SA — survives restarts, never expires (unlike `kubectl
-# create token` which caps at 24h on most clusters).
+# Bootstrapped by k8s-auth.yml. Vault uses its OWN pod SA's projected JWT
+# (kubelet-managed, auto-rotating) to call the K8s TokenReview API — no
+# external `token_reviewer_jwt` is set, no static Secret to manage.
+# Prereq: `vault-server-binding` ClusterRoleBinding -> `system:auth-delegator`
+# (already created by the upstream hashicorp/vault helm chart).
 vault_bootstrap_k8s_auth_path: "kubernetes"
 vault_bootstrap_k8s_auth_description: "VSO + AppRole-less workload identity"
 # Vault talks to K8s API via in-cluster service (always reachable from pods).
 vault_bootstrap_k8s_auth_host: "https://kubernetes.default.svc:443"
 # RKE2 issuer differs from upstream K8s — disable_iss_validation pattern keeps
 # parity across clusters without env-specific config.
-vault_bootstrap_k8s_auth_issuer: "https://kubernetes.default.svc.cluster.local"
 vault_bootstrap_k8s_auth_disable_iss_validation: true
-# Legacy SA-token Secret that holds the reviewer JWT. Created by this role.
-vault_bootstrap_k8s_auth_token_reviewer_secret: "vault-token-reviewer"
-# SA the vault pods run as (must have system:auth-delegator ClusterRole bound;
-# helm chart already does this).
-vault_bootstrap_k8s_auth_target_sa: "vault"
+# Legacy `vault-token-reviewer` Secret name — kept for cleanup only. Older
+# revisions of this role wrote an explicit `kubectl create token` JWT into a
+# kubernetes/v1 Secret of this name; the cleanup task in k8s-auth.yml now
+# deletes it (no-op if absent) so the env converges on the local-CA-JWT
+# pattern.
+vault_bootstrap_k8s_auth_legacy_reviewer_secret: "vault-token-reviewer"
 
 # --- smp-app policy (consumed by VSO via kubernetes auth method) ---
 vault_bootstrap_k8s_app_policy_name: "smp-app"
