@@ -270,7 +270,8 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | Address (K8s internal) | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 | HA | 3 pod Raft cluster (`vault-0/1/2`) — `vault-0` active |
-| Root Token | `hvs.9xW0uGuI688mLS24IU1XIT9P` |
+| Root Token | `hvs.9xW0uGuI688mLS24IU1XIT9P` (vault.yml::vault_root_token, no expiry; mirror at `smp/system/root_token`) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIBZl8qLfUGTbYi1XDr9fC9zsAuJxnAlm794MzyXbDD55Gh4KHGh2cy5XTHdpa2sxaUZzSGpNTmFRbkJ2eXBFUHk` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/zurich/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-09; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
 | Version | hashicorp/vault 1.21.2 |
 | Storage | Raft (Longhorn PVC: dataStorage 10Gi, auditStorage 5Gi) |
 | KV Engine | `smp/` (v2), path: `smp/prod/Prod_<Service>_<Role>` |

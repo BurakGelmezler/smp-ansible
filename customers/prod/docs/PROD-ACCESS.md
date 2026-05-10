@@ -138,7 +138,8 @@ ansible-vault view customers/prod/group_vars/all/vault.yml \
 | Field | Değer (vault.yml'da encrypted) |
 |-------|--------------------------------|
 | vault_root_token | `hvs.tcxizwM0A9KG9eWF7D7PlM43` (also at `smp/system/root_token`) |
-| vault_unseal_keys | 5 Shamir share, threshold 3 (vault.yml'da liste) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIMsYXVfve42HzjkguKy6CpAF4AN4rAxeraar7KPPX5ltGh4KHGh2cy5Wa3RlcWJCdUUwN3R1NHpPUGNPRmNNZTk` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/prod/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-09; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
+| vault_unseal_keys | 5 Shamir share, threshold 3 (vault.yml'da liste; ayrıca `smp/system/vault_unseal_keys`) |
 | vault_pki_approle_role_id | `6a6861b5-5d56-eced-1d56-31b892ecea75` (also at `smp/system/ansible_pki_approle.role_id`) |
 | vault_pki_approle_secret_id | `36a2e62b-95c8-2838-c5f6-e3fc6510068c` (also at `smp/system/ansible_pki_approle.secret_id`) |
 

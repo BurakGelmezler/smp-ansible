@@ -219,8 +219,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Admin Token (raft-snapshot, root, 32d TTL) | `hvs.cVSpgqILYerrVJaWsWFsGrwO` |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI` |
+| Admin Token (raft-snapshot, root, 32d TTL) | `hvs.cVSpgqILYerrVJaWsWFsGrwO` (mirror at `smp/system/root_token`) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/dev/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — DEV uses sandbox PFX baked-in so PKI path unused, kept for parity) |
 | Eski tokens (geçersiz — wipe sonrası rotate) | ~~`hvs.8K7aIWnEyeAgs8UyMdP39HhT`~~, ~~`hvs.gDRgs2QE5W9n24lV6LKMSpzB`~~, ~~`hvs.tN1wUwe6o3YSVBVCsk3w0PKJ`~~ |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |

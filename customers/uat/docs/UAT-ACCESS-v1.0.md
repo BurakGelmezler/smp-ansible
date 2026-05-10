@@ -208,8 +208,8 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 |-----|-------|
 | URL | `http://10.111.109.10:30820` |
 | K8s URL | `http://vault.vault.svc.cluster.local:8200` |
-| Root Token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi) |
-| App Token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (KV-RO, 30d period, expires 2026-06-04) |
+| Root Token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi; mirror at `smp/system/root_token`) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/uat/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-04; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — UAT uses sandbox PFX baked-in so PKI path unused, kept for parity) |
 | Eski tokens (geçersiz) | ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ |
 | Version | 1.21.4 |
 | Storage | Raft (3 pod HA, vault-0/1/2) |
