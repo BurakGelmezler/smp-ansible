@@ -28,7 +28,12 @@ vault_redis_password:           "{{ lookup('community.hashi_vault.vault_kv2_get'
 vault_dragonfly_password:       "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_mta',     url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
 vault_rabbitmq_default_pass:    "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
 vault_mongodb_admin_password:   "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
-vault_postgresql_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_default',   url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# PG superuser (postgres) — used by ansible postgresql role for DDL/role mgmt.
+# `data_layer/sql_admin` is the 4-env-canonical key (set 2026-05-10).
+vault_postgresql_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_admin',     url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# PG app user (smp_app) — used by postgresql_users to sync the role password.
+# `data_layer/sql_default` carries smp_app credentials (4-env standard).
+vault_smp_app_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_default',   url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
 
 # --- Admin UI passwords (operator credentials, distinct from data-layer service users) ---
 vault_mssql_sa_password:        "{{ lookup('community.hashi_vault.vault_kv2_get', 'admin_ui/mssql_default',    url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
