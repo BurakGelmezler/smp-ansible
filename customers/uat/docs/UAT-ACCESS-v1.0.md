@@ -129,7 +129,7 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault API/UI | `http://10.111.109.10:30820` (NodePort her node) | `vault.vault:8200` | token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (smp-app policy, KV-RO, 30d period). Eski root: ~~`hvs.Q1FE8zmlxrrarGwJwptonpEg`~~, ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ — wipe sonrası rotated. |
+| Vault API/UI | `http://10.111.109.10:30820` (NodePort her node) | `vault.vault:8200` | token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (smp-app policy, KV-RO, 30d period, expires 2026-06-04). Root: `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi). Eski rotated: ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~. |
 
 > Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*` (ayrıca `smp/system/ansible_pki_approle`).
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
@@ -208,8 +208,9 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 |-----|-------|
 | URL | `http://10.111.109.10:30820` |
 | K8s URL | `http://vault.vault.svc.cluster.local:8200` |
-| App Token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (KV-RO, 30d period) |
-| Eski tokens (geçersiz) | ~~`hvs.Q1FE8zmlxrrarGwJwptonpEg`~~, ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ |
+| Root Token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi) |
+| App Token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (KV-RO, 30d period, expires 2026-06-04) |
+| Eski tokens (geçersiz) | ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ |
 | Version | 1.21.4 |
 | Storage | Raft (3 pod HA, vault-0/1/2) |
 | KV v2 mounts | `smp/` (apgw_tls + app secrets, `smp/uat/Uat_*`) |
@@ -218,20 +219,34 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 
 ### Unseal Keys (Shamir 5/3)
 
+> **2026-05-10 update:** Vault re-init/rekey edildi (önceki keys gecersiz — sealed pod restart sonrası unseal `message authentication failed` veriyordu). Asagidakiler `customers/uat/group_vars/all/vault.yml::vault_unseal_keys` ile birebir uyumlu (canonical kaynak vault.yml — ansible-vault encrypted, password file `~/.config/ansible/uat-vault-pass`). Vault re-init/rekey yapildigi anda burayi vault.yml ile resync etmek zorunlu.
+
 ```
-1: 3RKKmzZjYsFvJ53plWHgVXr6XXJSyytd9x4Bgk/2l3xO
-2: f2gMAag0R/WThROa60NgCD3V627JFhQ+UqgwDkuzFyZn
-3: 0aonRTaotiW9dTWqXKt/9aEFjERT6HhaHHGbfj43Uh/N
-4: n1N4swIOdgTwVBAOdRDy9gY0zckWOpZw04kwW+7qfnlU
-5: NGUi7dBrJktC9IIr8LlEmxu6u7N+K3Zt6f4jkV0c7cCF
+1: q+5m18s+M/nTwNl1saHL11+7ahhDQyd/VfegajxYpoQI
+2: 7edC2V/DdA0tMm+PqPB5yQ892QQeokqTNOmAKacTnk8g
+3: akBcd2RiWGJqlGnizvfnolAQ0tmPwMxhMUkow6Ibzgf0
+4: 1wJ8yhtbn57dNnct8NdW24bs97Nkynd6Abafh2LAyptv
+5: +7tCtLD4nAkPg9QhkdsO8xb/XHFCa3qVCDiIh2TMoUTE
 ```
 
-### AppRole
+Eski (gecersiz) keys ~~`3RKKmzZjYsFvJ53...`~~ ~~`f2gMAag0R/WT...`~~ ~~`0aonRTaotiW9...`~~ ~~`n1N4swIOdgTw...`~~ ~~`NGUi7dBrJktC...`~~ — re-init sonrasi kullanmayin.
+
+### Root Token
+
+```
+hvs.Q1FE8zmlxrrarGwJwptonpEg
+```
+
+Eski (gecersiz): ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~
+
+### AppRole (ansible-pki)
 
 | Field | Value |
 |-------|-------|
-| `role_id` | `69b8854a-1f42-61e2-ab4a-70591b817c8d` |
+| `role_id` | `aece3af5-1155-5791-b6e6-b587afc7b800` |
 | `secret_id` | `d9904a11-35c6-4341-758f-207fe390ea29` |
+
+Eski role_id (gecersiz): ~~`69b8854a-1f42-61e2-ab4a-70591b817c8d`~~
 
 > Tüm bilgiler `customers/uat/group_vars/all/vault.yml` (ansible-vault encrypted) içinde de mevcut.
 
