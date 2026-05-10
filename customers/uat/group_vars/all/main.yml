@@ -36,7 +36,7 @@ smp_imagepull_namespaces:
 # SMP release pinning — UAT v2.14.2'de (ZRH ile eş). Chart/role değişiklikleri
 # UAT'ta önce rehearse edilir, sonra PROD'a alınır. Upgrade için: smp_version
 # güncelle + releases/v<ver>.yml commit edilmiş olmalı.
-smp_version: "2.14.2"
+smp_version: "2.14.3"
 
 # Pull binaries / RPMs from internal mirror (platform-artifacts, GitLab project
 # 81425559). Same pattern as DEV/ZRH — runtime'da env var olarak gecilir:

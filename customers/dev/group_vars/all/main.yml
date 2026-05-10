@@ -78,7 +78,7 @@ customer_service_groups:
 # Pin to SMP release manifest — roles/common include_vars yukler, her exporter/
 # data-service role default'i versions dict'i okur, DEV playbook run'lari
 # manifest'le senkron kalir. Bump: releases/v<X.Y.Z>.yml + burayi guncelle.
-smp_version: "2.14.2"
+smp_version: "2.14.3"
 
 # DEV Vault erisimi — controller (developer Mac veya CI) k8s cluster disindan
 # calistigi icin in-cluster svc DNS (vault.vault.svc.cluster.local) cozmez.

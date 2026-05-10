@@ -12,7 +12,7 @@
 #   4. Next ansible-playbook run picks up new version
 # =============================================================================
 
-product_version: "2.14.2"
+product_version: "2.14.3"
 
 versions:
   # ---------- Data layer ----------

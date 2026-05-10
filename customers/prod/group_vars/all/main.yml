@@ -63,7 +63,7 @@ customer_service_groups:
 
 # SMP release pinning — current dev/uat/zrh in v2.14.2.
 # Component versions resolved from releases/v2.14.2.yml via common role.
-smp_version: "2.14.2"
+smp_version: "2.14.3"
 
 # Airgap pull from internal mirror (gitlab platform-artifacts repo).
 # Deploy token must be exported as env var at runtime:

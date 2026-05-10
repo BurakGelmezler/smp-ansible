@@ -14,7 +14,7 @@ deployment_mode: advanced
 # releases/v2.14.2.yml'den yukler (common role include_vars).
 # Upgrade icin: smp_version: "2.14.3" guncelle (releases/v2.14.3.yml
 # commit edilmis olmali, aksi takdirde HEAD versions.yml'a fallback).
-smp_version: "2.14.2"
+smp_version: "2.14.3"
 
 # Pull binaries / RPMs from our internal mirror (platform-artifacts,
 # GitLab project 81425559). Deploy token `smp-ansible-read` (read-only:
