@@ -65,19 +65,27 @@ rabbitmq_vhost: "smp_uat"
 rabbitmq_app_user: "smartmessage"
 rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
 
-# PostgreSQL — SMP application user + per-service databases
+# PostgreSQL — SMP application user (smp_app) for k8s pod auth.
+# 4-env standard 2026-05-10: only postgres (superuser) + smp_app (data-plane) +
+# replicator (HA) login roles. odc + smdev_*_usr removed manually 2026-05-10
+# via REASSIGN OWNED → DROP USER. K8s pods authenticate as smp_app.
+# Password sourced from K8s Vault smp/data_layer/sql_default (see
+# zz-vault-runtime.yml lookup).
 postgresql_users:
-  - name: odc
-    password: "{{ vault_smp_pg_odc_password }}"
-    role_attr_flags: "LOGIN,CREATEDB"
+  - name: smp_app
+    password: "{{ vault_smp_app_password }}"
+    role_attr_flags: "LOGIN"
 postgresql_databases:
-  - { name: smp_uat_campaign,     owner: odc }
-  - { name: smp_uat_common,       owner: odc }
-  - { name: smp_uat_content,      owner: odc }
-  - { name: smp_uat_identity,     owner: odc }
-  - { name: smp_uat_journey,      owner: odc }
-  - { name: smp_uat_otp,          owner: odc }
-  - { name: smp_uat_eventaction,  owner: odc }
+  # Active K8s tenant DBs — owned by `postgres` post-cleanup (REASSIGN OWNED).
+  # smp_uat_* legacy names kept here as fallback owner=postgres for any
+  # ansible-driven DDL; pods read smp_k8s_pgs_uat_lts_* (mapped via Helm).
+  - { name: smp_uat_campaign,     owner: postgres }
+  - { name: smp_uat_common,       owner: postgres }
+  - { name: smp_uat_content,      owner: postgres }
+  - { name: smp_uat_identity,     owner: postgres }
+  - { name: smp_uat_journey,      owner: postgres }
+  - { name: smp_uat_otp,          owner: postgres }
+  - { name: smp_uat_eventaction,  owner: postgres }
 
 # --- TLS / PKI ---
 tls_enabled: true

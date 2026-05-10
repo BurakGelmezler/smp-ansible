@@ -1,0 +1,22 @@
+# Stage 3 part 3: runtime Vault lookups override ansible-vault.yml plaintext.
+#
+# This file is loaded AFTER vault.yml (alphabetical: m < v < z), so the
+# lookups below override vault.yml plaintext where defined.
+#
+# Chicken-egg note: `vault_root_token` and `vault_unseal_keys` MUST stay
+# plaintext in vault.yml — otherwise we'd need a token to read the token.
+#
+# Vault canonical path: smp/data_layer/<key> (2026-05-10 single-source-of-truth).
+# Env-specific paths (smp/uat/Uat_Sql_*) deleted; do not recreate.
+
+# --- PostgreSQL credentials (4-env standard 2026-05-10) ---
+# Superuser (DBA / postgresql role uses for CREATE ROLE / CREATE DATABASE).
+vault_postgresql_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_admin',   url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# K8s app user (smp_app) — postgresql_users.smp_app.password reads this.
+vault_smp_app_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/sql_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+
+# --- Other data layer service passwords ---
+vault_redis_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_dragonfly_password:       "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_mta',     url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_rabbitmq_default_pass:    "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_mongodb_admin_password:   "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"

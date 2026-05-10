@@ -115,8 +115,14 @@ firewall_enabled: false
 # Non-default usernames pinned here (plaintext OK — usernames, not secrets):
 mongodb_admin_user: "odc"
 # postgresql_admin_user: role default 'postgres' (super) is correct.
-# Live PG roles: postgres (super), odc (createdb, app DB owner), replicator,
-# smdev_<app>_usr, smpdev_campaign_usr. Apps use per-app users.
+# Live PG roles (post-cleanup 2026-05-10): postgres (super), smp_app (app, k8s
+# pods), replicator. odc + smdev_<app>_usr + smpdev_campaign_usr were dropped
+# manually (REASSIGN OWNED → DROP USER) — playbooks/sql.yml re-run won't
+# resurrect them because postgresql_users below only declares smp_app.
+postgresql_users:
+  - name: smp_app
+    password: "{{ vault_smp_app_password }}"
+    role_attr_flags: "LOGIN"
 rabbitmq_default_user: "smartmessage"
 
 # Oracle service (23ai Free): SID=FREE, PDB=FREEPDB1 (DEV-ACCESS-v1.0.md).
