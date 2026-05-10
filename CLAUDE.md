@@ -94,6 +94,7 @@ Guard: `tls_enabled | default(true)` and `cert_provider | default('static')` —
 
 ## Conventions to preserve
 
+- **PostgreSQL app user:** SMP K8s pods authenticate as `smp_app` (LOGIN, no superuser, data-plane GRANTs only — SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER + USAGE/CREATE on schema public). 4-env standard set 2026-05-10. Ownership stays on `odc` in DEV/UAT/ZRH (per `postgresql_users` in customers/*/group_vars/all/main.yml); in Bulutistan PROD, per-DB owners exist (smpcampaign/smpidentity/smpcontent/etc legacy, kept). The `postgresql_users` ansible var in customer group_vars should be extended to add `smp_app` alongside `odc` so re-runs of the postgresql role idempotently maintain it (TODO — currently smp_app was added manually via `sudo -u postgres psql` peer auth).
 - Role tasks split by concern: `install.yml`, `configure.yml`, `tls.yml`, `users.yml`, plus mode-specific files (e.g. `patroni.yml` for PG HA). Put new logic in the matching file; don't stuff everything into `main.yml`.
 - Every service role has a matching exporter role wired into its category playbook. New data roles should follow the same pattern.
 - `become: true` at play level, root via sudo ([ansible.cfg](ansible.cfg)). Pipelining + ControlMaster are enabled — fact caching goes to `/tmp/ansible_facts`.
