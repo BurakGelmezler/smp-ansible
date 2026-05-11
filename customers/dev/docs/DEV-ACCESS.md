@@ -279,7 +279,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Kategori | Path | İçerik |
 |---|---|---|
-| **Operator** | `smp/system/<key>` | root_token, ansible_pki_approle, unseal_keys |
+| **Operator** | `smp/system/<key>` | root_token, app_token, ansible_pki_approle, vault_unseal_keys |
 | **Cluster-wide** | `smp/infrastructure/<key>` | rke2_token, gitlab_deploy_token, vm_root/`<hostname>`, ssh_keys/thor, alertmanager_* |
 | **TLS** | `smp/certificates/<key>` | apgw_tls (PFX bundles passwordless — no cert_password) |
 | **UI Admin** | `smp/admin_ui/<key>` | grafana, rancher, argocd, prometheus, jaeger, longhorn, kibana, sonarqube, fortify_ssc, mssql_*, oracle_system, clickhouse, smsc_mockup_smpp, haproxy_stats |

@@ -139,9 +139,21 @@ ansible-vault view customers/prod/group_vars/all/vault.yml \
 |-------|--------------------------------|
 | vault_root_token | `hvs.tcxizwM0A9KG9eWF7D7PlM43` (also at `smp/system/root_token`) |
 | App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIMsYXVfve42HzjkguKy6CpAF4AN4rAxeraar7KPPX5ltGh4KHGh2cy5Wa3RlcWJCdUUwN3R1NHpPUGNPRmNNZTk` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/prod/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-09; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
-| vault_unseal_keys | 5 Shamir share, threshold 3 (vault.yml'da liste; ayrıca `smp/system/vault_unseal_keys`) |
+| vault_unseal_keys | 5 Shamir share, threshold 3 (vault.yml + `smp/system/vault_unseal_keys` — bkz. §7.2 alt blok) |
 | vault_pki_approle_role_id | `6a6861b5-5d56-eced-1d56-31b892ecea75` (also at `smp/system/ansible_pki_approle.role_id`) |
 | vault_pki_approle_secret_id | `36a2e62b-95c8-2838-c5f6-e3fc6510068c` (also at `smp/system/ansible_pki_approle.secret_id`) |
+
+#### Unseal Keys (Shamir 5/3)
+
+> Canonical: `customers/prod/group_vars/all/vault.yml::vault_unseal_keys` (ansible-vault encrypted, password file `~/.config/ansible/prod-vault-pass`). Vault içinde mirror: `smp/system/vault_unseal_keys`. Re-init/rekey yapıldığında her iki yere de resync zorunlu.
+
+| # | Key |
+|---|-----|
+| 1 | `xpDdVvLqBANbLr04VTiuTkSMM/rPCNs9w0FD1vgto2Ea` |
+| 2 | `6QFzFlXf+MizZHkgVDWgHxgsE7kRSx8pMORE9NGaXscb` |
+| 3 | `KOlQa383LckDb01yDQP5bW5XFzqkBhGJUxW2Cx4o3tVi` |
+| 4 | `94nZBWlhA02MCG1LPzMAzLv4JNPfENcPbcMFRr48Mffu` |
+| 5 | `I6c5DD5ki/jvq0Jl5DOtNpy+oDv1m33CleeFypogFv1O` |
 
 ### Vault Hierarchical Layout (Stage 1.1+2.1+3.1+3.2, seeded 2026-05-01)
 
@@ -153,7 +165,7 @@ smp/data/
 ├── certificates/    1 entry  (apgw_tls = *.smartmessage.com GoDaddy wildcard, notAfter 2027-01-27)
 ├── data_layer/      8 entry  (smp/prod/Prod_* legacy'den migrate - framework MR !182)
 ├── infrastructure/  3 entry + vm_root/* (13 entry)
-└── system/          3 entry  (root_token, ansible_pki_approle, vault_unseal_keys)
+└── system/          4 entry  (root_token, app_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 `admin_ui/` rancher/argocd/grafana PROD'da deploy edilmediği için yok — deploy sonrası DEV/UAT/ZRH ile aynı entry'ler eklenecek. 5 placeholder şimdiden hazır (rotation Vault üzerinden).

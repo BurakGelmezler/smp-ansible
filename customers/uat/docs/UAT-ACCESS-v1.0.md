@@ -146,7 +146,7 @@ smp/data/
 ├── data_layer/     13 entry  (alias: smp/data/<flat> 30g eski; elastic UAT'de boş)
 ├── certificates/    1 entry  (apgw_tls = *.aka.sm wildcard; PFX bundles passwordless)
 ├── infrastructure/  4 entry + vm_root/* (29 entry)
-└── system/          3 entry  (root_token + ansible_pki_approle + vault_unseal_keys)
+└── system/          4 entry  (root_token, app_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible runtime lookup için (DEV `zz-vault-runtime.yml` pattern UAT'ye sonraki MR ile yansıtılır).

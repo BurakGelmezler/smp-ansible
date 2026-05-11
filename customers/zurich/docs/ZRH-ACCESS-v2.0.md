@@ -321,7 +321,7 @@ smp/data/
 ├── data_layer/    14 entry   (smp/prod/Prod_* legacy'den migrate edildi - framework MR !182 hazırlığı)
 ├── certificates/   1 entry   (apgw_tls historical, retired 2026-05-06 in favour of GoDaddy *.aka.sm wildcard at certs/aka.sm/wildcard.{crt,key} loaded by APGW directly via nginx_tls_cert_src)
 ├── infrastructure/ 4 entry + vm_root/* (25 entry)
-└── system/         3 entry   (root_token, ansible_pki_approle, vault_unseal_keys)
+└── system/         4 entry   (root_token, app_token, ansible_pki_approle, vault_unseal_keys)
 ```
 
 `smp/prod/Prod_<X>` legacy path'leri framework MR !182 (data_layer/ prefix) deploy oluncaya kadar **alias** olarak kalıyor. Yeni app build/redeploy sonrası `smp/data/data_layer/<x>` okunur — eski path 30g sonra silinir.
