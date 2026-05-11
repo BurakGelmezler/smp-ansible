@@ -219,9 +219,9 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Admin Token (raft-snapshot, root, 32d TTL) | `hvs.cVSpgqILYerrVJaWsWFsGrwO` (mirror at `smp/system/root_token`) |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/dev/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — DEV uses sandbox PFX baked-in so PKI path unused, kept for parity) |
-| Eski tokens (geçersiz — wipe sonrası rotate) | ~~`hvs.8K7aIWnEyeAgs8UyMdP39HhT`~~, ~~`hvs.gDRgs2QE5W9n24lV6LKMSpzB`~~, ~~`hvs.tN1wUwe6o3YSVBVCsk3w0PKJ`~~ |
+| Root Token (no expiry) | `hvs.wKoYVSzVENgdYtoluoqVFuuq` (mirror at `smp/system/root_token`; v2 written 2026-05-11 recovery) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIMPwx-Ihu2dbdWKKr1GzZPXd2gAF8kDBTL0CUBxbaPuyGh4KHGh2cy40NkMzSHF6Nzk4bm5XWjhDRTFQYmhnc1g` (path: `smp/system/app_token` v2; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `smp-helm/{smp-api,smp-worker,smp-ui,smp-router,smp-chart}/values-postgre-dev.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — VaultPki framework calls this path) |
+| Eski tokens (geçersiz — wipe/rekey sonrası rotate) | ~~`hvs.8K7aIWnEyeAgs8UyMdP39HhT`~~, ~~`hvs.gDRgs2QE5W9n24lV6LKMSpzB`~~, ~~`hvs.tN1wUwe6o3YSVBVCsk3w0PKJ`~~, ~~`hvs.cVSpgqILYerrVJaWsWFsGrwO`~~, ~~`hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI`~~ |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
 | Topology | vault-0 leader + vault-1/2 voter follower |
@@ -229,22 +229,22 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Smp-app Policy | `smp/data/*` + `smp/metadata/*` (recursive read), `pki/*` + `pki_int/*` |
 | PKI Engines | `pki/` (Root CA, 10y) + `pki_int/` (Intermediate CA, 5y) |
 | AppRole | role `ansible-pki` |
-| AppRole role_id | `1ec19a30-2f21-6a5b-a752-4b945c9610d3` |
-| AppRole secret_id | `2817ea30-616e-8d61-41f0-45d2d57dfe9f` |
+| AppRole role_id | `7b7f16bc-5809-947c-656f-380b93dc63b0` |
+| AppRole secret_id | `7ebff185-7176-a6dd-1d43-1eb3fa57f5b0` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 
 > **2026-04-25 migration**: Legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) → chart-managed 3-pod StatefulSet HA Raft (longhorn PVC). Fresh init produced new keys + root token; KV data restored from backup; PKI re-bootstrapped via `playbooks/vault-bootstrap.yml` (new Root + Intermediate CA, 7 PKI roles). Old token + unseal keys NO LONGER VALID. ArgoCD-managed via `customers/dev/smp-delivery/vault.yaml`.
 
 ### Unseal Keys (5/3 Shamir)
-> **2026-05-04 17:02 second wipe + reinstall**: DEV cluster wipe edildi (root partition'da yanlış data-dir → tüm RKE2 + Longhorn /mnt/data'ya), Vault HashiCorp chart fresh init. **Önceki tüm Vault keys + root token GEÇERSİZ** — sadece aşağıdaki keys + `hvs.cVSpg...` admin token çalışır (eski `hvs.8K7aIW...` da invalid oldu).
+> **2026-05-11 third recovery**: Accidental `vault operator rekey -init` (rekey komutu, validation sananlık) shamir share'leri kaybetti. KV export + raft snapshot ile recovery, fresh init: new root token + new unseal keys + KV restore + PKI/AppRole/K8s-auth bootstrap. **Önceki tüm keys + root token GEÇERSİZ** — sadece aşağıdaki keys + `hvs.wKoYV...` root token çalışır.
 
 | # | Key |
 |---|-----|
-| 1 | `jwTwsCk6XzMq0VoREwp3phUQdyeEK312XYL6C2FfGo10` |
-| 2 | `ClyNR4gF6W8BZvAGgIfcHEI0g73ME5XCMh4z176894rh` |
-| 3 | `gic7rRMd9FR0FXpbb4ezphjus5MfPZbALoIU/2WUOx/m` |
-| 4 | `yuom5KgslCpWnfr2nqpdoc1dYYbmy1M1tZ1SViwknSbz` |
-| 5 | `INZMy9lFJxeltbgqUzDDEkmt5B7c8KwjFiD/sQU8MpKh` |
+| 1 | `WBLtlWIXmqnxXlUwhDXZkz9P+alKDli2R0o4hZlkpKkO` |
+| 2 | `8h+QSj8HJep+PX2sDUSfI7U7r3xvUmrpM7UU6FEswF0k` |
+| 3 | `jtZYxN5keb26eR07twbO/LbWB6OvbHGxDZn3YwSPdCfZ` |
+| 4 | `hVdeAtR5C94l00TKT+IxtLgOkeMJregK+mtTXf0udBt1` |
+| 5 | `XymcFZeF/7+KamVXoqf/NAWfpsFF2vZVmNKEhrjGQMbU` |
 
 ### Vault Secrets (KV v2 — `smp/data/<key>`, flat lowercase)
 
