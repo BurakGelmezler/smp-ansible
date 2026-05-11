@@ -1,0 +1,119 @@
+---
+# =============================================================================
+# SmartMessage PROD MTA (Doruk DC) — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted).
+# Per-VM root/thor passwords live in host_vars/<host>.yml (also vault-encrypted).
+#
+# Vault password file (operator Mac, chmod 600):
+#   ~/.config/ansible/prod-mta-vault-pass
+#
+# Bulutistan PROD (customers/prod/, 10.51.165.x) ile KARIŞTIRMA: bu cluster
+# Doruk DC'de ayrı bir K8s cluster, sadece MTA workload taşıyor.
+# =============================================================================
+
+env: prod-mta
+customer: smartmessage
+customer_code: "prod-mta"
+customer_display_name: "PROD MTA"
+customer_docs_dir: "{{ playbook_dir }}/../customers/{{ env }}/docs"
+customer_cluster_vip: "10.111.73.71"            # NodePort entry (kubw-01) — kube-vip yok
+customer_gateway_vip: ""                        # APGW yok — SMTP doğrudan worker public IP'lerinden
+customer_swagger_bookmarklet: ""
+
+customer_service_groups:
+  - name: "MTA Management"
+    items:
+      - { name: "MTA Management Console (PROD MTA)", url: "http://10.111.73.71:30880" }
+  - name: "K8s Management"
+    items:
+      - { name: "Hubble UI",                          url: "http://10.111.73.71:31235" }
+      # ArgoCD henüz kurulmadı — kurulduğunda ekle:
+      # - { name: "ArgoCD",                           url: "http://10.111.73.71:31080" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",                            url: "http://10.111.73.71:32080" }
+      - { name: "Grafana — SmartMessage folder",      url: "http://10.111.73.71:32080/dashboards?folder=SmartMessage" }
+      - { name: "Prometheus",                         url: "http://10.111.73.71:31777" }
+      - { name: "Kibana",                             url: "http://10.111.73.71:30602" }
+      - { name: "Elasticsearch",                      url: "http://10.111.73.71:30909" }
+      - { name: "Jaeger",                             url: "http://10.111.73.71:31388" }
+# `customer_shared_groups` (GitLab/GitHub/vCenter/ESXi) — role default'tan
+# (roles/customer-docs/defaults/main.yml) gelir, override gerekmiyor.
+# Doruk DC için ESXi 82 default'ta zaten var; ESXi 83'i de içerir.
+
+# SMP release pinning — şimdilik MTA chart'ına özel image tag yönetiliyor
+# (smp-helm/customers/prod-mta/values/smp-mta.yaml). umbrella smp_version
+# burada anlamsız ama 4-env parity için tutuluyor.
+smp_version: "2.14.3"
+
+# Airgap pull from internal mirror — MTA cluster da bunu kullanır.
+# (Deploy token env var: GITLAB_DEPLOY_TOKEN)
+use_internal_mirror: true
+
+# Safety: bu da live ortam. Vault'tan eksik key fallback'inde random
+# parola üretip credential rotate etmesin — fail loudly.
+password_manager_allow_generate: false
+
+# --- HA cluster flags (deployment_mode=advanced değil) ---
+# Cluster içi data layer hizmeti yok, MTA'nın kendi Dragonfly'ı dışında.
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
+
+# --- TLS / PKI ---
+# Vault MTA cluster'da YOK (Bulutistan Vault'a Doruk'tan network erişimi de
+# yok). Şimdilik static cert provider — *.aka.sm wildcard ya da self-signed
+# kullanılır. Vault PKI entegrasyonu open task.
+tls_enabled: true
+tls_nossl_fallback: false
+cert_provider: "static"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+# Doruk DC internal DNS — DEV/UAT ile aynı network segment
+# (10.111.x). 8.8.8.8 fallback parite için.
+dns_servers:
+  - 10.111.74.10
+  - 8.8.8.8
+dns_search: smartmessage.com
+upstream_dns: "{{ dns_servers }}"
+
+# --- SSH ---
+# thor user + prod-thor SSH key (Bulutistan PROD ile aynı key reuse).
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/prod-thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+ansible_become: true
+ansible_become_method: sudo
+
+vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
+
+# --- Firewall ---
+# K8s node'larında firewalld DISABLE + MASK (CLAUDE.md standardı, RKE2 docs).
+# rke2_firewalld_disable: true varsayılan rolden geliyor.
+firewall_enabled: false
+
+# --- customer-docs ---
+# PROD MTA = "MTA-only cluster" — template "full SmartMessage Platform" varsayar.
+# Bu yüzden VM-INVENTORY, ACCESS ve DELIVERY-REPORT hepsi HAND-MAINTAINED
+# (her birinde uppercase prefix `PROD-MTA-*.md`). Template render edilse data
+# layer × 0, APGW × 0, Rancher ✅, ArgoCD ✅ gibi YANLIŞ bilgi üretir.
+#
+# Open task: template'e "MTA-only customer" branch ekle (smp_mta_only flag),
+# sonra bu blok'taki 3 dosyayı `enabled: true` yapıp auto-render'a geç.
+#
+# open-bookmarks.ps1 template'ten render edilir (env-spesifik değil, kategorik
+# linkler customer_service_groups + role default customer_shared_groups'tan).
+customer_docs_render:
+  - { name: "PROD-MTA-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
+  - { name: "PROD-MTA-ACCESS.md",          template: "access.md.j2",          enabled: false }
+  - { name: "PROD-MTA-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: false }
+  - { name: "open-bookmarks.ps1",          template: "open-bookmarks.ps1.j2", enabled: true }
+
+# --- SMP MTA flag (template §8.5 — outbound MTA section, eğer DELIVERY-REPORT
+# ileride enabled: true'ya alınırsa anlamlı çıktı için) ---
+smp_mta_enabled: true
+
+# --- Private registry pull auth (filled in vault.yml later) ---
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"

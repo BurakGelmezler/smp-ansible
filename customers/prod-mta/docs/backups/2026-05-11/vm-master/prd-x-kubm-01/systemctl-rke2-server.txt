@@ -1,0 +1,30 @@
+● rke2-server.service - Rancher Kubernetes Engine v2 (server)
+     Loaded: loaded (/usr/lib/systemd/system/rke2-server.service; enabled; preset: disabled)
+     Active: active (running) since Fri 2026-04-17 00:56:41 +03; 3 weeks 3 days ago
+       Docs: https://github.com/rancher/rke2#readme
+    Process: 1168483 ExecCondition=/bin/sh -c if systemctl is-active --quiet rke2-agent.service; then echo "Error: rke2-agent is running!"; exit 1; fi (code=exited, status=0/SUCCESS)
+    Process: 1168485 ExecStartPre=/sbin/modprobe br_netfilter (code=exited, status=0/SUCCESS)
+    Process: 1168486 ExecStartPre=/sbin/modprobe overlay (code=exited, status=0/SUCCESS)
+   Main PID: 1168487 (rke2)
+      Tasks: 347
+     Memory: 1.0G (peak: 1.8G)
+        CPU: 1w 1d 45min 10.320s
+     CGroup: /system.slice/rke2-server.service
+             ├─   3553 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id faf1b913753a15579f6930051413935b16d9d6183981272c809d8b46fd31c073 -address /run/k3s/containerd/containerd.sock
+             ├─   3559 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 6676a511506957728fb6341868088fa632ba01bcd8498529af0781ca6b6e34ac -address /run/k3s/containerd/containerd.sock
+             ├─   3630 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id d527a570822528568d6ca3d3e4269610e45ca67c2ac0b52bb60d663612c17e31 -address /run/k3s/containerd/containerd.sock
+             ├─   3657 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id d253bf6c47b893aeda764f7f7a9bdd2643eb353559e4e65b4a97873226cc06b8 -address /run/k3s/containerd/containerd.sock
+             ├─ 103092 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 45336599bd86f2066e2ec2f3c5ae791b8233e33ca9e215726922afed5868c269 -address /run/k3s/containerd/containerd.sock
+             ├─ 147384 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id aa3c8e04552198b2856eddc0c42ea92a02b126b9c311de8e321c13980a9afdc2 -address /run/k3s/containerd/containerd.sock
+             ├─ 147433 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 867e089618e35d368708421ae2753329df8b6974107a2a5ed370495350406cf7 -address /run/k3s/containerd/containerd.sock
+             ├─ 147436 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id f23bf625e7ec2edcd2aa324f4f08ccc18a9c1b774eb365b29d1d69af4743bfc4 -address /run/k3s/containerd/containerd.sock
+             ├─ 147861 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 50b94cb3da098221230c468a13ed8c987b82f61579df532f79377e22ae139f32 -address /run/k3s/containerd/containerd.sock
+             ├─ 148077 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 21c7e11949de03bb33b7b13990080a3a7b5cd82e2d4642faf711189ec5a07049 -address /run/k3s/containerd/containerd.sock
+             ├─ 150874 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 5f700bc3b69323eaab194536555376a8591dd4a0e0f7ae5fb2f8b46cfac6a62f -address /run/k3s/containerd/containerd.sock
+             ├─ 150931 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 98d27a7aed4fc1158a5e67d181287029bd157c4ebc8f36e131437a34d21af718 -address /run/k3s/containerd/containerd.sock
+             ├─ 150955 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 8c17a6ea869db0fadb5c2f0e9ac3518dec714cb7c2f903b6bbca804744578f6f -address /run/k3s/containerd/containerd.sock
+             ├─ 150983 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id f0701f4afa7aa49971035431eb019b2d501226b06bee817b2eda65f2036f9afd -address /run/k3s/containerd/containerd.sock
+             ├─ 151588 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 9d638031a293f2428061a6957542268c30a7d8fe6ccdb73ddf2d0ac15de10297 -address /run/k3s/containerd/containerd.sock
+             ├─ 151950 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 12baa5d60b7a40ddd8b7aeb4d0eb88b97d1df251a64b77812fb1f0fc7e813f2d -address /run/k3s/containerd/containerd.sock
+             ├─ 153051 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id f21a63eaff4b4bfb05bdbe3bf7a1faedf78c8558f082461bc1084f0aba10706f -address /run/k3s/containerd/containerd.sock
+             ├─ 153067 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 0e295ef3cb4ef977d0e31a415e51fae9ef2411fc5cb6c0eb9fbcb4db3b092425 -address /run/k3s/containerd/containerd.sock

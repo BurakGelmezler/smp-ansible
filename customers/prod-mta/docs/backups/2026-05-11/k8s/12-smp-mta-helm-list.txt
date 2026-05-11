@@ -1,0 +1,2 @@
+NAME   	NAMESPACE	REVISION	UPDATED                              	STATUS  	CHART        	APP VERSION
+smp-mta	smp-mta  	25      	2026-04-09 20:48:30.6473367 +0300 +03	deployed	smp-mta-1.1.0	1.1.0      

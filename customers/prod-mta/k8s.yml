@@ -1,0 +1,54 @@
+---
+# =============================================================================
+# SmartMessage PROD MTA — K8s Cluster Inventory (1 master + 5 worker)
+# =============================================================================
+# Doruk DC, ESXi 82. Dedicated MTA cluster — sadece smpmta DaemonSet + TSA +
+# Dragonfly + management console burada. Bulutistan PROD'dan (customers/prod/)
+# tamamen AYRI cluster.
+#
+# STATUS (2026-05-11 verified):
+# - K8s v1.35.2+rke2r1, Cilium v1.19.1 (eBPF + KPR enabled)
+# - 1 master (10.111.73.70) + 5 worker (10.111.73.71-75)
+# - Cluster 2026-04-07'de rebuild edildi, aynı IP'ler.
+# - Worker'lar hostNetwork DaemonSet için ens224 public NIC + dummy0 outbound IP'lere sahip.
+#
+# Cluster özellikleri:
+# - Tek master (HA değil) → kube-vip şimdilik DEVRE DIŞI. Master expansion (3 master)
+#   sonrasında kube-vip aktivasyonu planı var (open task).
+# - Longhorn YOK → MTA bugün Dragonfly local PV + ECK Elasticsearch (ayrı node) kullanıyor.
+# - Cilium KPR enabled (kube-proxy disabled) → eBPF dataplane.
+# - HelmChartConfig k8sServiceHost: 10.111.73.70 (master direct, HA için kube-vip beklenir).
+#
+# Usage:
+#   ansible-playbook -i customers/prod-mta/k8s.yml playbooks/kubernetes.yml \
+#     --vault-password-file ~/.config/ansible/prod-mta-vault-pass
+# =============================================================================
+
+all:
+  vars:
+    rke2_token: "{{ vault_rke2_token }}"
+
+    # Tek master — kube-vip henüz aktif değil (HA için 3 master gerekir).
+    # API server direkt kubm-01 IP'sinden expose ediliyor (10.111.73.70:6443).
+    # TODO: 3 master'a çıkıldığında kube-vip ARP claim + VIP aktive edilecek.
+    rke2_vip_enabled: false
+
+    # Longhorn KAPALI — MTA cluster'da blok storage ihtiyacı yok. Dragonfly
+    # local PV (hostPath) kullanıyor, Elasticsearch ECK ayrı namespace'te.
+    rke2_longhorn_enabled: false
+
+    rke2_cni: cilium
+    gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+  children:
+    kube_master:
+      hosts:
+        prd-x-kubm-01: { ansible_host: 10.111.73.70 }
+
+    kube_worker:
+      hosts:
+        prd-x-kubw-01: { ansible_host: 10.111.73.71 }
+        prd-x-kubw-02: { ansible_host: 10.111.73.72 }
+        prd-x-kubw-03: { ansible_host: 10.111.73.73 }
+        prd-x-kubw-04: { ansible_host: 10.111.73.74 }
+        prd-x-kubw-05: { ansible_host: 10.111.73.75 }

@@ -1,0 +1,8 @@
+write-kubeconfig-mode: "0644"
+tls-san:
+  - 10.111.68.90
+  - 10.111.73.70
+  - prd-x-kubm-01
+node-name: prd-x-kubm-01
+cni: cilium
+disable-kube-proxy: true

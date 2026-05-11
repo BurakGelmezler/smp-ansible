@@ -1,0 +1,4329 @@
+---
+# Source: smp-mta/templates/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: smpmta
+automountServiceAccountToken: false
+---
+# Source: smp-mta/templates/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: smpmta-tsa
+automountServiceAccountToken: false
+---
+# Source: smp-mta/templates/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: smpmta-ui
+automountServiceAccountToken: false
+---
+# Source: smp-mta/templates/configmap-policy.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smpmta-policy
+data:
+  init.lua: |
+    local kumo = require 'kumo'
+    local redis = require 'redis'
+    local shaping = require 'policy-extras.shaping'
+    local log_hooks = require 'policy-extras.log_hooks'
+
+    local TSA_HOSTS = {
+      'http://smpmta-tsa-0.smpmta-tsa-headless.smp-mta.svc.cluster.local:8008',
+      'http://smpmta-tsa-1.smpmta-tsa-headless.smp-mta.svc.cluster.local:8008',
+    }
+
+    local shaper = shaping:setup_with_automation {
+      extra_files = { '/opt/kumomta/etc/policy/shaping.toml' },
+      publish = TSA_HOSTS,
+      subscribe = TSA_HOSTS,
+    }
+
+    -- Elasticsearch log webhook.
+    --
+    -- Disabled by default because the inline Lua implementation has been
+    -- failing every attempt in PROD (see total_messages_transfail on
+    -- hook-elastic), building an ever-growing scheduled queue for messages
+    -- that are just log records — the original outbound mails were already
+    -- delivered. Ship /var/log/kumomta to Elasticsearch via Filebeat / Fluent
+    -- Bit instead. Re-enable with `.Values.mta.elasticHookEnabled=true` only
+    -- after the Lua hook has been fixed and round-trip tested.
+
+    -- Redis connection helper (Dragonfly, same namespace)
+    local function get_redis()
+      local pass = os.getenv('REDIS_PASSWORD') or ''
+      local url = 'redis://dragonfly.smp-mta.svc.cluster.local:6379'
+      if pass ~= '' then
+        url = 'redis://:' .. pass .. '@dragonfly.smp-mta.svc.cluster.local:6379'
+      end
+      return redis.open { node = url }
+    end
+
+    kumo.on('init', function()
+      kumo.start_esmtp_listener {
+        listen        = '0.0.0.0:25',
+        hostname      = os.getenv('MTA_HOSTNAME') or 'mta.aka.sm',
+        banner        = ' ESMTP',
+        relay_hosts   = {
+          '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+          '45.145.21.145/32',  -- Bulutistan egress (smartmessage app servers)
+        },
+      }
+      kumo.start_http_listener {
+        listen        = '0.0.0.0:8000',
+        trusted_hosts = { '127.0.0.1', '::1', '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12' },
+      }
+      kumo.define_spool { name = 'data', path = '/var/spool/kumomta/data' }
+      kumo.define_spool { name = 'meta', path = '/var/spool/kumomta/meta' }
+      kumo.configure_local_logs { log_dir = '/var/log/kumomta' }
+
+      shaper.setup_publish()
+    end)
+
+    -- From-address blocking (set by MTA Management API)
+    -- Redis key: mta:blocked:from:<email>
+    kumo.on('smtp_server_mail_from', function(sender)
+      local ok, r = pcall(get_redis)
+      if ok then
+        local blocked = r:query('GET', 'mta:blocked:from:' .. sender.email)
+        if blocked then
+          kumo.reject(550, 'sender address is blocked')
+        end
+      end
+    end)
+
+    -- Recipient blocking (set by MTA Management API)
+    -- Redis key: mta:blocked:recipient:<email>
+    kumo.on('smtp_server_rcpt_to', function(recipient)
+      local ok, r = pcall(get_redis)
+      if ok then
+        local blocked = r:query('GET', 'mta:blocked:recipient:' .. recipient.email)
+        if blocked then
+          kumo.reject(550, 'recipient address is blocked')
+        end
+      end
+    end)
+
+    -- Message received: suppression check, extract headers, DKIM sign
+    kumo.on('smtp_server_message_received', function(msg)
+      -- Suppression list check
+      local rcpt = msg:recipient().email
+      if rcpt then
+        local ok, r = pcall(get_redis)
+        if ok then
+          local suppressed = r:query('SISMEMBER', 'mta:suppression_list', rcpt:lower())
+          if suppressed and suppressed ~= 0 then
+            msg:set_meta('queue', 'null')
+            return
+          end
+        end
+      end
+
+      local campaign = msg:get_first_named_header_value('X-Campaign')
+      if campaign then msg:set_meta('campaign', campaign) end
+
+      local tenant = msg:get_first_named_header_value('X-Tenant')
+      if tenant then msg:set_meta('tenant', tenant) end
+
+      msg:set_meta('bounce_domain', 'b.aka.sm')
+
+      -- DKIM: try sender domain key, fall back to aka.sm
+      local sender_domain = msg:sender().domain
+      local key_file = string.format('/opt/kumomta/dkim/%s/private.key', sender_domain)
+      local f = io.open(key_file, 'r')
+      if not f then
+        key_file = '/opt/kumomta/dkim/aka.sm/private.key'
+        f = io.open(key_file, 'r')
+        sender_domain = 'aka.sm'
+      end
+      if f then
+        f:close()
+        msg:dkim_sign(kumo.dkim.rsa_sha256_signer {
+          domain   = sender_domain,
+          selector = 'default',
+          headers  = { 'From', 'To', 'Subject', 'Date', 'Message-ID' },
+          key      = key_file,
+        })
+      end
+    end)
+
+    -- Queue config: tenant → pool routing via Redis
+    kumo.on('get_queue_config', function(domain, tenant, campaign, routing_domain)
+      -- Default to warmup so new outbound traffic always uses the real
+      -- aka.sm source IPs (212.2.200.200-220 / 212.2.203.200-220). The
+      -- 'test' pool falls back to src-nodeip (worker IP via NAT) which
+      -- has bad reputation — do not use it as default.
+      local pool = 'warmup'
+      local ok, r = pcall(get_redis)
+      if ok then
+        -- Reputation isolation takes priority
+        local isolated = r:query('GET', 'mta:isolated:domain:' .. (domain or ''))
+        if isolated then
+          return kumo.make_queue_config { egress_pool = isolated }
+        end
+        -- Tenant pool assignment
+        if tenant and tenant ~= '' then
+          local tp = r:query('GET', 'mta:account:pool:' .. tenant)
+          if tp then pool = tp end
+        else
+          -- Missing tenant header: check for a namespace-wide default
+          local dflt = r:query('GET', 'mta:account:pool:default')
+          if dflt then pool = dflt end
+        end
+      end
+      return kumo.make_queue_config { egress_pool = pool }
+    end)
+
+    -- Egress path config: check Redis for custom shaping, then TSA
+    kumo.on('get_egress_path_config', function(domain, egress_source, site_name)
+      -- Loadtest sink: any *.loadtest.local or exactly loadtest.local
+      -- goes to a black hole. Full pipeline is measured (queue, scheduler,
+      -- smtp client, shaping) but traffic never leaves the node.
+      -- traffic-gen uses --domain-suffix loadtest.local which appends to
+      -- built-in domains (gmail.com.loadtest.local etc), so a suffix match
+      -- is required.
+      if domain == 'loadtest.local' or string.sub(domain, -15) == '.loadtest.local' then
+        return kumo.make_egress_path {
+          mx_list                 = { '127.0.0.1' },
+          smtp_port               = 1,
+          enable_tls              = 'OpportunisticInsecure',
+          connection_limit        = 200,
+          max_message_rate        = '5000/s',
+          max_deliveries_per_connection = 1000,
+          max_connection_rate     = '500/s',
+          consecutive_connection_failures_before_delay = 100000,
+        }
+      end
+
+      local ok, r = pcall(get_redis)
+      if ok then
+        local custom = r:query('GET', 'mta:shaping:' .. (domain or ''))
+        if custom then
+          local jok, rule = pcall(kumo.json_parse, custom)
+          if jok and rule then
+            local params = {}
+            if rule.maxConnectionRate then params.max_connection_rate = rule.maxConnectionRate end
+            if rule.connectionLimit then params.connection_limit = tonumber(rule.connectionLimit) end
+            if rule.maxMessageRate then params.max_message_rate = rule.maxMessageRate end
+            if rule.tlsPolicy then params.enable_tls = rule.tlsPolicy end
+            if next(params) then
+              return kumo.make_egress_path(params)
+            end
+          end
+        end
+      end
+      return shaper.get_egress_path_config(domain, egress_source, site_name)
+    end)
+
+    -- Pool definitions: check Redis for dynamic pools, then static
+    kumo.on('get_egress_pool', function(pool_name)
+      local ok, r = pcall(get_redis)
+      if ok then
+        local custom = r:query('GET', 'mta:pools:' .. pool_name)
+        if custom then
+          local jok, pool = pcall(kumo.json_parse, custom)
+          if jok and pool and pool.entries and #pool.entries > 0 then
+            local entries = {}
+            for _, e in ipairs(pool.entries) do
+              table.insert(entries, { name = e.sourceName or e.SourceName, weight = e.weight or e.Weight or 1 })
+            end
+            return kumo.make_egress_pool { name = pool_name, entries = entries }
+          end
+        end
+      end
+
+      -- Static pool definitions
+      local entries = {}
+      if pool_name == 'test' then
+        return kumo.make_egress_pool { name = 'test', entries = { { name = 'src-nodeip' } } }
+      elseif pool_name == 'bulk' then
+        for i = 1, 200 do table.insert(entries, { name = 'src-200-' .. i }) end
+      elseif pool_name == 'bulk-2' then
+        for i = 1, 200 do table.insert(entries, { name = 'src-203-' .. i }) end
+      elseif pool_name == 'transactional' then
+        for i = 201, 220 do table.insert(entries, { name = 'src-200-' .. i }) end
+      elseif pool_name == 'vip' then
+        for i = 221, 250 do table.insert(entries, { name = 'src-200-' .. i }) end
+      elseif pool_name == 'warmup' then
+        for i = 201, 220 do table.insert(entries, { name = 'src-203-' .. i }) end
+      elseif pool_name == 'reserve' then
+        for i = 251, 254 do table.insert(entries, { name = 'src-200-' .. i }) end
+        for i = 221, 254 do table.insert(entries, { name = 'src-203-' .. i }) end
+      end
+      if #entries > 0 then
+        return kumo.make_egress_pool { name = pool_name, entries = entries }
+      end
+    end)
+
+    -- Egress source: check Redis for dynamic sources, then static
+    kumo.on('get_egress_source', function(source_name)
+      local ok, r = pcall(get_redis)
+      if ok then
+        local custom = r:query('GET', 'mta:sources:' .. source_name)
+        if custom then
+          local jok, src = pcall(kumo.json_parse, custom)
+          if jok and src and src.sourceAddress then
+            return kumo.make_egress_source {
+              name           = source_name,
+              source_address = src.sourceAddress or src.SourceAddress,
+              ehlo_domain    = src.ehloDomain or src.EhloDomain or 'mta.aka.sm',
+            }
+          end
+        end
+      end
+
+      -- Static source definitions
+      if source_name == 'src-nodeip' then
+        return kumo.make_egress_source {
+          name           = 'src-nodeip',
+          source_address = os.getenv('NODE_IP') or '0.0.0.0',
+          ehlo_domain    = os.getenv('MTA_HOSTNAME') or 'mta.aka.sm',
+        }
+      end
+      local block, ip = source_name:match('src%-(%d+)%-(%d+)')
+      if block and ip then
+        block = tonumber(block)
+        ip    = tonumber(ip)
+        if block == 200 then
+          return kumo.make_egress_source {
+            name           = source_name,
+            source_address = '212.2.200.' .. ip,
+            ehlo_domain    = 'mta' .. ip .. '.aka.sm',
+          }
+        elseif block == 203 then
+          -- 212.2.203.200 → mta255.aka.sm, 212.2.203.220 → mta275.aka.sm
+          return kumo.make_egress_source {
+            name           = source_name,
+            source_address = '212.2.203.' .. ip,
+            ehlo_domain    = 'mta' .. (55 + ip) .. '.aka.sm',
+          }
+        end
+      end
+    end)
+
+  tsa_init.lua: |
+    local kumo = require 'kumo'
+    local tsa  = require 'tsa'
+    kumo.on('tsa_init', function()
+      tsa.configure_tsa_db_path '/var/spool/kumomta/tsa.db'
+      tsa.start_http_listener {
+        listen = '0.0.0.0:8008',
+        trusted_hosts = { '127.0.0.1', '::1', '10.0.0.0/8', '172.16.0.0/12' },
+      }
+    end)
+    local cached_load_shaping_data = kumo.memoize(kumo.shaping.load, {
+      name = 'tsa_load_shaping_data', ttl = '5 minutes', capacity = 4,
+    })
+    kumo.on('tsa_load_shaping_data', function()
+      return cached_load_shaping_data {
+        '/opt/kumomta/share/policy-extras/shaping.toml',
+        '/opt/kumomta/etc/policy/shaping.toml',
+      }
+    end)
+
+  shaping.toml: |
+    ["default"]
+    connection_limit       = 10
+    max_connection_rate    = "100/s"
+    max_deliveries_per_connection = 100
+    enable_tls             = "OpportunisticInsecure"
+
+    ["gmail.com"]
+    max_connection_rate    = "200/s"
+    connection_limit       = 20
+    max_deliveries_per_connection = 250
+    enable_tls             = "Required"
+
+    ["yahoo.com"]
+    max_connection_rate    = "100/s"
+    connection_limit       = 10
+    max_deliveries_per_connection = 100
+
+    ["outlook.com"]
+    max_connection_rate    = "50/s"
+    connection_limit       = 5
+    max_deliveries_per_connection = 50
+    enable_tls             = "Required"
+
+    ["hotmail.com"]
+    max_connection_rate    = "50/s"
+    connection_limit       = 5
+    max_deliveries_per_connection = 50
+    enable_tls             = "Required"
+
+    ["elastic.log_hook"]
+    mx_rollup              = false
+    connection_limit       = 10
+    max_deliveries_per_connection = 10000
+    max_connection_rate    = "500/s"
+---
+# Source: smp-mta/templates/grafana-dashboard.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smpmta-grafana-dashboard
+  namespace: smp-observability
+  labels:
+    grafana_dashboard: "1"
+    app: smpmta
+data:
+  smartmessage-mta.json: |-
+    {
+      "annotations": {
+        "list": [
+          {
+            "builtIn": 1,
+            "datasource": {
+              "type": "grafana",
+              "uid": "-- Grafana --"
+            },
+            "enable": true,
+            "hide": true,
+            "iconColor": "rgba(0, 211, 255, 1)",
+            "name": "Annotations & Alerts",
+            "type": "dashboard"
+          }
+        ]
+      },
+      "description": "Monitor your SMP MTA instances",
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "gnetId": 21391,
+      "graphTooltip": 0,
+      "links": [],
+      "panels": [
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 9
+          },
+          "id": 30,
+          "title": "Delivery Analytics",
+          "type": "row"
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 10
+          },
+          "id": 31,
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "values": [
+                "value"
+              ]
+            },
+            "pieType": "donut",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "expr": "total_messages_delivered_by_provider{provider!=\"\", provider!~\"http://.*\"}",
+              "instant": false,
+              "legendFormat": "{{provider}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "title": "Delivered by Provider",
+          "type": "piechart",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 10
+          },
+          "id": 32,
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "values": [
+                "value"
+              ]
+            },
+            "pieType": "donut",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "expr": "total_messages_fail_by_provider{provider!=\"\", provider!~\"http://.*\"}",
+              "instant": false,
+              "legendFormat": "{{provider}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "title": "Failed by Provider",
+          "type": "piechart",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 10
+          },
+          "id": 33,
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "values": [
+                "value"
+              ]
+            },
+            "pieType": "donut",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "expr": "total_messages_transfail_by_provider{provider!=\"\", provider!~\"http://.*\"}",
+              "instant": false,
+              "legendFormat": "{{provider}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "title": "Transfail by Provider",
+          "type": "piechart",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 12,
+            "x": 0,
+            "y": 18
+          },
+          "id": 38,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "rate(redis_operation_latency_sum{job=\"smp-observability/smpmta\"}[5m]) / rate(redis_operation_latency_count{job=\"smp-observability/smpmta\"}[5m])",
+              "legendFormat": "{{operation}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Dragonfly Latency",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              },
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 12,
+            "x": 12,
+            "y": 18
+          },
+          "id": 39,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "rate(dns_mx_resolve_status_ok{job=\"smp-observability/smpmta\"}[5m])",
+              "legendFormat": "OK",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            },
+            {
+              "expr": "rate(dns_mx_resolve_cache_miss{job=\"smp-observability/smpmta\"}[5m])",
+              "legendFormat": "Cache Miss",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "B"
+            }
+          ],
+          "title": "DNS MX Lookups",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 4
+          },
+          "id": 20,
+          "title": "Topology & Infrastructure",
+          "type": "row"
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 5
+          },
+          "id": 21,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "kube_daemonset_status_number_ready{namespace=\"smp-mta\", daemonset=\"smpmta\"}",
+              "legendFormat": "Ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "MTA Pods",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 4,
+            "y": 5
+          },
+          "id": 22,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "kube_statefulset_status_replicas_ready{namespace=\"smp-mta\", statefulset=\"smpmta-tsa\"}",
+              "legendFormat": "Ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "TSA Pods",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 8,
+            "y": 5
+          },
+          "id": 23,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "kube_deployment_status_replicas_available{namespace=\"smp-mta\", deployment=\"dragonfly\"}",
+              "legendFormat": "Ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Dragonfly Pods",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 2
+                  },
+                  {
+                    "color": "green",
+                    "value": 4
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 12,
+            "y": 5
+          },
+          "id": 24,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "count(kube_pod_status_phase{namespace=\"smp-mta\", phase=\"Running\"} == 1)",
+              "legendFormat": "Running",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Total Pods",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 16,
+            "y": 5
+          },
+          "id": 25,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "max(total_messages_received{service=\"esmtp_listener\", job=\"smp-observability/smpmta\"})",
+              "legendFormat": "Received",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Messages Received (total)",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 50
+                  },
+                  {
+                    "color": "red",
+                    "value": 100
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 20,
+            "y": 5
+          },
+          "id": 26,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "expr": "max(connection_count{service=\"esmtp_listener\", job=\"smp-observability/smpmta\"})",
+              "legendFormat": "Connections",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Active SMTP Connections",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 20
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 24
+          },
+          "id": 27,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"smp-mta\", container!=\"\"}[5m])) by (pod)",
+              "legendFormat": "{{pod}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "CPU Usage (smp-mta)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 20
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 24
+          },
+          "id": 28,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(container_memory_working_set_bytes{namespace=\"smp-mta\", container!=\"\"}) by (pod)",
+              "legendFormat": "{{pod}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A"
+            }
+          ],
+          "title": "Memory Usage (smp-mta)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 32
+          },
+          "id": 29,
+          "options": {
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "kube_pod_info{namespace=\"smp-mta\"}",
+              "instant": false,
+              "range": true,
+              "format": "table",
+              "legendFormat": ""
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "total_messages_received{service=\"esmtp_listener\"}",
+              "instant": false,
+              "range": true,
+              "format": "table",
+              "legendFormat": ""
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "total_messages_delivered{service=\"smtp_client\"}",
+              "instant": false,
+              "range": true,
+              "format": "table",
+              "legendFormat": ""
+            },
+            {
+              "refId": "D",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "total_messages_transfail{service=\"smtp_client\"}",
+              "instant": false,
+              "range": true,
+              "format": "table",
+              "legendFormat": ""
+            },
+            {
+              "refId": "E",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "message_count{job=\"smp-observability/smpmta\"}",
+              "instant": false,
+              "range": true,
+              "format": "table",
+              "legendFormat": ""
+            }
+          ],
+          "title": "Pod Details",
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "groupBy",
+              "options": {
+                "fields": {
+                  "pod": {
+                    "aggregations": [],
+                    "operation": "groupby"
+                  },
+                  "node": {
+                    "aggregations": [],
+                    "operation": "groupby"
+                  },
+                  "host_ip": {
+                    "aggregations": [],
+                    "operation": "groupby"
+                  },
+                  "pod_ip": {
+                    "aggregations": [],
+                    "operation": "groupby"
+                  },
+                  "Value #A": {
+                    "aggregations": [
+                      "last"
+                    ],
+                    "operation": "aggregate"
+                  },
+                  "Value #B": {
+                    "aggregations": [
+                      "last"
+                    ],
+                    "operation": "aggregate"
+                  },
+                  "Value #C": {
+                    "aggregations": [
+                      "last"
+                    ],
+                    "operation": "aggregate"
+                  },
+                  "Value #D": {
+                    "aggregations": [
+                      "last"
+                    ],
+                    "operation": "aggregate"
+                  },
+                  "Value #E": {
+                    "aggregations": [
+                      "last"
+                    ],
+                    "operation": "aggregate"
+                  }
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Value #A (last)": true
+                },
+                "renameByName": {
+                  "pod": "Pod",
+                  "node": "Node",
+                  "host_ip": "Node IP",
+                  "pod_ip": "Pod IP",
+                  "Value #B (last)": "Received",
+                  "Value #C (last)": "Delivered",
+                  "Value #D (last)": "Transfail",
+                  "Value #E (last)": "Queued"
+                },
+                "indexByName": {
+                  "pod": 0,
+                  "Value #B (last)": 1,
+                  "Value #C (last)": 2,
+                  "Value #D (last)": 3,
+                  "Value #E (last)": 4,
+                  "node": 5,
+                  "host_ip": 6,
+                  "pod_ip": 7
+                }
+              }
+            }
+          ],
+          "type": "table",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "msgs/s"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "custom.transform",
+                    "value": "negative-Y"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 40
+          },
+          "id": 2,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(total_messages_delivered{service!=\"smtp_client\", instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{service}} - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(total_messages_delivered{service=\"smtp_client\", instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Total - {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            }
+          ],
+          "title": "Deliveries (rate)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 26,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineStyle": {
+                  "fill": "solid"
+                },
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "msgs/s"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "custom.transform",
+                    "value": "negative-Y"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 40
+          },
+          "id": 8,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(total_messages_delivered{service=\"smtp_client\", instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Outbound - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "exemplar": false,
+              "expr": "irate(total_messages_received{service=\"esmtp_listener\", instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Inbound - {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            }
+          ],
+          "title": "Throughput (rate)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 4,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "/esmtp_listener/"
+                },
+                "properties": [
+                  {
+                    "id": "custom.transform",
+                    "value": "negative-Y"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 40
+          },
+          "id": 1,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "exemplar": false,
+              "expr": "connection_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{service}} - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Connections",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "custom.transform",
+                    "value": "negative-Y"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 116
+          },
+          "id": 5,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(total_messages_transfail{instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "4xx {{service}} - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(total_messages_fail{instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "5xx {{service}} - {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            }
+          ],
+          "title": "Failure Rate",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 3,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 116
+          },
+          "id": 4,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "ready_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{service}} - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Ready Queue Depth",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 116
+          },
+          "id": 3,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "scheduled_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{queue}} - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Scheduled Queue Depth",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 21,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 3,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 124
+          },
+          "id": 6,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "message_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Total - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "message_data_resident_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Data Resident - {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "message_meta_resident_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Meta Resident - {{instance}}",
+              "range": true,
+              "refId": "C",
+              "useBackend": false
+            }
+          ],
+          "title": "Message Count",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 124
+          },
+          "id": 9,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "memory_usage{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Memory Usage",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 21,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 3,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 124
+          },
+          "id": 10,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "lua_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Total - {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "lua_spare_count{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "Spare - {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            }
+          ],
+          "title": "Lua Contexts",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "scaleDistribution": {
+                  "type": "linear"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 132
+          },
+          "id": 11,
+          "options": {
+            "calculate": false,
+            "cellGap": 1,
+            "color": {
+              "exponent": 0.5,
+              "fill": "dark-orange",
+              "mode": "scheme",
+              "reverse": false,
+              "scale": "exponential",
+              "scheme": "Spectral",
+              "steps": 64
+            },
+            "exemplars": {
+              "color": "rgba(255,0,255,0.7)"
+            },
+            "filterValues": {
+              "le": 1e-09
+            },
+            "legend": {
+              "show": true
+            },
+            "rowsFrame": {
+              "layout": "auto"
+            },
+            "tooltip": {
+              "mode": "single",
+              "showColorScale": false,
+              "yHistogram": true
+            },
+            "yAxis": {
+              "axisPlacement": "left",
+              "reverse": false,
+              "unit": "s"
+            }
+          },
+          "pluginVersion": "10.4.3",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "round(sum by(le, instance) (increase(smtpsrv_transaction_duration_bucket{instance=~\"$Host\"}[$__interval])))",
+              "format": "heatmap",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{le}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Inbound SMTP Transaction Latency Distribution",
+          "type": "heatmap"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 44,
+                "gradientMode": "opacity",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "fieldMinMax": false,
+              "mappings": [],
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 132
+          },
+          "id": 17,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "irate(lua_event_latency_sum{event!~\"(init|pre_init)\", instance=~\"$Host\"}[$__rate_interval]) / irate(lua_event_latency_count{event!~\"(init|pre_init)\", instance=~\"$Host\"}[$__rate_interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{event}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "avg lua event latency",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 44,
+                "gradientMode": "opacity",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "fieldMinMax": false,
+              "mappings": [],
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "reqps"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 132
+          },
+          "id": 16,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "rate(lua_event_latency_count{instance=~\"$Host\"}[$__rate_interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{event}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "lua event rate",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 34,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "fieldMinMax": false,
+              "mappings": [],
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 140
+          },
+          "id": 12,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "exemplar": false,
+              "expr": "thread_pool_size{instance=~\"$Host\"} - thread_pool_parked{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{pool}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Threads In Use",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "max": 100,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 140
+          },
+          "id": 13,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "disk_free_percent{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{name}} space {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "disk_free_inodes_percent{instance=~\"$Host\"}",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "{{name}} inodes {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            }
+          ],
+          "title": "Disk Free Space",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 44,
+                "gradientMode": "opacity",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "fieldMinMax": false,
+              "mappings": [],
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 140
+          },
+          "id": 14,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "histogram_quantile(0.95, sum by(le, event, instance) (irate(lua_event_latency_bucket{event!~\"(init|pre_init)\", instance=~\"$Host\"}[$__rate_interval])))",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{event}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "p95 lua event latency",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Gives a sense of where things are taking time. Have non-zero values here is not necessarily bad, but tall and sustained values is something to look into",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 35,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "reqps"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 148
+          },
+          "id": 18,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "exemplar": false,
+              "expr": "irate(memoize_semaphore_acquire_blocked_count{instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "memoize {{cache_name}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "clamp_min(irate(lua_event_started{instance=~\"$Host\"}[$__interval]) - irate(lua_event_latency_count{instance=~\"$Host\"}[$__interval]), 0)",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{event}} {{instance}}",
+              "range": true,
+              "refId": "B",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "irate(log_submit_full{instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "log_submit_full {{logger}} {{instance}}",
+              "range": true,
+              "refId": "C",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "irate(log_hook_backlog_count{instance=~\"$Host\"}[$__interval])",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "log_hook_backlog_count {{logger}} {{instance}}",
+              "range": true,
+              "refId": "D",
+              "useBackend": false
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "clamp_min(irate(dkim_signer_cache_lookup_count{instance=~\"$Host\"}[$__interval]) - (irate(dkim_signer_cache_hit{instance=~\"$Host\"}[$__interval]) + irate(dkim_signer_cache_miss{instance=~\"$Host\"}[$__interval])), 0)",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "dkim_signer",
+              "range": true,
+              "refId": "E",
+              "useBackend": false
+            }
+          ],
+          "title": "Blocking",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 36,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.5
+                  }
+                ]
+              },
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 148
+          },
+          "id": 19,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "increase(memoize_cache_miss_count{instance=~\"$Host\"}[$__rate_interval])\n  / on() group_left()\nsum(increase(memoize_cache_lookup_count{instance=~\"$Host\"}[$__rate_interval]))",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{cache_name}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "Cache Miss Rate",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 44,
+                "gradientMode": "opacity",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "fieldMinMax": false,
+              "mappings": [],
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 148
+          },
+          "id": 15,
+          "options": {
+            "legend": {
+              "calcs": [],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "disableTextWrap": false,
+              "editorMode": "code",
+              "expr": "histogram_quantile(0.5, sum by(le, event, instance) (irate(lua_event_latency_bucket{event!~\"(init|pre_init)\", instance=~\"$Host\"}[$__rate_interval])))",
+              "fullMetaSearch": false,
+              "includeNullMetadata": false,
+              "instant": false,
+              "legendFormat": "{{event}} {{instance}}",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "p50 lua event latency",
+          "type": "timeseries"
+        },
+        {
+          "title": "Received",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 5,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(total_messages_received{service=\"esmtp_listener\"})",
+              "range": true,
+              "instant": false,
+              "legendFormat": "count"
+            }
+          ],
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value",
+            "orientation": "vertical"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "count"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 346
+        },
+        {
+          "title": "Delivered",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 10,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(total_messages_delivered{service=\"smtp_client\"})",
+              "range": true,
+              "instant": false,
+              "legendFormat": "count"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "clamp_max(sum(total_messages_delivered{service=\"smtp_client\"}) / clamp_min(sum(total_messages_delivered{service=\"smtp_client\"}) + sum(total_messages_fail{service=\"smtp_client\"}) + sum(total_messages_transfail{service=\"smtp_client\"}), 1) * 100, 100)",
+              "range": true,
+              "instant": false,
+              "legendFormat": "pct"
+            }
+          ],
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value",
+            "orientation": "vertical"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "green"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "count"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "pct"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percent"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 347
+        },
+        {
+          "title": "Failed",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 5,
+            "x": 14,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(total_messages_fail{service=\"smtp_client\"})",
+              "range": true,
+              "instant": false,
+              "legendFormat": "count"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "clamp_max(sum(total_messages_fail{service=\"smtp_client\"}) / clamp_min(sum(total_messages_delivered{service=\"smtp_client\"}) + sum(total_messages_fail{service=\"smtp_client\"}) + sum(total_messages_transfail{service=\"smtp_client\"}), 1) * 100, 100)",
+              "range": true,
+              "instant": false,
+              "legendFormat": "pct"
+            }
+          ],
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value",
+            "orientation": "vertical"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "red"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "count"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "pct"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percent"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 348
+        },
+        {
+          "title": "Transfail",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 5,
+            "x": 19,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(total_messages_transfail{service=\"smtp_client\"})",
+              "range": true,
+              "instant": false,
+              "legendFormat": "count"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "clamp_max(sum(total_messages_transfail{service=\"smtp_client\"}) / clamp_min(sum(total_messages_delivered{service=\"smtp_client\"}) + sum(total_messages_fail{service=\"smtp_client\"}) + sum(total_messages_transfail{service=\"smtp_client\"}), 1) * 100, 100)",
+              "range": true,
+              "instant": false,
+              "legendFormat": "pct"
+            }
+          ],
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value",
+            "orientation": "vertical"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "count"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "pct"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percent"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 349
+        },
+        {
+          "title": "Queued",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 5,
+            "x": 5,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(message_count{job=\"smp-observability/smpmta\"})",
+              "range": true,
+              "instant": false,
+              "legendFormat": "count"
+            }
+          ],
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value",
+            "orientation": "vertical"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "purple"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "count"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "displayName",
+                    "value": " "
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 350
+        }
+      ],
+      "refresh": "5s",
+      "schemaVersion": 39,
+      "tags": [],
+      "templating": {
+        "list": [
+          {
+            "allValue": ".*",
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            },
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "definition": "label_values(memory_limit,instance)",
+            "hide": 0,
+            "includeAll": true,
+            "multi": false,
+            "name": "Host",
+            "options": [],
+            "query": {
+              "query": "label_values(memory_limit{job=\"smp-observability/smpmta\"}, instance)",
+              "refId": "A"
+            },
+            "refresh": 1,
+            "regex": "",
+            "skipUrlSync": false,
+            "sort": 7,
+            "type": "query"
+          }
+        ]
+      },
+      "time": {
+        "from": "now-15m",
+        "to": "now"
+      },
+      "timepicker": {},
+      "timezone": "browser",
+      "title": "SMP MTA",
+      "uid": "adgxhloz0azuoc",
+      "version": null,
+      "weekStart": ""
+    }
+---
+# Source: smp-mta/templates/dragonfly.yaml
+# Static local PV — bound to a single worker via nodeAffinity.
+# Requires the host directory to exist on the target node before install.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: dragonfly-data-pv
+  labels:
+    app: dragonfly
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: "local-storage"
+  volumeMode: Filesystem
+  local:
+    path: "/data/dragonfly-persistent"
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - "prd-x-kubw-02"
+---
+# Source: smp-mta/templates/dragonfly.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dragonfly-data
+  labels:
+    app: dragonfly
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: "local-storage"
+  volumeName: dragonfly-data-pv
+  resources:
+    requests:
+      storage: 20Gi
+---
+# Source: smp-mta/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: smp-mta-operator
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "secrets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["statefulsets", "daemonsets", "deployments"]
+    verbs: ["get", "list", "watch"]
+---
+# Source: smp-mta/templates/dragonfly.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: dragonfly
+  labels:
+    app: dragonfly
+spec:
+  selector:
+    app: dragonfly
+  ports:
+  - port: 6379
+    targetPort: 6379
+    name: redis
+---
+# Source: smp-mta/templates/dragonfly.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: dragonfly-nodeport
+  labels:
+    app: dragonfly
+spec:
+  type: NodePort
+  selector:
+    app: dragonfly
+  ports:
+  - port: 6379
+    targetPort: 6379
+    nodePort: 31379
+    name: redis
+---
+# Source: smp-mta/templates/mta-management.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: smp-mta-management
+  labels:
+    app: smp-mta-management
+spec:
+  type: NodePort
+  selector:
+    app: smp-mta-management
+  ports:
+  - name: http
+    port: 5080
+    targetPort: 5080
+    nodePort: 30880
+---
+# Source: smp-mta/templates/smpmta.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: smpmta
+  labels:
+    app: smpmta
+spec:
+  selector:
+    app: smpmta
+  ports:
+  - port: 8000
+    targetPort: 8000
+    name: http-api
+---
+# Source: smp-mta/templates/smpmta.yaml
+# Headless service: returns one A record per pod so the management API
+# can fan-out /metrics.json calls to every MTA pod and aggregate them
+# into a cluster-wide view (instead of hitting one random pod via the
+# regular ClusterIP above).
+apiVersion: v1
+kind: Service
+metadata:
+  name: smpmta-headless
+  labels:
+    app: smpmta
+    smpmta.aka.sm/role: metrics-aggregation
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app: smpmta
+  ports:
+  - port: 8000
+    targetPort: 8000
+    name: http-api
+---
+# Source: smp-mta/templates/tsa.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: smpmta-tsa-headless
+  labels:
+    app: smpmta-tsa
+spec:
+  selector:
+    app: smpmta-tsa
+  clusterIP: None
+  ports:
+  - port: 8008
+    targetPort: 8008
+    name: tsa-http
+---
+# Source: smp-mta/templates/tsa.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: smpmta-tsa
+  labels:
+    app: smpmta-tsa
+spec:
+  selector:
+    app: smpmta-tsa
+  ports:
+  - port: 8008
+    targetPort: 8008
+    name: tsa-http
+---
+# Source: smp-mta/templates/smpmta.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: smpmta
+  labels:
+    app: smpmta
+spec:
+  selector:
+    matchLabels:
+      app: smpmta
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: smpmta
+    spec:
+      serviceAccountName: smpmta
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        role: mta
+      securityContext:
+        runAsNonRoot: false
+        fsGroup: 999
+      initContainers:
+      - name: init-spool
+        image: busybox:1.36
+        command: ['sh', '-c', 'mkdir -p /var/spool/kumomta/data /var/spool/kumomta/meta /var/log/kumomta && chown -R 999:999 /var/spool/kumomta /var/log/kumomta']
+        volumeMounts:
+        - { name: spool, mountPath: /var/spool/kumomta }
+        - { name: logs, mountPath: /var/log/kumomta }
+        securityContext:
+          runAsUser: 0
+      containers:
+      - name: smpmta
+        image: "ghcr.io/kumocorp/kumomta:latest"
+        command: ["/opt/kumomta/sbin/kumod"]
+        args: ["--policy", "/opt/kumomta/etc/policy/init.lua", "--user", "kumod"]
+        ports:
+        - { containerPort: 25, hostPort: 25, protocol: TCP, name: smtp }
+        - { containerPort: 8000, protocol: TCP, name: http-api }
+        env:
+        - name: RUST_LOG
+          value: "info"
+        - name: MTA_HOSTNAME
+          value: "dev-mta.aka.sm"
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smpmta-secrets
+              key: redis-password
+        - name: NODE_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        resources:
+          limits:
+            cpu: "4"
+            memory: 8Gi
+          requests:
+            cpu: 500m
+            memory: 512Mi
+        volumeMounts:
+        - { name: policy, mountPath: /opt/kumomta/etc/policy, readOnly: true }
+        - { name: spool, mountPath: /var/spool/kumomta }
+        - { name: logs, mountPath: /var/log/kumomta }
+        - { name: dkim-keys, mountPath: /opt/kumomta/dkim, readOnly: true }
+        livenessProbe:
+          httpGet: { path: /metrics, port: 8000 }
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet: { path: /metrics, port: 8000 }
+          initialDelaySeconds: 10
+          periodSeconds: 10
+      volumes:
+      - name: policy
+        configMap:
+          name: smpmta-policy
+          items:
+          - { key: init.lua, path: init.lua }
+          - { key: shaping.toml, path: shaping.toml }
+      - name: spool
+        hostPath: { path: /var/spool/kumomta, type: DirectoryOrCreate }
+      - name: logs
+        emptyDir: {}
+      - name: dkim-keys
+        secret:
+          secretName: smpmta-dkim-keys
+          optional: true
+          # Map flat secret keys (e.g. "aka.sm.private.key") to the
+          # subdirectory layout the Lua policy expects:
+          # /opt/kumomta/dkim/<domain>/private.key
+          items:
+          - key: aka.sm.private.key
+            path: aka.sm/private.key
+---
+# Source: smp-mta/templates/dragonfly.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dragonfly
+  labels:
+    app: dragonfly
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dragonfly
+  template:
+    metadata:
+      labels:
+        app: dragonfly
+    spec:
+      serviceAccountName: smpmta
+      nodeSelector:
+        kubernetes.io/hostname: "prd-x-kubw-02"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        fsGroup: 999
+      containers:
+      - name: dragonfly
+        image: "docker.dragonflydb.io/dragonflydb/dragonfly:latest"
+        args: ["--logtostderr", "--requirepass=$(DRAGONFLY_PASSWORD)"]
+        ports:
+        - containerPort: 6379
+          name: redis
+        env:
+        - name: DRAGONFLY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smpmta-secrets
+              key: redis-password
+        resources:
+          limits:
+            cpu: "1"
+            memory: 2Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        volumeMounts:
+        - name: dragonfly-data
+          mountPath: /data
+        livenessProbe:
+          tcpSocket: { port: 6379 }
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          tcpSocket: { port: 6379 }
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      volumes:
+      - name: dragonfly-data
+        persistentVolumeClaim:
+          claimName: dragonfly-data
+---
+# Source: smp-mta/templates/mta-management.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smp-mta-management
+  labels:
+    app: smp-mta-management
+    app.kubernetes.io/component: management
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smp-mta-management
+  template:
+    metadata:
+      labels:
+        app: smp-mta-management
+    spec:
+      containers:
+      - name: mta-management
+        image: "registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ab9da843"
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5080
+          name: http
+          protocol: TCP
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: "Development"
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: Mta__ApiUrl
+          value: "http://smpmta-headless.smp-mta.svc.cluster.local:8000"
+        - name: Mta__TsaUrl
+          value: "http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008"
+        - name: Mta__DragonflyUrl
+          value: "dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false"
+        - name: Mta__ElasticUrl
+          value: "http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200"
+        - name: Mta__ElasticUser
+          value: "elastic"
+        - name: Mta__ElasticPassword
+          value: "EoJhPgUpRLeDItNenk80tWOD"
+        - name: Mta__ElasticIndex
+          value: "smpmta-*,kumomta-*"
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        livenessProbe:
+          tcpSocket:
+            port: 5080
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          tcpSocket:
+            port: 5080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      imagePullSecrets:
+      - name: gitlab-registry
+---
+# Source: smp-mta/templates/tsa.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: smpmta-tsa
+  labels:
+    app: smpmta-tsa
+spec:
+  serviceName: smpmta-tsa-headless
+  replicas: 2
+  selector:
+    matchLabels:
+      app: smpmta-tsa
+  template:
+    metadata:
+      labels:
+        app: smpmta-tsa
+    spec:
+      serviceAccountName: smpmta-tsa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: tsa-daemon
+        image: "ghcr.io/kumocorp/kumomta:latest"
+        command: ["/opt/kumomta/sbin/tsa-daemon"]
+        args: ["--policy", "/opt/kumomta/etc/policy/tsa_init.lua"]
+        ports:
+        - containerPort: 8008
+          name: tsa-http
+        env:
+        - name: RUST_LOG
+          value: "info"
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smpmta-secrets
+              key: redis-password
+        resources:
+          limits:
+            cpu: "1"
+            memory: 1Gi
+          requests:
+            cpu: 200m
+            memory: 256Mi
+        volumeMounts:
+        - name: policy
+          mountPath: /opt/kumomta/etc/policy
+          readOnly: true
+        - name: spool
+          mountPath: /var/spool/kumomta
+        livenessProbe:
+          httpGet: { path: /metrics, port: 8008 }
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet: { path: /metrics, port: 8008 }
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      volumes:
+      - name: policy
+        configMap:
+          name: smpmta-policy
+          items:
+          - { key: tsa_init.lua, path: tsa_init.lua }
+          - { key: shaping.toml, path: shaping.toml }
+      - name: spool
+        emptyDir: {}
+---
+# Source: smp-mta/templates/podmonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: smpmta
+  namespace: smp-observability
+  labels:
+    release: kube-exporters
+    app: smpmta
+spec:
+  namespaceSelector:
+    matchNames:
+      - smp-mta
+  selector:
+    matchLabels:
+      app: smpmta
+  podMetricsEndpoints:
+  - port: http-api
+    path: /metrics
+    interval: 30s
+---
+# Source: smp-mta/templates/podmonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: smpmta-tsa
+  namespace: smp-observability
+  labels:
+    release: kube-exporters
+    app: smpmta-tsa
+spec:
+  namespaceSelector:
+    matchNames:
+      - smp-mta
+  selector:
+    matchLabels:
+      app: smpmta-tsa
+  podMetricsEndpoints:
+  - port: tsa-http
+    path: /metrics
+    interval: 30s
+

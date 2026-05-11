@@ -1,0 +1,8 @@
+prd-x-kubm-01
+Linux prd-x-kubm-01 5.14.0-611.36.1.el9_7.x86_64 #1 SMP PREEMPT_DYNAMIC Tue Mar 3 17:30:12 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+NAME="Rocky Linux"
+VERSION="9.7 (Blue Onyx)"
+ID="rocky"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="9.7"
+ 16:32:06 up 39 days,  6:22,  0 users,  load average: 0.79, 1.21, 1.45

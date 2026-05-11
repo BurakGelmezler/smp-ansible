@@ -1,0 +1,12 @@
+total 512
+drwxr-xr-x. 2 root root   4096 Apr 17 00:56 .
+drwx------. 7 root root   4096 Mar 26 23:57 ..
+-rw-r--r--. 1 root root    751 Apr  1 01:09 rke2-cilium-config.yaml
+-rw-r--r--. 1 root root 311018 Apr 17 00:56 rke2-cilium.yaml
+-rw-r--r--. 1 root root  34733 Apr 17 00:56 rke2-coredns.yaml
+-rw-r--r--. 1 root root  85144 Apr 17 00:56 rke2-ingress-nginx.yaml
+-rw-r--r--. 1 root root  24279 Apr 17 00:56 rke2-metrics-server.yaml
+-rw-r--r--. 1 root root   7481 Apr 17 00:56 rke2-runtimeclasses.yaml
+-rw-r--r--. 1 root root  20189 Apr 17 00:56 rke2-snapshot-controller-crd.yaml
+-rw-r--r--. 1 root root  20393 Apr 17 00:56 rke2-snapshot-controller.yaml
+-rw-r--r--. 1 root root     52 Apr 17 00:56 rke2-snapshot-validation-webhook.yaml

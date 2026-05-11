@@ -1,0 +1,77 @@
+COMPUTED VALUES:
+dragonfly:
+  enabled: true
+  image: docker.dragonflydb.io/dragonflydb/dragonfly
+  imageTag: latest
+  nodePort: 31379
+  persistence:
+    hostPath: /data/dragonfly-persistent
+    nodeName: prd-x-kubw-02
+    storageClass: local-storage
+    type: local
+  resources:
+    limits:
+      cpu: "1"
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  storageSize: 20Gi
+grafanaDashboard:
+  enabled: true
+  namespace: smp-observability
+management:
+  dragonflyUrl: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+  elasticPassword: EoJhPgUpRLeDItNenk80tWOD
+  elasticUrl: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
+  elasticUser: elastic
+  enabled: true
+  environment: Development
+  image:
+    pullPolicy: IfNotPresent
+    pullSecret: gitlab-registry
+    repository: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management
+    tag: dev-ab9da843
+  mtaApiUrl: http://smpmta-headless.smp-mta.svc.cluster.local:8000
+  nodePort: 30880
+  probeAuth: Basic YWRtaW46U21NdGEyMDI3IUFkbWlu
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+monitoring:
+  enabled: true
+  namespace: smp-observability
+  release: kube-exporters
+mta:
+  elasticHookEnabled: false
+  enabled: true
+  hostname: dev-mta.aka.sm
+  image: ghcr.io/kumocorp/kumomta
+  imageTag: latest
+  resources:
+    limits:
+      cpu: "4"
+      memory: 8Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+networkPolicy:
+  enabled: false
+smp-mta-management:
+  image:
+    tag: dev-ab9da843
+tsa:
+  enabled: true
+  replicas: 2
+  resources:
+    limits:
+      cpu: "1"
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 256Mi
