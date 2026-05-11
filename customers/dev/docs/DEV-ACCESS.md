@@ -140,7 +140,7 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.cVSpgqILYerrVJaWsWFsGrwO` (raft-snapshot service token, root policy, 32d TTL — 2026-05-04 wipe sonrası) |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.wKoYVSzVENgdYtoluoqVFuuq` (root token, no expiry — 2026-05-11 recovery; mirror at smp/system/root_token) |
 | GitLab CE (Archive) | `http://10.111.46.61:30950` (HTTP), `ssh://10.111.46.61:30022` (git SSH) | `gitlab.smp-devsecops:80` | `root` | Vault: `smp/admin_ui/gitlab_archive` (key: `password`); VSO sync -> K8s Secret `gitlab-admin-from-vault`. gitlab.com'dan migrate edilen arşiv projeleri için omnibus tek-pod (gitlab/gitlab-ce 18.11.2-ce.0). Bütün veri tek PVC altında /mnt/data; LFS dahil. smp-helm/smp-devsecops chart, sadece dev'de aktif (`gitlab.enabled=true`). |
 | Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
 | Fortify CIToken | - | - | - | `ZTg5ZDk3NjMtMmU3MC00NGNiLTk2YzctZmYzMjMzYTVjMGI5` (decoded: `e89d9763-2e70-44cb-96c7-ff3233a5c0b9`, vault: `smp/admin_ui/fortify_ci`, expires 2027-05-04) |
@@ -357,7 +357,7 @@ DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; va
 
 **Cert'i Vault'tan görüntülemek:**
 ```bash
-curl -sH "X-Vault-Token: hvs.cVSpgqILYerrVJaWsWFsGrwO" \
+curl -sH "X-Vault-Token: hvs.wKoYVSzVENgdYtoluoqVFuuq" \
   http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
