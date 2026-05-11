@@ -270,21 +270,22 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | Address (K8s internal) | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 | HA | 3 pod Raft cluster (`vault-0/1/2`) — `vault-0` active |
-| Root Token | `hvs.9xW0uGuI688mLS24IU1XIT9P` (vault.yml::vault_root_token, no expiry; mirror at `smp/system/root_token`) |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIBZl8qLfUGTbYi1XDr9fC9zsAuJxnAlm794MzyXbDD55Gh4KHGh2cy5XTHdpa2sxaUZzSGpNTmFRbkJ2eXBFUHk` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/zurich/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-09; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
-| Version | hashicorp/vault 1.21.2 |
+| Root Token | `hvs.pwbnVphXxUUeg3olTAQoIZtR` (vault.yml::vault_root_token, no expiry; mirror at `smp/system/root_token`; **re-init #4 2026-05-11 — recovery from lost shamir keys**) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIJR21ojLpSPF8CeIUeEDRYsiOsOreMVl5u7qBGqLQJWNGh4KHGh2cy5Nc1ZPa1F6eGxGQmFJSGwwZFNoV1ZyZ1Y` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/zurich/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
+| Eski tokens (geçersiz — recovery sonrası rotate) | ~~`hvs.9xW0uGuI688mLS24IU1XIT9P`~~ (eski root), ~~`hvs.CAESIBZl8qLfUGTbYi1XDr9fC9zsAuJxnAlm794MzyXbDD55Gh4KHGh2cy5XTHdpa2sxaUZzSGpNTmFRbkJ2eXBFUHk`~~ (eski app token) |
+| Version | hashicorp/vault 1.21.4 |
 | Storage | Raft (Longhorn PVC: dataStorage 10Gi, auditStorage 5Gi) |
 | KV Engine | `smp/` (v2), path: `smp/prod/Prod_<Service>_<Role>` |
 
-### Unseal Keys (3 of 5 gerekli)
+### Unseal Keys (3 of 5 gerekli — **re-init #4 2026-05-11**)
 
 | # | Key |
 |---|-----|
-| 1 | `pMJZDE3uwPrj7gY398Q2QboiP99P5eoT6bIv0Q/6axik` |
-| 2 | `A38i1K7F+LlKdFsY3qRPY3uk7LS7NHFzuMVlev66MMWD` |
-| 3 | `tTupAvc0L6owITJ/DWbrbdOfSE+ZYZazrPkj/p+ckGTf` |
-| 4 | `ekysC3Y67ghKJ3YqPfeplQ1INjjUfTLU1uFEaUEeKQE+` |
-| 5 | `Zzu1Nyrqv4BPG0iIo8OGYfVYxFzQtW/PXXyIAeyOYW+a` |
+| 1 | `o/1vno5hrmzLElm90dgiWfgkCnvSeDDJCvoGWtHFJEXR` |
+| 2 | `DysU41ey5I4H9edyH0Pyzu9lek/HTmp+L4NCbi22kx1p` |
+| 3 | `2Vff8EbPwkODrVuC+nGG4T0ySuclE4pI8lTw8p4hngtH` |
+| 4 | `UzvjrpFVYuLiedNJ6rone6yEGKGipz3E9ohy2fxGj35h` |
+| 5 | `ruzhVHH6/13YphV1Ss1Q3y4V5wYIgnTAhM7VaMEjZHFT` |
 
 ### PKI (Intermediate CA — apps pull client cert at startup)
 
@@ -298,17 +299,12 @@ Roles: data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, ke
 ### AppRole (pki-issue policy)
 
 ```
-role_id:    e7b1a49e-f9c1-5ad8-440d-018a2b15143d
-secret_id:  7676a6cc-489c-66e3-7608-e04fc5fdf40a
+role_id:    2a441bdf-4d3e-374b-68d8-02576034d4ea
+secret_id:  5ad0c07a-fabd-b1f3-7061-f30d3c05c4b0
 policy:     pki-issue (capabilities=update on pki_int/issue/*)
 ```
 
-> **Re-init #3 (2026-04-22):** Longhorn corruption nedeniyle Raft cluster dağıldı,
-> vault-1/2 PVC'leri veri kaybetti, vault-0 eski leader IP'sine takıldı. Yeni
-> init yapıldı, PKI Root + Intermediate CA + 5 role (data-server-only,
-> data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app) + AppRole
-> `playbooks/vault-bootstrap.yml --tags pki,approle --skip-tags init,unseal`
-> ile yeniden kuruldu. role_id yeni, secret_id önceki koruyor.
+> **Re-init #4 (2026-05-11):** Shamir keys lost — md/vault.yml/KV'deki 5 keys live shamir state ile uyuşmuyordu (10/10 combo generate-root MAC fail). Full destructive recovery: KV export (64 entries) + raft snapshot (37MB) backup → PVC delete + STS scale 0→1 fresh init → new root token + 5 new unseal keys → KV re-seed → PKI Root + Intermediate CA + 7 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app, smtp-app, identity-signing) + AppRole + ansible-pki role + pki-issue policy + K8s auth + smp-app policy + VSO kubernetes role bootstrap. **Eski PKI private keys kaybedildi → data-layer cert rotation gerekli** (smp-ansible vault-agent role re-run, 13 host).
 
 ### Vault Hierarchical Layout (Stage 1.1+2.1+3.1+3.2, seeded 2026-05-01)
 
