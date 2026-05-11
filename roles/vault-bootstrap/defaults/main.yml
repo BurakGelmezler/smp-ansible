@@ -119,6 +119,10 @@ vault_bootstrap_k8s_app_policy: |
   path "smp/data/*"     { capabilities = ["read", "list"] }
   path "smp/metadata/*" { capabilities = ["read", "list"] }
 
+  # PKI cert issuance — apps pull short-lived client certs at startup
+  # (SMP.Framework VaultPki -> pki_int/issue/kestrel-app).
+  path "pki_int/issue/kestrel-app" { capabilities = ["update"] }
+
 # --- VSO kubernetes role (binds SAs in N namespaces -> smp-app policy) ---
 vault_bootstrap_k8s_role_name: "vault-secrets-operator-role"
 vault_bootstrap_k8s_role_audience: "vault"
