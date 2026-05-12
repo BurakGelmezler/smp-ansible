@@ -59,7 +59,7 @@ versions:
 
   # ---------- Kubernetes stack (app versions) ----------
   kube: "1.35"
-  rke2: "v1.35.3+rke2r3"
+  rke2: "v1.35.4+rke2r1"                  # bumped 2026-05-12 (was v1.35.3+rke2r3 — Rancher stable+latest channel'da v1.35.4 yayınlandı). PROD-MTA rolling update sırasında dnf otomatik v1.35.4'e bumpladı; tüm 5 cluster parite için pin'i de güncel.
   cilium: "1.19.3"                        # was "1.19" — explicit patch pin
   kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
   helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
