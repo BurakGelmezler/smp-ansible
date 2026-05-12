@@ -60,6 +60,43 @@
         mode: "0440"
         validate: "/usr/sbin/visudo -cf %s"
 
+    # --- Legacy user cleanup ---
+    # ODC template VM'lerinde önceden kurulmuş 'odcinfra' user'ı varsa kaldır.
+    # 2026-05-12 prd-x-kubm-03'te tespit edildi (uid=1000, sudoers'ta ALL).
+    # Bu hesap müşteri tarafına bırakılmamalı.
+    - name: "cleanup | odcinfra user yoksa pas, varsa kaldır"
+      ansible.builtin.user:
+        name: odcinfra
+        state: absent
+        remove: true
+        force: true
+      register: _odcinfra_removed
+      failed_when: false
+
+    - name: "cleanup | odcinfra sudoers entry temizle (main /etc/sudoers)"
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers
+        regexp: '^\s*odcinfra\s+'
+        state: absent
+        validate: "/usr/sbin/visudo -cf %s"
+
+    - name: "cleanup | odcinfra sudoers.d drop-in (varsa) sil"
+      ansible.builtin.file:
+        path: /etc/sudoers.d/odcinfra
+        state: absent
+
+    # --- Stale thor sudo entry temizliği ---
+    # Bazı template'lerde /etc/sudoers'ta `#includedir` SONRASINDA manuel
+    # `thor ALL=(ALL) ALL` eklenmiş; bu password gerektiren kural NOPASSWD
+    # drop-in'i (sondan ikinci satır kuralı) override ediyor → sudo NOPASSWD
+    # işlemiyor (2026-05-12 8 host'ta tespit + fix). Bu satırı kaldır.
+    - name: "cleanup | stale thor ALL=(ALL) ALL line (after includedir) kaldır"
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers
+        regexp: '^\s*thor\s+ALL=\(ALL\)\s+ALL\s*$'
+        state: absent
+        validate: "/usr/sbin/visudo -cf %s"
+
     # --- Per-VM passwords (from host_vars, ansible-vault encrypted) ---
     - name: "password | set root (unique per-VM from vault)"
       ansible.builtin.user:
@@ -102,6 +139,20 @@
         path: /etc/ssh/sshd_config
         regexp: '^\s*#?\s*PasswordAuthentication\s'
         line: "PasswordAuthentication yes"
+        state: present
+        validate: "/usr/sbin/sshd -t -f %s"
+      notify: restart sshd
+
+    # sshd | ListenAddress = internal IP (public NIC üstünden brute force engelle).
+    # Worker'larda ens224 public NIC (212.2.200.x) var; varsayılan sshd 0.0.0.0:22
+    # ile public IP'den 22'ye ulaşılıyor → 2026-05-12 kubw-02 logs: 346 failed
+    # login / 5 min, 12 aktif TCP/22 brute force connection. sshd_ listen_address
+    # variable override edilebilir (default: ansible_default_ipv4.address).
+    - name: "sshd | ListenAddress = internal IP (public IP'den SSH kapansın)"
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^\s*#?\s*ListenAddress\s+'
+        line: "ListenAddress {{ sshd_listen_address | default(ansible_default_ipv4.address) }}"
         state: present
         validate: "/usr/sbin/sshd -t -f %s"
       notify: restart sshd
