@@ -79,75 +79,96 @@
 # ============================================================================
 # iLert webhook secret — auto via API (preferred) or manual fallback
 # ============================================================================
-- name: "iLert API mode: ensure alert source exists, fetch integrationUrl"
+- name: "iLert API: list all alert sources"
   when: _ilert_api_mode
   delegate_to: localhost
   become: false
-  block:
-    - name: "iLert API: list all alert sources"
-      ansible.builtin.uri:
-        # max-results: iLert API uses 50 as max (100 → HTTP 400 "must not be above 50")
-        url: "{{ alertmanager_ilert_api_base }}/alert-sources?max-results=50"
-        method: GET
-        headers:
-          Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
-          Accept: "application/json"
-        status_code: 200
-        return_content: true
-      register: _ilert_list
-      no_log: true
+  vars:
+    ansible_become: false
+  ansible.builtin.uri:
+    # max-results: iLert API uses 50 as max (100 → HTTP 400 "must not be above 50")
+    url: "{{ alertmanager_ilert_api_base }}/alert-sources?max-results=50"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
+      Accept: "application/json"
+    status_code: 200
+    return_content: true
+  register: _ilert_list
+  no_log: true
 
-    - name: "iLert API: find existing source by name"
-      ansible.builtin.set_fact:
-        _ilert_source: >-
-          {{
-            (_ilert_list.json | selectattr('name', 'equalto', alertmanager_ilert_alert_source_name) | list | first)
-            | default(none)
-          }}
+- name: "iLert API: find existing source by name"
+  when: _ilert_api_mode
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+  ansible.builtin.set_fact:
+    _ilert_source: >-
+      {{
+        (_ilert_list.json | selectattr('name', 'equalto', alertmanager_ilert_alert_source_name) | list | first)
+        | default(none)
+      }}
 
-    - name: "iLert API: create alert source if missing"
-      ansible.builtin.uri:
-        url: "{{ alertmanager_ilert_api_base }}/alert-sources"
-        method: POST
-        headers:
-          Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
-          Accept: "application/json"
-          Content-Type: "application/json"
-        body_format: json
-        body:
-          name: "{{ alertmanager_ilert_alert_source_name }}"
-          integrationType: "PROMETHEUS"
-          escalationPolicy:
-            id: "{{ alertmanager_ilert_escalation_policy_id | int }}"
-          alertPriorityRule: "{{ alertmanager_ilert_alert_priority_rule }}"
-          active: true
-        status_code: 201
-        return_content: true
-      register: _ilert_create
-      when: _ilert_source is none
-      no_log: true
+- name: "iLert API: create alert source if missing"
+  when:
+    - _ilert_api_mode
+    - _ilert_source is none
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+  ansible.builtin.uri:
+    url: "{{ alertmanager_ilert_api_base }}/alert-sources"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
+      Accept: "application/json"
+      Content-Type: "application/json"
+    body_format: json
+    body:
+      name: "{{ alertmanager_ilert_alert_source_name }}"
+      integrationType: "PROMETHEUS"
+      escalationPolicy:
+        id: "{{ alertmanager_ilert_escalation_policy_id | int }}"
+      alertPriorityRule: "{{ alertmanager_ilert_alert_priority_rule }}"
+      active: true
+    status_code: 201
+    return_content: true
+  register: _ilert_create
+  no_log: true
 
-    - name: "iLert API: set integrationUrl (existing or new)"
-      ansible.builtin.set_fact:
-        _ilert_integration_url: >-
-          {{
-            _ilert_source.integrationUrl if _ilert_source is not none
-            else _ilert_create.json.integrationUrl
-          }}
-        _ilert_source_id: >-
-          {{
-            _ilert_source.id if _ilert_source is not none
-            else _ilert_create.json.id
-          }}
+- name: "iLert API: set integrationUrl (existing or new)"
+  when: _ilert_api_mode
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+  ansible.builtin.set_fact:
+    _ilert_integration_url: >-
+      {{
+        _ilert_source.integrationUrl if _ilert_source is not none
+        else _ilert_create.json.integrationUrl
+      }}
+    _ilert_source_id: >-
+      {{
+        _ilert_source.id if _ilert_source is not none
+        else _ilert_create.json.id
+      }}
 
-    - name: "iLert API: report"
-      ansible.builtin.debug:
-        msg: >-
-          {{
-            "Reused iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
-            if _ilert_source is not none
-            else "Created iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
-          }}
+- name: "iLert API: report"
+  when: _ilert_api_mode
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+  ansible.builtin.debug:
+    msg: >-
+      {{
+        "Reused iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
+        if _ilert_source is not none
+        else "Created iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
+      }}
 
 - name: "iLert manual mode: use vault_alertmanager_ilert_webhook_url"
   when:
