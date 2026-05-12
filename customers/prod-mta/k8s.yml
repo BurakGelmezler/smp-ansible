@@ -1,23 +1,24 @@
 ---
 # =============================================================================
-# SmartMessage PROD MTA — K8s Cluster Inventory (1 master + 5 worker)
+# SmartMessage PROD MTA — K8s Cluster Inventory (3 master + 5 worker)
 # =============================================================================
 # Doruk DC, ESXi 82. Dedicated MTA cluster — sadece smpmta DaemonSet + TSA +
 # Dragonfly + management console burada. Bulutistan PROD'dan (customers/prod/)
 # tamamen AYRI cluster.
 #
-# STATUS (2026-05-11 verified):
-# - K8s v1.35.2+rke2r1, Cilium v1.19.1 (eBPF + KPR enabled)
-# - 1 master (10.111.73.70) + 5 worker (10.111.73.71-75)
-# - Cluster 2026-04-07'de rebuild edildi, aynı IP'ler.
+# STATUS (2026-05-12 verified):
+# - K8s v1.35.2+rke2r1 (kubm-01) + v1.35.3+rke2r1 (kubm-02/03)
+# - Cilium v1.19.1 (eBPF + KPR enabled)
+# - 3 master (10.111.73.69/70/76) + 5 worker (10.111.73.71-75)
+# - kubm-01 ilk master, kubm-02 2026-04-09 join, kubm-03 2026-05-12 join (HA quorum)
 # - Worker'lar hostNetwork DaemonSet için ens224 public NIC + dummy0 outbound IP'lere sahip.
 #
 # Cluster özellikleri:
-# - Tek master (HA değil) → kube-vip şimdilik DEVRE DIŞI. Master expansion (3 master)
-#   sonrasında kube-vip aktivasyonu planı var (open task).
-# - Longhorn YOK → MTA bugün Dragonfly local PV + ECK Elasticsearch (ayrı node) kullanıyor.
+# - 3-master HA — etcd quorum tamam (1 master down = cluster sağlıklı kalır)
+# - kube-vip: HENÜZ DEĞIL. NodePort üstünden API access (kubw-01 = 10.111.73.71)
+# - Longhorn: VAR (2026-05-12 kuruldu, Vault PVC'leri orada).
 # - Cilium KPR enabled (kube-proxy disabled) → eBPF dataplane.
-# - HelmChartConfig k8sServiceHost: 10.111.73.70 (master direct, HA için kube-vip beklenir).
+# - HelmChartConfig k8sServiceHost: 10.111.73.70 (master direct, kube-vip eklenince VIP'e geçer).
 #
 # Usage:
 #   ansible-playbook -i customers/prod-mta/k8s.yml playbooks/kubernetes.yml \
@@ -28,14 +29,13 @@ all:
   vars:
     rke2_token: "{{ vault_rke2_token }}"
 
-    # Tek master — kube-vip henüz aktif değil (HA için 3 master gerekir).
-    # API server direkt kubm-01 IP'sinden expose ediliyor (10.111.73.70:6443).
-    # TODO: 3 master'a çıkıldığında kube-vip ARP claim + VIP aktive edilecek.
+    # 3-master HA tamam (etcd quorum), ama kube-vip henüz aktif değil — API server
+    # direkt kubm-01 IP'sinden veya kubw-01 NodePort (10.111.73.71:6443) üstünden
+    # erişiliyor. TODO: kube-vip ARP claim + VIP setup (sonraki adım).
     rke2_vip_enabled: false
 
-    # Longhorn KAPALI — MTA cluster'da blok storage ihtiyacı yok. Dragonfly
-    # local PV (hostPath) kullanıyor, Elasticsearch ECK ayrı namespace'te.
-    rke2_longhorn_enabled: false
+    # Longhorn AÇIK (2026-05-12 kuruldu) — Vault PVC'leri burada.
+    rke2_longhorn_enabled: true
 
     rke2_cni: cilium
     gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
@@ -44,6 +44,8 @@ all:
     kube_master:
       hosts:
         prd-x-kubm-01: { ansible_host: 10.111.73.70 }
+        prd-x-kubm-02: { ansible_host: 10.111.73.69 }
+        prd-x-kubm-03: { ansible_host: 10.111.73.76 }
 
     kube_worker:
       hosts:
