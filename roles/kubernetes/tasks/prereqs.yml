@@ -6,12 +6,42 @@
 # Eksik olduğunda Longhorn RWX PVC'leri "MountVolume.MountDevice failed:
 # bad option; you might need a /sbin/mount.<type> helper" ile kalır
 # (UAT 2026-05-01 root cause).
-- name: Install required system packages (NFS client for Longhorn RWX)
+- name: Install required system packages (NFS client + iSCSI initiator for Longhorn)
   ansible.builtin.dnf:
     name:
       - nfs-utils
       - iscsi-initiator-utils
     state: present
+  when: ansible_os_family == "RedHat"
+
+# iscsi-initiator-utils RPM kurulumu sonrası iscsid SYSTEMD UNIT'i otomatik
+# enable/start olmaz; ayrıca /etc/iscsi/initiatorname.iscsi bazı durumlarda
+# RPM post-install ile yaratılmaz. Longhorn engine pod /var/lib/longhorn'da
+# iSCSI target açar ve kubelet'in /dev/longhorn/* block device'ı için iscsid
+# daemon'a connect olur — daemon yoksa engine "Failed to connect to iSCSI
+# daemon (111)" verir, volume attaching/unknown loop'unda kalır
+# (PROD prd-y-kubw-04 root cause 2026-05-11: Bulutistan reprovision sonrası
+# iscsid disabled+inactive geldi, vault-1 pod ContainerCreating'de 15dk
+# takıldı, manuel enable+start ile çözüldü).
+- name: Ensure /etc/iscsi/initiatorname.iscsi exists (RPM post-install bazen atlıyor)
+  ansible.builtin.shell: |
+    if [ ! -s /etc/iscsi/initiatorname.iscsi ]; then
+      mkdir -p /etc/iscsi
+      echo "InitiatorName=$(/sbin/iscsi-iname)" > /etc/iscsi/initiatorname.iscsi
+      chmod 0600 /etc/iscsi/initiatorname.iscsi
+      echo "created"
+    else
+      echo "exists"
+    fi
+  register: _iscsi_initiatorname
+  changed_when: "_iscsi_initiatorname.stdout == 'created'"
+  when: ansible_os_family == "RedHat"
+
+- name: Enable + start iscsid (required by Longhorn engine; RPM doesn't auto-enable)
+  ansible.builtin.systemd:
+    name: iscsid
+    enabled: true
+    state: started
   when: ansible_os_family == "RedHat"
 
 # /var/lib install folder politikası: tüm K8s + Longhorn state /mnt/data altında.
