@@ -1,0 +1,145 @@
+---
+# =============================================================================
+# Vault Seed — Infrastructure (vm_root passwords + ssh_keys)
+# =============================================================================
+# Per-host root + thor passwords ve thor SSH key'leri Vault'a kalıcı olarak
+# seed eder. Re-init/wipe sonrası bu playbook + ansible-vault encrypted
+# `vault_vm_passwords` + `vault_ssh_keys` mapları ile veriler restore edilir.
+#
+# Inputs (customers/<env>/group_vars/all/vault.yml — ansible-vault encrypted):
+#   vault_vm_passwords:
+#     <hostname>:
+#       root: <plaintext>
+#       thor: <plaintext>     # optional
+#   vault_ssh_keys:
+#     <key_name>:
+#       file: <path on controller>      # OR
+#       private_key: <inline content>
+#       user: thor                      # optional metadata
+#       key_type: rsa|ed25519           # optional metadata
+#
+# Idempotent: each entry is read first; only missing/changed values written.
+#
+# Usage:
+#   ansible-playbook -i customers/<env>/k8s.yml \
+#     playbooks/vault-seed-infrastructure.yml \
+#     --vault-password-file=~/.config/ansible/<env>-vault-pass
+#
+# Re-runnable. Use `--tags vm_root` or `--tags ssh_keys` for targeted updates.
+# =============================================================================
+
+- name: "Vault seed — infrastructure (vm_root + ssh_keys)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    vault_addr: "{{ vault_pki_addr | default('http://' ~ hostvars[groups['kube_master'][0]].ansible_host ~ ':30820') }}"
+    vault_token: "{{ vault_root_token }}"
+    smp_kv_mount: "smp"
+  tasks:
+
+    - name: Sanity check — vault auth + data vars
+      ansible.builtin.assert:
+        that:
+          - vault_token is defined and (vault_token | length) > 0
+          - (vault_vm_passwords | default({})) is mapping
+          - (vault_ssh_keys | default({})) is mapping
+        fail_msg: >-
+          Required: vault_root_token + (vault_vm_passwords OR vault_ssh_keys)
+          in customers/<env>/group_vars/all/vault.yml (encrypted).
+
+    # ---------- vm_root/<hostname> ----------
+    - name: "Read existing vm_root entries (idempotency)"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/infrastructure/vm_root/{{ item.key }}"
+        method: GET
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: _existing_vm
+      loop: "{{ vault_vm_passwords | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      tags: [vm_root]
+      no_log: true
+
+    - name: "Write missing/updated vm_root entries"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/infrastructure/vm_root/{{ item.item.key }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data: "{{ {'root_password': item.item.value.root} | combine({'thor_password': item.item.value.thor} if item.item.value.thor is defined else {}) }}"
+        status_code: [200, 204]
+      loop: "{{ _existing_vm.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when:
+        - item.status == 404 or
+          (item.json.data.data.root_password | default('')) != item.item.value.root or
+          (item.item.value.thor is defined and (item.json.data.data.thor_password | default('')) != item.item.value.thor)
+      tags: [vm_root]
+      no_log: true
+
+    # ---------- ssh_keys/<key_name> ----------
+    - name: "Load SSH key file content (if file: specified)"
+      ansible.builtin.set_fact:
+        _ssh_key_resolved: >-
+          {{
+            _ssh_key_resolved | default({}) | combine({
+              item.key: {
+                'private_key': (item.value.private_key
+                                | default(lookup('ansible.builtin.file', item.value.file)
+                                          if item.value.file is defined else '')),
+                'user':        (item.value.user     | default('thor')),
+                'key_type':    (item.value.key_type | default('rsa'))
+              }
+            })
+          }}
+      loop: "{{ vault_ssh_keys | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      tags: [ssh_keys]
+      no_log: true
+
+    - name: "Read existing ssh_keys entries (idempotency)"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/infrastructure/ssh_keys/{{ item.key }}"
+        method: GET
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: _existing_ssh
+      loop: "{{ _ssh_key_resolved | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      tags: [ssh_keys]
+      no_log: true
+
+    - name: "Write missing/updated ssh_keys entries"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/data/infrastructure/ssh_keys/{{ item.item.key }}"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data:
+            private_key: "{{ item.item.value.private_key }}"
+            user:        "{{ item.item.value.user }}"
+            key_type:    "{{ item.item.value.key_type }}"
+        status_code: [200, 204]
+      loop: "{{ _existing_ssh.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when:
+        - item.status == 404 or
+          (item.json.data.data.private_key | default('')) != item.item.value.private_key
+      tags: [ssh_keys]
+      no_log: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "VM passwords seeded: {{ vault_vm_passwords | default({}) | length }} hosts"
+          - "SSH keys seeded:     {{ vault_ssh_keys | default({}) | length }} keys"
+          - "Vault path prefix:   {{ smp_kv_mount }}/infrastructure/{vm_root,ssh_keys}/*"

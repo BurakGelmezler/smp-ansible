@@ -1,0 +1,9 @@
+---
+# Active Directory / LDAP — UAT env bind config.
+# See customers/dev/group_vars/all/ad.yml for full doc.
+# Bind password sourced from ansible-vault encrypted vault.yml
+# (key: vault_ad_bindpass).
+vault_bootstrap_ad_url: "ldaps://DORSRV-SMARTDC01.smartmessage.com:636"
+vault_bootstrap_ad_binddn: "CN=svc-vault-dev,OU=Service Users,OU=SmartMessage,DC=smartmessage,DC=com"
+vault_bootstrap_ad_basedn: "DC=smartmessage,DC=com"
+vault_bootstrap_ad_bindpass: "{{ vault_ad_bindpass }}"

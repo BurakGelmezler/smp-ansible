@@ -168,3 +168,75 @@ vault_bootstrap_approle_policy: |
   # KV-bundle template uses .Data.metadata.version for change detection.
   path "smp/data/*"     { capabilities = ["read"] }
   path "smp/metadata/*" { capabilities = ["read"] }
+
+# --- AD/LDAP authentication (idempotent, runs after K8s auth) ---
+# Inputs (override in inventory vault.yml — ansible-vault encrypted):
+#   vault_bootstrap_ad_url       — ldaps://<dc-fqdn>:636
+#   vault_bootstrap_ad_binddn    — service account DN
+#   vault_bootstrap_ad_bindpass  — service account password
+#   vault_bootstrap_ad_basedn    — search base DN
+# CA cert path defaults to certs/smdcca.pem at repo root (delegate_to: localhost).
+vault_bootstrap_ad_ca_cert_file: "{{ playbook_dir }}/../certs/smdcca.pem"
+
+# 5 persona policies — env-agnostic, identical across DEV/UAT/PROD.
+# Path scopes are organized by the canonical smp/ KV folder layout:
+#   data_layer/        — DB/MQ creds (app users)
+#   admin_ui/          — operator UI passwords (Grafana, Sonar, ArgoCD, ...)
+#   infrastructure/    — SSH keys, VM root passwords
+#   system/            — vault internals (admin-only)
+vault_bootstrap_ad_policies:
+  - name: data-layer-read
+    hcl: |
+      path "smp/data/data_layer/*"     { capabilities = ["read"] }
+      path "smp/metadata/data_layer/*" { capabilities = ["read", "list"] }
+      path "smp/metadata/data_layer"   { capabilities = ["list", "read"] }
+      path "sys/mounts"                { capabilities = ["read"] }
+      path "sys/internal/ui/mounts"    { capabilities = ["read"] }
+      path "sys/internal/ui/mounts/smp" { capabilities = ["read"] }
+  - name: data-layer-write
+    hcl: |
+      path "smp/data/data_layer/*"     { capabilities = ["create", "read", "update", "patch", "delete"] }
+      path "smp/metadata/data_layer/*" { capabilities = ["read", "list", "delete"] }
+      path "smp/metadata/data_layer"   { capabilities = ["list", "read"] }
+      path "sys/mounts"                { capabilities = ["read"] }
+      path "sys/internal/ui/mounts"    { capabilities = ["read"] }
+      path "sys/internal/ui/mounts/smp" { capabilities = ["read"] }
+  - name: admin-ui-read
+    hcl: |
+      path "smp/data/admin_ui/*"     { capabilities = ["read"] }
+      path "smp/metadata/admin_ui/*" { capabilities = ["read", "list"] }
+      path "smp/metadata/admin_ui"   { capabilities = ["list", "read"] }
+      path "sys/mounts"              { capabilities = ["read"] }
+      path "sys/internal/ui/mounts"  { capabilities = ["read"] }
+      path "sys/internal/ui/mounts/smp" { capabilities = ["read"] }
+  - name: infra-read
+    hcl: |
+      path "smp/data/infrastructure/*"     { capabilities = ["read"] }
+      path "smp/metadata/infrastructure/*" { capabilities = ["read", "list"] }
+      path "smp/metadata/infrastructure"   { capabilities = ["list", "read"] }
+      path "sys/mounts"                    { capabilities = ["read"] }
+      path "sys/internal/ui/mounts"        { capabilities = ["read"] }
+      path "sys/internal/ui/mounts/smp"    { capabilities = ["read"] }
+  - name: admin-full
+    hcl: |
+      path "smp/*"             { capabilities = ["create", "read", "update", "patch", "delete", "list"] }
+      path "sys/mounts/*"      { capabilities = ["read", "list"] }
+      path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+      path "auth/ldap/groups/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+      path "auth/ldap/users/*"  { capabilities = ["create", "read", "update", "delete", "list"] }
+      path "sys/internal/ui/*" { capabilities = ["read"] }
+
+# 5 AD-group → policy bindings. AD group names are env-agnostic — same group
+# works across DEV/UAT/PROD (each cluster's vault is independent, so group
+# membership grants per-env access scoped to that vault's data).
+vault_bootstrap_ad_group_bindings:
+  - ad_group: SMP-Vault-DataLayer-Read
+    policy: data-layer-read
+  - ad_group: SMP-Vault-DataLayer-Write
+    policy: data-layer-write
+  - ad_group: SMP-Vault-AdminUI-Read
+    policy: admin-ui-read
+  - ad_group: SMP-Vault-Infra-Read
+    policy: infra-read
+  - ad_group: SMP-Vault-Admins
+    policy: admin-full

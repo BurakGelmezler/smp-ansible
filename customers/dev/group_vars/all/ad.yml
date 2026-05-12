@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# Active Directory / LDAP — bind config for vault-bootstrap role's ldap.yml
+# =============================================================================
+# Non-sensitive AD parameters live here (URL, search base, service account DN).
+# Bind password (`vault_ad_bindpass`) is referenced as a Jinja lookup against
+# the ansible-vault encrypted `vault.yml` in the same group_vars directory.
+#
+# To set the bind password the FIRST time on a new env:
+#   ansible-vault edit customers/<env>/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/<env>-vault-pass
+#   # add:    vault_ad_bindpass: 'SmOD2027Csv7811%/'
+#
+# AD CA root cert lives at certs/smdcca.pem (delegate_to: localhost, slurped
+# at runtime). Same cert used for DEV/UAT/PROD — single DorukSRV-SMARTDC0-CA
+# root, no env-specific CA chain.
+
+# Domain controller LDAPS endpoint (TCP 636 must be reachable from
+# vault-{0,1,2} pods — confirmed in DEV via `kubectl exec vault-0 -- nc -zv`).
+vault_bootstrap_ad_url: "ldaps://DORSRV-SMARTDC01.smartmessage.com:636"
+
+# Service account used by Vault to bind + search AD. Owned by IT/AD admin.
+# Read-only on the directory; cannot mutate any object.
+vault_bootstrap_ad_binddn: "CN=svc-vault-dev,OU=Service Users,OU=SmartMessage,DC=smartmessage,DC=com"
+
+# Search base for users + groups. We let the ldap.yml task default
+# userdn=groupdn=basedn — both subtrees live under the same DC root.
+vault_bootstrap_ad_basedn: "DC=smartmessage,DC=com"
+
+# Bind password — sourced from ansible-vault encrypted vault.yml.
+# DO NOT commit the plaintext value here.
+vault_bootstrap_ad_bindpass: "{{ vault_ad_bindpass }}"
