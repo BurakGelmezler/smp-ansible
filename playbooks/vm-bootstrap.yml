@@ -78,6 +78,16 @@
       when: vault_host_thor_password is defined and vault_host_thor_password | length > 0
 
     # --- SSH daemon harden ---
+    # Rocky 9 fix: /etc/ssh/sshd_config.d/01-permitrootlogin.conf default'tan
+    # `PermitRootLogin yes` ile geliyor ve ana config'i override ediyor (Include
+    # order — first match wins). Drop-in'i kaldırmadan ana config'teki "no" set
+    # işe yaramıyor. Bu dosyayı kaldırıyoruz, sonra ana config'i set ediyoruz.
+    - name: "sshd | Rocky 9 PermitRootLogin yes drop-in'i kaldır (var ise)"
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/01-permitrootlogin.conf
+        state: absent
+      notify: restart sshd
+
     - name: "sshd | PermitRootLogin no"
       ansible.builtin.lineinfile:
         path: /etc/ssh/sshd_config
