@@ -78,6 +78,18 @@ vault_pki_addr: "http://10.111.73.71:30820"   # NodePort her node'da; kubw-01 de
 # vault_root_token vault.yml'da (encrypted) — `hvs.RsmuUS...` (CLAUDE.md backup)
 # Unseal keys (5/3) CLAUDE.md'de — Vault sealed gelirse vault operator unseal × 3
 
+# --- CoreDNS hosts plugin ---
+# Cluster-internal name resolution for SmartMessage DorukDC AD/LDAP. Vault
+# pods bind to the DC for LDAP auth (`ldaps://DORSRV-SMARTDC01.smartmessage.com:636`)
+# but the public DNS zone does not resolve internal Doruk hosts. Map the FQDN
+# to the DC IP so TLS validation against cert SAN still works.
+# FW açıldıktan sonra (10.111.73.0/24 → 10.111.74.10:636) Vault LDAPS login
+# çalışmaya başlar. Override 2026-05-12 canlı uygulandı, bu satır kalıcı kaydı.
+coredns_extra_hosts:
+  "10.111.74.10":
+    - dorsrv-smartdc01.smartmessage.com
+    - DORSRV-SMARTDC01.smartmessage.com
+
 # --- OS ---
 timezone: "Europe/Istanbul"
 # Doruk DC internal DNS — DEV/UAT ile aynı network segment
