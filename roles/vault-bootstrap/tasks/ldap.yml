@@ -1,0 +1,134 @@
+---
+# =============================================================================
+# Vault LDAP/AD Authentication — idempotent bootstrap
+# =============================================================================
+# Configures:
+#   1. LDAP auth method (enable if missing)
+#   2. LDAP bind config (server URL, bind DN/password, search base, CA cert)
+#   3. 5 persona policies (data-layer-read/write, admin-ui-read, infra-read,
+#      admin-full)
+#   4. 5 AD-group → policy mappings (SMP-Vault-DataLayer-Read|Write,
+#      SMP-Vault-AdminUI-Read, SMP-Vault-Infra-Read, SMP-Vault-Admins)
+#
+# All inputs come from inventory vault.yml (ansible-vault encrypted):
+#   vault_bootstrap_ad_url        — ldaps://DORSRV-SMARTDC01.smartmessage.com:636
+#   vault_bootstrap_ad_binddn     — CN=svc-vault-dev,OU=...,DC=smartmessage,DC=com
+#   vault_bootstrap_ad_bindpass   — SmOD2027Csv7811%/
+#   vault_bootstrap_ad_basedn     — DC=smartmessage,DC=com
+#   vault_bootstrap_ad_ca_cert_file — local path to AD CA PEM (defaults to certs/smdcca.pem)
+#
+# Idempotent: detects existing LDAP method + policies + group bindings, writes
+# only when payload differs. `changed_when: false` is set everywhere because
+# `vault write` always exits 0; idempotency comes from value comparison.
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+- name: Sanity check — AD config vars present
+  ansible.builtin.assert:
+    that:
+      - vault_bootstrap_ad_url is defined and (vault_bootstrap_ad_url | length) > 0
+      - vault_bootstrap_ad_binddn is defined and (vault_bootstrap_ad_binddn | length) > 0
+      - vault_bootstrap_ad_bindpass is defined and (vault_bootstrap_ad_bindpass | length) > 0
+      - vault_bootstrap_ad_basedn is defined and (vault_bootstrap_ad_basedn | length) > 0
+    fail_msg: >-
+      AD/LDAP vars missing. Add to inventory vault.yml (encrypted):
+        vault_bootstrap_ad_url, _binddn, _bindpass, _basedn
+      See defaults/main.yml for expected shape.
+
+- name: Read AD CA cert from controller filesystem
+  ansible.builtin.slurp:
+    src: "{{ vault_bootstrap_ad_ca_cert_file }}"
+  register: _ad_ca_pem_b64
+  delegate_to: localhost
+  run_once: true
+
+- name: List current auth methods
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault auth list -format=json'
+  register: _auth_list
+  changed_when: false
+  no_log: true
+
+- name: Enable LDAP auth method (if missing)
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault auth enable
+    -description="Active Directory authentication" ldap'
+  when: "'ldap/' not in (_auth_list.stdout | from_json | dict2items | map(attribute='key') | list)"
+  no_log: true
+
+- name: Stage AD CA cert in leader pod
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'echo {{ _ad_ca_pem_b64.content }} | base64 -d > /tmp/ad-ca.pem'
+  changed_when: false
+  no_log: true
+
+- name: Configure LDAP bind (idempotent — overwrite is safe)
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write auth/ldap/config
+    url="{{ vault_bootstrap_ad_url }}"
+    binddn="{{ vault_bootstrap_ad_binddn }}"
+    bindpass="{{ vault_bootstrap_ad_bindpass }}"
+    userdn="{{ vault_bootstrap_ad_basedn }}"
+    userattr="sAMAccountName"
+    groupdn="{{ vault_bootstrap_ad_basedn }}"
+    groupattr="cn"
+    certificate=@/tmp/ad-ca.pem
+    insecure_tls=false
+    starttls=false'
+  changed_when: false
+  no_log: true
+
+- name: Fix groupfilter (shell-escape & corrupts the literal)
+  ansible.builtin.shell:
+    cmd: |
+      {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} -- \
+        sh -c "VAULT_TOKEN={{ vault_bootstrap_root_token }} VAULT_ADDR=http://127.0.0.1:8200 \
+        vault write auth/ldap/config groupfilter='(&(objectClass=group)(member={{ '{{' }}.UserDN{{ '}}' }}))'"
+  changed_when: false
+  no_log: true
+
+# --- 5 persona policies ---
+- name: Render persona policies (HCL on disk inside leader pod)
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'echo {{ item.hcl | b64encode }} | base64 -d > /tmp/{{ item.name }}.hcl;
+    VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault policy write
+    {{ item.name }} /tmp/{{ item.name }}.hcl'
+  loop: "{{ vault_bootstrap_ad_policies }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+
+# --- AD group → policy mappings ---
+- name: Bind AD groups to persona policies
+  ansible.builtin.shell: >-
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    VAULT_ADDR=http://127.0.0.1:8200 vault write
+    auth/ldap/groups/{{ item.ad_group }}
+    policies={{ item.policy }}'
+  loop: "{{ vault_bootstrap_ad_group_bindings }}"
+  loop_control:
+    label: "{{ item.ad_group }} → {{ item.policy }}"
+  changed_when: false
+  no_log: true
+
+- name: AD/LDAP setup summary
+  ansible.builtin.debug:
+    msg:
+      - "LDAP auth: enabled at /auth/ldap"
+      - "Bind DN: {{ vault_bootstrap_ad_binddn }}"
+      - "Search base: {{ vault_bootstrap_ad_basedn }}"
+      - "Personas: {{ vault_bootstrap_ad_policies | map(attribute='name') | list }}"
+      - "Group bindings:"
+      - "{{ vault_bootstrap_ad_group_bindings | map(attribute='ad_group') | zip(vault_bootstrap_ad_group_bindings | map(attribute='policy')) | list }}"

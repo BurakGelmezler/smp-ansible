@@ -60,6 +60,13 @@
       tags: [vault-bootstrap, k8s-auth]
   tags: [vault-bootstrap, k8s-auth]
 
+- name: Include LDAP/AD auth tasks (5-persona policy + group mapping)
+  ansible.builtin.include_tasks:
+    file: ldap.yml
+    apply:
+      tags: [vault-bootstrap, ldap]
+  tags: [vault-bootstrap, ldap]
+
 - name: Final summary
   ansible.builtin.debug:
     msg:
