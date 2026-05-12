@@ -2,12 +2,28 @@
 # =============================================================================
 # k8s-alertmanager-secrets — Tasks
 # =============================================================================
+# Two parallel flows:
+#   1) Slack webhook secret    — needs vault_alertmanager_slack_webhook_url
+#   2) iLert webhook secret    — auto-ensure via API (preferred) OR
+#                                manual URL via vault_alertmanager_ilert_webhook_url
+#
+# iLert API flow (preferred):
+#   - vault_ilert_api_key required
+#   - GET /alert-sources → check if "Prometheus <ENV>" exists
+#   - If not: POST /alert-sources → create with escalation policy
+#   - Use the integrationUrl from response → write as K8s secret
+#
+# If vault_ilert_api_key is empty: fall back to vault_alertmanager_ilert_webhook_url
+# (manual mode, legacy behavior).
+# =============================================================================
 
-- name: Validate webhook URLs are set (skip silently if not — env may not use one)
+- name: Resolve flags (auto-detect mode)
   ansible.builtin.set_fact:
     _slack_url_set: "{{ alertmanager_slack_webhook_url | length > 0 }}"
-    _ilert_url_set: "{{ alertmanager_ilert_webhook_url | length > 0 }}"
+    _ilert_api_mode: "{{ alertmanager_ilert_api_key | length > 0 }}"
+    _ilert_manual_mode: "{{ alertmanager_ilert_webhook_url | length > 0 }}"
 
+# --- Namespace ---
 - name: Ensure namespace exists
   ansible.builtin.command:
     cmd: >-
@@ -22,10 +38,12 @@
     cmd: >-
       echo '{{ _ns_yaml.stdout }}' |
       {{ alertmanager_kubectl_bin }} --kubeconfig {{ alertmanager_kubeconfig }} apply -f -
-  changed_when: "'created' in _apply_ns.stdout or 'configured' in _apply_ns.stdout"
   register: _apply_ns
+  changed_when: "'created' in _apply_ns.stdout or 'configured' in _apply_ns.stdout"
 
-# --- Slack webhook secret ---
+# ============================================================================
+# Slack webhook secret
+# ============================================================================
 - name: Apply Slack webhook secret
   when: _slack_url_set
   block:
@@ -58,9 +76,88 @@
     msg: "vault_alertmanager_slack_webhook_url not set — skipping Slack secret"
   when: not _slack_url_set
 
-# --- iLert webhook secret ---
-- name: Apply iLert webhook secret
-  when: _ilert_url_set
+# ============================================================================
+# iLert webhook secret — auto via API (preferred) or manual fallback
+# ============================================================================
+- name: "iLert API mode: ensure alert source exists, fetch integrationUrl"
+  when: _ilert_api_mode
+  delegate_to: localhost
+  become: false
+  block:
+    - name: "iLert API: list all alert sources"
+      ansible.builtin.uri:
+        # max-results: iLert API uses 50 as max (100 → HTTP 400 "must not be above 50")
+        url: "{{ alertmanager_ilert_api_base }}/alert-sources?max-results=50"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
+          Accept: "application/json"
+        status_code: 200
+        return_content: true
+      register: _ilert_list
+      no_log: true
+
+    - name: "iLert API: find existing source by name"
+      ansible.builtin.set_fact:
+        _ilert_source: >-
+          {{
+            (_ilert_list.json | selectattr('name', 'equalto', alertmanager_ilert_alert_source_name) | list | first)
+            | default(none)
+          }}
+
+    - name: "iLert API: create alert source if missing"
+      ansible.builtin.uri:
+        url: "{{ alertmanager_ilert_api_base }}/alert-sources"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ alertmanager_ilert_api_key }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body_format: json
+        body:
+          name: "{{ alertmanager_ilert_alert_source_name }}"
+          integrationType: "PROMETHEUS"
+          escalationPolicy:
+            id: "{{ alertmanager_ilert_escalation_policy_id | int }}"
+          alertPriorityRule: "{{ alertmanager_ilert_alert_priority_rule }}"
+          active: true
+        status_code: 201
+        return_content: true
+      register: _ilert_create
+      when: _ilert_source is none
+      no_log: true
+
+    - name: "iLert API: set integrationUrl (existing or new)"
+      ansible.builtin.set_fact:
+        _ilert_integration_url: >-
+          {{
+            _ilert_source.integrationUrl if _ilert_source is not none
+            else _ilert_create.json.integrationUrl
+          }}
+        _ilert_source_id: >-
+          {{
+            _ilert_source.id if _ilert_source is not none
+            else _ilert_create.json.id
+          }}
+
+    - name: "iLert API: report"
+      ansible.builtin.debug:
+        msg: >-
+          {{
+            "Reused iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
+            if _ilert_source is not none
+            else "Created iLert source '" ~ alertmanager_ilert_alert_source_name ~ "' (id " ~ _ilert_source_id ~ ")"
+          }}
+
+- name: "iLert manual mode: use vault_alertmanager_ilert_webhook_url"
+  when:
+    - not _ilert_api_mode
+    - _ilert_manual_mode
+  ansible.builtin.set_fact:
+    _ilert_integration_url: "{{ alertmanager_ilert_webhook_url }}"
+
+- name: "Apply iLert webhook secret"
+  when: _ilert_api_mode or _ilert_manual_mode
   block:
     - name: Render iLert secret manifest
       ansible.builtin.set_fact:
@@ -75,7 +172,7 @@
               app.kubernetes.io/component: alertmanager-receiver
           type: Opaque
           stringData:
-            url: {{ alertmanager_ilert_webhook_url }}
+            url: {{ _ilert_integration_url }}
 
     - name: Apply iLert secret
       ansible.builtin.shell:
@@ -86,14 +183,23 @@
       changed_when: "'created' in _ilert_apply.stdout or 'configured' in _ilert_apply.stdout"
       no_log: true
 
-- name: Skip iLert secret (not configured)
+- name: "Skip iLert secret (no API key, no manual URL)"
   ansible.builtin.debug:
-    msg: "vault_alertmanager_ilert_webhook_url not set — skipping iLert secret"
-  when: not _ilert_url_set
+    msg: |
+      Neither vault_ilert_api_key NOR vault_alertmanager_ilert_webhook_url is set.
+      Skipping iLert secret. Add one of them to customers/<env>/group_vars/all/vault.yml.
+  when:
+    - not _ilert_api_mode
+    - not _ilert_manual_mode
 
+# --- Summary ---
 - name: Summary
   ansible.builtin.debug:
     msg: |
       Alertmanager secrets reconciled in namespace {{ alertmanager_namespace }}:
         - {{ alertmanager_slack_secret_name }}: {{ 'applied' if _slack_url_set else 'skipped (no URL)' }}
-        - {{ alertmanager_ilert_secret_name }}: {{ 'applied' if _ilert_url_set else 'skipped (no URL)' }}
+        - {{ alertmanager_ilert_secret_name }}: {{
+            ('applied via API (source: ' ~ alertmanager_ilert_alert_source_name ~ ')') if _ilert_api_mode
+            else 'applied via manual URL' if _ilert_manual_mode
+            else 'skipped (no API key, no URL)'
+          }}

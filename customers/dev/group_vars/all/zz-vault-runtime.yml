@@ -41,5 +41,9 @@ vault_oracle_sys_password:      "{{ lookup('community.hashi_vault.vault_kv2_get'
 
 # --- Infrastructure tokens / webhooks ---
 vault_gitlab_deploy_token:      "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/gitlab_deploy_token', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.token }}"
-vault_alertmanager_slack_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_slack', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"
-vault_alertmanager_ilert_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_ilert', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"
+# Alertmanager webhook URL Vault path'leri henuz populate edilmedi
+# (smp/data/infrastructure/alertmanager_slack & alertmanager_ilert).
+# Plaintext (vault.yml) authoritative. Stage 3 part 4'te Vault'a yazilinca
+# asagidaki 2 satir yeniden aktif edilir.
+# vault_alertmanager_slack_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_slack', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"
+# vault_alertmanager_ilert_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_ilert', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.webhook_url }}"

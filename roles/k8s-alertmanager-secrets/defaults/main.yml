@@ -6,9 +6,9 @@
 # bootstrap eder. Helm chart 'secrets:' listesinde bunlari mount eder
 # (smp-helm/customers/<env>/values/kube-prometheus.yaml).
 #
-# Bu role kube_master[0] uzerinde calisir. /etc/rancher/rke2/rke2.yaml
-# kubeconfig'i kullanir (RKE2 standardi). Idempotent — secret zaten varsa
-# update eder.
+# Bu role kube_master[0] uzerinde calisir (kubectl apply icin). iLert API
+# cagrilari delegate_to: localhost ile controller'dan yapilir.
+# Idempotent — secret/source zaten varsa update eder, yoksa yaratir.
 # =============================================================================
 
 # Hedef namespace (kube-prometheus-stack kurulumu)
@@ -21,12 +21,37 @@ alertmanager_namespace: smp-observability
 alertmanager_kubectl_bin: /usr/local/bin/kubectl
 alertmanager_kubeconfig: /etc/rancher/rke2/rke2.yaml
 
-# Slack webhook
+# --- Slack webhook ---
 alertmanager_slack_secret_name: alertmanager-slack-webhook
 alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url | default('') }}"
 
-# iLert webhook (Prometheus integration source)
+# --- iLert webhook ---
 # Secret adi env'e gore degisir: alertmanager-ilert-prom-{{ env }}
-# customers/<env>/group_vars/all/main.yml'de env: dev/uat/prod tanimli
 alertmanager_ilert_secret_name: "alertmanager-ilert-prom-{{ env | default('unknown') }}"
-alertmanager_ilert_webhook_url: "{{ vault_alertmanager_ilert_webhook_url | default('') }}"
+
+# iLert API entegrasyonu — alert source yoksa otomatik yarat, integrationUrl'i
+# secret olarak K8s'e yaz. vault'ta vault_ilert_api_key tanimliysa otomatik
+# devreye girer; tanimsizsa eski yontemle (vault_alertmanager_ilert_webhook_url)
+# fallback yapar.
+alertmanager_ilert_api_base: "https://api.ilert.com/api"
+alertmanager_ilert_api_key: "{{ vault_ilert_api_key | default('') }}"
+
+# iLert alert source adi (env basina bir tane — DEV/UAT/PROD/PROD-MTA/LEGACY-PROD)
+# Convention: "Prometheus <ENV>" — env=prod-mta -> "Prometheus PROD-MTA"
+alertmanager_ilert_alert_source_name: "Prometheus {{ env | upper }}"
+
+# Escalation policy ID — iLert UI'da Settings -> Escalation Policies'ten alinir.
+# Default: paylasilan "SRE DEV Escalation" (id 2269829, odc.ilert.com tenant).
+# Customer onboarding'inde ozel EP istenirse override edilir.
+alertmanager_ilert_escalation_policy_id: 2269829
+
+# alertPriorityRule (HIGH = critical-by-default, LOW = manual priority).
+# Prometheus integration default'u HIGH (severity=critical etiketli alarmlar
+# ZATEN gelir, iLert kendi priority routing yapar).
+alertmanager_ilert_alert_priority_rule: HIGH
+
+# Manual override — alertmanager_ilert_manual_url inventory'de set edilirse
+# API cagrisi YAPILMAZ, dogrudan bu URL kullanilir (legacy/escape hatch).
+# Normalde bos kalir; iLert API key + alert source auto-create pattern'i
+# tercih edilir.
+alertmanager_ilert_webhook_url: "{{ alertmanager_ilert_manual_url | default('') }}"
