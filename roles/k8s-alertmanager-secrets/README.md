@@ -51,8 +51,8 @@ ansible-playbook -i customers/uat/k8s.yml playbooks/k8s-alertmanager-secrets.yml
   --vault-password-file ~/.config/ansible/uat-vault-pass
 
 # Zurich PROD
-ansible-playbook -i customers/zurich/k8s.yml playbooks/k8s-alertmanager-secrets.yml \
-  --vault-password-file ~/.config/ansible/zrh-vault-pass
+ansible-playbook -i customers/legacy-prod/k8s.yml playbooks/k8s-alertmanager-secrets.yml \
+  --vault-password-file ~/.config/ansible/legacy-prod-vault-pass
 ```
 
 ## When to run

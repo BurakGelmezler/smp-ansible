@@ -2,7 +2,7 @@
 
 **Version:** 2.0 | **Tarih:** 2026-04-22 | **Ortam:** PROD | **Customer:** Zurich | **DC:** Bulutistan (Y)
 
-> **Hand-maintained** — `customer-docs` role tarafından YAZILMAZ (bkz. `customers/zurich/group_vars/all/main.yml` override).
+> **Hand-maintained** — `customer-docs` role tarafından YAZILMAZ (bkz. `customers/legacy-prod/group_vars/all/main.yml` override).
 > **Uygulama/servis credential'ları** için `ZRH-ACCESS-v2.0.md` dosyasına bakınız.
 > **Ticari koşullar, fiyat/tahsis, SLA, kapasite dağıtımı** için `ZRH-COMMERCIAL-v1.0.md` dosyasına bakınız.
 > Bu dosya sadece **VM envanteri + OS-level erişim** içindir.
@@ -128,7 +128,7 @@ Acil kapasite için provisioned, şu an boş duran rezerv VM. Sözleşme planın
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|--------------|----------|----------|
 | ZRH-Y-SPRK-01 | zrh-y-sprk-01 | 192.168.74.42 | 22 | 64 GB | 50G | 300G | Rocky 9.7 | 5.14.0-611.5.1 | spare/standby (boş — herhangi bir SMP rolü için hazır) | `Odc123456!` | (yok — `thor` user provisioned değil) |
 
-> **Kullanım:** Acil kapasite (ek worker, geçici migration target, yeni servis prototipi). Devreye alındığında: hostname yeniden adlandır → `customers/zurich/data.yml` veya `k8s.yml` inventory'sine ekle → ilgili playbook çalıştır → ZRH-COMMERCIAL §7 capacity hesabını güncelle. Yeni rolüne girince bu §3.1'den çıkarılır, ilgili §2.x altına taşınır. **Provisioning zamanı:** 2026-04-29 (Bulutistan).
+> **Kullanım:** Acil kapasite (ek worker, geçici migration target, yeni servis prototipi). Devreye alındığında: hostname yeniden adlandır → `customers/legacy-prod/data.yml` veya `k8s.yml` inventory'sine ekle → ilgili playbook çalıştır → ZRH-COMMERCIAL §7 capacity hesabını güncelle. Yeni rolüne girince bu §3.1'den çıkarılır, ilgili §2.x altına taşınır. **Provisioning zamanı:** 2026-04-29 (Bulutistan).
 >
 > **Plan vs gerçek:** §10 changelog'da rezerv slot "8 vCPU / 64 GB" olarak planlanmıştı; Bulutistan **22 vCPU / 64 GB** ile teslim etti (3× CPU + aynı RAM). Sözleşme tahsisi içinde — `ZRH-COMMERCIAL-v1.0.md §2.1` toplam VM kapasite hesabını güncelle.
 
@@ -153,7 +153,7 @@ Aşağıdakiler ayrı VM olarak deploy edilmez; K8s cluster içinde pod olarak �
 
 ## 4.1 Host-Level Exporters (Prometheus scrape targets)
 
-Host-side exporter'lar sm.ansible roller tarafından yüklenir. In-cluster Prometheus `additionalScrapeConfigs` (smp-helm `customers/zurich/values/kube-prometheus.yaml`) aşağıdaki target'ları scrape eder.
+Host-side exporter'lar sm.ansible roller tarafından yüklenir. In-cluster Prometheus `additionalScrapeConfigs` (smp-helm `customers/legacy-prod/values/kube-prometheus.yaml`) aşağıdaki target'ları scrape eder.
 
 | Rol | Host grubu | Exporter | Port | Ansible role |
 |---|---|---|---|---|
@@ -213,7 +213,7 @@ AAAECGryMLEmd2ITe+9lXKgPUWbERHOnTL6zdzgH571p4AYBDMnlsisKhO4riCcwBRc1Rp
 ## 6. Ansible Inventory
 
 ```
-smp-ansible/customers/zurich/
+smp-ansible/customers/legacy-prod/
 ├── data.yml             # Data layer inventory (etcd/psql/mong/rdis/rbmq/swfs)
 ├── k8s.yml              # RKE2 cluster inventory (kubm/kubw)
 ├── apigateway.yml       # DMZ Nginx inventory (apgw)
@@ -226,39 +226,39 @@ smp-ansible/customers/zurich/
     └── nginx.yml        # APGW override (cert_provider=static, VIP)
 ```
 
-**Ansible-Vault parolası:** `mGJsZdccfP3A3JBC` — `~/.config/ansible/zurich-vault-pass` olarak operator makinesinde tutulur (`chmod 600`).
+**Ansible-Vault parolası:** `mGJsZdccfP3A3JBC` — `~/.config/ansible/legacy-prod-vault-pass` olarak operator makinesinde tutulur (`chmod 600`).
 
 ### Deploy komutları
 
 ```bash
 # Tüm site (ilk kurulum)
-ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i customers/zurich/apigateway.yml \
-  playbooks/site.yml --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/k8s.yml -i customers/legacy-prod/data.yml -i customers/legacy-prod/apigateway.yml \
+  playbooks/site.yml --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # K8s cluster (RKE2 + Cilium + kube-vip + Longhorn + Rancher)
-ansible-playbook -i customers/zurich/k8s.yml playbooks/kubernetes.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/k8s.yml playbooks/kubernetes.yml \
+  --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # Data layer (PG Patroni + MongoDB RS + Redis Sentinel + RabbitMQ + SeaweedFS)
-ansible-playbook -i customers/zurich/data.yml playbooks/sql.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/data.yml playbooks/sql.yml \
+  --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # Patroni sadece (ör. WAL retention sonrası config update)
-ansible-playbook -i customers/zurich/data.yml playbooks/sql.yml \
+ansible-playbook -i customers/legacy-prod/data.yml playbooks/sql.yml \
   --tags postgresql --limit postgresql \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
+  --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # Nginx API Gateway
-ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/apigateway.yml playbooks/apigateway.yml \
+  --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # Vault bootstrap (init + unseal + PKI + AppRole)
-ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
-  --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/k8s.yml playbooks/vault-bootstrap.yml \
+  --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 
 # Docs yeniden render (delivery report, bookmarks)
-ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i customers/zurich/apigateway.yml \
-  playbooks/docs.yml --vault-password-file=~/.config/ansible/zurich-vault-pass
+ansible-playbook -i customers/legacy-prod/k8s.yml -i customers/legacy-prod/data.yml -i customers/legacy-prod/apigateway.yml \
+  playbooks/docs.yml --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 ```
 
 ---
@@ -294,5 +294,5 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 | 2026-04-19 | v1.1 | KUBM-03 (192.168.74.41) eklendi, 3-node control-plane Ready |
 | 2026-04-20 | v1.2 | K8s storage: Longhorn (smp-helm/longhorn-system, 3-replica, default SC). Tüm PVC Longhorn'a |
 | 2026-04-21 | v1.3 | Patroni replication incident; `patronictl reinit` ile 3 node streaming'e döndü |
-| 2026-04-22 | v2.0 | Dokümanlar Zurich için yeniden yapılandırıldı (DEV pattern'a hizalı). Patroni WAL retention canlıya uygulandı (wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). ArgoCD deploy (`smp-delivery` ns, NodePort 31180/31480). smp-helm customers/zurich/ consolidation. thor SSH key dokümana gömüldü |
+| 2026-04-22 | v2.0 | Dokümanlar Zurich için yeniden yapılandırıldı (DEV pattern'a hizalı). Patroni WAL retention canlıya uygulandı (wal_keep_size 1GB→8GB, max_slot_wal_keep_size 32GB). ArgoCD deploy (`smp-delivery` ns, NodePort 31180/31480). smp-helm customers/legacy-prod/ consolidation. thor SSH key dokümana gömüldü |
 | 2026-04-29 | v2.1 | **Live spec audit (25 VM × dmidecode -t memory + nproc).** 23 VM doc'la birebir; **2 drift düzeltildi:** (1) **SWFS-01 spec drift** — doc'taki `8 vCPU / 16 GB` hiçbir zaman aktive olmamış, live `2 vCPU / 8 GB`. Kernel boot log'larından (`/var/log/messages-20260412..20260419`) VM tarihçesi: 10 Apr install 32 GB (gold image — KM/KW/RAB/NFS/SRE/ELK rolleri için bumped 128/32/16 oynadı), 13 Apr 09:42 ZRCH-ELK01 16 GB'a indirildi, 17 Apr 11:57 ZRH-Y-SWD-01 final 8 GB. Doc artık live'a hizalı (§2.5). (2) **§3.1 Spare/Standby VM bölümü eklendi** — `zrh-y-sprk-01` (192.168.74.42, 22 vCPU / 64 GB / 50G+300G, root: `Odc123456!`). Plan 8/64'tü, Bulutistan 22/64 ile teslim etti (3× CPU + aynı RAM). §1 RESIZE PENDING note + §7 Toplam Kaynak tablosu spare dahil yeniden hesaplandı (298 vCPU / 988 GB / ~890 GB OS / ~5,0 TB data). Sözleşme aşımı yok (304 / 1.012 / 12.987 içinde 6 vCPU + 24 GB + ~3,4 TB boşluk) |

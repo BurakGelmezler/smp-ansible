@@ -94,7 +94,7 @@ all:
     # geldi). Hicbir SMP playbook'u (common, certificates, vault-agent dahil)
     # bu host'a default'da kosmaz — devreye alinacagi zaman ilgili gruba
     # tasi. Listede tutmamizin amaci:
-    #   * `ansible -i customers/zurich/data.yml all -m ping` ile health-check
+    #   * `ansible -i customers/legacy-prod/data.yml all -m ping` ile health-check
     #   * `playbooks/preflight.yml` ile kapasite + erisim dogrulama
     # SSH: root password (`Odc123456!`, vault.yml'da yok — gecici, devreye
     # alininca thor user provisioned + key-based auth'a gecilir).

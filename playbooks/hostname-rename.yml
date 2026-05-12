@@ -15,9 +15,9 @@
 #     Rename sonrası site.yml playbook'unu yeniden çalıştır.
 #
 # Kullanım:
-#   ansible-playbook -i customers/zurich/data.yml \
+#   ansible-playbook -i customers/legacy-prod/data.yml \
 #     playbooks/hostname-rename.yml --limit data_hosts \
-#     --vault-password-file=~/.config/ansible/zurich-vault-pass
+#     --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
 # =============================================================================
 
 - name: Apply inventory hostnames to OS

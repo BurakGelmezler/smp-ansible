@@ -12,10 +12,10 @@
 #   - Müşteri kurulumcusu VM'i clone etti, geçici root password seti verdi
 #     (örn: "Odc123456!"). Biz bu playbook'u bu geçici parola ile ilk kez
 #     çalıştırırız:
-#       ansible-playbook -i customers/zurich/new-vm.yml \
+#       ansible-playbook -i customers/legacy-prod/new-vm.yml \
 #         playbooks/vm-bootstrap.yml \
-#         -e @customers/zurich/host_vars/<host>.yml \
-#         --vault-password-file=~/.config/ansible/zurich-vault-pass \
+#         -e @customers/legacy-prod/host_vars/<host>.yml \
+#         --vault-password-file=~/.config/ansible/legacy-prod-vault-pass \
 #         -e ansible_user=root \
 #         -e ansible_password='<geçici-root-pass>'
 #   - host_vars/<host>.yml içinde:
@@ -23,7 +23,7 @@
 #       vault_host_thor_password (yeni unique thor pass)
 #
 # İkinci çalıştırmada root SSH disabled olduğu için thor ile gelir:
-#   ansible-playbook -i customers/zurich/data.yml playbooks/vm-bootstrap.yml \
+#   ansible-playbook -i customers/legacy-prod/data.yml playbooks/vm-bootstrap.yml \
 #     --vault-password-file=...
 # =============================================================================
 
