@@ -1,0 +1,40 @@
+Client Version: v1.35.0
+Kustomize Version: v5.7.1
+Server Version: v1.35.2+rke2r1
+---
+NAME            STATUS   ROLES                AGE   VERSION          INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                      KERNEL-VERSION                 CONTAINER-RUNTIME
+prd-x-kubm-01   Ready    control-plane,etcd   40d   v1.35.2+rke2r1   10.111.73.70   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+prd-x-kubm-02   Ready    control-plane,etcd   32d   v1.35.3+rke2r1   10.111.73.69   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.41.1.el9_7.x86_64   containerd://2.2.2-k3s1
+prd-x-kubw-01   Ready    <none>               40d   v1.35.2+rke2r1   10.111.73.71   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+prd-x-kubw-02   Ready    <none>               40d   v1.35.2+rke2r1   10.111.73.72   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+prd-x-kubw-03   Ready    <none>               35d   v1.35.2+rke2r1   10.111.73.73   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+prd-x-kubw-04   Ready    <none>               35d   v1.35.2+rke2r1   10.111.73.74   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+prd-x-kubw-05   Ready    <none>               35d   v1.35.2+rke2r1   10.111.73.75   <none>        Rocky Linux 9.7 (Blue Onyx)   5.14.0-611.36.1.el9_7.x86_64   containerd://2.1.5-k3s1
+---
+NAME                                     STATUS   AGE
+cattle-capi-system                       Active   45d
+cattle-fleet-clusters-system             Active   45d
+cattle-fleet-local-system                Active   45d
+cattle-fleet-system                      Active   45d
+cattle-global-data                       Active   45d
+cattle-impersonation-system              Active   45d
+cattle-local-user-passwords              Active   45d
+cattle-system                            Active   45d
+cattle-turtles-system                    Active   45d
+cattle-ui-plugin-system                  Active   45d
+cert-manager                             Active   45d
+cilium-secrets                           Active   36m
+cluster-fleet-local-local-1a3d67d0a899   Active   45d
+default                                  Active   45d
+fleet-default                            Active   45d
+fleet-local                              Active   45d
+kube-node-lease                          Active   45d
+kube-public                              Active   45d
+kube-system                              Active   45d
+local                                    Active   45d
+p-9wvht                                  Active   45d
+p-m7lgh                                  Active   45d
+smp-mta                                  Active   37d
+smp-observability                        Active   37d
+smp-sre                                  Active   37d
+user-5pmbr                               Active   45d

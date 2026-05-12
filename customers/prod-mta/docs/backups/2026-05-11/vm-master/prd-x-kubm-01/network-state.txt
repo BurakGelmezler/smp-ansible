@@ -1,0 +1,101 @@
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host 
+       valid_lft forever preferred_lft forever
+2: ens192: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 00:0c:29:ac:cf:df brd ff:ff:ff:ff:ff:ff
+    altname enp11s0
+    inet 10.111.73.70/24 brd 10.111.73.255 scope global noprefixroute ens192
+       valid_lft forever preferred_lft forever
+3: cilium_net@cilium_host: <BROADCAST,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default 
+    link/ether ba:dd:76:db:8e:f0 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::b8dd:76ff:fedb:8ef0/64 scope link 
+       valid_lft forever preferred_lft forever
+4: cilium_host@cilium_net: <BROADCAST,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether b6:bf:84:91:3c:af brd ff:ff:ff:ff:ff:ff
+    inet 10.42.9.239/32 scope global cilium_host
+       valid_lft forever preferred_lft forever
+    inet6 fe80::b4bf:84ff:fe91:3caf/64 scope link 
+       valid_lft forever preferred_lft forever
+7: cilium_vxlan: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default 
+    link/ether 16:3b:18:0b:08:97 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::143b:18ff:fe0b:897/64 scope link 
+       valid_lft forever preferred_lft forever
+9: lxcb3282413af19@if8: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether f6:ab:1f:76:44:36 brd ff:ff:ff:ff:ff:ff link-netns cni-053027d3-e033-1541-bc69-fe5f5839fbfa
+    inet6 fe80::f4ab:1fff:fe76:4436/64 scope link 
+       valid_lft forever preferred_lft forever
+11: lxcd37c90989d2c@if10: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 4e:87:63:99:9f:29 brd ff:ff:ff:ff:ff:ff link-netns cni-22a4360e-9f6d-0ea9-c3ca-9dfc3fcf6353
+    inet6 fe80::4c87:63ff:fe99:9f29/64 scope link 
+       valid_lft forever preferred_lft forever
+13: lxc68cb45ffcbf3@if12: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether f2:0d:f6:55:5f:3b brd ff:ff:ff:ff:ff:ff link-netns cni-c9aa6f92-bc45-d133-8a71-7154997b1d07
+    inet6 fe80::f00d:f6ff:fe55:5f3b/64 scope link 
+       valid_lft forever preferred_lft forever
+27: lxc799aaa80e9cc@if26: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 36:51:39:5c:1d:fb brd ff:ff:ff:ff:ff:ff link-netns cni-578ebf4e-6710-8f91-85f4-5b5d79f0426e
+    inet6 fe80::3451:39ff:fe5c:1dfb/64 scope link 
+       valid_lft forever preferred_lft forever
+33: lxcd513a7ba2d22@if32: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 12:54:44:a5:ed:bb brd ff:ff:ff:ff:ff:ff link-netns cni-cba25b73-6650-4450-032f-e39e70304583
+    inet6 fe80::1054:44ff:fea5:edbb/64 scope link 
+       valid_lft forever preferred_lft forever
+63: lxc72aa4159fc0a@if62: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 12:1f:b2:c7:94:23 brd ff:ff:ff:ff:ff:ff link-netns cni-e7bc96ec-19c8-bfff-c7f3-8a48e443726d
+    inet6 fe80::101f:b2ff:fec7:9423/64 scope link 
+       valid_lft forever preferred_lft forever
+71: lxcf333976bf1e9@if70: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether c2:0f:1d:99:8a:21 brd ff:ff:ff:ff:ff:ff link-netns cni-35310d98-998c-fae5-11c7-6ed7fc490bfb
+    inet6 fe80::c00f:1dff:fe99:8a21/64 scope link 
+       valid_lft forever preferred_lft forever
+79: lxc7c6ee8cd3e1d@if78: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 46:47:22:b8:ba:fc brd ff:ff:ff:ff:ff:ff link-netns cni-993b6d6c-fc26-b733-7428-91ba0ada115d
+    inet6 fe80::4447:22ff:feb8:bafc/64 scope link 
+       valid_lft forever preferred_lft forever
+83: lxc272ea39ce09d@if82: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 6a:bb:ba:e1:b4:ee brd ff:ff:ff:ff:ff:ff link-netns cni-1f5a44e3-98b0-b837-9e0c-b9df251b09d3
+    inet6 fe80::68bb:baff:fee1:b4ee/64 scope link 
+       valid_lft forever preferred_lft forever
+85: lxc16aa292ef181@if84: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether ae:b0:4f:ac:1a:39 brd ff:ff:ff:ff:ff:ff link-netns cni-fdec553c-7bb7-0e44-7c2d-400230a0f377
+    inet6 fe80::acb0:4fff:feac:1a39/64 scope link 
+       valid_lft forever preferred_lft forever
+87: lxc856b18d0552a@if86: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether ee:95:0b:08:29:5a brd ff:ff:ff:ff:ff:ff link-netns cni-79e9ac4e-c8b2-52f9-90cf-b89f44f2f329
+    inet6 fe80::ec95:bff:fe08:295a/64 scope link 
+       valid_lft forever preferred_lft forever
+101: lxc857f8d61765c@if100: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 92:91:eb:3b:a3:5f brd ff:ff:ff:ff:ff:ff link-netns cni-89da561e-89fe-d02d-4978-94ac7c27b84b
+    inet6 fe80::9091:ebff:fe3b:a35f/64 scope link 
+       valid_lft forever preferred_lft forever
+103: lxc3841a7e9bfb5@if102: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether de:9f:11:06:9b:77 brd ff:ff:ff:ff:ff:ff link-netns cni-d0c70c5a-226d-c1e5-7338-c4ee3fdc2319
+    inet6 fe80::dc9f:11ff:fe06:9b77/64 scope link 
+       valid_lft forever preferred_lft forever
+107: lxc9bf0a4fdba16@if106: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 56:82:97:e5:4e:61 brd ff:ff:ff:ff:ff:ff link-netns cni-27f4bcbf-ffd4-ff0f-b0a8-4eb3e7e4dc31
+    inet6 fe80::5482:97ff:fee5:4e61/64 scope link 
+       valid_lft forever preferred_lft forever
+133: lxc_health@if132: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 2e:61:5a:3c:ea:90 brd ff:ff:ff:ff:ff:ff link-netnsid 6
+    inet6 fe80::2c61:5aff:fe3c:ea90/64 scope link 
+       valid_lft forever preferred_lft forever
+===ROUTES===
+default via 10.111.73.1 dev ens192 proto static metric 100 
+10.42.0.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.1.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.3.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.5.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.7.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.8.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 mtu 1450 
+10.42.9.0/24 via 10.42.9.239 dev cilium_host proto kernel src 10.42.9.239 
+10.42.9.239 dev cilium_host proto kernel scope link 
+10.111.73.0/24 dev ens192 proto kernel scope link src 10.111.73.70 metric 100 
+===RULES===
+9:	from all fwmark 0x200/0xf00 lookup 2004
+100:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default

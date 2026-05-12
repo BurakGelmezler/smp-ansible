@@ -1,0 +1,505 @@
+===== HOSTNAME / KERNEL =====
+prd-x-kubw-05
+Linux prd-x-kubw-05 5.14.0-611.36.1.el9_7.x86_64 #1 SMP PREEMPT_DYNAMIC Tue Mar 3 17:30:12 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+NAME="Rocky Linux"
+VERSION="9.7 (Blue Onyx)"
+ID="rocky"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="9.7"
+
+===== /usr/local/bin/mta-ips.sh =====
+#!/bin/bash
+ip link add dummy0 type dummy 2>/dev/null
+ip link set dummy0 up
+for i in 211 212 213 214 215 216 217 218 219 220; do
+  ip addr add 212.2.200.\/32 dev dummy0 2>/dev/null
+  ip rule add from 212.2.200.\ table 100 2>/dev/null
+done
+for i in 209 210 211 212 213 214 215 216 217 218 219 220 221 222; do
+  ip addr add 212.2.203.\/32 dev dummy0 2>/dev/null
+  ip rule add from 212.2.203.\ table 100 2>/dev/null
+done
+ip route replace default via 212.2.200.193 dev ens224 table 100 2>/dev/null
+
+===== /etc/systemd/system/mta-ips.service =====
+[Unit]
+Description=MTA dummy0 IP setup
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mta-ips.sh
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+
+===== systemctl status mta-ips =====
+× mta-ips.service - MTA dummy0 IP setup
+     Loaded: loaded (/etc/systemd/system/mta-ips.service; enabled; preset: disabled)
+     Active: failed (Result: exit-code) since Wed 2026-04-08 14:23:50 +03; 1 month 2 days ago
+   Main PID: 1027 (code=exited, status=2)
+        CPU: 175ms
+
+===== /etc/sysctl.d/ listing =====
+total 28
+drwxr-xr-x.   2 root root  4096 Apr 14 14:38 .
+drwxr-xr-x. 108 root root 12288 Apr  8 14:23 ..
+-rw-r--r--.   1 root root    70 Apr 14 14:38 99-disable-ipv6.conf
+-rw-r--r--.   1 root root   103 Mar 26 23:56 99-rke2.conf
+lrwxrwxrwx.   1 root root    14 Dec  3 19:03 99-sysctl.conf -> ../sysctl.conf
+-rw-r--r--.   1 root root   350 Apr  1 01:17 99-zzz-override_cilium.conf
+
+===== /etc/sysctl.d/99-disable-ipv6.conf =====
+net.ipv6.conf.all.disable_ipv6=1
+net.ipv6.conf.default.disable_ipv6=1
+
+===== /etc/sysctl.d/99-rke2.conf =====
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward = 1
+
+===== /etc/sysctl.d/99-sysctl.conf =====
+# sysctl settings are defined through files in
+# /usr/lib/sysctl.d/, /run/sysctl.d/, and /etc/sysctl.d/.
+#
+# Vendors settings live in /usr/lib/sysctl.d/.
+# To override a whole file, create a new file with the same in
+# /etc/sysctl.d/ and put new settings there. To override
+# only specific settings, add a file with a lexically later
+# name in /etc/sysctl.d/ and put new settings there.
+#
+# For more information, see sysctl.conf(5) and sysctl.d(5).
+
+===== /etc/sysctl.d/99-zzz-override_cilium.conf =====
+
+# Disable rp_filter on Cilium interfaces since it may cause mangled packets to be dropped
+-net.ipv4.conf.lxc*.rp_filter = 0
+-net.ipv4.conf.cilium_*.rp_filter = 0
+# The kernel uses max(conf.all, conf.{dev}) as its value, so we need to set .all. to 0 as well.
+# Otherwise it will overrule the device specific settings.
+net.ipv4.conf.all.rp_filter = 0
+
+===== /etc/rancher/rke2/config.yaml =====
+server: https://10.111.73.70:9345
+token: K10921b5c7cbb2091bcb41501321ee74ede227690d9638e5ad5fee9f344f395d4a5::server:61e8098cb7b4f58a42b4e50c1b57a234
+node-name: prd-x-kubw-05
+
+===== /etc/rancher/rke2/ listing =====
+total 16
+drwxr-xr-x. 2 root root 4096 Apr  3 16:51 .
+drwxr-xr-x. 4 root root 4096 Mar 26 23:59 ..
+-rw-r--r--. 1 root root  175 Apr  6 12:12 config.yaml
+-rw-------. 1 root root  365 Apr  8 14:23 rke2-pss.yaml
+
+===== ip addr show =====
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+2: ens192: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 00:50:56:a7:53:2d brd ff:ff:ff:ff:ff:ff
+    altname enp11s0
+    inet 10.111.73.75/24 brd 10.111.73.255 scope global noprefixroute ens192
+       valid_lft forever preferred_lft forever
+3: ens224: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether 00:50:56:a7:68:f1 brd ff:ff:ff:ff:ff:ff
+    altname enp19s0
+    inet 212.2.203.209/27 scope global ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.198/27 brd 212.2.200.223 scope global noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.210/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.211/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.212/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.213/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.214/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.215/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.216/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.217/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.218/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.219/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.220/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.221/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.222/27 scope global secondary ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.211/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.212/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.213/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.214/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.215/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.216/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.217/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.218/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.219/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.220/27 brd 212.2.200.223 scope global secondary noprefixroute ens224
+       valid_lft forever preferred_lft forever
+4: dummy0: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/ether 56:76:17:73:fe:18 brd ff:ff:ff:ff:ff:ff
+    inet 212.2.200.211/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.212/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.213/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.214/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.215/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.216/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.217/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.218/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.219/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.200.220/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.209/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.210/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.211/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.212/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.213/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.214/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.215/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.216/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.217/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.218/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.219/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.220/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.221/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+    inet 212.2.203.222/32 scope global dummy0
+       valid_lft forever preferred_lft forever
+5: cilium_net@cilium_host: <BROADCAST,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default 
+    link/ether 76:77:93:32:51:f6 brd ff:ff:ff:ff:ff:ff
+6: cilium_host@cilium_net: <BROADCAST,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether ae:a4:44:5e:f5:bc brd ff:ff:ff:ff:ff:ff
+    inet 10.42.1.228/32 scope global cilium_host
+       valid_lft forever preferred_lft forever
+9: cilium_vxlan: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default 
+    link/ether 1a:3f:5d:ac:b5:6d brd ff:ff:ff:ff:ff:ff
+15: lxcb6e808d3d037@if14: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 3e:c4:1b:fd:22:eb brd ff:ff:ff:ff:ff:ff link-netns cni-b1d1f8f9-8358-8abe-e904-13053860ec1a
+17: lxc6a7bdcf4623b@if16: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 66:08:d9:c1:f6:c8 brd ff:ff:ff:ff:ff:ff link-netns cni-b2130ab3-08a0-3085-0dfb-a5788bb3712f
+19: lxc74fa1f825d79@if18: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether de:84:03:a7:ee:3e brd ff:ff:ff:ff:ff:ff link-netns cni-2860bb90-0c90-fe66-f664-dc99b0c3b260
+21: lxceb56ced2d4e0@if20: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 62:57:a7:ee:21:12 brd ff:ff:ff:ff:ff:ff link-netns cni-629be28a-6238-6563-2210-0734598505f7
+27: lxc583d427a7ee9@if26: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether f6:7e:79:9f:f8:a3 brd ff:ff:ff:ff:ff:ff link-netns cni-120027e4-20fc-7915-aa03-89fc7876b8db
+29: lxcd78379e338cf@if28: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 16:4e:14:80:0c:a4 brd ff:ff:ff:ff:ff:ff link-netns cni-1292d94a-25f5-2391-2a5c-f1cc218daac7
+39: lxc5ec6e66a38c4@if38: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 66:b3:a1:39:05:73 brd ff:ff:ff:ff:ff:ff link-netns cni-fb626a0a-0d3a-95e1-6eea-d093196b3251
+45: lxc58b4c4327690@if44: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 9e:54:1d:40:15:f4 brd ff:ff:ff:ff:ff:ff link-netns cni-0361e6c1-37cb-cc23-68d5-22b8c2a00dc2
+67: lxc_health@if66: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether 5e:0e:79:ff:50:32 brd ff:ff:ff:ff:ff:ff link-netnsid 2
+
+===== ip route show =====
+default via 10.111.73.1 dev ens192 proto static metric 100 
+10.42.0.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.42.1.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 
+10.42.1.228 dev cilium_host proto kernel scope link 
+10.42.3.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.42.5.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.42.7.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.42.8.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.42.9.0/24 via 10.42.1.228 dev cilium_host proto kernel src 10.42.1.228 mtu 1450 
+10.111.73.0/24 dev ens192 proto kernel scope link src 10.111.73.75 metric 100 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.211 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.212 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.213 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.214 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.215 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.216 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.217 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.218 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.219 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.220 metric 101 
+212.2.200.192/27 dev ens224 proto kernel scope link src 212.2.200.198 metric 101 
+212.2.203.192/27 dev ens224 proto kernel scope link src 212.2.203.209 
+
+===== ip rule show =====
+0:	from 212.2.203.181 lookup 100
+0:	from 212.2.203.182 lookup 100
+0:	from 212.2.203.183 lookup 100
+0:	from 212.2.203.184 lookup 100
+0:	from 212.2.203.185 lookup 100
+0:	from 212.2.203.186 lookup 100
+0:	from 212.2.203.187 lookup 100
+0:	from 212.2.203.188 lookup 100
+0:	from 212.2.203.189 lookup 100
+0:	from 212.2.203.190 lookup 100
+0:	from 212.2.203.191 lookup 100
+0:	from 212.2.203.192 lookup 100
+0:	from 212.2.203.193 lookup 100
+0:	from 212.2.203.194 lookup 100
+0:	from 212.2.203.195 lookup 100
+0:	from 212.2.203.196 lookup 100
+0:	from 212.2.203.197 lookup 100
+0:	from 212.2.203.198 lookup 100
+0:	from 212.2.203.199 lookup 100
+0:	from 212.2.203.200 lookup 100
+0:	from 212.2.203.201 lookup 100
+0:	from 212.2.203.202 lookup 100
+0:	from 212.2.203.203 lookup 100
+0:	from 212.2.203.204 lookup 100
+0:	from 212.2.203.205 lookup 100
+0:	from 212.2.203.206 lookup 100
+0:	from 212.2.203.207 lookup 100
+0:	from 212.2.203.208 lookup 100
+0:	from 212.2.203.209 lookup 100
+0:	from 212.2.203.210 lookup 100
+0:	from 212.2.203.211 lookup 100
+0:	from 212.2.203.212 lookup 100
+0:	from 212.2.203.213 lookup 100
+0:	from 212.2.203.214 lookup 100
+0:	from 212.2.203.215 lookup 100
+0:	from 212.2.203.216 lookup 100
+0:	from 212.2.203.217 lookup 100
+0:	from 212.2.203.218 lookup 100
+0:	from 212.2.203.219 lookup 100
+0:	from 212.2.203.220 lookup 100
+0:	from 212.2.203.221 lookup 100
+0:	from 212.2.203.222 lookup 100
+0:	from 212.2.200.211 lookup 100
+0:	from 212.2.200.212 lookup 100
+0:	from 212.2.200.213 lookup 100
+0:	from 212.2.200.214 lookup 100
+0:	from 212.2.200.215 lookup 100
+0:	from 212.2.200.216 lookup 100
+0:	from 212.2.200.217 lookup 100
+0:	from 212.2.200.218 lookup 100
+0:	from 212.2.200.219 lookup 100
+0:	from 212.2.200.220 lookup 100
+1:	from 212.2.203.179 lookup 100
+1:	from 212.2.203.180 lookup 100
+2:	from 212.2.203.177 lookup 100
+2:	from 212.2.203.178 lookup 100
+3:	from 212.2.203.175 lookup 100
+3:	from 212.2.203.176 lookup 100
+4:	from 212.2.203.173 lookup 100
+4:	from 212.2.203.174 lookup 100
+5:	from 212.2.203.171 lookup 100
+5:	from 212.2.203.172 lookup 100
+6:	from 212.2.203.169 lookup 100
+6:	from 212.2.203.170 lookup 100
+7:	from 212.2.203.167 lookup 100
+7:	from 212.2.203.168 lookup 100
+8:	from 212.2.203.165 lookup 100
+8:	from 212.2.203.166 lookup 100
+9:	from all fwmark 0x200/0xf00 lookup 2004
+9:	from 212.2.203.164 lookup 100
+10:	from 212.2.203.163 lookup 100
+11:	from 212.2.203.162 lookup 100
+12:	from 212.2.203.158 lookup 100
+13:	from 212.2.203.157 lookup 100
+14:	from 212.2.203.156 lookup 100
+15:	from 212.2.203.155 lookup 100
+16:	from 212.2.203.154 lookup 100
+17:	from 212.2.203.153 lookup 100
+18:	from 212.2.203.152 lookup 100
+19:	from 212.2.203.151 lookup 100
+20:	from 212.2.203.150 lookup 100
+21:	from 212.2.203.149 lookup 100
+22:	from 212.2.203.148 lookup 100
+23:	from 212.2.203.147 lookup 100
+24:	from 212.2.203.146 lookup 100
+25:	from 212.2.200.220 lookup 100
+26:	from 212.2.200.219 lookup 100
+27:	from 212.2.200.218 lookup 100
+28:	from 212.2.200.217 lookup 100
+29:	from 212.2.200.216 lookup 100
+30:	from 212.2.200.215 lookup 100
+31:	from 212.2.200.214 lookup 100
+32:	from 212.2.200.213 lookup 100
+33:	from 212.2.200.212 lookup 100
+34:	from 212.2.200.211 lookup 100
+35:	from 212.2.200.210 lookup 100
+36:	from 212.2.200.209 lookup 100
+37:	from 212.2.200.208 lookup 100
+38:	from 212.2.200.207 lookup 100
+39:	from 212.2.200.206 lookup 100
+40:	from 212.2.200.205 lookup 100
+41:	from 212.2.200.204 lookup 100
+42:	from 212.2.200.203 lookup 100
+43:	from 212.2.200.202 lookup 100
+44:	from 212.2.200.201 lookup 100
+45:	from 212.2.200.200 lookup 100
+46:	from 212.2.200.190 lookup 100
+47:	from 212.2.200.189 lookup 100
+48:	from 212.2.200.188 lookup 100
+49:	from 212.2.200.187 lookup 100
+50:	from 212.2.200.186 lookup 100
+51:	from 212.2.200.185 lookup 100
+52:	from 212.2.200.184 lookup 100
+53:	from 212.2.200.183 lookup 100
+54:	from 212.2.200.182 lookup 100
+55:	from 212.2.200.181 lookup 100
+56:	from 212.2.200.180 lookup 100
+57:	from 212.2.200.179 lookup 100
+58:	from 212.2.200.178 lookup 100
+59:	from 212.2.200.177 lookup 100
+60:	from 212.2.200.176 lookup 100
+61:	from 212.2.200.175 lookup 100
+62:	from 212.2.200.174 lookup 100
+63:	from 212.2.200.173 lookup 100
+64:	from 212.2.200.172 lookup 100
+65:	from 212.2.200.171 lookup 100
+66:	from 212.2.200.170 lookup 100
+67:	from 212.2.200.169 lookup 100
+68:	from 212.2.200.168 lookup 100
+69:	from 212.2.200.167 lookup 100
+70:	from 212.2.200.166 lookup 100
+71:	from 212.2.200.165 lookup 100
+72:	from 212.2.200.164 lookup 100
+73:	from 212.2.200.163 lookup 100
+74:	from 212.2.200.162 lookup 100
+75:	from 212.2.203.222 lookup 100
+76:	from 212.2.203.221 lookup 100
+77:	from 212.2.203.220 lookup 100
+78:	from 212.2.203.219 lookup 100
+79:	from 212.2.203.218 lookup 100
+80:	from 212.2.203.217 lookup 100
+81:	from 212.2.203.216 lookup 100
+82:	from 212.2.203.215 lookup 100
+83:	from 212.2.203.214 lookup 100
+84:	from 212.2.203.213 lookup 100
+85:	from 212.2.203.212 lookup 100
+86:	from 212.2.203.211 lookup 100
+87:	from 212.2.203.210 lookup 100
+88:	from 212.2.203.209 lookup 100
+89:	from 212.2.203.208 lookup 100
+90:	from 212.2.200.220 lookup 100
+91:	from 212.2.200.219 lookup 100
+92:	from 212.2.200.218 lookup 100
+93:	from 212.2.200.217 lookup 100
+94:	from 212.2.200.216 lookup 100
+95:	from 212.2.200.215 lookup 100
+96:	from 212.2.200.214 lookup 100
+97:	from 212.2.200.213 lookup 100
+98:	from 212.2.200.212 lookup 100
+99:	from 212.2.200.211 lookup 100
+100:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+
+===== ip route show table 100 =====
+default via 212.2.200.193 dev ens224 
+
+===== ip link show dummy0 =====
+4: dummy0: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/ether 56:76:17:73:fe:18 brd ff:ff:ff:ff:ff:ff
+
+===== nmcli con show =====
+NAME    UUID                                  TYPE      DEVICE 
+ens192  b3d278fb-519f-3801-ab0a-ff1201ff2300  ethernet  ens192 
+ens224  da6b95c4-ee94-413a-9eb3-7c0d7e533cc6  ethernet  ens224 
+dummy0  0b2f5d00-a4c8-4c46-97ee-bb3cb7c4118b  dummy     dummy0 
+lo      d35174ed-e3f2-4b9a-aa9f-c27a5ddcf1a9  loopback  lo     
+
+===== /etc/NetworkManager/system-connections/ listing =====
+total 16
+drwxr-xr-x. 2 root root 4096 Apr  9 20:09 .
+drwxr-xr-x. 7 root root 4096 Mar 26 23:02 ..
+-rw-------. 1 root root  293 Apr  5 18:37 ens192.nmconnection
+-rw-------. 1 root root  514 Apr  9 20:09 ens224.nmconnection
+
+===== sysctl effective (ipv6 + bridge + forwarding) =====
+net.bridge.bridge-nf-call-arptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-filter-pppoe-tagged = 0
+net.bridge.bridge-nf-filter-vlan-tagged = 0
+net.bridge.bridge-nf-pass-vlan-input-dev = 0
+net.ipv4.conf.all.bc_forwarding = 0
+net.ipv4.conf.all.forwarding = 1
+net.ipv4.conf.all.mc_forwarding = 0
+net.ipv4.conf.cilium_host.bc_forwarding = 0
+net.ipv4.conf.cilium_host.forwarding = 1
+net.ipv4.conf.cilium_host.mc_forwarding = 0
+net.ipv4.conf.cilium_net.bc_forwarding = 0
+net.ipv4.conf.cilium_net.forwarding = 1
+net.ipv4.conf.cilium_net.mc_forwarding = 0
+net.ipv4.conf.cilium_vxlan.bc_forwarding = 0
+net.ipv4.conf.cilium_vxlan.forwarding = 1
+net.ipv4.conf.cilium_vxlan.mc_forwarding = 0
+net.ipv4.conf.default.bc_forwarding = 0
+net.ipv4.conf.default.forwarding = 1
+net.ipv4.conf.default.mc_forwarding = 0
+net.ipv4.conf.dummy0.bc_forwarding = 0
+net.ipv4.conf.dummy0.forwarding = 1
+net.ipv4.conf.dummy0.mc_forwarding = 0
+net.ipv4.conf.ens192.bc_forwarding = 0
+net.ipv4.conf.ens192.forwarding = 1
+net.ipv4.conf.ens192.mc_forwarding = 0
+net.ipv4.conf.ens224.bc_forwarding = 0
+net.ipv4.conf.ens224.forwarding = 1
+net.ipv4.conf.ens224.mc_forwarding = 0
+net.ipv4.conf.lo.bc_forwarding = 0
+net.ipv4.conf.lo.forwarding = 1
+net.ipv4.conf.lo.mc_forwarding = 0
+net.ipv4.conf.lxc583d427a7ee9.bc_forwarding = 0
+net.ipv4.conf.lxc583d427a7ee9.forwarding = 1
+net.ipv4.conf.lxc583d427a7ee9.mc_forwarding = 0
+net.ipv4.conf.lxc58b4c4327690.bc_forwarding = 0
+net.ipv4.conf.lxc58b4c4327690.forwarding = 1
+net.ipv4.conf.lxc58b4c4327690.mc_forwarding = 0
+net.ipv4.conf.lxc5ec6e66a38c4.bc_forwarding = 0
+
+===== systemctl status rke2-agent =====
+● rke2-agent.service - Rancher Kubernetes Engine v2 (agent)
+     Loaded: loaded (/usr/lib/systemd/system/rke2-agent.service; enabled; preset: disabled)
+     Active: active (running) since Wed 2026-04-08 14:24:11 +03; 1 month 2 days ago
+       Docs: https://github.com/rancher/rke2#readme
+   Main PID: 1055 (rke2)
+      Tasks: 229
+     Memory: 2.9G (peak: 2.9G)
+        CPU: 1d 7h 35min 36.406s
+     CGroup: /system.slice/rke2-agent.service
+             ├─   1055 "/usr/bin/rke2 agent"
+             ├─   1882 containerd -c /var/lib/rancher/rke2/agent/etc/containerd/config.toml
+             ├─   1952 kubelet --volume-plugin-dir=/var/lib/kubelet/volumeplugins --file-check-frequency=5s --sync-frequency=30s --cloud-provider=external --config-dir=/var/lib/rancher/rke2/agent/etc/kubelet.conf.d --containerd=/run/k3s/containerd/containerd.sock --hostname-override=prd-x-kubw-05 --kubeconfig=/var/lib/rancher/rke2/agent/kubelet.kubeconfig --node-ip=10.111.73.75 --node-labels= --read-only-port=0
+             ├─   2468 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 570b9444e09ba52dbd3d65eb718daab85c2f29cf1c6ae633d17c57ed3605345d -address /run/k3s/containerd/containerd.sock
+             ├─   4182 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 191b2ab6625160c7d8ded7ffd9512060ab2203e183b7b5811a547149d5441a27 -address /run/k3s/containerd/containerd.sock
+             ├─   4420 /var/lib/rancher/rke2/data/v1.35.2-rke2r1-6a3c0ebad32c/bin/containerd-shim-runc-v2 -namespace k8s.io -id 8f1d2c2c5921b83f222c914ecd2ac725557ce984bae10c115458710744eb9c8d -address /run/k3s/containerd/containerd.sock
+
+===== firewalld status =====
+disabled
+inactive

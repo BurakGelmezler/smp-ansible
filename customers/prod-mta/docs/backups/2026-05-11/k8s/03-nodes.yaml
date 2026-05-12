@@ -1,0 +1,2012 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.70
+      etcd.rke2.cattle.io/local-snapshots-timestamp: "2026-05-11T16:17:24+03:00"
+      etcd.rke2.cattle.io/node-address: 10.111.73.70
+      etcd.rke2.cattle.io/node-name: lsprd-drkmr-01-17585036
+      flannel.alpha.coreos.com/backend-data: '{"VNI":1,"VtepMAC":"ca:e9:14:2c:e6:d9"}'
+      flannel.alpha.coreos.com/backend-type: vxlan
+      flannel.alpha.coreos.com/kube-subnet-manager: "true"
+      flannel.alpha.coreos.com/public-ip: 10.111.68.90
+      management.cattle.io/pod-limits: '{"cpu":"2500m","memory":"2348Mi"}'
+      management.cattle.io/pod-requests: '{"cpu":"1560m","memory":"3410Mi","pods":"21"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/encryption-config-hash: start-10425ee195b622bdb2c9aaa7658b617a99c6f19975114dc8f3c6b36d22ede5bd
+      rke2.io/hostname: prd-x-kubm-01
+      rke2.io/internal-ip: 10.111.73.70
+      rke2.io/node-args: '["server","--write-kubeconfig-mode","0644","--tls-san","10.111.68.90","--tls-san","10.111.73.70","--tls-san","prd-x-kubm-01","--node-name","prd-x-kubm-01","--cni","cilium","--disable-kube-proxy","true"]'
+      rke2.io/node-config-hash: QYMSQIWAT5SFDDYQCFMEWQDD2IL3QYOXCWXK3EEUXV4KY74KNG4Q====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-03-31T16:19:47Z"
+    finalizers:
+    - wrangler.cattle.io/managed-etcd-controller
+    - wrangler.cattle.io/node
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubm-01
+      kubernetes.io/os: linux
+      node-role.kubernetes.io/control-plane: "true"
+      node-role.kubernetes.io/etcd: "true"
+      node.kubernetes.io/instance-type: rke2
+    name: prd-x-kubm-01
+    resourceVersion: "28943804"
+    uid: 0a937c86-3afa-4ae3-9414-066ad5254ccf
+  spec:
+    podCIDR: 10.42.9.0/24
+    podCIDRs:
+    - 10.42.9.0/24
+    providerID: rke2://prd-x-kubm-01
+  status:
+    addresses:
+    - address: 10.111.73.70
+      type: InternalIP
+    - address: prd-x-kubm-01
+      type: Hostname
+    allocatable:
+      cpu: "4"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 7831772Ki
+      pods: "110"
+    capacity:
+      cpu: "4"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 7831772Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-05-11T13:19:59Z"
+      lastTransitionTime: "2026-04-03T13:43:20Z"
+      message: Node is a voting member of the etcd cluster
+      reason: MemberNotLearner
+      status: "True"
+      type: EtcdIsVoter
+    - lastHeartbeatTime: "2026-03-31T22:17:32Z"
+      lastTransitionTime: "2026-03-31T22:17:32Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:19:50Z"
+      lastTransitionTime: "2026-03-31T16:19:47Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:50Z"
+      lastTransitionTime: "2026-03-31T16:19:47Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:50Z"
+      lastTransitionTime: "2026-03-31T16:19:47Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:50Z"
+      lastTransitionTime: "2026-03-31T22:17:31Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/rancher@sha256:4b1eea4c10ac2af1765a3036310fd77433a8fe42e25504843c8cfe2784c45a82
+      - docker.io/rancher/rancher:v2.13.3
+      sizeBytes: 819202844
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.elastic.co/kibana/kibana@sha256:3efe85899f1d7c57140d465c1856a318f2432ff2d201c9d1183ce5558dabbd4e
+      - docker.elastic.co/kibana/kibana:8.18.0
+      sizeBytes: 436385181
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/rancher/hardened-calico@sha256:92914001fd6c4ca76700e0614fa6ef0ee6c04ea4af0b082e27876f4362e9cb89
+      - docker.io/rancher/hardened-calico:v3.31.3-build20260206
+      sizeBytes: 233302771
+    - names:
+      - docker.io/grafana/grafana@sha256:83749231c3835e390a3144e5e940203e42b9589761f20ef3169c716e734ad505
+      - docker.io/grafana/grafana:12.4.2
+      sizeBytes: 213873728
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:446e7f4f5ef192a2555e2463b64a7b1c72435874bfc81de96ad6e76d7aef0bca
+      - docker.io/rancher/hardened-kubernetes:v1.34.5-rke2r1-build20260227
+      sizeBytes: 203455854
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:5b2c61dcce24b87f1fe9ab368380c424dba3827df43d87d66480682d57478400
+      - docker.io/rancher/hardened-kubernetes:v1.35.2-rke2r1-build20260227
+      sizeBytes: 203401076
+    - names:
+      - quay.io/prometheus/prometheus@sha256:7571a304e67fbd794be02422b13627dc7de822152f74e99e2bef95d29eceecde
+      - quay.io/prometheus/prometheus:v3.10.0
+      sizeBytes: 143646693
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:eba0293ccc54a6d3aba2716b0fca8aa6a272b26620670fc0f46713af4c5ed38b
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-87a726b1
+      sizeBytes: 105793607
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:4aead14f47c6f5a23aea9c4143822f0b87bb20a8634a2581f2acf8303a323043
+      - docker.io/rancher/rke2-runtime:v1.34.5-rke2r1
+      sizeBytes: 100680323
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:f4450566a7683dd6c8c7132c4adee5c13a8714d7d4784d6fb5f5b94a7908646b
+      - docker.io/rancher/rke2-runtime:v1.35.2-rke2r1
+      sizeBytes: 100405582
+    - names:
+      - docker.io/otel/opentelemetry-collector-contrib@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+      - docker.io/otel/opentelemetry-collector-contrib:latest
+      sizeBytes: 95962680
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:2d6c98a07cae39f1bd3bc8405b1b26aff3291b934569cd8dc0c974ba0f356dba
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260210
+      sizeBytes: 64135089
+    - names:
+      - docker.io/jaegertracing/jaeger@sha256:bf7f805da4c2bc8d58a6c81ee650fdb6b8e4287698f95fbe231c09c865bc397f
+      - docker.io/jaegertracing/jaeger:2.16.0
+      sizeBytes: 56117403
+    - names:
+      - docker.dragonflydb.io/dragonflydb/dragonfly@sha256:e45de310788d110d621655f6340b5b0818d860210ad6a350a4d277d57c14349a
+      - docker.dragonflydb.io/dragonflydb/dragonfly:latest
+      sizeBytes: 53001096
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.io/rancher/hardened-snapshot-controller@sha256:e68580aab88a3477e71332d54ec9b0da8deefe8f7b37ce06499ab1c2c4c09f30
+      - docker.io/rancher/hardened-snapshot-controller:v8.4.0-build20260205
+      sizeBytes: 40554605
+    - names:
+      - docker.io/rancher/turtles@sha256:14e1c6c4cc6026e6cd99b4b6b711ded740b6883d53dd98cd55bf4424b4d1687b
+      - docker.io/rancher/turtles:v0.25.4
+      sizeBytes: 40311380
+    - names:
+      - docker.io/rancher/cluster-api-controller@sha256:313b29e3a0467734f7b9e6fca1aa7a44d6fef22b1b2c14b074ce18ee0c1a21b4
+      - docker.io/rancher/cluster-api-controller:v1.10.6
+      sizeBytes: 39203837
+    - names:
+      - quay.io/prometheus/alertmanager@sha256:88b605de9aba0410775c1eb3438f951115054e0d307f23f274a4c705f51630c1
+      - quay.io/prometheus/alertmanager:v0.31.1
+      sizeBytes: 39120596
+    - names:
+      - docker.io/rancher/mirrored-cilium-operator-generic@sha256:e7278d763e448bf6c184b0682cf98cdca078d58a27e1b2f3c906792670aa211a
+      - docker.io/rancher/mirrored-cilium-operator-generic:v1.19.1
+      sizeBytes: 33401975
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:f6ce5fab08b0804404b3213744cec4c5eef3b7a605af3f546b74d7edeb5e362e
+      - docker.io/rancher/hardened-coredns:v1.14.1-build20260206
+      sizeBytes: 30323358
+    - names:
+      - docker.io/rancher/rke2-cloud-provider@sha256:dfa105bbb2f9ff4b4a570da78efda1671a7d15a5c7b8170870bf276205014e42
+      - docker.io/rancher/rke2-cloud-provider:v1.34.4-0.20260211145917-c6017918a65c-build20260211
+      sizeBytes: 24717397
+    - names:
+      - docker.io/rancher/rke2-cloud-provider@sha256:dde60a9d2683ccc32b884b3dcc6b07d4d3818e08ae889e059a4d80e33a00ab1a
+      - docker.io/rancher/rke2-cloud-provider:v1.35.1-0.20260211145923-50fa2d70c239-build20260211
+      sizeBytes: 24286620
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - quay.io/kiwigrid/k8s-sidecar@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df
+      - quay.io/kiwigrid/k8s-sidecar:2.5.0
+      sizeBytes: 23422974
+    - names:
+      - docker.io/rancher/hardened-flannel@sha256:172d94a75a7c88af997f3e6a80298d27e8a434f7e7ea8a74009120993dfa0967
+      - docker.io/rancher/hardened-flannel:v0.28.1-build20260206
+      sizeBytes: 23040794
+    - names:
+      - docker.io/rancher/rancher-webhook@sha256:ae8e0035ec6a7ce59d407206e0b770d5d98b797a0bfebf4b15ec1010f94ff3df
+      - docker.io/rancher/rancher-webhook:v0.9.3
+      sizeBytes: 22669687
+    - names:
+      - quay.io/jetstack/cert-manager-controller@sha256:2c314feeb5e8b1a250a93be96542f086abc9df2de8e1a0cd7bd491cc7cc7ac08
+      - quay.io/jetstack/cert-manager-controller:v1.17.2
+      sizeBytes: 21615314
+    - names:
+      - docker.io/rancher/hardened-k8s-metrics-server@sha256:0148a72f3f6a9c26c2030f6d29e23c07c67bdd8f2c127b73a4e100cfa9a42c3b
+      - docker.io/rancher/hardened-k8s-metrics-server:v0.8.1-build20260206
+      sizeBytes: 21388094
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend@sha256:db1454e45dc39ca41fbf7cad31eec95d99e5b9949c39daaad0fa81ef29d56953
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend:v0.13.3
+      sizeBytes: 20665515
+    - names:
+      - quay.io/prometheus-operator/prometheus-operator@sha256:fea93ca9be807eee2f51f4d997b7a2bf073d4051d9012b45b3c84a7b9e8b3f25
+      - quay.io/prometheus-operator/prometheus-operator:v0.89.0
+      sizeBytes: 20004593
+    - names:
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:1545919b72e3ae035454fc054131e8d0f14b42ef6fc5b2ad5c751cafa6b2130e
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.18.0
+      sizeBytes: 19306162
+    - names:
+      - quay.io/jetstack/cert-manager-webhook@sha256:37b16a9dff004a755e5be11a4369aea4d5dd5895f98e1f7def886adca7f5c7b6
+      - quay.io/jetstack/cert-manager-webhook:v1.17.2
+      sizeBytes: 18673999
+    - names:
+      - docker.io/rancher/hardened-etcd@sha256:b4c30144bc1b97bc8e7c110de8c9569c608d7ad5306b36a6bb8e89675120437c
+      - docker.io/rancher/hardened-etcd:v3.6.7-k3s1-build20260227
+      sizeBytes: 17871038
+    - names:
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen@sha256:7c74a715af2c94cb734785b4d3ea1357b4f02b88e1e123c622a9cb68b62f669c
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen:v1.6.7
+      sizeBytes: 17685255
+    - names:
+      - quay.io/jetstack/cert-manager-cainjector@sha256:ec56edb1161dbcdcb60b5408dd040c877b9f70161b71270c6439ad185796b5b7
+      - quay.io/jetstack/cert-manager-cainjector:v1.17.2
+      sizeBytes: 15781247
+    - names:
+      - quay.io/prometheus-operator/prometheus-config-reloader@sha256:cb4ac6a56555bef0e202bec11e367dfe07ffb241cf4d30566b12b864692607a8
+      - quay.io/prometheus-operator/prometheus-config-reloader:v0.89.0
+      sizeBytes: 15134211
+    - names:
+      - docker.io/rancher/system-upgrade-controller@sha256:7b334b59a48c1653c9f4f18016032255fd874916c78557bc671b7c7877642f1c
+      - docker.io/rancher/system-upgrade-controller:v0.17.0
+      sizeBytes: 14940576
+    - names:
+      - docker.io/rancher/hardened-cluster-autoscaler@sha256:59a0987d4ce75f2b8842954044c8ca88ae6c62fbf5589956423c256fa7d312f0
+      - docker.io/rancher/hardened-cluster-autoscaler:v1.10.3-build20260206
+      sizeBytes: 14094631
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui@sha256:661d5de7050182d495c6497ff0b007a7a1e379648e60830dd68c4d78ae21761d
+      - docker.io/rancher/mirrored-cilium-hubble-ui:v0.13.3
+      sizeBytes: 11460612
+    - names:
+      - docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+      - docker.io/library/alpine:3.19
+      sizeBytes: 3429495
+    - names:
+      - docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      - docker.io/library/busybox:1.36
+      sizeBytes: 2217006
+    nodeInfo:
+      architecture: amd64
+      bootID: 8419715e-3efe-4345-b020-00b16683faea
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: 1ba9476c58eb45eb9b61a0c62113d7a7
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: e4504d56-3439-d3e9-8bf9-be22abaccfdf
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.69
+      etcd.rke2.cattle.io/local-snapshots-timestamp: "2026-05-11T16:17:06+03:00"
+      etcd.rke2.cattle.io/node-address: 10.111.73.69
+      etcd.rke2.cattle.io/node-name: prd-x-kubm-02-eef22969
+      management.cattle.io/pod-limits: '{"cpu":"1","memory":"1Gi"}'
+      management.cattle.io/pod-requests: '{"cpu":"950m","memory":"2058Mi","pods":"7"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/encryption-config-hash: start-10425ee195b622bdb2c9aaa7658b617a99c6f19975114dc8f3c6b36d22ede5bd
+      rke2.io/hostname: PRD-X-KUBM-02
+      rke2.io/internal-ip: 10.111.73.69
+      rke2.io/node-args: '["server","--server","https://10.111.73.70:9345","--token","********","--write-kubeconfig-mode","0644","--tls-san","10.111.68.90","--tls-san","10.111.73.70","--tls-san","10.111.73.69","--tls-san","prd-x-kubm-01","--tls-san","prd-x-kubm-02","--node-name","prd-x-kubm-02","--cni","cilium","--disable-kube-proxy","true"]'
+      rke2.io/node-config-hash: FWTBOVUF7SX47RQLAYDE3PVUT47AMO3JUMSSZLJQJSDRDCMMK2BA====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-04-09T12:34:23Z"
+    finalizers:
+    - wrangler.cattle.io/node
+    - wrangler.cattle.io/managed-etcd-controller
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubm-02
+      kubernetes.io/os: linux
+      node-role.kubernetes.io/control-plane: "true"
+      node-role.kubernetes.io/etcd: "true"
+      node.kubernetes.io/instance-type: rke2
+    name: prd-x-kubm-02
+    resourceVersion: "28943551"
+    uid: be1f3d26-d8ed-47e5-a41a-7477356cb3e4
+  spec:
+    podCIDR: 10.42.5.0/24
+    podCIDRs:
+    - 10.42.5.0/24
+    providerID: rke2://prd-x-kubm-02
+  status:
+    addresses:
+    - address: 10.111.73.69
+      type: InternalIP
+    - address: PRD-X-KUBM-02
+      type: Hostname
+    allocatable:
+      cpu: "4"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 7831772Ki
+      pods: "110"
+    capacity:
+      cpu: "4"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 7831772Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-04-09T12:35:11Z"
+      lastTransitionTime: "2026-04-09T12:35:11Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:18:29Z"
+      lastTransitionTime: "2026-04-09T12:34:34Z"
+      message: Node is a voting member of the etcd cluster
+      reason: MemberNotLearner
+      status: "True"
+      type: EtcdIsVoter
+    - lastHeartbeatTime: "2026-05-11T13:19:26Z"
+      lastTransitionTime: "2026-04-09T12:34:23Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:26Z"
+      lastTransitionTime: "2026-04-09T12:34:23Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:26Z"
+      lastTransitionTime: "2026-04-09T12:34:23Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:26Z"
+      lastTransitionTime: "2026-04-09T12:35:07Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:43a9896d411fbb8dfe486d1885b0159d88a34f6d1880fcba80f613cbb0bff87c
+      - docker.io/rancher/hardened-kubernetes:v1.35.3-rke2r1-build20260319
+      sizeBytes: 203214445
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:f6951137a3dea741884cbda207d45e594f464af2a856a345421e8ca0847c2129
+      - docker.io/rancher/rke2-runtime:v1.35.3-rke2r1
+      sizeBytes: 101248693
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:ba880fa5c941e8587e8ea162af34eaaf17b47073b368f42eadab4935626262fe
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260309
+      sizeBytes: 64197748
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:2d6c98a07cae39f1bd3bc8405b1b26aff3291b934569cd8dc0c974ba0f356dba
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260210
+      sizeBytes: 64135089
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.io/rancher/rke2-cloud-provider@sha256:dde60a9d2683ccc32b884b3dcc6b07d4d3818e08ae889e059a4d80e33a00ab1a
+      - docker.io/rancher/rke2-cloud-provider:v1.35.1-0.20260211145923-50fa2d70c239-build20260211
+      sizeBytes: 24286620
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - docker.io/rancher/hardened-etcd@sha256:b4c30144bc1b97bc8e7c110de8c9569c608d7ad5306b36a6bb8e89675120437c
+      - docker.io/rancher/hardened-etcd:v3.6.7-k3s1-build20260227
+      sizeBytes: 17871038
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - docker.io/rancher/mirrored-pause@sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893
+      - docker.io/rancher/mirrored-pause:3.6
+      sizeBytes: 301463
+    nodeInfo:
+      architecture: amd64
+      bootID: 4dd4835b-f3a2-4dda-9b36-a9b5d875dc62
+      containerRuntimeVersion: containerd://2.2.2-k3s1
+      kernelVersion: 5.14.0-611.41.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.3+rke2r1
+      machineID: 62ebbc2ff6254addaa77d3b054ed4cec
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      swap:
+        capacity: 13027504128
+      systemUUID: a9cb2742-c124-6ac9-3fdb-e7e423fcaab2
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.71
+      flannel.alpha.coreos.com/backend-data: '{"VNI":1,"VtepMAC":"f6:dc:16:bb:9e:0d"}'
+      flannel.alpha.coreos.com/backend-type: vxlan
+      flannel.alpha.coreos.com/kube-subnet-manager: "true"
+      flannel.alpha.coreos.com/public-ip: 10.111.68.91
+      management.cattle.io/pod-limits: '{"cpu":"10","memory":"16Gi"}'
+      management.cattle.io/pod-requests: '{"cpu":"1900m","memory":"5130Mi","pods":"8"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/hostname: prd-x-kubw-01
+      rke2.io/internal-ip: 10.111.73.71
+      rke2.io/node-args: '["agent","--server","https://10.111.73.70:9345","--token","********","--node-name","prd-x-kubw-01"]'
+      rke2.io/node-config-hash: I2HMVQHG3YUWAJZWLXWALHYDFV5V6VQDQGPKPWFB4LDXVMEN5R2Q====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-03-31T16:18:45Z"
+    finalizers:
+    - wrangler.cattle.io/managed-etcd-controller
+    - wrangler.cattle.io/node
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubw-01
+      kubernetes.io/os: linux
+      node.kubernetes.io/instance-type: rke2
+      role: mta
+    name: prd-x-kubw-01
+    resourceVersion: "28941920"
+    uid: 58f46d6a-fb47-4a59-836b-d139a3ca0d92
+  spec:
+    podCIDR: 10.42.8.0/24
+    podCIDRs:
+    - 10.42.8.0/24
+    providerID: rke2://prd-x-kubw-01
+  status:
+    addresses:
+    - address: 10.111.73.71
+      type: InternalIP
+    - address: prd-x-kubw-01
+      type: Hostname
+    allocatable:
+      cpu: "8"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32567504Ki
+      pods: "110"
+    capacity:
+      cpu: "8"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32567504Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-03-31T22:17:31Z"
+      lastTransitionTime: "2026-03-31T22:17:31Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:15:52Z"
+      lastTransitionTime: "2026-04-09T15:51:40Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:52Z"
+      lastTransitionTime: "2026-04-09T15:51:40Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:52Z"
+      lastTransitionTime: "2026-04-09T15:51:40Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:52Z"
+      lastTransitionTime: "2026-04-09T15:51:40Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - registry.gitlab.com/smartmessage/devops-team/sre-tools@sha256:5d0f3a0ae7c32a786fee1bfc973c0e43d6f9c577c595788ae084f71c30c45de7
+      - registry.gitlab.com/smartmessage/devops-team/sre-tools:latest
+      sizeBytes: 840426067
+    - names:
+      - docker.elastic.co/elasticsearch/elasticsearch@sha256:70b37a809f04cd86e14460f959ff33c272a38f24268eee8b913c2cc73ac86c88
+      - docker.elastic.co/elasticsearch/elasticsearch:8.18.0
+      sizeBytes: 714456054
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/rancher/hardened-calico@sha256:92914001fd6c4ca76700e0614fa6ef0ee6c04ea4af0b082e27876f4362e9cb89
+      - docker.io/rancher/hardened-calico:v3.31.3-build20260206
+      sizeBytes: 233302771
+    - names:
+      - docker.io/grafana/grafana@sha256:83749231c3835e390a3144e5e940203e42b9589761f20ef3169c716e734ad505
+      - docker.io/grafana/grafana:12.4.2
+      sizeBytes: 213873728
+    - names:
+      - docker.io/nicolaka/netshoot@sha256:47b907d662d139d1e2f22bfe14f4efca1e3f1feed283572f47c970c780c03b61
+      - docker.io/nicolaka/netshoot:latest
+      sizeBytes: 212842400
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:446e7f4f5ef192a2555e2463b64a7b1c72435874bfc81de96ad6e76d7aef0bca
+      - docker.io/rancher/hardened-kubernetes:v1.34.5-rke2r1-build20260227
+      sizeBytes: 203455854
+    - names:
+      - quay.io/prometheus/prometheus@sha256:131bf4c9d8a0337782ea8b753249f4903afac01379f3cced87ceaf8ca82ab9f3
+      - quay.io/prometheus/prometheus:v3.11.0
+      sizeBytes: 152919246
+    - names:
+      - docker.io/rancher/shell@sha256:c10d63f1b4158cf1a0fd64b166b9bf1ab166a64eec44f7fb097846cb04c323bd
+      - docker.io/rancher/shell:v0.6.2
+      sizeBytes: 113276169
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:888c7bfc0330bec40fb788da194e2fdb67009c54ab02176acc38b7dbe1c99f09
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:latest
+      sizeBytes: 106264381
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:4aead14f47c6f5a23aea9c4143822f0b87bb20a8634a2581f2acf8303a323043
+      - docker.io/rancher/rke2-runtime:v1.34.5-rke2r1
+      sizeBytes: 100680323
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:f4450566a7683dd6c8c7132c4adee5c13a8714d7d4784d6fb5f5b94a7908646b
+      - docker.io/rancher/rke2-runtime:v1.35.2-rke2r1
+      sizeBytes: 100405582
+    - names:
+      - docker.io/otel/opentelemetry-collector-contrib@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+      - docker.io/otel/opentelemetry-collector-contrib:latest
+      sizeBytes: 95962680
+    - names:
+      - docker.io/jaegertracing/jaeger@sha256:bf7f805da4c2bc8d58a6c81ee650fdb6b8e4287698f95fbe231c09c865bc397f
+      - docker.io/jaegertracing/jaeger:2.16.0
+      sizeBytes: 56117403
+    - names:
+      - docker.dragonflydb.io/dragonflydb/dragonfly@sha256:e45de310788d110d621655f6340b5b0818d860210ad6a350a4d277d57c14349a
+      - docker.dragonflydb.io/dragonflydb/dragonfly:latest
+      sizeBytes: 53001096
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.io/rancher/hardened-snapshot-controller@sha256:e68580aab88a3477e71332d54ec9b0da8deefe8f7b37ce06499ab1c2c4c09f30
+      - docker.io/rancher/hardened-snapshot-controller:v8.4.0-build20260205
+      sizeBytes: 40554605
+    - names:
+      - docker.io/rancher/turtles@sha256:14e1c6c4cc6026e6cd99b4b6b711ded740b6883d53dd98cd55bf4424b4d1687b
+      - docker.io/rancher/turtles:v0.25.4
+      sizeBytes: 40311380
+    - names:
+      - docker.io/rancher/cluster-api-controller@sha256:313b29e3a0467734f7b9e6fca1aa7a44d6fef22b1b2c14b074ce18ee0c1a21b4
+      - docker.io/rancher/cluster-api-controller:v1.10.6
+      sizeBytes: 39203837
+    - names:
+      - quay.io/prometheus/alertmanager@sha256:88b605de9aba0410775c1eb3438f951115054e0d307f23f274a4c705f51630c1
+      - quay.io/prometheus/alertmanager:v0.31.1
+      sizeBytes: 39120596
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:f6ce5fab08b0804404b3213744cec4c5eef3b7a605af3f546b74d7edeb5e362e
+      - docker.io/rancher/hardened-coredns:v1.14.1-build20260206
+      sizeBytes: 30323358
+    - names:
+      - quay.io/kiwigrid/k8s-sidecar@sha256:6e9db2cd6630a663dfa9eec59916f8c289d1efa725a6e2d92ec1b5fef31bbd3d
+      - quay.io/kiwigrid/k8s-sidecar:2.5.4
+      sizeBytes: 28440687
+    - names:
+      - docker.io/rancher/fleet-agent@sha256:6f0ad4f0ba0e3c98a2e91fa0f51b0b6b7593f4f1d5ccdcccc2e8eeb89b01822e
+      - docker.io/rancher/fleet-agent:v0.14.3
+      sizeBytes: 26827808
+    - names:
+      - quay.io/kiwigrid/k8s-sidecar@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df
+      - quay.io/kiwigrid/k8s-sidecar:2.5.0
+      sizeBytes: 23422974
+    - names:
+      - docker.io/rancher/hardened-flannel@sha256:172d94a75a7c88af997f3e6a80298d27e8a434f7e7ea8a74009120993dfa0967
+      - docker.io/rancher/hardened-flannel:v0.28.1-build20260206
+      sizeBytes: 23040794
+    - names:
+      - docker.io/rancher/rancher-webhook@sha256:ae8e0035ec6a7ce59d407206e0b770d5d98b797a0bfebf4b15ec1010f94ff3df
+      - docker.io/rancher/rancher-webhook:v0.9.3
+      sizeBytes: 22669687
+    - names:
+      - quay.io/jetstack/cert-manager-controller@sha256:2c314feeb5e8b1a250a93be96542f086abc9df2de8e1a0cd7bd491cc7cc7ac08
+      - quay.io/jetstack/cert-manager-controller:v1.17.2
+      sizeBytes: 21615314
+    - names:
+      - docker.io/rancher/hardened-k8s-metrics-server@sha256:0148a72f3f6a9c26c2030f6d29e23c07c67bdd8f2c127b73a4e100cfa9a42c3b
+      - docker.io/rancher/hardened-k8s-metrics-server:v0.8.1-build20260206
+      sizeBytes: 21388094
+    - names:
+      - quay.io/prometheus-operator/prometheus-operator@sha256:fea93ca9be807eee2f51f4d997b7a2bf073d4051d9012b45b3c84a7b9e8b3f25
+      - quay.io/prometheus-operator/prometheus-operator:v0.89.0
+      sizeBytes: 20004593
+    - names:
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:1545919b72e3ae035454fc054131e8d0f14b42ef6fc5b2ad5c751cafa6b2130e
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.18.0
+      sizeBytes: 19306162
+    - names:
+      - quay.io/jetstack/cert-manager-webhook@sha256:37b16a9dff004a755e5be11a4369aea4d5dd5895f98e1f7def886adca7f5c7b6
+      - quay.io/jetstack/cert-manager-webhook:v1.17.2
+      sizeBytes: 18673999
+    - names:
+      - quay.io/prometheus-operator/prometheus-config-reloader@sha256:cb4ac6a56555bef0e202bec11e367dfe07ffb241cf4d30566b12b864692607a8
+      - quay.io/prometheus-operator/prometheus-config-reloader:v0.89.0
+      sizeBytes: 15134211
+    - names:
+      - docker.io/rancher/system-upgrade-controller@sha256:7b334b59a48c1653c9f4f18016032255fd874916c78557bc671b7c7877642f1c
+      - docker.io/rancher/system-upgrade-controller:v0.17.0
+      sizeBytes: 14940576
+    - names:
+      - docker.io/rancher/hardened-cluster-autoscaler@sha256:59a0987d4ce75f2b8842954044c8ca88ae6c62fbf5589956423c256fa7d312f0
+      - docker.io/rancher/hardened-cluster-autoscaler:v1.10.3-build20260206
+      sizeBytes: 14094631
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - ghcr.io/jkroepke/kube-webhook-certgen@sha256:847cb52a10f9763e7ae6f7940a842f3914b6f72fdf32813b37b30b0cfdea77f4
+      - ghcr.io/jkroepke/kube-webhook-certgen:1.7.9
+      sizeBytes: 12943403
+    - names:
+      - docker.io/library/alpine@sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659
+      - docker.io/library/alpine:latest
+      sizeBytes: 3872672
+    - names:
+      - docker.io/library/alpine@sha256:c3f8e73fdb79deaebaa2037150150191b9dcbfba68b4a46d70103204c53f4709
+      - docker.io/library/alpine:3.21
+      sizeBytes: 3654593
+    - names:
+      - docker.io/library/busybox@sha256:1487d0af5f52b4ba31c7e465126ee2123fe3f2305d638e7827681e7cf6c83d5e
+      - docker.io/library/busybox:1.37.0
+      - docker.io/library/busybox:latest
+      sizeBytes: 2222002
+    - names:
+      - docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      - docker.io/library/busybox:1.36
+      sizeBytes: 2217006
+    - names:
+      - docker.io/rancher/mirrored-pause@sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893
+      - docker.io/rancher/mirrored-pause:3.6
+      sizeBytes: 301463
+    nodeInfo:
+      architecture: amd64
+      bootID: 4b168963-77fe-4803-98a2-12eacd04b631
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: 1ba9476c58eb45eb9b61a0c62113d7a7
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: 3bf22742-6557-7ffb-0a40-da767407907e
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.72
+      flannel.alpha.coreos.com/backend-data: '{"VNI":1,"VtepMAC":"c6:a3:28:69:60:3b"}'
+      flannel.alpha.coreos.com/backend-type: vxlan
+      flannel.alpha.coreos.com/kube-subnet-manager: "true"
+      flannel.alpha.coreos.com/public-ip: 10.111.68.92
+      management.cattle.io/pod-limits: '{"cpu":"6600m","memory":"11648Mi"}'
+      management.cattle.io/pod-requests: '{"cpu":"900m","memory":"1034Mi","pods":"8"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/hostname: prd-x-kubw-02
+      rke2.io/internal-ip: 10.111.73.72
+      rke2.io/node-args: '["agent","--server","https://10.111.73.70:9345","--token","********","--node-name","prd-x-kubw-02"]'
+      rke2.io/node-config-hash: BWUGYTYP65XSDFMIAECTHQP372SASLDKQ2N2FHW3BIFQFSHWZNCQ====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-03-31T16:17:34Z"
+    finalizers:
+    - wrangler.cattle.io/managed-etcd-controller
+    - wrangler.cattle.io/node
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubw-02
+      kubernetes.io/os: linux
+      node.kubernetes.io/instance-type: rke2
+      role: mta
+    name: prd-x-kubw-02
+    resourceVersion: "28941746"
+    uid: 0a3c7471-5646-4326-bf74-314c55c0d146
+  spec:
+    podCIDR: 10.42.7.0/24
+    podCIDRs:
+    - 10.42.7.0/24
+    providerID: rke2://prd-x-kubw-02
+  status:
+    addresses:
+    - address: 10.111.73.72
+      type: InternalIP
+    - address: prd-x-kubw-02
+      type: Hostname
+    allocatable:
+      cpu: "8"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854244Ki
+      pods: "110"
+    capacity:
+      cpu: "8"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854244Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-03-31T22:17:32Z"
+      lastTransitionTime: "2026-03-31T22:17:32Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:15:29Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:29Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:29Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:15:29Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/rancher@sha256:4b1eea4c10ac2af1765a3036310fd77433a8fe42e25504843c8cfe2784c45a82
+      - docker.io/rancher/rancher:v2.13.3
+      sizeBytes: 819202844
+    - names:
+      - docker.elastic.co/beats/heartbeat@sha256:b33239ad7a32c618f7e8322329f47d7cbff9f8beea40dbb1d767efc0b9f94549
+      - docker.elastic.co/beats/heartbeat:8.18.0
+      sizeBytes: 760814451
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/rancher/hardened-calico@sha256:92914001fd6c4ca76700e0614fa6ef0ee6c04ea4af0b082e27876f4362e9cb89
+      - docker.io/rancher/hardened-calico:v3.31.3-build20260206
+      sizeBytes: 233302771
+    - names:
+      - docker.io/grafana/grafana@sha256:83749231c3835e390a3144e5e940203e42b9589761f20ef3169c716e734ad505
+      - docker.io/grafana/grafana:12.4.2
+      sizeBytes: 213873728
+    - names:
+      - docker.io/nicolaka/netshoot@sha256:47b907d662d139d1e2f22bfe14f4efca1e3f1feed283572f47c970c780c03b61
+      - docker.io/nicolaka/netshoot:latest
+      sizeBytes: 212842400
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:446e7f4f5ef192a2555e2463b64a7b1c72435874bfc81de96ad6e76d7aef0bca
+      - docker.io/rancher/hardened-kubernetes:v1.34.5-rke2r1-build20260227
+      sizeBytes: 203455854
+    - names:
+      - quay.io/prometheus/prometheus@sha256:7571a304e67fbd794be02422b13627dc7de822152f74e99e2bef95d29eceecde
+      - quay.io/prometheus/prometheus:v3.10.0
+      sizeBytes: 143646693
+    - names:
+      - docker.io/rancher/shell@sha256:c10d63f1b4158cf1a0fd64b166b9bf1ab166a64eec44f7fb097846cb04c323bd
+      - docker.io/rancher/shell:v0.6.2
+      sizeBytes: 113276169
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:f1e9610b82402d727f36041db84419963c5642ac0220edd547a1c71810a71de7
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-8bbca5e4
+      sizeBytes: 105972113
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:dd52e0298b86aea4295b290bb000f6319d17d85070d078932bd8bdd629801594
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ab9da843
+      sizeBytes: 105892790
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:183a7fd6057aeee2cf97233a0755e644c7e1ee2dc8b7fb630f4bcce936bef8d6
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:latest
+      sizeBytes: 105889973
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:8b3b8569930dfbb7fa2c47932955f9e18ce2420d808cbf605afc4a33ef797659
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-3006e331
+      sizeBytes: 105830174
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:4aead14f47c6f5a23aea9c4143822f0b87bb20a8634a2581f2acf8303a323043
+      - docker.io/rancher/rke2-runtime:v1.34.5-rke2r1
+      sizeBytes: 100680323
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:f4450566a7683dd6c8c7132c4adee5c13a8714d7d4784d6fb5f5b94a7908646b
+      - docker.io/rancher/rke2-runtime:v1.35.2-rke2r1
+      sizeBytes: 100405582
+    - names:
+      - docker.io/otel/opentelemetry-collector-contrib@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+      - docker.io/otel/opentelemetry-collector-contrib:0.148.0
+      - docker.io/otel/opentelemetry-collector-contrib:latest
+      sizeBytes: 95962680
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:ba880fa5c941e8587e8ea162af34eaaf17b47073b368f42eadab4935626262fe
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260309
+      sizeBytes: 64197748
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:2d6c98a07cae39f1bd3bc8405b1b26aff3291b934569cd8dc0c974ba0f356dba
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260210
+      sizeBytes: 64135089
+    - names:
+      - docker.io/jaegertracing/jaeger@sha256:bf7f805da4c2bc8d58a6c81ee650fdb6b8e4287698f95fbe231c09c865bc397f
+      - docker.io/jaegertracing/jaeger:2.16.0
+      sizeBytes: 56117403
+    - names:
+      - docker.dragonflydb.io/dragonflydb/dragonfly@sha256:e45de310788d110d621655f6340b5b0818d860210ad6a350a4d277d57c14349a
+      - docker.dragonflydb.io/dragonflydb/dragonfly:latest
+      sizeBytes: 53001096
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.io/rancher/cluster-api-controller@sha256:313b29e3a0467734f7b9e6fca1aa7a44d6fef22b1b2c14b074ce18ee0c1a21b4
+      - docker.io/rancher/cluster-api-controller:v1.10.6
+      sizeBytes: 39203837
+    - names:
+      - docker.io/rancher/mirrored-cilium-operator-generic@sha256:e7278d763e448bf6c184b0682cf98cdca078d58a27e1b2f3c906792670aa211a
+      - docker.io/rancher/mirrored-cilium-operator-generic:v1.19.1
+      sizeBytes: 33401975
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:f6ce5fab08b0804404b3213744cec4c5eef3b7a605af3f546b74d7edeb5e362e
+      - docker.io/rancher/hardened-coredns:v1.14.1-build20260206
+      sizeBytes: 30323358
+    - names:
+      - docker.io/rancher/fleet-agent@sha256:6f0ad4f0ba0e3c98a2e91fa0f51b0b6b7593f4f1d5ccdcccc2e8eeb89b01822e
+      - docker.io/rancher/fleet-agent:v0.14.3
+      sizeBytes: 26827808
+    - names:
+      - docker.io/rancher/kube-webhook-certgen@sha256:b56de68eb195fb611e99b683a273323f88aa817e2a71a366ffef2b1276006553
+      - docker.io/rancher/kube-webhook-certgen:v1.14.5-hardened1
+      sizeBytes: 26542757
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - quay.io/kiwigrid/k8s-sidecar@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df
+      - quay.io/kiwigrid/k8s-sidecar:2.5.0
+      sizeBytes: 23422974
+    - names:
+      - docker.io/rancher/hardened-flannel@sha256:172d94a75a7c88af997f3e6a80298d27e8a434f7e7ea8a74009120993dfa0967
+      - docker.io/rancher/hardened-flannel:v0.28.1-build20260206
+      sizeBytes: 23040794
+    - names:
+      - docker.io/rancher/rancher-webhook@sha256:ae8e0035ec6a7ce59d407206e0b770d5d98b797a0bfebf4b15ec1010f94ff3df
+      - docker.io/rancher/rancher-webhook:v0.9.3
+      sizeBytes: 22669687
+    - names:
+      - quay.io/jetstack/cert-manager-controller@sha256:2c314feeb5e8b1a250a93be96542f086abc9df2de8e1a0cd7bd491cc7cc7ac08
+      - quay.io/jetstack/cert-manager-controller:v1.17.2
+      sizeBytes: 21615314
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend@sha256:db1454e45dc39ca41fbf7cad31eec95d99e5b9949c39daaad0fa81ef29d56953
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend:v0.13.3
+      sizeBytes: 20665515
+    - names:
+      - quay.io/prometheus-operator/prometheus-operator@sha256:fea93ca9be807eee2f51f4d997b7a2bf073d4051d9012b45b3c84a7b9e8b3f25
+      - quay.io/prometheus-operator/prometheus-operator:v0.89.0
+      sizeBytes: 20004593
+    - names:
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:1545919b72e3ae035454fc054131e8d0f14b42ef6fc5b2ad5c751cafa6b2130e
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.18.0
+      sizeBytes: 19306162
+    - names:
+      - quay.io/jetstack/cert-manager-webhook@sha256:37b16a9dff004a755e5be11a4369aea4d5dd5895f98e1f7def886adca7f5c7b6
+      - quay.io/jetstack/cert-manager-webhook:v1.17.2
+      sizeBytes: 18673999
+    - names:
+      - docker.io/library/python@sha256:7747d47f92cfca63a6e2b50275e23dba8407c30d8ae929a88ddd49a5d3f2d331
+      - docker.io/library/python:3.12-alpine
+      sizeBytes: 18084913
+    - names:
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen@sha256:7c74a715af2c94cb734785b4d3ea1357b4f02b88e1e123c622a9cb68b62f669c
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen:v1.6.7
+      sizeBytes: 17685255
+    - names:
+      - quay.io/jetstack/cert-manager-cainjector@sha256:ec56edb1161dbcdcb60b5408dd040c877b9f70161b71270c6439ad185796b5b7
+      - quay.io/jetstack/cert-manager-cainjector:v1.17.2
+      sizeBytes: 15781247
+    - names:
+      - quay.io/prometheus-operator/prometheus-config-reloader@sha256:cb4ac6a56555bef0e202bec11e367dfe07ffb241cf4d30566b12b864692607a8
+      - quay.io/prometheus-operator/prometheus-config-reloader:v0.89.0
+      sizeBytes: 15134211
+    - names:
+      - quay.io/jetstack/cert-manager-startupapicheck@sha256:e18989b4f9126a94ee40856589eba247519d55225b68b49e82a06934c27c2910
+      - quay.io/jetstack/cert-manager-startupapicheck:v1.17.2
+      sizeBytes: 14343607
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - ghcr.io/jkroepke/kube-webhook-certgen@sha256:847cb52a10f9763e7ae6f7940a842f3914b6f72fdf32813b37b30b0cfdea77f4
+      - ghcr.io/jkroepke/kube-webhook-certgen:1.7.9
+      sizeBytes: 12943403
+    - names:
+      - ghcr.io/jkroepke/kube-webhook-certgen@sha256:43401e216e89e3a76911bda8b282262468467a613b3086e27bb36acb79cf1498
+      - ghcr.io/jkroepke/kube-webhook-certgen:1.8.0
+      sizeBytes: 12943403
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui@sha256:661d5de7050182d495c6497ff0b007a7a1e379648e60830dd68c4d78ae21761d
+      - docker.io/rancher/mirrored-cilium-hubble-ui:v0.13.3
+      sizeBytes: 11460612
+    nodeInfo:
+      architecture: amd64
+      bootID: 2bab590c-0187-4ff9-b29a-bf741db8c9f0
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: 1ba9476c58eb45eb9b61a0c62113d7a7
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: 56472742-0dfb-29db-44e8-e96a9ecf6760
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.73
+      management.cattle.io/pod-limits: '{"cpu":"5100m","memory":"9280Mi"}'
+      management.cattle.io/pod-requests: '{"cpu":"625m","memory":"538Mi","pods":"5"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/hostname: prd-x-kubw-03
+      rke2.io/internal-ip: 10.111.73.73
+      rke2.io/node-args: '["agent","--server","https://10.111.73.70:9345","--token","********","--node-name","prd-x-kubw-03"]'
+      rke2.io/node-config-hash: GM3ZXMRCHSGRLVLSTQHR5TFN4QUK4QJHS6UXXEKXNRD6JO7BG4SA====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-04-06T10:03:29Z"
+    finalizers:
+    - wrangler.cattle.io/node
+    - wrangler.cattle.io/managed-etcd-controller
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubw-03
+      kubernetes.io/os: linux
+      node.kubernetes.io/instance-type: rke2
+      role: mta
+    name: prd-x-kubw-03
+    resourceVersion: "28943601"
+    uid: 58eb8d2f-34ae-417b-9333-c4b0af68fe0b
+  spec:
+    podCIDR: 10.42.3.0/24
+    podCIDRs:
+    - 10.42.3.0/24
+    providerID: rke2://prd-x-kubw-03
+  status:
+    addresses:
+    - address: 10.111.73.73
+      type: InternalIP
+    - address: prd-x-kubw-03
+      type: Hostname
+    allocatable:
+      cpu: "8"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854216Ki
+      pods: "110"
+    capacity:
+      cpu: "8"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854216Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-04-06T10:03:54Z"
+      lastTransitionTime: "2026-04-06T10:03:54Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:19:33Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:33Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:33Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:19:33Z"
+      lastTransitionTime: "2026-04-08T09:54:37Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/rancher@sha256:4b1eea4c10ac2af1765a3036310fd77433a8fe42e25504843c8cfe2784c45a82
+      - docker.io/rancher/rancher:v2.13.3
+      sizeBytes: 819202844
+    - names:
+      - docker.elastic.co/beats/heartbeat@sha256:b33239ad7a32c618f7e8322329f47d7cbff9f8beea40dbb1d767efc0b9f94549
+      - docker.elastic.co/beats/heartbeat:8.18.0
+      sizeBytes: 760814451
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.elastic.co/kibana/kibana@sha256:3efe85899f1d7c57140d465c1856a318f2432ff2d201c9d1183ce5558dabbd4e
+      - docker.elastic.co/kibana/kibana:8.18.0
+      sizeBytes: 436385181
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/rancher/hardened-calico@sha256:92914001fd6c4ca76700e0614fa6ef0ee6c04ea4af0b082e27876f4362e9cb89
+      - docker.io/rancher/hardened-calico:v3.31.3-build20260206
+      sizeBytes: 233302771
+    - names:
+      - docker.io/grafana/grafana@sha256:83749231c3835e390a3144e5e940203e42b9589761f20ef3169c716e734ad505
+      - docker.io/grafana/grafana:12.4.2
+      sizeBytes: 213873728
+    - names:
+      - docker.io/nicolaka/netshoot@sha256:47b907d662d139d1e2f22bfe14f4efca1e3f1feed283572f47c970c780c03b61
+      - docker.io/nicolaka/netshoot:latest
+      sizeBytes: 212842400
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/hardened-kubernetes@sha256:446e7f4f5ef192a2555e2463b64a7b1c72435874bfc81de96ad6e76d7aef0bca
+      - docker.io/rancher/hardened-kubernetes:v1.34.5-rke2r1-build20260227
+      sizeBytes: 203455854
+    - names:
+      - quay.io/prometheus/prometheus@sha256:7571a304e67fbd794be02422b13627dc7de822152f74e99e2bef95d29eceecde
+      - quay.io/prometheus/prometheus:v3.10.0
+      sizeBytes: 143646693
+    - names:
+      - docker.io/rancher/shell@sha256:c10d63f1b4158cf1a0fd64b166b9bf1ab166a64eec44f7fb097846cb04c323bd
+      - docker.io/rancher/shell:v0.6.2
+      sizeBytes: 113276169
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:183a7fd6057aeee2cf97233a0755e644c7e1ee2dc8b7fb630f4bcce936bef8d6
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f7326684
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:latest
+      sizeBytes: 105889973
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:e376d19d0a8049c5790926039d22e9ec694ed81c1411b2f0fb4cbcd553b7aa9a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-e1875d44
+      sizeBytes: 105882910
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:c8e28f901e35a6855ca385667d79f22e546da3c78ba1fc54a371331282d58f6a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-900c64ab
+      sizeBytes: 105880057
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:f6a37e0c8cff226f2c6325cf3853c339d1f9fd5bd5068a511c36bf87f6434d4a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f83ee97f
+      sizeBytes: 105879490
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:ac30a65da85aab6d982b24b775c854915701122a030fb3773e35a75448135b11
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-9e2cb81a
+      sizeBytes: 105878048
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:6ae1356eb4da5c62f0b40fb9e7dc1eee594654421e752358ec3092acb284c5c4
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-598cdd1c
+      sizeBytes: 105865524
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:fc48c27725148f92e2f22c56a0c302dfbbf6aff0ce871ab79b349767c1c5294e
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ccc6ea76
+      sizeBytes: 105864219
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:2fe05cfc71ada8536674737f4f660fa2f1bc89f37ea960a2dffda704f0835255
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-5d9013c6
+      sizeBytes: 105859020
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:dceb5824ffff5350c34410fece48d5e0df32f691ddb0e701e27d1abd070f59a0
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-089f527c
+      sizeBytes: 105851296
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:6326f014b49ecce50eec33ee7b4d3f9b9c09aa77286243eed4f631503cc9e5cb
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ffe87977
+      sizeBytes: 105851287
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:e9ace7066a6a82855584b184a526c47be2ed8fa4f62e1063d960165939ce808a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-5ff50ebd
+      sizeBytes: 105850798
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:56de8b94217d34f68f2e236de0fbe225191a7eb40926e6e9813e67228ed079ec
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-7838aac4
+      sizeBytes: 105845527
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:d085132c12b6dfc07745ba5ce8809f0c517e5c84dab58afea87148ea15ad5242
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-067c85c0
+      sizeBytes: 105842325
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:8b3b8569930dfbb7fa2c47932955f9e18ce2420d808cbf605afc4a33ef797659
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-3006e331
+      sizeBytes: 105830174
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:eba0293ccc54a6d3aba2716b0fca8aa6a272b26620670fc0f46713af4c5ed38b
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-87a726b1
+      sizeBytes: 105793607
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:4aead14f47c6f5a23aea9c4143822f0b87bb20a8634a2581f2acf8303a323043
+      - docker.io/rancher/rke2-runtime:v1.34.5-rke2r1
+      sizeBytes: 100680323
+    - names:
+      - docker.io/rancher/rke2-runtime@sha256:f4450566a7683dd6c8c7132c4adee5c13a8714d7d4784d6fb5f5b94a7908646b
+      - docker.io/rancher/rke2-runtime:v1.35.2-rke2r1
+      sizeBytes: 100405582
+    - names:
+      - docker.io/otel/opentelemetry-collector-contrib@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+      - docker.io/otel/opentelemetry-collector-contrib:latest
+      sizeBytes: 95962680
+    - names:
+      - docker.elastic.co/apm/apm-server@sha256:a1c772b3a48bab8b0abd4eb0f27ac67ecb333246c02a36ef4d3ca6e03d2ff725
+      - docker.elastic.co/apm/apm-server:8.18.0
+      sizeBytes: 71713911
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:ba880fa5c941e8587e8ea162af34eaaf17b47073b368f42eadab4935626262fe
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260309
+      sizeBytes: 64197748
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:2d6c98a07cae39f1bd3bc8405b1b26aff3291b934569cd8dc0c974ba0f356dba
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260210
+      sizeBytes: 64135089
+    - names:
+      - docker.dragonflydb.io/dragonflydb/dragonfly@sha256:e45de310788d110d621655f6340b5b0818d860210ad6a350a4d277d57c14349a
+      - docker.dragonflydb.io/dragonflydb/dragonfly:latest
+      sizeBytes: 53001096
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.elastic.co/eck/eck-operator@sha256:b7e2c833548ec7ee9f88d4b1816e4bf6b1b68dfb7a5e98d10637ee5c05381cd8
+      - docker.elastic.co/eck/eck-operator:3.3.2
+      sizeBytes: 42355792
+    - names:
+      - docker.io/rancher/turtles@sha256:14e1c6c4cc6026e6cd99b4b6b711ded740b6883d53dd98cd55bf4424b4d1687b
+      - docker.io/rancher/turtles:v0.25.4
+      sizeBytes: 40311380
+    - names:
+      - docker.io/rancher/cluster-api-controller@sha256:313b29e3a0467734f7b9e6fca1aa7a44d6fef22b1b2c14b074ce18ee0c1a21b4
+      - docker.io/rancher/cluster-api-controller:v1.10.6
+      sizeBytes: 39203837
+    - names:
+      - quay.io/prometheus/alertmanager@sha256:88b605de9aba0410775c1eb3438f951115054e0d307f23f274a4c705f51630c1
+      - quay.io/prometheus/alertmanager:v0.31.1
+      sizeBytes: 39120596
+    - names:
+      - docker.io/rancher/mirrored-cilium-operator-generic@sha256:e7278d763e448bf6c184b0682cf98cdca078d58a27e1b2f3c906792670aa211a
+      - docker.io/rancher/mirrored-cilium-operator-generic:v1.19.1
+      sizeBytes: 33401975
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:cb01d183d97f61ba0669b3bca992b26e0e2f6ae300620e14eaa9e1f47c377816
+      - docker.io/rancher/hardened-coredns:v1.14.2-build20260310
+      sizeBytes: 30066356
+    - names:
+      - docker.io/rancher/fleet-agent@sha256:6f0ad4f0ba0e3c98a2e91fa0f51b0b6b7593f4f1d5ccdcccc2e8eeb89b01822e
+      - docker.io/rancher/fleet-agent:v0.14.3
+      sizeBytes: 26827808
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - quay.io/kiwigrid/k8s-sidecar@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df
+      - quay.io/kiwigrid/k8s-sidecar:2.5.0
+      sizeBytes: 23422974
+    - names:
+      - docker.io/rancher/hardened-flannel@sha256:172d94a75a7c88af997f3e6a80298d27e8a434f7e7ea8a74009120993dfa0967
+      - docker.io/rancher/hardened-flannel:v0.28.1-build20260206
+      sizeBytes: 23040794
+    - names:
+      - docker.io/rancher/rancher-webhook@sha256:ae8e0035ec6a7ce59d407206e0b770d5d98b797a0bfebf4b15ec1010f94ff3df
+      - docker.io/rancher/rancher-webhook:v0.9.3
+      sizeBytes: 22669687
+    nodeInfo:
+      architecture: amd64
+      bootID: 8e022677-398e-41e1-b9d0-7cbf67916051
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: 1ba9476c58eb45eb9b61a0c62113d7a7
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: 106a2742-14ee-30d8-17f9-432a6f3e0d57
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.74
+      management.cattle.io/pod-limits: '{"cpu":"5","memory":"9Gi"}'
+      management.cattle.io/pod-requests: '{"cpu":"600m","memory":"522Mi","pods":"4"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/hostname: prd-x-kubw-04
+      rke2.io/internal-ip: 10.111.73.74
+      rke2.io/node-args: '["agent","--server","https://10.111.73.70:9345","--token","********","--node-name","prd-x-kubw-04"]'
+      rke2.io/node-config-hash: T3S2BIDVJEVGU3RLGLCIGP5FSVKXSZ2KQNAJXJHHHFVNL6VYC6JA====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-04-06T09:11:56Z"
+    finalizers:
+    - wrangler.cattle.io/node
+    - wrangler.cattle.io/managed-etcd-controller
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubw-04
+      kubernetes.io/os: linux
+      node.kubernetes.io/instance-type: rke2
+      role: mta
+    name: prd-x-kubw-04
+    resourceVersion: "28942788"
+    uid: 4b2a4f65-c17d-44fd-822f-ceb8cc4a9045
+  spec:
+    podCIDR: 10.42.0.0/24
+    podCIDRs:
+    - 10.42.0.0/24
+    providerID: rke2://prd-x-kubw-04
+  status:
+    addresses:
+    - address: 10.111.73.74
+      type: InternalIP
+    - address: prd-x-kubw-04
+      type: Hostname
+    allocatable:
+      cpu: "8"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854240Ki
+      pods: "110"
+    capacity:
+      cpu: "8"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32854240Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-04-06T09:55:50Z"
+      lastTransitionTime: "2026-04-06T09:55:50Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:17:46Z"
+      lastTransitionTime: "2026-04-08T09:54:38Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:46Z"
+      lastTransitionTime: "2026-04-08T09:54:38Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:46Z"
+      lastTransitionTime: "2026-04-08T09:54:38Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:46Z"
+      lastTransitionTime: "2026-04-08T09:54:38Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/nicolaka/netshoot@sha256:47b907d662d139d1e2f22bfe14f4efca1e3f1feed283572f47c970c780c03b61
+      - docker.io/nicolaka/netshoot:latest
+      sizeBytes: 212842400
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/shell@sha256:c10d63f1b4158cf1a0fd64b166b9bf1ab166a64eec44f7fb097846cb04c323bd
+      - docker.io/rancher/shell:v0.6.2
+      sizeBytes: 113276169
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:888c7bfc0330bec40fb788da194e2fdb67009c54ab02176acc38b7dbe1c99f09
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:latest
+      sizeBytes: 106264381
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:438b05cdd9829267cea9037ae7874d4516689bc1a1a465133a8cfa06def3da63
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-0f679789
+      sizeBytes: 105972056
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:f3ab56a6f5eab9349f2d61764c621b2923cf5ec442e393e7b98d6c9fc6b77d7b
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-82b60778
+      sizeBytes: 105891599
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:183a7fd6057aeee2cf97233a0755e644c7e1ee2dc8b7fb630f4bcce936bef8d6
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f7326684
+      sizeBytes: 105889973
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:e376d19d0a8049c5790926039d22e9ec694ed81c1411b2f0fb4cbcd553b7aa9a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-e1875d44
+      sizeBytes: 105882910
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:c8e28f901e35a6855ca385667d79f22e546da3c78ba1fc54a371331282d58f6a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-900c64ab
+      sizeBytes: 105880057
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:f6a37e0c8cff226f2c6325cf3853c339d1f9fd5bd5068a511c36bf87f6434d4a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f83ee97f
+      sizeBytes: 105879490
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:ac30a65da85aab6d982b24b775c854915701122a030fb3773e35a75448135b11
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-9e2cb81a
+      sizeBytes: 105878048
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:6ae1356eb4da5c62f0b40fb9e7dc1eee594654421e752358ec3092acb284c5c4
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-598cdd1c
+      sizeBytes: 105865524
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:fc48c27725148f92e2f22c56a0c302dfbbf6aff0ce871ab79b349767c1c5294e
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ccc6ea76
+      sizeBytes: 105864219
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:2fe05cfc71ada8536674737f4f660fa2f1bc89f37ea960a2dffda704f0835255
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-5d9013c6
+      sizeBytes: 105859020
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:dceb5824ffff5350c34410fece48d5e0df32f691ddb0e701e27d1abd070f59a0
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-089f527c
+      sizeBytes: 105851296
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:6326f014b49ecce50eec33ee7b4d3f9b9c09aa77286243eed4f631503cc9e5cb
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ffe87977
+      sizeBytes: 105851287
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:e9ace7066a6a82855584b184a526c47be2ed8fa4f62e1063d960165939ce808a
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-5ff50ebd
+      sizeBytes: 105850798
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:56de8b94217d34f68f2e236de0fbe225191a7eb40926e6e9813e67228ed079ec
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-7838aac4
+      sizeBytes: 105845527
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:d085132c12b6dfc07745ba5ce8809f0c517e5c84dab58afea87148ea15ad5242
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-067c85c0
+      sizeBytes: 105842325
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:8b3b8569930dfbb7fa2c47932955f9e18ce2420d808cbf605afc4a33ef797659
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-3006e331
+      sizeBytes: 105830174
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:eba0293ccc54a6d3aba2716b0fca8aa6a272b26620670fc0f46713af4c5ed38b
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-87a726b1
+      sizeBytes: 105793607
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:ba880fa5c941e8587e8ea162af34eaaf17b47073b368f42eadab4935626262fe
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260309
+      sizeBytes: 64197748
+    - names:
+      - docker.io/rancher/klipper-helm@sha256:2d6c98a07cae39f1bd3bc8405b1b26aff3291b934569cd8dc0c974ba0f356dba
+      - docker.io/rancher/klipper-helm:v0.9.14-build20260210
+      sizeBytes: 64135089
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.io/rancher/mirrored-cilium-operator-generic@sha256:e7278d763e448bf6c184b0682cf98cdca078d58a27e1b2f3c906792670aa211a
+      - docker.io/rancher/mirrored-cilium-operator-generic:v1.19.1
+      sizeBytes: 33401975
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:cb01d183d97f61ba0669b3bca992b26e0e2f6ae300620e14eaa9e1f47c377816
+      - docker.io/rancher/hardened-coredns:v1.14.2-build20260310
+      sizeBytes: 30066356
+    - names:
+      - docker.io/rancher/kube-webhook-certgen@sha256:b56de68eb195fb611e99b683a273323f88aa817e2a71a366ffef2b1276006553
+      - docker.io/rancher/kube-webhook-certgen:v1.14.5-hardened1
+      sizeBytes: 26542757
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend@sha256:db1454e45dc39ca41fbf7cad31eec95d99e5b9949c39daaad0fa81ef29d56953
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend:v0.13.3
+      sizeBytes: 20665515
+    - names:
+      - docker.io/library/python@sha256:7747d47f92cfca63a6e2b50275e23dba8407c30d8ae929a88ddd49a5d3f2d331
+      - docker.io/library/python:3.12-alpine
+      sizeBytes: 18084913
+    - names:
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen@sha256:7c74a715af2c94cb734785b4d3ea1357b4f02b88e1e123c622a9cb68b62f669c
+      - docker.io/rancher/mirrored-ingress-nginx-kube-webhook-certgen:v1.6.7
+      sizeBytes: 17685255
+    - names:
+      - docker.io/rancher/hardened-cluster-autoscaler@sha256:59a0987d4ce75f2b8842954044c8ca88ae6c62fbf5589956423c256fa7d312f0
+      - docker.io/rancher/hardened-cluster-autoscaler:v1.10.3-build20260206
+      sizeBytes: 14094631
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui@sha256:661d5de7050182d495c6497ff0b007a7a1e379648e60830dd68c4d78ae21761d
+      - docker.io/rancher/mirrored-cilium-hubble-ui:v0.13.3
+      sizeBytes: 11460612
+    - names:
+      - docker.io/curlimages/curl@sha256:b066cbf876d50a5d024927878a586c4a39c985325ded195e2e231f4abdddf3c8
+      - docker.io/curlimages/curl:latest
+      sizeBytes: 10299358
+    - names:
+      - docker.io/library/alpine@sha256:a4f4213abb84c497377b8544c81b3564f313746700372ec4fe84653e4fb03805
+      - docker.io/library/alpine:3.20
+      sizeBytes: 3638715
+    - names:
+      - docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      - docker.io/library/busybox:1.36
+      sizeBytes: 2217006
+    - names:
+      - docker.io/rancher/mirrored-pause@sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893
+      - docker.io/rancher/mirrored-pause:3.6
+      sizeBytes: 301463
+    nodeInfo:
+      architecture: amd64
+      bootID: ad825fbd-9a70-45e7-9b8c-f258931e6ebd
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: a6bf4399b0a1828bbbb8f58fe65c3107
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: 1a742742-41e5-bf69-7e90-88ab376be510
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+- apiVersion: v1
+  kind: Node
+  metadata:
+    annotations:
+      alpha.kubernetes.io/provided-node-ip: 10.111.73.75
+      management.cattle.io/pod-limits: '{"cpu":"7100m","memory":"11392Mi"}'
+      management.cattle.io/pod-requests: '{"cpu":"1","memory":"1256Mi","pods":"11"}'
+      node.alpha.kubernetes.io/ttl: "0"
+      rke2.io/hostname: prd-x-kubw-05
+      rke2.io/internal-ip: 10.111.73.75
+      rke2.io/node-args: '["agent","--server","https://10.111.73.70:9345","--token","********","--node-name","prd-x-kubw-05"]'
+      rke2.io/node-config-hash: 7WSEUHPD6VIGCCZCCG2UB6EMPUZFAJF2LOKXCHIEH5MDGJCBLZOA====
+      rke2.io/node-env: '{"RKE2_SELINUX":"true"}'
+      volumes.kubernetes.io/controller-managed-attach-detach: "true"
+    creationTimestamp: "2026-04-06T09:12:18Z"
+    finalizers:
+    - wrangler.cattle.io/node
+    - wrangler.cattle.io/managed-etcd-controller
+    labels:
+      beta.kubernetes.io/arch: amd64
+      beta.kubernetes.io/instance-type: rke2
+      beta.kubernetes.io/os: linux
+      kubernetes.io/arch: amd64
+      kubernetes.io/hostname: prd-x-kubw-05
+      kubernetes.io/os: linux
+      node.kubernetes.io/instance-type: rke2
+      role: mta
+    name: prd-x-kubw-05
+    resourceVersion: "28942666"
+    uid: 9f8008ae-4b7b-4e03-afe2-b6f52b51a25e
+  spec:
+    podCIDR: 10.42.1.0/24
+    podCIDRs:
+    - 10.42.1.0/24
+    providerID: rke2://prd-x-kubw-05
+  status:
+    addresses:
+    - address: 10.111.73.75
+      type: InternalIP
+    - address: prd-x-kubw-05
+      type: Hostname
+    allocatable:
+      cpu: "8"
+      ephemeral-storage: "85782188784"
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32567480Ki
+      pods: "110"
+    capacity:
+      cpu: "8"
+      ephemeral-storage: 88180704Ki
+      hugepages-1Gi: "0"
+      hugepages-2Mi: "0"
+      memory: 32567480Ki
+      pods: "110"
+    conditions:
+    - lastHeartbeatTime: "2026-04-06T09:55:49Z"
+      lastTransitionTime: "2026-04-06T09:55:49Z"
+      message: Cilium is running on this node
+      reason: CiliumIsUp
+      status: "False"
+      type: NetworkUnavailable
+    - lastHeartbeatTime: "2026-05-11T13:17:30Z"
+      lastTransitionTime: "2026-04-06T09:12:17Z"
+      message: kubelet has sufficient memory available
+      reason: KubeletHasSufficientMemory
+      status: "False"
+      type: MemoryPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:30Z"
+      lastTransitionTime: "2026-04-06T09:12:17Z"
+      message: kubelet has no disk pressure
+      reason: KubeletHasNoDiskPressure
+      status: "False"
+      type: DiskPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:30Z"
+      lastTransitionTime: "2026-04-06T09:12:17Z"
+      message: kubelet has sufficient PID available
+      reason: KubeletHasSufficientPID
+      status: "False"
+      type: PIDPressure
+    - lastHeartbeatTime: "2026-05-11T13:17:30Z"
+      lastTransitionTime: "2026-04-06T09:12:17Z"
+      message: kubelet is posting ready status
+      reason: KubeletReady
+      status: "True"
+      type: Ready
+    daemonEndpoints:
+      kubeletEndpoint:
+        Port: 10250
+    features:
+      supplementalGroupsPolicy: true
+    images:
+    - names:
+      - docker.io/rancher/rancher-agent@sha256:1898876ab36c047fdc4fe9d64dc3820be5e7c8ab301554e4f266b19e1870b4a3
+      - docker.io/rancher/rancher-agent:v2.13.3
+      sizeBytes: 525277518
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:954c4aed709b310a72bd45376ccf27c9862f8dd283f534eae876f76e826d9487
+      - docker.io/rancher/nginx-ingress-controller:v1.14.5-hardened1
+      sizeBytes: 271115950
+    - names:
+      - docker.io/rancher/nginx-ingress-controller@sha256:09cbb76a71bcebfeecbc62a9f8e20ed66c5ae26f9fbccdf018473c11318d48e1
+      - docker.io/rancher/nginx-ingress-controller:v1.14.3-hardened3
+      sizeBytes: 268334024
+    - names:
+      - docker.io/rancher/mirrored-cilium-cilium@sha256:41f1f74a0000de8656f1de4088ea00c8f2d49d6edea579034c73c5fd5fe01792
+      - docker.io/rancher/mirrored-cilium-cilium:v1.19.1
+      sizeBytes: 257779811
+    - names:
+      - docker.io/nicolaka/netshoot@sha256:47b907d662d139d1e2f22bfe14f4efca1e3f1feed283572f47c970c780c03b61
+      - docker.io/nicolaka/netshoot:latest
+      sizeBytes: 212842400
+    - names:
+      - ghcr.io/kumocorp/kumomta@sha256:727c48c71adac96d54c5ecc838c51164f05d053b788bad48f24e7e8e46951e36
+      - ghcr.io/kumocorp/kumomta:latest
+      sizeBytes: 208139577
+    - names:
+      - docker.io/rancher/fleet@sha256:5f46325a7713a04bf350aa41005d7cbd497d47d7f8fc02e6a3d98f72e454acad
+      - docker.io/rancher/fleet:v0.14.3
+      sizeBytes: 111998288
+    - names:
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management@sha256:eba0293ccc54a6d3aba2716b0fca8aa6a272b26620670fc0f46713af4c5ed38b
+      - registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-87a726b1
+      sizeBytes: 105793607
+    - names:
+      - docker.io/otel/opentelemetry-collector-contrib@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+      - docker.io/otel/opentelemetry-collector-contrib:0.148.0
+      sizeBytes: 95962680
+    - names:
+      - docker.io/jaegertracing/jaeger@sha256:bf7f805da4c2bc8d58a6c81ee650fdb6b8e4287698f95fbe231c09c865bc397f
+      - docker.io/jaegertracing/jaeger:2.16.0
+      sizeBytes: 56117403
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:b3c61923ddcffff2a8dfc0609735cd30157278e89f67177a032eaf038b1cc6cb
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260309
+      sizeBytes: 50060066
+    - names:
+      - docker.io/rancher/hardened-cni-plugins@sha256:fc28272dbda80d8d6a97c53895bdf47e5718351e88c63dabda6b4ff33bc21429
+      - docker.io/rancher/hardened-cni-plugins:v1.9.0-build20260206
+      sizeBytes: 50040721
+    - names:
+      - docker.elastic.co/eck/eck-operator@sha256:b7e2c833548ec7ee9f88d4b1816e4bf6b1b68dfb7a5e98d10637ee5c05381cd8
+      - docker.elastic.co/eck/eck-operator:3.3.2
+      sizeBytes: 42355792
+    - names:
+      - quay.io/prometheus/alertmanager@sha256:88b605de9aba0410775c1eb3438f951115054e0d307f23f274a4c705f51630c1
+      - quay.io/prometheus/alertmanager:v0.31.1
+      sizeBytes: 39120596
+    - names:
+      - docker.io/rancher/mirrored-cilium-operator-generic@sha256:e7278d763e448bf6c184b0682cf98cdca078d58a27e1b2f3c906792670aa211a
+      - docker.io/rancher/mirrored-cilium-operator-generic:v1.19.1
+      sizeBytes: 33401975
+    - names:
+      - docker.io/rancher/hardened-coredns@sha256:f6ce5fab08b0804404b3213744cec4c5eef3b7a605af3f546b74d7edeb5e362e
+      - docker.io/rancher/hardened-coredns:v1.14.1-build20260206
+      sizeBytes: 30323358
+    - names:
+      - docker.io/rancher/fleet-agent@sha256:6f0ad4f0ba0e3c98a2e91fa0f51b0b6b7593f4f1d5ccdcccc2e8eeb89b01822e
+      - docker.io/rancher/fleet-agent:v0.14.3
+      sizeBytes: 26827808
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-relay@sha256:d8c4e13bc36a56179292bb52bc6255379cb94cb873700d316ea3139b1bdb8165
+      - docker.io/rancher/mirrored-cilium-hubble-relay:v1.19.1
+      sizeBytes: 23509141
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend@sha256:db1454e45dc39ca41fbf7cad31eec95d99e5b9949c39daaad0fa81ef29d56953
+      - docker.io/rancher/mirrored-cilium-hubble-ui-backend:v0.13.3
+      sizeBytes: 20665515
+    - names:
+      - quay.io/prometheus-operator/prometheus-operator@sha256:fea93ca9be807eee2f51f4d997b7a2bf073d4051d9012b45b3c84a7b9e8b3f25
+      - quay.io/prometheus-operator/prometheus-operator:v0.89.0
+      sizeBytes: 20004593
+    - names:
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:1545919b72e3ae035454fc054131e8d0f14b42ef6fc5b2ad5c751cafa6b2130e
+      - registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.18.0
+      sizeBytes: 19306162
+    - names:
+      - quay.io/prometheus-operator/prometheus-config-reloader@sha256:cb4ac6a56555bef0e202bec11e367dfe07ffb241cf4d30566b12b864692607a8
+      - quay.io/prometheus-operator/prometheus-config-reloader:v0.89.0
+      sizeBytes: 15134211
+    - names:
+      - quay.io/prometheus/node-exporter@sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+      - quay.io/prometheus/node-exporter:v1.10.2
+      sizeBytes: 13054407
+    - names:
+      - docker.io/rancher/mirrored-cilium-hubble-ui@sha256:661d5de7050182d495c6497ff0b007a7a1e379648e60830dd68c4d78ae21761d
+      - docker.io/rancher/mirrored-cilium-hubble-ui:v0.13.3
+      sizeBytes: 11460612
+    - names:
+      - docker.io/curlimages/curl@sha256:b066cbf876d50a5d024927878a586c4a39c985325ded195e2e231f4abdddf3c8
+      - docker.io/curlimages/curl:latest
+      sizeBytes: 10299358
+    - names:
+      - docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      - docker.io/library/busybox:1.36
+      sizeBytes: 2217006
+    - names:
+      - docker.io/rancher/mirrored-pause@sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893
+      - docker.io/rancher/mirrored-pause:3.6
+      sizeBytes: 301463
+    nodeInfo:
+      architecture: amd64
+      bootID: 91e597e7-019a-41a4-86b3-6ad9f1eaca23
+      containerRuntimeVersion: containerd://2.1.5-k3s1
+      kernelVersion: 5.14.0-611.36.1.el9_7.x86_64
+      kubeProxyVersion: ""
+      kubeletVersion: v1.35.2+rke2r1
+      machineID: f4a81eda47e7c0a87ec70a55da2bbd9e
+      operatingSystem: linux
+      osImage: Rocky Linux 9.7 (Blue Onyx)
+      systemUUID: c2dd2742-e146-8d0a-9ecc-a8df06841b18
+    runtimeHandlers:
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: ""
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: crun
+    - features:
+        recursiveReadOnlyMounts: true
+        userNamespaces: true
+      name: runc
+    - features:
+        recursiveReadOnlyMounts: false
+        userNamespaces: false
+      name: runhcs-wcow-process
+kind: List
+metadata:
+  resourceVersion: ""

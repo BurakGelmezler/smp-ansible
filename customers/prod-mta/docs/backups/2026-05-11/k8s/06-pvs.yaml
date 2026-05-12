@@ -1,0 +1,259 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: smp-mta
+      meta.helm.sh/release-namespace: smp-mta
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-04-08T07:41:12Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: dragonfly
+      app.kubernetes.io/managed-by: Helm
+    name: dragonfly-data-pv
+    resourceVersion: "7075643"
+    uid: b4bbd94b-1873-49a6-a838-055e3a46cea7
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 20Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: dragonfly-data
+      namespace: smp-mta
+      resourceVersion: "7075640"
+      uid: ce71c15a-d2e9-46a1-832e-7b946f61fef2
+    local:
+      path: /data/dragonfly-persistent
+    nodeAffinity:
+      required:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - prd-x-kubw-02
+    persistentVolumeReclaimPolicy: Retain
+    storageClassName: local-storage
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-08T07:41:12Z"
+    phase: Bound
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolume","metadata":{"annotations":{},"labels":{"app":"elasticsearch","type":"local"},"name":"es-data-pv"},"spec":{"accessModes":["ReadWriteOnce"],"capacity":{"storage":"50Gi"},"local":{"path":"/data/elasticsearch"},"nodeAffinity":{"required":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"In","values":["prd-x-kubw-01"]}]}]}},"persistentVolumeReclaimPolicy":"Retain","storageClassName":"local-storage"}}
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-04-03T17:13:58Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: elasticsearch
+      type: local
+    name: es-data-pv
+    resourceVersion: "3538327"
+    uid: 665954c1-2e72-4f56-a885-65aa5578f4fb
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 50Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: elasticsearch-data-elasticsearch-es-default-0
+      namespace: smp-observability
+      resourceVersion: "3538313"
+      uid: b24f7684-6537-42ef-86e8-56578658feac
+    local:
+      path: /data/elasticsearch
+    nodeAffinity:
+      required:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - prd-x-kubw-01
+    persistentVolumeReclaimPolicy: Retain
+    storageClassName: local-storage
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-03T17:37:20Z"
+    phase: Bound
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolume","metadata":{"annotations":{},"labels":{"app":"grafana","type":"local"},"name":"grafana-data-pv"},"spec":{"accessModes":["ReadWriteOnce"],"capacity":{"storage":"5Gi"},"local":{"path":"/data/grafana"},"nodeAffinity":{"required":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"In","values":["prd-x-kubw-01"]}]}]}},"persistentVolumeReclaimPolicy":"Retain","storageClassName":"local-storage"}}
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-04-03T17:18:53Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: grafana
+      type: local
+    name: grafana-data-pv
+    resourceVersion: "3530296"
+    uid: d005c6f9-a335-42ec-9635-e466e82c7e6b
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 5Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: kube-prometheus-grafana
+      namespace: smp-observability
+      resourceVersion: "3530168"
+      uid: 54bac7ea-6a03-49a6-b813-38a63b6d9b95
+    local:
+      path: /data/grafana
+    nodeAffinity:
+      required:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - prd-x-kubw-01
+    persistentVolumeReclaimPolicy: Retain
+    storageClassName: local-storage
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-03T17:20:31Z"
+    phase: Bound
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolume","metadata":{"annotations":{},"labels":{"app":"prometheus","type":"local"},"name":"prometheus-data-pv"},"spec":{"accessModes":["ReadWriteOnce"],"capacity":{"storage":"20Gi"},"local":{"path":"/data/prometheus"},"nodeAffinity":{"required":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"In","values":["prd-x-kubw-01"]}]}]}},"persistentVolumeReclaimPolicy":"Retain","storageClassName":"local-storage"}}
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-04-03T17:18:53Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: prometheus
+      type: local
+    name: prometheus-data-pv
+    resourceVersion: "3530425"
+    uid: d4418f99-04a0-4fe1-84e0-de803fd83fb4
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 20Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: prometheus-kube-prometheus-kube-prome-prometheus-db-prometheus-kube-prometheus-kube-prome-prometheus-0
+      namespace: smp-observability
+      resourceVersion: "3530415"
+      uid: 770f4047-e670-47ad-ae04-e561fbe66092
+    local:
+      path: /data/prometheus
+    nodeAffinity:
+      required:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - prd-x-kubw-01
+    persistentVolumeReclaimPolicy: Retain
+    storageClassName: local-storage
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-03T17:20:33Z"
+    phase: Bound
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolume","metadata":{"annotations":{},"labels":{"app":"smpmta"},"name":"smpmta-spool-pv"},"spec":{"accessModes":["ReadWriteOnce"],"capacity":{"storage":"20Gi"},"hostPath":{"path":"/var/spool/kumomta","type":"DirectoryOrCreate"},"persistentVolumeReclaimPolicy":"Retain","storageClassName":"local-storage"}}
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-03-26T21:29:27Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: smpmta
+    name: smpmta-spool-pv
+    resourceVersion: "3557145"
+    uid: 19798309-36f6-4579-ad46-648f490f748b
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 20Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: smpmta-spool
+      namespace: smp-mta
+      resourceVersion: "3557143"
+      uid: 18f0d66c-69da-4be5-805f-a5896a463af8
+    hostPath:
+      path: /var/spool/kumomta
+      type: DirectoryOrCreate
+    persistentVolumeReclaimPolicy: Retain
+    storageClassName: local-storage
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-03T18:20:11Z"
+    phase: Bound
+- apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolume","metadata":{"annotations":{},"labels":{"app":"sre"},"name":"sre-workspace-pv"},"spec":{"accessModes":["ReadWriteOnce"],"capacity":{"storage":"10Gi"},"local":{"path":"/data/sre-workspace"},"nodeAffinity":{"required":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"In","values":["prd-x-kubw-01"]}]}]}},"persistentVolumeReclaimPolicy":"Retain","storageClassName":""}}
+      pv.kubernetes.io/bound-by-controller: "yes"
+    creationTimestamp: "2026-04-03T18:29:12Z"
+    finalizers:
+    - kubernetes.io/pv-protection
+    labels:
+      app: sre
+    name: sre-workspace-pv
+    resourceVersion: "3561452"
+    uid: 06e774c2-1428-4c21-9083-a6dfc11603ea
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 10Gi
+    claimRef:
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      name: sre-workspace
+      namespace: smp-sre
+      resourceVersion: "3561448"
+      uid: 71ee553b-998d-4567-8ef5-2e4b85a8b6c0
+    local:
+      path: /data/sre-workspace
+    nodeAffinity:
+      required:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - prd-x-kubw-01
+    persistentVolumeReclaimPolicy: Retain
+    volumeMode: Filesystem
+  status:
+    lastPhaseTransitionTime: "2026-04-03T18:29:13Z"
+    phase: Bound
+kind: List
+metadata:
+  resourceVersion: ""

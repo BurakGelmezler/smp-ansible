@@ -1,0 +1,8 @@
+/etc/rancher/rke2/:
+total 24
+drwxr-xr-x. 2 root root 4096 Apr  3 17:04 .
+drwxr-xr-x. 4 root root 4096 Mar 26 23:57 ..
+-rw-r--r--. 1 root root  153 Apr  3 17:04 config.yaml
+-rw-r--r--. 1 root root   99 Apr  1 01:06 config.yaml.bak-canal
+-rw-------. 1 root root  365 Apr 17 00:56 rke2-pss.yaml
+-rw-r--r--. 1 root root 2953 Apr 17 00:56 rke2.yaml

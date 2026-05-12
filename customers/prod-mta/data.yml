@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# SmartMessage PROD MTA — Data Layer Inventory
+# =============================================================================
+# Bu cluster sadece MTA workload taşır. Data layer (PG/Mongo/Redis/RabbitMQ)
+# burada YOK — MTA için gerekli durum bilgisi cluster içinde Dragonfly
+# (smp-mta namespace, hostPath PV) içinde tutulur ve K8s manifests ile
+# yönetilir (smp-helm/smp-mta chart). Ansible bu host'lara dokunmaz.
+#
+# SeaweedFS de yok (MTA log/attachment ihtiyacı yok).
+#
+# Usage:
+#   (Bu inventory ile çağrılacak data layer playbook'u şu an YOK. Dosya
+#    yapısal parity için tutuluyor — 4-env convention.)
+# =============================================================================
+
+all:
+  children:
+    # --- Tüm data layer host grupları intentionally EMPTY ---
+    # MTA cluster'da managed data hizmeti çalışmıyor. Dragonfly K8s içinde,
+    # smp-helm/smp-mta chart ile deploy ediliyor.
+    postgresql: { hosts: {} }
+    mongodb:    { hosts: {} }
+    redis:      { hosts: {} }
+    rabbitmq:   { hosts: {} }
+    seaweedfs:  { hosts: {} }
+    nfs:        { hosts: {} }
