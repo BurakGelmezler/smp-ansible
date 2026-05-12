@@ -143,6 +143,75 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 
 ---
 
+## 4.5 Data Layer + Auxiliary VMs (Bulutistan-managed — **exporter side-car only**)
+
+> ⚠️ **Scope kuralı:** Bu 17 VM'de **`playbooks/{sql,nosql,mq,storage}.yml`** ASLA koşulmaz. Service install/configure Bulutistan tarafından yapılmış, smp-ansible sadece **side-car exporter deploy** (`playbooks/exporters.yml --tags <exporter>`) için bu host'lara dokunabilir.
+>
+> Bu VM'ler 2026-05-12'de `Bulutistan_Srv.doc`'tan envanteriye eklendi. Hepsi `Prd@12Odc2026rAssa!!` Bulutistan bootstrap root pwd kullanıyor (rotated DEĞİL).
+>
+> SSH: `root@<ip>` + password (thor user provisioned DEĞİL). Vault: `smp/infrastructure/vm_root/<hostname>` her biri için.
+
+### 4.5.1 PostgreSQL Patroni cluster
+
+| Inventory hostname | Bulutistan VM | IP | Patroni rol (2026-05-12) | Root pwd | Vault |
+|--------------------|---------------|-----|--------------------------|----------|-------|
+| prd-y-psql-01 | LSAPP-BLTPGR-01 | 10.51.165.177 | replica | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-psql-01` |
+| prd-y-psql-02 | LSAPP-BLTPGR-02 | 10.51.165.178 | **primary** | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-psql-02` |
+| prd-y-psql-03 | LSAPP-BLTPGR-03 | 10.51.165.179 | replica | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-psql-03` |
+
+Cluster name `prod`. PostgreSQL 14.13 Percona Distribution. Patroni 4.0.1. Exporters: `postgres_exporter` :9110 (Bulutistan-deployed, K8s Prometheus scrape ediyor), Patroni REST :8008.
+
+### 4.5.2 MongoDB ReplicaSet
+
+| Inventory hostname | Bulutistan VM | IP | Mongo rol | Root pwd | Vault |
+|--------------------|---------------|-----|-----------|----------|-------|
+| prd-y-mong-01 | LSAPP-BLTMNG-01 | 10.51.165.122 | PRIMARY | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-mong-01` |
+| prd-y-mong-02 | LSAPP-BLTMNG-02 | 10.51.165.123 | SECONDARY | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-mong-02` |
+| prd-y-mong-03 | LSAPP-BLTMNG-03 | 10.51.165.124 | SECONDARY | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-mong-03` |
+
+ReplicaSet `prod`, SCRAM-SHA-1. MongoDB 8.0.x (precise version `db.version()` ile probe). Exporters: `mongodb_exporter` :9216 (drop-in override 2026-05-12 ile `--collector.*` flag'leri etkin, 5131 metric series Prometheus'ta).
+
+### 4.5.3 Redis Sentinel cluster
+
+| Inventory hostname | Bulutistan VM | IP | Redis rol | Root pwd | Vault |
+|--------------------|---------------|-----|-----------|----------|-------|
+| prd-y-rdis-01 | LSAPP-BLTRED-01 | 10.51.165.174 | slave + sentinel | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rdis-01` |
+| prd-y-rdis-02 | LSAPP-BLTRED-02 | 10.51.165.175 | slave + sentinel | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rdis-02` |
+| prd-y-rdis-03 | LSAPP-BLTRED-03 | 10.51.165.176 | **master** + sentinel | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rdis-03` |
+
+Sentinel master=mymaster, no TLS. Redis 8.6.1 (custom Bulutistan build, vectorset module). Exporters: `redis_exporter` v1.82.0 :9121 (2026-05-12 paramiko side-car install).
+
+### 4.5.4 RabbitMQ cluster
+
+| Inventory hostname | Bulutistan VM | IP | Root pwd | Vault |
+|--------------------|---------------|-----|----------|-------|
+| prd-y-rbmq-01 | LSAPP-BLTRAB-01 | 10.51.165.202 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rbmq-01` |
+| prd-y-rbmq-02 | LSAPP-BLTRAB-02 | 10.51.165.203 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rbmq-02` |
+| prd-y-rbmq-03 | LSAPP-BLTRAB-03 | 10.51.165.204 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-rbmq-03` |
+
+RMQ 4.2.4 + Erlang 27.3.4.6. vhost `smartmessage`. Exporters: built-in `rabbitmq_prometheus` plugin :15692 (324 metric Prometheus'ta).
+
+### 4.5.5 etcd (Patroni DCS)
+
+| Inventory hostname | Bulutistan VM | IP | Root pwd | Vault |
+|--------------------|---------------|-----|----------|-------|
+| prd-y-etcd-01 | LSAPP-BLTETC-01 | 10.51.165.155 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-etcd-01` |
+| prd-y-etcd-02 | LSAPP-BLTETC-02 | 10.51.165.156 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-etcd-02` |
+| prd-y-etcd-03 | LSAPP-BLTETC-03 | 10.51.165.157 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-etcd-03` |
+
+etcd 3.5.16 (Patroni cluster DCS). `--listen-metrics-urls` localhost-only default — metric scrape şu an YOK (etcd kendi metric'leri opsiyonel, Patroni cluster state metric'leri zaten `patroni-external` job'undan geliyor).
+
+### 4.5.6 HAProxy LB (PG + RMQ proxy)
+
+| Inventory hostname | Bulutistan VM | IP | Root pwd | Vault |
+|--------------------|---------------|-----|----------|-------|
+| prd-y-hapr-01 | LSPRD-BLTHPR-01 | 10.51.165.71 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-hapr-01` |
+| prd-y-hapr-02 | LSPRD-BLTHPR-02 | 10.51.165.72 | `Prd@12Odc2026rAssa!!` | `smp/infrastructure/vm_root/prd-y-hapr-02` |
+
+HAProxy 2.8.14. Listen: 5002 (PG primary), 5003 (PG replica), 5671/5672 (RMQ SSL/NoSSL), 15671/15672 (RMQ Mgmt), 7000 + 8989 (stats). Bu **eski Bulutistan VM LB**'sidir; K8s ingress içindeki `haproxy.smp-ingress` ile karıştırılmamalı. Prometheus scrape şu an YOK (frontend `prometheus` block eklenirse açılabilir, ayrı task).
+
+---
+
 ## 5. Mevcut Ön-Durum (2026-05-01 audit, yeni 5 VM)
 
 Tüm 5 yeni VM'de ortak:
