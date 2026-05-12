@@ -150,6 +150,12 @@ coredns_extra_hosts:
     - zrh-app.aka.sm
     - zrh-r.aka.sm
     - zrh-cdn.aka.sm
+  # SmartMessage Doruk DC — for Vault LDAPS bind from this cluster.
+  # ZRH cluster ↔ DorukDC FW açıldı 2026-05-12 (TCP 636), DNS yok →
+  # cluster-internal hosts override gerekli.
+  "10.111.74.10":
+    - dorsrv-smartdc01.smartmessage.com
+    - DORSRV-SMARTDC01.smartmessage.com
 
 # --- Localhost-loopback exporter TLS overrides (DEV ile parite) ---
 # Exporter'lar localhost'a baglanir; TLS-on cert SAN'da localhost olmadigi icin
