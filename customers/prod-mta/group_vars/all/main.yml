@@ -63,18 +63,18 @@ mongodb_replicaset_enabled: false
 
 # --- TLS / PKI ---
 # Vault 2026-05-12 kuruldu (smp-secret ns, 3-pod Raft Longhorn üstünde).
-# 4-env parity sağlandı (DEV/UAT/PROD/ZRH + PROD-MTA). VSO da kuruldu.
+# PKI mount (pki + pki_int) + kestrel-app role tanımlı (2026-05-12).
+# 5-env parity tamam (DEV/UAT/PROD/ZRH/PROD-MTA).
 #
-# cert_provider hala "static" — PKI mount + role + intermediate CA setup
-# henüz yapılmadı (vault-bootstrap.yml + roles/vault-certificates open task).
-# Geçiş sonrası: cert_provider="vault", pki_int role kestrel-app, vault-agent
-# cert renewal her host'ta systemd timer.
+# 2026-05-13 cert_provider=vault'a geçildi. Pod-level cert consumption:
+# VSO VaultPKISecret CR ile (smp-helm/customers/prod-mta/manifests/), pod
+# Secret mount'lar. Host-level cert (K8s-only cluster, data VM yok) gerekmez.
 tls_enabled: true
 tls_nossl_fallback: false
-cert_provider: "static"
+cert_provider: "vault"
 
 # --- Vault (in-cluster, 2026-05-12 kuruldu) ---
-vault_pki_addr: "http://10.111.73.71:30820"   # NodePort her node'da; kubw-01 default
+vault_pki_addr: "http://10.111.73.10:30820"   # kube-vip VIP (2026-05-13) — leader sticky değil
 # vault_root_token vault.yml'da (encrypted) — `hvs.RsmuUS...` (CLAUDE.md backup)
 # Unseal keys (5/3) CLAUDE.md'de — Vault sealed gelirse vault operator unseal × 3
 
