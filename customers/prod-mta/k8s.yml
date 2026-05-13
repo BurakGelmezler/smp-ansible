@@ -40,7 +40,7 @@ all:
     rke2_longhorn_enabled: true
 
     rke2_cni: cilium
-    gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+    # gitlab_deploy_token 2026-05-13 kaldırıldı — GitHub'a geçildi.
 
   children:
     kube_master:
