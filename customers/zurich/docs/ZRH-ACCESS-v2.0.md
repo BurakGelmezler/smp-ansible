@@ -29,7 +29,7 @@ ansible-vault view customers/zurich/group_vars/all/vault.yml \
 |-----|-------|
 | Environment | PROD |
 | Customer | Zurich |
-| K8s Distribution | RKE2 v1.35.3+rke2r3 |
+| K8s Distribution | RKE2 v1.35.4+rke2r1 |
 | Container Runtime | containerd 2.2.2-k3s1 (RKE2-bundled) |
 | CNI | Cilium + Hubble v1.19.1 (helm deploy, eBPF, kubeProxy replaced) |
 | Ingress | ingress-nginx (RKE2 embedded) |
@@ -372,7 +372,7 @@ ansible-playbook -i customers/zurich/k8s.yml playbooks/vault-bootstrap.yml \
 
 | Component | Version | Namespace | NodePort |
 |-----------|---------|-----------|----------|
-| RKE2 (K8s) | v1.35.3+rke2r3 | - | API: 6443 |
+| RKE2 (K8s) | v1.35.4+rke2r1 | - | API: 6443 |
 | containerd | 2.2.2-k3s1 (bundled) | - | - |
 | Cilium + Hubble (CNI) | 1.19.1 | kube-system | - |
 | CoreDNS | 1.13.1 | kube-system | - |

@@ -86,7 +86,7 @@ Fingerprint: SHA256:WjfwOZlH1iZTpRI2uM+rtXzzkRgVi7Iy3fCgyhCOW4I
 
 ## 1. K8s Cluster Node'ları (1 master + 5 worker)
 
-Cluster 2026-04-07'de Doruk DC ESXi 82'de yeniden kuruldu. Tüm 6 node Ready, RKE2 v1.35.2+rke2r1, 30+ gün uptime (2026-05-11 audit).
+Cluster 2026-04-07'de Doruk DC ESXi 82'de yeniden kuruldu. 3-master HA + 5 worker tamamı Ready (2026-05-12 kubm-03 join, kube-vip 10.111.73.10 ARP VIP aktif), RKE2 v1.35.4+rke2r1 + kernel 5.14.0-611.54.1 (2026-05-12 rolling upgrade).
 
 | VM (vCenter) | OS Hostname | IP (ens192) | IP (ens224) | vCPU | RAM | OS Disk | Data Disk | Role | SSH root | SSH thor |
 |--------------|-------------|-------------|-------------|------|-----|---------|-----------|------|----------|----------|

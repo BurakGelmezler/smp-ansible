@@ -12,7 +12,7 @@
 | Bilgi | Değer |
 |-------|-------|
 | Konum | Doruk DC, ESXi 82 |
-| Topology | 1 master + 5 worker (RKE2 v1.35.2) |
+| Topology | 3 master HA + 5 worker (RKE2 v1.35.4+rke2r1, kube-vip 10.111.73.10 ARP VIP) |
 | Master | `prd-x-kubm-01` (10.111.73.70) |
 | Workers | `prd-x-kubw-01..05` (10.111.73.71-75) |
 | API | `https://10.111.73.70:6443` (tek master, kube-vip yok) |

@@ -276,7 +276,7 @@ ansible-playbook -i customers/zurich/k8s.yml -i customers/zurich/data.yml -i cus
 | Toplam RAM | **988 GB** (aktif 924 + spare 64) |
 | Toplam OS Disk | ~890 GB (aktif ~840 + spare 50) |
 | Toplam /mnt/data | ~5,0 TB (aktif ~4,7 + spare 300 GB) |
-| Kubernetes | RKE2 v1.35.3+rke2r3 |
+| Kubernetes | RKE2 v1.35.4+rke2r1 |
 | OS | Rocky Linux 9.7, kernel 5.14.0-611.47.1.el9_7.x86_64 (SPRK-01: 5.14.0-611.5.1) |
 
 > **Doğrulama:** 2026-04-29 audit'inde 25 VM × `nproc` + `dmidecode -t memory` ile teyit edildi. Sözleşme tahsisi (304 / 1.012 / 12.987) içinde **6 vCPU + 24 GB + ~3,4 TB** boşluk kaldı.

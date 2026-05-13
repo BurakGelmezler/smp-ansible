@@ -11,7 +11,7 @@
 | Key | Value |
 |-----|-------|
 | Environment | DEV |
-| K8s Version | v1.35.3+rke2r3 |
+| K8s Version | v1.35.4+rke2r1 |
 | Container Runtime | containerd 2.2.2-k3s1 |
 | CNI | Cilium v1.19.1 + Hubble (eBPF, KubeProxy enabled — RKE2 default) |
 | OS | Rocky Linux 9.7 (Blue Onyx) |
@@ -367,7 +367,7 @@ curl -sH "X-Vault-Token: hvs.wKoYVSzVENgdYtoluoqVFuuq" \
 
 | Component | Version | Namespace | NodePort |
 |-----------|---------|-----------|----------|
-| RKE2 (K8s) | v1.35.2+rke2r1 | - | API: 6443 |
+| RKE2 (K8s) | v1.35.4+rke2r1 | - | API: 6443 |
 | Cilium (CNI) | v1.19.2 | kube-system | - |
 | Hubble UI | v1.19.2 | kube-system | 31235 |
 | CoreDNS | v1.14.1 | kube-system | - |

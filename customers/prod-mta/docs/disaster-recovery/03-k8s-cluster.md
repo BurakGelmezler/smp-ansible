@@ -1,14 +1,13 @@
 # 03 — K8s Cluster (RKE2 + Cilium + HelmChartConfig)
 
-> Live: RKE2 v1.35.2+rke2r1, Cilium v1.19.1 eBPF + KPR, 1 master + 5 worker.
-> Master tek (HA değil) — 3 master'a çıkıldığında kube-vip aktive edilecek.
+> Live: RKE2 v1.35.4+rke2r1, Cilium v1.19.1 eBPF + KPR, **3 master HA + 5 worker** (kubm-02/03 2026-05-12 join, kube-vip 10.111.73.10 ARP VIP aktif).
 
 ## RKE2 versions
 
 | Kaynak | Version |
 |--------|---------|
-| RKE2 | v1.35.2+rke2r1 |
-| K8s | v1.35.2 |
+| RKE2 | v1.35.4+rke2r1 |
+| K8s | v1.35.4 |
 | Cilium | v1.19.1 |
 | CoreDNS | (RKE2 bundled) |
 | Ingress-Nginx | (RKE2 bundled) |
@@ -36,7 +35,7 @@ disable-kube-proxy: true       # Cilium KPR yapacak
 
 ```bash
 # RKE2 binaries
-curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=v1.35.2+rke2r1 sh -
+curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=v1.35.4+rke2r1 sh -
 
 # Config
 mkdir -p /etc/rancher/rke2
@@ -84,7 +83,7 @@ node-name: prd-x-kubw-01     # her worker'da kendi hostname'i
 ### Agent kurulumu (per worker)
 
 ```bash
-curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=v1.35.2+rke2r1 INSTALL_RKE2_TYPE=agent sh -
+curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=v1.35.4+rke2r1 INSTALL_RKE2_TYPE=agent sh -
 
 mkdir -p /etc/rancher/rke2
 cat > /etc/rancher/rke2/config.yaml <<EOF

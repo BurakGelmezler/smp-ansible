@@ -126,7 +126,7 @@ Password file: ~/.config/ansible/prod-mta-vault-pass   (operator Mac, chmod 600)
 | Key | Value |
 |-----|-------|
 | Environment | PROD MTA |
-| K8s Distribution | RKE2 v1.35.2+rke2r1 |
+| K8s Distribution | RKE2 v1.35.4+rke2r1 |
 | CNI | Cilium v1.19.1 (eBPF, kubeProxy replaced) |
 | Ingress | rke2-ingress-nginx (default, hostNetwork) |
 | Storage | Local PV (no Longhorn) |

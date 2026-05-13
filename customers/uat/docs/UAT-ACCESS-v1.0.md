@@ -11,7 +11,7 @@
 | Key | Value |
 |-----|-------|
 | Environment | UAT (PROD-parite test cluster) |
-| K8s Version | v1.35.3+rke2r3 |
+| K8s Version | v1.35.4+rke2r1 |
 | Container Runtime | containerd 2.2.2-k3s1 |
 | CNI | Cilium v1.19.x + Hubble (eBPF, KubeProxy disabled) |
 | OS | Rocky Linux 9.7 (Blue Onyx) |
@@ -264,7 +264,7 @@ KUBECONFIG=~/.kube/uat-doruk-config kubectl -n smp-secret exec vault-0 -- vault 
 
 | Bileşen | Sürüm | Namespace | NodePort |
 |---------|-------|-----------|----------|
-| RKE2 | v1.35.3+rke2r3 | - | API: 6443 (VIP) |
+| RKE2 | v1.35.4+rke2r1 | - | API: 6443 (VIP) |
 | Cilium (CNI) | v1.19.2 | kube-system | - |
 | Hubble UI | v1.19.2 | kube-system | 31235 |
 | Hubble Relay | v1.19.2 | kube-system | - |

@@ -21,7 +21,7 @@ ayrı DC (Doruk), ayrı network segment, ayrı kubeconfig.
 
 | Category | Status |
 |----------|--------|
-| Kubernetes cluster (RKE2 v1.35.2) | ✅ 6 nodes (1 control-plane + 5 worker) |
+| Kubernetes cluster (RKE2 v1.35.4) | ✅ 8 nodes (3 control-plane HA + 5 worker) |
 | Cluster networking | ✅ Cilium v1.19.1 (eBPF, KPR enabled) + Hubble |
 | Cluster storage | ⚠️ Longhorn YOK — local PV'ler (Dragonfly→kubw-02, ECK/Prom/Grafana→kubw-01) |
 | Data layer (HA) | N/A — bu cluster'da managed PG/Mongo/RMQ yok (Dragonfly inline) |
@@ -90,7 +90,7 @@ ayrı DC (Doruk), ayrı network segment, ayrı kubeconfig.
 | Total disk (OS+data) | 1.3 TB |
 | Public outbound IPs | 42 active source pool / 121 dummy0 toplam / 79 rezerv |
 | Operating system | Rocky Linux 9.7 |
-| K8s distribution | RKE2 v1.35.2+rke2r1 |
+| K8s distribution | RKE2 v1.35.4+rke2r1 |
 | CNI | Cilium v1.19.1 (eBPF, KPR enabled) |
 | Storage | Local PV (no Longhorn) — 4 PV worker'a pin'li |
 
@@ -137,7 +137,7 @@ ayrı DC (Doruk), ayrı network segment, ayrı kubeconfig.
 
 | Bilgi | Değer |
 |-------|-------|
-| Distribution | RKE2 v1.35.2+rke2r1 |
+| Distribution | RKE2 v1.35.4+rke2r1 |
 | Master | prd-x-kubm-01 (10.111.73.70) |
 | Workers | prd-x-kubw-01..05 (10.111.73.71-75) |
 | CNI | Cilium v1.19.1 (eBPF + kubeProxyReplacement) |
