@@ -3,7 +3,7 @@
 # UAT Environment — Global Variables (non-sensitive)
 # =============================================================================
 # Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
-# Mirrors customers/legacy-prod/group_vars/all/main.yml so chart/role behavior is
+# Mirrors customers/zurich/group_vars/all/main.yml so chart/role behavior is
 # identical in UAT and PROD.
 # =============================================================================
 

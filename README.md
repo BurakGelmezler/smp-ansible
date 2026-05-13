@@ -49,7 +49,7 @@ ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags mssql  --li
 ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
 
 # 6. API Gateway HA (musteri prod - 2 node active/passive + VIP)
-ansible-playbook -i customers/legacy-prod/apigateway.yml playbooks/apigateway.yml
+ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
 
 # 7. Kubernetes cluster
 ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
@@ -272,7 +272,7 @@ SM.Ansible/
 | Dev | `inventory/dev/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
 | UAT | `inventory/uat/` | — | Henuz yok, kurulunca eklenir |
 | Prod | `inventory/prod/` | — | Henuz yok, kurulunca eklenir |
-| Zurich | `customers/legacy-prod/` | `data.yml` + `apigateway.yml` + `k8s.yml` + `docs/` | Aktif (musteri prod) |
+| Zurich | `customers/zurich/` | `data.yml` + `apigateway.yml` + `k8s.yml` + `docs/` | Aktif (musteri prod) |
 
 ## Gereksinimler
 
