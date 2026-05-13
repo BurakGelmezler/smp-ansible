@@ -136,9 +136,39 @@ customer_docs_render:
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"
 
 # Env-specific extension for auto-rendered ACCESS.md §99
+
+# Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-  ### Notlar — SmartMessage PROD (Bulutistan DC)
+  ### Notlar — SmartMessage PROD (Bulutistan DC, 10.51.165.x)
   - 3-master + 5-worker HA, kube-vip VIP 10.51.165.160
-  - Data layer Bulutistan-managed (DOKUNULMAYAN — bkz. PROD-ACCESS-handmaintained §13)
+  - Cilium KPR enabled, firewalld disabled+masked
   - Hand-maintained legacy: `customers/prod/docs/_archive/` (2026-05-13)
-  - 21 section'lı çok detaylı hand-doc, env-spesifik tier kurulum notları ve open issues içerir
+
+  ### ⚠️ DOKUNULMAYACAK — CDP Spark cluster (mevcut, ayrı altyapı)
+
+  `prd-y-sprk-01/02/03` (10.51.165.205-207). Hardened (root SSH + password
+  disabled cluster-wide; thor + `~/.ssh/thor_prod_spark_ed25519` ed25519
+  key only). Detay: `_archive/PROD-ACCESS-handmaintained-2026-05-13.md` §10.
+
+  ### ⚠️ DOKUNULMAYACAK — Data Layer (DIŞ, smp-ansible scope dışı)
+
+  Bu altyapı mevcut üretim sistemleri. K8s pod'ları sadece **connection** kurar
+  (Vault'tan creds, K8s Secret'tan CA cert).
+
+  | Bileşen | Endpoint | Vhost/DB |
+  |---------|----------|----------|
+  | PostgreSQL Patroni | LSAPP-BLTPGR-01/02/03 (`10.51.165.177/178/179:5432`) | `smpcampaign`, `smpcommon` |
+  | RabbitMQ cluster | LSAPP-BLTRAB-01/02/03 (`10.51.165.202/203/204:5672`) | vhost=smartmessage |
+  | Redis Sentinel | `10.51.165.174/175/176:26379` | master=mymaster |
+  | MongoDB ReplicaSet | `10.51.165.122/123/124:27017` | replicaset=prod, db=smartmessage |
+
+  K8s pod'lar `haproxy.smp-ingress.svc.cluster.local` üzerinden PG (5002
+  primary / 5003 replica) ve RMQ (5672) clusterlarına bağlanır. Mongo + Redis
+  K8s pod'lar doğrudan cluster IP'lerine gider.
+
+  ### Install order (Tier 1-4)
+  1. Tier 1: K8s cluster (RKE2 + Cilium + kube-vip + Longhorn)
+  2. Tier 2: Vault HA + VSO + cert_provider=vault
+  3. Tier 3: SeaweedFS (data layer S3)
+  4. Tier 4: APGW + Observability + ArgoCD + KEDA + HAProxy + Rancher
+  5. Smp-helm chart'lar ArgoCD üzerinden deploy
