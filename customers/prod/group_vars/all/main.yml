@@ -80,9 +80,9 @@ password_manager_allow_generate: false
 # K8s data layer pieces (PG/Mongo/Redis/RMQ) are EXTERNAL — managed outside
 # Ansible scope. Cluster flags below kept for awareness; the relevant playbooks
 # (sql.yml/nosql.yml/mq.yml) are NEVER run for this environment.
-rabbitmq_cluster_enabled: false
-redis_sentinel_enabled: false
-mongodb_replicaset_enabled: false
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
 
 # --- TLS / PKI ---
 # Vault HA bootstrap completed 2026-05-01 → Vault PKI provider active.
@@ -127,10 +127,18 @@ firewall_enabled: true
 # ops detail). DELIVERY-REPORT ve open-bookmarks.ps1 customer-docs role
 # tarafindan render edilir (4-env parity).
 customer_docs_render:
-  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
-  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
   - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
 
 # --- Private registry pull auth (filled in vault.yml later) ---
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"
+
+# Env-specific extension for auto-rendered ACCESS.md §99
+customer_extra_sections: |
+  ### Notlar — SmartMessage PROD (Bulutistan DC)
+  - 3-master + 5-worker HA, kube-vip VIP 10.51.165.160
+  - Data layer Bulutistan-managed (DOKUNULMAYAN — bkz. PROD-ACCESS-handmaintained §13)
+  - Hand-maintained legacy: `customers/prod/docs/_archive/` (2026-05-13)
+  - 21 section'lı çok detaylı hand-doc, env-spesifik tier kurulum notları ve open issues içerir

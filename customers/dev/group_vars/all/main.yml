@@ -155,3 +155,17 @@ dragonfly_password: "{{ vault_dragonfly_password | default(redis_password) }}"
 # (NodePort 30806, çakışma yok). customer-docs role'una §8.5 (dedicated
 # IP block + PTR + SPF/DKIM/DMARC) section'unu aktive eder.
 smp_mta_enabled: true
+
+# Customer docs auto-render (template: roles/customer-docs/)
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "DEV-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "DEV-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "DEV-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+# Env-specific extension for auto-rendered ACCESS.md §99
+customer_extra_sections: |
+  ### Notlar — DEV (SmartMessage internal, Doruk DC ESXi 83)
+  - basic mode (single-instance data layer, 1 master + 3 worker)
+  - Vault PKI + VSO aktif, cert_provider=vault
+  - Hand-maintained legacy docs: `customers/dev/docs/_archive/` (2026-05-13'e kadar)

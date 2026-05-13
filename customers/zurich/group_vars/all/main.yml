@@ -106,8 +106,8 @@ firewall_enabled: true
 # switch back to the template pattern.
 customer_docs_render:
   - { name: "open-bookmarks.ps1",                 template: "open-bookmarks.ps1.j2", enabled: true }
-  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
-  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
 
 # --- Interim test domain (§8.0 of delivery report) ---
@@ -223,3 +223,12 @@ customer_service_groups:
 # 'Other' (GitLab/GitHub/vCenter/ESXi) shared bookmark group lives in
 # roles/customer-docs/defaults/main.yml::customer_shared_groups — rendered
 # at SmartMessage/ root level (sibling to env folders), not env-specific.
+
+# Env-specific extension for auto-rendered ACCESS.md §99
+customer_extra_sections: |
+  ### Notlar — Zurich Sigorta CANLI PROD
+  - Customer airgap kurulum (use_internal_mirror=true)
+  - 192.168.74.0/24 internal subnet + 10.12.9.0/24 DMZ (APGW)
+  - HA cluster: 3 master + 3 worker + Patroni 3 + Mongo replicaset + RMQ 3 + Redis Sentinel 3
+  - Hand-maintained legacy + commercial doc: `customers/zurich/docs/_archive/` (2026-05-13)
+  - Customer action items: bkz. ZRH-VM-INVENTORY-v2.0 archive (DNS + TLS)
