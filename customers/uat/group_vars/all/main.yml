@@ -137,9 +137,9 @@ firewall_enabled: true
 # Only open-bookmarks.ps1 stays auto-generated (URL list per env).
 customer_docs_render:
   - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
-  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: false }
-  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: false }
-  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: false }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
 
 # --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
@@ -221,3 +221,10 @@ customer_service_groups:
       - { name: "Spark History",       url: "http://10.111.109.36:18080" }
 # Not deployed in UAT (DEV-only services): Kafka UI, IBM MQ Console, ClickHouse, MTA Mgmt,
 # SMSC Mockup, SonarQube, Fortify SSC. Aktive edilirse DEV bookmark pattern'i kullan.
+
+# Env-specific extension for auto-rendered ACCESS.md §99
+customer_extra_sections: |
+  ### Notlar
+  - UAT cluster = SmartMessage internal UAT (Doruk DC ESXi 82, advanced mode HA)
+  - 3-master + 3-worker + data layer HA cluster'lar (Patroni + Mongo replicaset + RMQ + Redis Sentinel)
+  - Hand-maintained legacy: `customers/uat/docs/_archive/` (2026-05-13)
