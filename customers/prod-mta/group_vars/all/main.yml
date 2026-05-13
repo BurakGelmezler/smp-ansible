@@ -137,4 +137,7 @@ customer_docs_render:
 smp_mta_enabled: true
 
 # --- Private registry pull auth (filled in vault.yml later) ---
-gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"
+# gitlab_deploy_token kaldırıldı 2026-05-13 — GitHub'a geçildi, GitLab repo
+# artık kullanılmıyor. Mirror pipeline GHCR OCI artifacts kullanıyor
+# (platform-artifacts/.github/workflows/mirror-bundle.yml). Data layer
+# rolleri prod-mta K8s-only cluster'da çalıştırılmıyor (data VM yok).
