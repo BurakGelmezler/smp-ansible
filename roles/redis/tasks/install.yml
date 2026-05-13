@@ -42,7 +42,6 @@
     url: "{{ redis_source_url }}"
     dest: "/tmp/redis-{{ redis_version }}.tar.gz"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: _redis_needs_install | bool
 
 - name: Extract Redis source

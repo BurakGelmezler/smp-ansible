@@ -38,7 +38,6 @@
     url: "{{ kafka_download_url }}"
     dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   register: kafka_download
   until: kafka_download is succeeded
   retries: 3
@@ -53,7 +52,6 @@
     url: "{{ kafka_download_mirror }}"
     dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when:
     - not kafka_installed.stat.exists
     - (kafka_download.status_code | default(0)) >= 400 or (kafka_download.dest is not defined)

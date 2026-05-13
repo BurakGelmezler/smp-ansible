@@ -17,7 +17,6 @@
     url: "{{ nginx_exporter_url }}"
     dest: /tmp/nginx_exporter.tar.gz
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
 
 - name: Extract nginx-prometheus-exporter
   ansible.builtin.unarchive:

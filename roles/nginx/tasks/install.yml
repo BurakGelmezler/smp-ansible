@@ -12,7 +12,6 @@
     url: "{{ artifact_base_url }}/nginx/{{ nginx_rpm_version | default('1.29.8-1') }}/nginx-{{ nginx_rpm_version | default('1.29.8-1') }}.el9.ngx.x86_64.rpm"
     dest: /tmp/nginx.rpm
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   when: use_internal_mirror | default(false) | bool
 
 - name: Install Nginx from local RPM (airgap mode)

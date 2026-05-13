@@ -56,7 +56,6 @@
     url: "{{ spark_download_url }}"
     dest: "/tmp/{{ spark_tarball_name }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   register: spark_download
   until: spark_download is succeeded
   retries: 3
@@ -69,7 +68,6 @@
     url: "{{ spark_download_mirror }}"
     dest: "/tmp/{{ spark_tarball_name }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when:
     - not spark_installed.stat.exists
     - spark_download is failed or (spark_download.status_code | default(0)) >= 400

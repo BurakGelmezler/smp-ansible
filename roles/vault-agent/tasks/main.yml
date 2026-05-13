@@ -56,7 +56,6 @@
     url: "{{ vault_agent_url }}"
     dest: /tmp/vault.zip
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: not _vault_bin.stat.exists
 
 - name: Check if unzip is already installed

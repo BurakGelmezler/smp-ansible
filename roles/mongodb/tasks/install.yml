@@ -13,7 +13,6 @@
     url: "{{ item.url }}"
     dest: "/tmp/{{ item.filename }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   loop: "{{ mongodb_vendored_rpms }}"
   when: use_internal_mirror | default(false) | bool
 

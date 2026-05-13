@@ -22,7 +22,6 @@
     dest: "/tmp/dragonfly-{{ dragonfly_version }}.rpm"
     mode: "0644"
 
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: >
     not _dragonfly_binary.stat.exists or
     (dragonfly_version not in (_dragonfly_installed_version.stdout | default('')))

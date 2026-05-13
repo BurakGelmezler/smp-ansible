@@ -12,7 +12,6 @@
     url: "{{ item }}"
     dest: "/tmp/{{ item | basename }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   loop:
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
@@ -49,7 +48,6 @@
     url: "{{ rabbitmq_erlang_rpm_url }}"
     dest: /tmp/erlang.rpm
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   when: use_internal_mirror | default(false) | bool
 
 - name: Download RabbitMQ server RPM from internal mirror (vendored airgap mode)
@@ -57,7 +55,6 @@
     url: "{{ rabbitmq_server_rpm_url }}"
     dest: /tmp/rabbitmq-server.rpm
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   when: use_internal_mirror | default(false) | bool
 
 - name: Install Erlang + RabbitMQ from local RPMs (airgap mode)
@@ -199,7 +196,6 @@
     url: "{{ rabbitmq_delayed_plugin_url }}"
     dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 
 - name: Cleanup stale plugin from older rabbitmq_server-* dirs (post-upgrade)

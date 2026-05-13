@@ -17,7 +17,6 @@
     owner: "{{ kafka_user | default('kafka') }}"
     group: "{{ kafka_group | default('kafka') }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when: not jmx_jar_exists.stat.exists
 
 - name: Deploy JMX exporter configuration
