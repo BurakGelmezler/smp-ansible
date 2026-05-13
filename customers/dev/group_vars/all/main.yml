@@ -165,7 +165,14 @@ customer_docs_render:
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
+# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — DEV (SmartMessage internal, Doruk DC ESXi 83)
   - basic mode (single-instance data layer, 1 master + 3 worker)
   - Vault PKI + VSO aktif, cert_provider=vault
-  - Hand-maintained legacy docs: `customers/dev/docs/_archive/` (2026-05-13'e kadar)
+  - Hand-maintained legacy: `customers/dev/docs/_archive/` (2026-05-13)
+
+  ### Swagger OAuth Bookmarklet (developer convenience)
+
+  Swagger UI'da OAuth dialog'u otomatik doldurmak için tarayıcı bookmarklet:
+  - URL alanı: `customer_swagger_bookmarklet` group_var'ında tanımlı JS
+  - Detay: `_archive/DEV-ACCESS-handmaintained-2026-05-13.md` §9

@@ -226,9 +226,23 @@ customer_service_groups:
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-  ### Notlar — Zurich Sigorta CANLI PROD
-  - Customer airgap kurulum (use_internal_mirror=true)
-  - 192.168.74.0/24 internal subnet + 10.12.9.0/24 DMZ (APGW)
+# Env-specific extension for auto-rendered ACCESS.md §99
+  ### Notlar — Zurich Sigorta CANLI PROD (Customer airgap)
+  - 192.168.74.0/24 internal + 10.12.9.0/24 DMZ (APGW VIP)
   - HA cluster: 3 master + 3 worker + Patroni 3 + Mongo replicaset + RMQ 3 + Redis Sentinel 3
+  - use_internal_mirror=true (Customer Harbor/Nexus)
   - Hand-maintained legacy + commercial doc: `customers/zurich/docs/_archive/` (2026-05-13)
-  - Customer action items: bkz. ZRH-VM-INVENTORY-v2.0 archive (DNS + TLS)
+
+  ### Customer Action Items (DNS + TLS)
+
+  Customer'ın yapması gerekenler:
+  - **DNS A/CNAME records:**
+    - `smp-api.<customer-domain>` → APGW VIP `10.12.9.50`
+    - `smp-app.<customer-domain>` → same
+    - `smp-cdn.<customer-domain>` → same (SeaweedFS S3)
+    - `smp-r.<customer-domain>` → same (campaign click tracking)
+    - Wildcard `*.<customer-domain>` kabul edilir
+  - **TLS certificate:** Customer kendi CA'sından `*.<customer-domain>`
+    wildcard cert üretip APGW'ye verir. GoDaddy `*.aka.sm` wildcard interim
+    test cert olarak çalışır.
+  - **Firewall:** APGW DMZ → K8s worker (NodePort range 30000-32767)

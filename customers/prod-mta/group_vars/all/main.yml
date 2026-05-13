@@ -57,9 +57,9 @@ password_manager_allow_generate: false
 
 # --- HA cluster flags (deployment_mode=advanced değil) ---
 # Cluster içi data layer hizmeti yok, MTA'nın kendi Dragonfly'ı dışında.
-rabbitmq_cluster_enabled: true
-redis_sentinel_enabled: true
-mongodb_replicaset_enabled: true
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
 
 # --- TLS / PKI ---
 # Vault 2026-05-12 kuruldu (smp-secret ns, 3-pod Raft Longhorn üstünde).
@@ -113,7 +113,7 @@ vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
 # --- Firewall ---
 # K8s node'larında firewalld DISABLE + MASK (CLAUDE.md standardı, RKE2 docs).
 # rke2_firewalld_disable: true varsayılan rolden geliyor.
-firewall_enabled: true
+firewall_enabled: false
 
 # --- customer-docs ---
 # PROD MTA = "MTA-only cluster" — template "full SmartMessage Platform" varsayar.
@@ -144,10 +144,44 @@ smp_mta_enabled: true
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
+# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — PROD MTA (Doruk DC, K8s-only outbound MTA)
   - 3-master + 5-worker HA, kube-vip VIP 10.111.73.10 (2026-05-13)
   - K8s-only cluster — data layer VM yok (Dragonfly K8s pod, mgmt UI K8s pod)
   - Vault, VSO, Longhorn, kube-vip, cert_provider=vault — hepsi aktif (2026-05-12/13)
-  - smp_mta_enabled=true → template §15 MTA section render edilir (SMTP, DNS, Mgmt, Dragonfly, K8s Workload)
-  - Hand-maintained legacy + disaster-recovery runbook + backups: `customers/prod-mta/docs/_archive/` (2026-05-13)
-  - Açık konular: DKIM DNS TXT (Orçun), 508 IP PTR (DC team), kubm-02/03 + kubw-04 password rotation (Odc placeholder)
+  - smp_mta_enabled=true → template §15 MTA section render edilir
+
+  ### Dragonfly (MTA Redis) — Schema + Backup
+
+  kumomta key namespace'leri (Dragonfly DB içinde):
+  ```
+  mta:hostname:*     EHLO hostname'ler (212.2.200.x)
+  mta:queue:*        outbound queue state
+  mta:tsa:*          Traffic Shaping Automation state
+  mta:bounce:*       bounce tracking
+  mta:event:*        delivery events
+  ```
+
+  Snapshot dosyası: `/data/dump.rdb` (host: prd-x-kubw-02
+  `/data/dragonfly-persistent/dump.rdb`)
+  ```bash
+  # Backup çek:
+  kubectl -n smp-mta exec deploy/dragonfly -- redis-cli BGSAVE
+  ssh thor@10.111.73.72 sudo cat /data/dragonfly-persistent/dump.rdb \
+    > backup-$(date +%F).rdb
+  ```
+
+  ### K8s Workload Detayı (smp-mta namespace)
+
+  | Resource | Replica | Image (pin) |
+  |----------|---------|--------------|
+  | DaemonSet `smpmta` | 5 (her worker'da, role=mta) | `ghcr.io/smartmessage/kumomta:dev-latest` |
+  | StatefulSet `smpmta-tsa` | 5 | TSA (Traffic Shaping Automation) |
+  | Deployment `smp-mta-management` | 2 | `ghcr.io/smartmessage/smp-mta-management-api:dev-latest` |
+  | Deployment `dragonfly` | 1 | Dragonfly v1.38.0 (chart pin) |
+
+  ### Açık konular
+  - DKIM DNS TXT (`dkim._domainkey.aka.sm`) — Orçun task
+  - 508 IP PTR records (`smrtmsg.com → aka.sm`) — DC network team
+  - kubm-02/03 + kubw-04 root/thor password rotation (Odc placeholder)
+  - mta-ips.sh systemd unit kubw-02 reboot dayanıklılığı test
