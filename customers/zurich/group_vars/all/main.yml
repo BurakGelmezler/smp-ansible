@@ -225,9 +225,8 @@ customer_service_groups:
 # at SmartMessage/ root level (sibling to env folders), not env-specific.
 
 # Env-specific extension for auto-rendered ACCESS.md §99
-
-# Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
+# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — Zurich Sigorta CANLI PROD (Customer airgap)
   - 192.168.74.0/24 internal + 10.12.9.0/24 DMZ (APGW VIP)
   - HA cluster: 3 master + 3 worker + Patroni 3 + Mongo replicaset + RMQ 3 + Redis Sentinel 3

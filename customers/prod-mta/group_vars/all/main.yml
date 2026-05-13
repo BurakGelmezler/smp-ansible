@@ -57,9 +57,9 @@ password_manager_allow_generate: false
 
 # --- HA cluster flags (deployment_mode=advanced değil) ---
 # Cluster içi data layer hizmeti yok, MTA'nın kendi Dragonfly'ı dışında.
-rabbitmq_cluster_enabled: true
-redis_sentinel_enabled: true
-mongodb_replicaset_enabled: true
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
 
 # --- TLS / PKI ---
 # Vault 2026-05-12 kuruldu (smp-secret ns, 3-pod Raft Longhorn üstünde).
@@ -113,7 +113,7 @@ vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
 # --- Firewall ---
 # K8s node'larında firewalld DISABLE + MASK (CLAUDE.md standardı, RKE2 docs).
 # rke2_firewalld_disable: true varsayılan rolden geliyor.
-firewall_enabled: true
+firewall_enabled: false
 
 # --- customer-docs ---
 # PROD MTA = "MTA-only cluster" — template "full SmartMessage Platform" varsayar.
@@ -143,9 +143,8 @@ smp_mta_enabled: true
 # rolleri prod-mta K8s-only cluster'da çalıştırılmıyor (data VM yok).
 
 # Env-specific extension for auto-rendered ACCESS.md §99
-
-# Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
+# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — PROD MTA (Doruk DC, K8s-only outbound MTA)
   - 3-master + 5-worker HA, kube-vip VIP 10.111.73.10 (2026-05-13)
   - K8s-only cluster — data layer VM yok (Dragonfly K8s pod, mgmt UI K8s pod)

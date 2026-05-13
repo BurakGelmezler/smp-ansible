@@ -223,9 +223,8 @@ customer_service_groups:
 # SMSC Mockup, SonarQube, Fortify SSC. Aktive edilirse DEV bookmark pattern'i kullan.
 
 # Env-specific extension for auto-rendered ACCESS.md §99
-
-# Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
+# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — UAT (SmartMessage internal, Doruk DC ESXi 82)
   - 3-master + 3-worker + data layer HA cluster'lar
   - advanced mode (Patroni + Mongo replicaset + RMQ + Redis Sentinel)
