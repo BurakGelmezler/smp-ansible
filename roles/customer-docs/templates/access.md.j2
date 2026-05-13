@@ -66,14 +66,36 @@ ansible-vault view customers/{{ customer }}/group_vars/all/vault.yml \
 
 ## 2. Nodes
 
-| Host | Role | IP |
-|------|------|-----|
+### 2.1 K8s Control Plane ({{ groups.get('kube_master', []) | length }} master)
+
+| Host | IP | Notlar |
+|------|-----|--------|
 {% for h in (groups.get('kube_master', []) | sort) %}
-| `{{ h }}` | control-plane, etcd | `{{ hostvars[h].ansible_host }}` |
+| `{{ h }}` | `{{ hostvars[h].ansible_host }}` | etcd voter |
 {% endfor %}
+
+### 2.2 K8s Workers ({{ groups.get('kube_worker', []) | length }} worker)
+
+| Host | IP | Labels / Notlar |
+|------|-----|------------------|
 {% for h in (groups.get('kube_worker', []) | sort) %}
-| `{{ h }}` | worker | `{{ hostvars[h].ansible_host }}` |
+| `{{ h }}` | `{{ hostvars[h].ansible_host }}` | `smartmessage.com/role=worker`{% if smp_mta_enabled | default(false) %}, `role=mta`{% endif %} |
 {% endfor %}
+
+### 2.3 Data layer (varsa)
+
+{% set data_groups = ['postgresql', 'mongodb', 'redis', 'rabbitmq', 'etcd', 'seaweedfs', 'apigateway', 'spark', 'clickhouse', 'oracle', 'mssql', 'ibmmq', 'kafka', 'dragonfly'] %}
+{% set _any_data = namespace(found=false) %}
+{% for g in data_groups %}{% if groups.get(g) %}{% set _any_data.found = true %}{% endif %}{% endfor %}
+{% if _any_data.found %}
+| Group | Hostlar |
+|-------|---------|
+{% for g in data_groups %}{% if groups.get(g) %}
+| `{{ g }}` | {% for h in groups[g] | sort %}`{{ h }}` ({{ hostvars[h].ansible_host }}){% if not loop.last %}, {% endif %}{% endfor %} |
+{% endif %}{% endfor %}
+{% else %}
+_(K8s-only cluster — data layer VM yok)_
+{% endif %}
 
 ---
 
@@ -310,7 +332,30 @@ VM operations (vSphere CLI veya UI üzerinden):
 | Slack (MTA-spesifik) | `#smp-common-{{ env | default('prod') }}` (TEMP: #smp-common-dev) |
 {% endif %}
 
+---
+
+## 14.5 Component Versions (pinned)
+
+> Canonical: `playbooks/group_vars/all/versions.yml` (mirror'da `platform-artifacts/versions.yml`).
+> Live state için: `kubectl get deploy -A -o json | jq '.items[] | {ns: .metadata.namespace, name: .metadata.name, image: .spec.template.spec.containers[0].image}'`
+
+| Bileşen | Pin | Notlar |
+|---------|-----|--------|
+| RKE2 | `{{ versions.rke2 | default('?') }}` | K8s distribution |
+| Kernel hedefi | 5.14.0-611.54.1+ (Rocky 9.7 latest) | dnf update --refresh ile bump |
+| Cilium | `{{ versions.cilium | default('?') }}` | CNI + eBPF + Hubble |
+| kube-vip | `{{ versions.kube_vip | default('?') }}` | Control-plane VIP |
+| Longhorn | `{{ versions.longhorn | default('?') }}` | Block storage |
+| Vault | `{{ versions.vault | default('?') }}` | HA Raft |
+| Prometheus | `{{ versions.prometheus | default('?') }}` | + Grafana `{{ versions.grafana | default('?') }}` + Alertmanager `{{ versions.alertmanager | default('?') }}` |
+| ECK Operator | `{{ versions.eck_operator | default('?') }}` | ES `{{ versions.elasticsearch | default('?') }}` + Kibana `{{ versions.kibana | default('?') }}` |
+| Jaeger | `{{ versions.jaeger | default('?') }}` | v2 unified |
+| OTel Collector | `{{ versions.otel_collector | default('?') }}` | contrib |
+| ArgoCD | `{{ versions.argocd | default('?') }}` | GitOps |
+| HAProxy | `{{ versions.haproxy | default('?') }}` | K8s ns |
+| Ingress Nginx | `{{ versions.ingress_nginx | default('?') }}` | |
 {% if smp_mta_enabled | default(false) %}
+
 ---
 
 ## 15. MTA (Outbound SMTP) {{ '— smp_mta_enabled=true' }}
@@ -365,3 +410,31 @@ kubectl -n smp-mta get all
 # Deployment dragonfly: 1 replica
 ```
 {% endif %}
+
+---
+
+## 99. Customer-Specific Notes
+
+> **Bu section'a env-spesifik içerik eklenir.** Standart template tüm 5 env için
+> aynı (max-detail) shape üretir; bu cluster'a özel açıklamalar, açık konular,
+> hand-tuned nuances burada. `customers/<env>/group_vars/all/main.yml` içinde
+> `customer_extra_sections` multi-line string olarak override edilir.
+
+{% if customer_extra_sections is defined and customer_extra_sections | length > 0 %}
+{{ customer_extra_sections }}
+{% else %}
+_(Bu ortam için ek not eklenmemiş. `customer_extra_sections` group_vars'ta tanımla.)_
+{% endif %}
+
+---
+
+> **Bu dosya otomatik üretildi.** Edit etmek yerine template + group_vars'ı güncelle:
+> - Generic content: `roles/customer-docs/templates/access.md.j2`
+> - Env-specific: `customers/{{ customer }}/group_vars/all/main.yml` (`customer_extra_sections`)
+>
+> Re-render:
+> ```bash
+> ansible-playbook -i customers/{{ customer }}/k8s.yml playbooks/docs.yml \
+>   -e @customers/{{ customer }}/group_vars/all/vault.yml \
+>   --vault-password-file ~/.config/ansible/{{ customer }}-vault-pass
+> ```
