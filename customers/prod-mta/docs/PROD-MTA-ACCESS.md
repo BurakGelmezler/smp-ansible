@@ -13,22 +13,101 @@
 
 | Bileşen | Durum |
 |---------|-------|
-| K8s cluster (1M + 5W, RKE2 v1.35.2) | ✅ Çalışıyor |
-| Cilium HelmChartConfig fix (2026-05-10) | ✅ Uygulandı (k8sServiceHost + dashboards.namespace) |
-| smp-mta workload (DaemonSet + TSA + Dragonfly + mgmt) | ✅ Çalışıyor (helm release `smp-mta` v25+) |
+| K8s cluster (**3M + 5W**, RKE2 **v1.35.4+rke2r1**) | ✅ Çalışıyor (3-master HA, 2026-05-12 kubm-03 join) |
+| Kernel | ✅ 5.14.0-611.54.1.el9_7 (Rocky 9.7 latest, 2026-05-12 rolling update) |
+| Cilium HelmChartConfig fix | ✅ Uygulandı |
+| smp-mta workload (DaemonSet + TSA + Dragonfly + mgmt) | ✅ Çalışıyor |
 | smp-observability (ECK ES + Kibana + Prometheus + Grafana + Jaeger + OTel) | ✅ Çalışıyor |
-| Grafana SMP dashboard'ları (MTA / Dragonfly / Nginx) | ✅ 2026-05-11 chart kaynaktan apply |
-| ArgoCD | ⏳ Kurulmadı (helm direct deploy, open task) |
-| Vault | ⏳ Kurulmadı (cert_provider: static, open task) |
-| Rancher | ⏳ Kurulmadı |
-| Longhorn | ❌ Kurulmayacak (local PV stratejisi) |
+| ArgoCD | ✅ Kurulu (2026-05-12, NodePort 31080) |
+| **Vault HA (Raft 3-pod)** | ✅ Kurulu (2026-05-12, `smp-secret` ns, NodePort 30820) |
+| **VSO (vault-secrets-operator)** | ✅ Kurulu (4 VaultStaticSecret sync) |
+| **Longhorn** | ✅ Kurulu (2026-05-12, Vault PVC'leri + diğer) |
+| **kube-vip ARP VIP** | ✅ `10.111.73.10:6443` (2026-05-13) |
+| **cert_provider** | ✅ **vault** (PKI mount + kestrel-app role, 2026-05-13) |
+| Filebeat (kumomta log → ES) | ✅ ECK Beat (2026-05-12) |
+| Alertmanager Slack/iLert | ✅ Aktif (2026-05-12) |
+| Rancher | ⏳ Kurulmadı (open task) |
 
 **Açık konular:**
-1. `mta-ips.sh` 5 worker'da BOZUK (`$i` → `\`) — reboot riski
-2. PTR records `smrtmsg.com` → `aka.sm` geçişi bekliyor (DC network team)
-3. Tek master, kube-vip yok — SPOF
-4. DKIM private key off-cluster backup eksik
-5. Filebeat / Fluent Bit kurulmadı (kumomta log → ES)
+1. ~~`mta-ips.sh` 5 worker'da BOZUK~~ — 2026-05-12 fix
+2. PTR records `smrtmsg.com` → `aka.sm` geçişi bekliyor (DC network team — sen)
+3. ~~Tek master, kube-vip yok~~ — 2026-05-13 3-master + kube-vip aktif
+4. DKIM private key off-cluster backup (Vault'ta var, ek physical backup)
+5. ~~Filebeat / Fluent Bit kurulmadı~~ — 2026-05-12 kuruldu
+6. kubm-02, kubm-03, kubw-04 root/thor password rotation (`Odc123456!` placeholder)
+7. DKIM DNS TXT record (`dkim._domainkey.aka.sm`) — Orçun task
+
+---
+
+## 1.0. HashiCorp Vault (2026-05-12 kuruldu)
+
+| Bilgi | Değer |
+|-------|-------|
+| Dış URL (NodePort) | `http://10.111.73.10:30820` (kube-vip VIP, her node'dan) |
+| K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
+| Namespace | `smp-secret` |
+| **Root Token (no expiry)** | `hvs.RsmuUSrDIqPfDU8neRmt29wl` (mirror at `smp/system/root_token`) |
+| Version | 1.21.4 |
+| Storage | **Raft (HA, 3-pod StatefulSet)** — Longhorn PVC (data 10Gi + audit 5Gi her pod) |
+| Topology | vault-0/1/2 (leader değişebilir, kube-vip API VIP üstünden erişim) |
+| KV Engine | `smp/` (v2) |
+| PKI | `pki/` (Root CA, 10y) + `pki_int/` (Intermediate CA, 5y), `kestrel-app` role |
+| K8s Auth | `kubernetes/` backend + 2 role (`smp-app`, `vault-secrets-operator-role`) |
+| Seal Type | Shamir (5 shares, threshold 3) |
+| Chart | smp-helm `vault/` + `customers/prod-mta/values/vault.yaml` (PR #842) |
+
+### Unseal Keys (5/3 Shamir)
+
+> 2026-05-12 fresh init (PROD-MTA cluster ilk Vault kurulumu). **Bu key'ler tek geçerli set.**
+> Vault sealed gelirse (master reboot vb. sonrası): her pod için 3 key gir → `vault operator unseal <K>`.
+
+| # | Key (b64) |
+|---|-----------|
+| 1 | `R2Zk4TQtZ1xysnKNglLLEyupjUTsvXDqZDFb7cLFtWlZ` |
+| 2 | `LhW/Ga1kiUDv61EbGUV5LHLJ/aZ7tWcxoaFiMDGpHfqD` |
+| 3 | `tfjqgwLwhoPbHYc6RqM9PmlPR0Pe+xSFcze7IEvgpp9d` |
+| 4 | `pyOMJrdDNPIzBg3303Qwc6Cl7O7cyMBXyVOsR9W5j44G` |
+| 5 | `tT/gtw93oKqSsX9tLNGK6/YZ/bynQnBmx1zIjv020LMY` |
+
+### Vault Seed Paths (mevcut entry'ler)
+
+| Kategori | Path | İçerik |
+|----------|------|--------|
+| system | `smp/system/root_token` | Root token mirror (yukarıda) |
+| system | `smp/system/dkim_aka_sm` | DKIM private key (selector=dkim) |
+| data_layer | `smp/data_layer/redis_mta` | Dragonfly password |
+| data_layer | `smp/data_layer/elastic` | Elasticsearch elastic user pass |
+| data_layer | `smp/data_layer/smpmta_dkim_keys` | DKIM key Secret (VSO sync → `smp-mta/smpmta-dkim-keys`) |
+| data_layer | `smp/data_layer/smpmta_secrets` | mgmt UI creds (VSO sync → `smp-mta/smpmta-secrets`) |
+| infrastructure | `smp/infrastructure/rke2_token` | RKE2 cluster join token |
+| infrastructure | `smp/infrastructure/github_imagepull` | GitHub PAT (mehmet-kanus_smp) |
+| infrastructure | `smp/infrastructure/github_imagepull_dockerconfig` | dockerconfigjson (VSO sync × 2 ns) |
+| infrastructure | `smp/infrastructure/alertmanager_slack` | Slack webhook URL (#smp-common-dev TEMP) |
+| infrastructure | `smp/infrastructure/alertmanager_ilert` | iLert Prometheus webhook URL |
+| infrastructure | `smp/infrastructure/vm_root/prd-x-{kubm-01,02,03,kubw-01..05}` | per-VM root + thor passwords (8 host) |
+| infrastructure | `smp/infrastructure/ssh_keys/prod_thor` | Cluster SSH ed25519 private+public key |
+| admin_ui | `smp/admin_ui/grafana` | admin:`PrdMta2026!Grafana` |
+| admin_ui | `smp/admin_ui/elasticsearch` | elastic:ECK-rotated |
+| admin_ui | `smp/admin_ui/smpmta_console` | mgmt UI admin:`BKcCajZQZ5UIBD2Aqyufa` |
+
+### Erişim örnekleri
+
+```bash
+# UI: http://10.111.73.10:30820 (VIP) — root token ile login
+
+# CLI inside cluster:
+kubectl -n smp-secret exec vault-0 -- env VAULT_TOKEN=hvs.RsmuUSrDIqPfDU8neRmt29wl \
+  vault kv get smp/data_layer/redis_mta
+
+# Unseal sonrası restart (sealed durumda):
+for K in R2Zk4TQtZ1xys... LhW/Ga1kiUDv... tfjqgwLwhoPbH...; do
+  for POD in vault-0 vault-1 vault-2; do
+    kubectl -n smp-secret exec $POD -- vault operator unseal "$K"
+  done
+done
+```
+
+> ⚠️ Bu bilgiler MD + Vault'ta DUPLIKE (DEV pattern). Re-init/rekey yapılırsa her iki yere de resync zorunlu.
 
 ---
 
