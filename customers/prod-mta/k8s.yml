@@ -29,10 +29,12 @@ all:
   vars:
     rke2_token: "{{ vault_rke2_token }}"
 
-    # 3-master HA tamam (etcd quorum), ama kube-vip henüz aktif değil — API server
-    # direkt kubm-01 IP'sinden veya kubw-01 NodePort (10.111.73.71:6443) üstünden
-    # erişiliyor. TODO: kube-vip ARP claim + VIP setup (sonraki adım).
-    rke2_vip_enabled: false
+    # 3-master HA + kube-vip ARP VIP (2026-05-13 aktif).
+    # VIP 10.111.73.10 — UAT/PROD pattern (".10" ekseni); ens192 interface.
+    # Kubeconfig server URL bu VIP'i kullanır → leader değişimi şeffaf.
+    rke2_vip_enabled: true
+    rke2_vip_address: "10.111.73.10"
+    rke2_vip_interface: "ens192"
 
     # Longhorn AÇIK (2026-05-12 kuruldu) — Vault PVC'leri burada.
     rke2_longhorn_enabled: true
