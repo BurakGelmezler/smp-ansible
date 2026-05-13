@@ -257,3 +257,111 @@ Son değişiklikler için git log'a bak:
 git -C smp-ansible log --oneline --all -- customers/{{ customer }}/ | head -30
 git -C smp-helm    log --oneline --all -- customers/{{ customer }}/ | head -30
 ```
+
+---
+
+## 12. Critical Secrets (manuel + VSO-managed)
+
+Vault dışında manuel oluşturulmuş ya da VSO ile sync edilen kritik K8s Secret'ları:
+
+```bash
+# Tüm namespace'lerde imagepull + custom secret listesi
+kubectl get secrets -A | grep -vE 'sh\.helm|service-account-token|tls'
+```
+
+Kritik Secret'lar (genel pattern):
+- `github-imagepull` (smp-mta, smp-secret) — dockerconfigjson (VSO sync)
+- `gitlab-imagepull` — **deprecated**, GitHub'a geçildi (2026-05-13)
+- `smpmta-dkim-keys` (smp-mta) — DKIM private key (VSO sync, smp/data_layer/smpmta_dkim_keys)
+- `smpmta-secrets` (smp-mta) — mgmt UI creds (VSO sync)
+- `alertmanager-slack-webhook` + `alertmanager-ilert-prom-*` (smp-observability) — VSO sync
+- `vault-token-secret` (smp-*) — app pod Vault auth
+
+---
+
+## 13. ESXi / vCenter (DC)
+
+| Bilgi | Değer |
+|-------|-------|
+| Datacenter | `{{ customer_dc | default('Doruk' if customer in ['dev','uat','prod-mta'] else 'Bulutistan' if customer in ['prod'] else '?') }}` |
+| vCenter URL | `{{ customer_vcenter_url | default('https://10.111.109.150') if customer in ['dev','uat','prod-mta'] else customer_vcenter_url | default('?') }}` |
+| ESXi host'lar | Bkz. `customer_shared_groups[].items` (vCenter, ESXi 82, ESXi 83 bookmarklar) |
+
+VM operations (vSphere CLI veya UI üzerinden):
+- VM clone / snapshot: vCenter UI
+- Console erişim: vCenter VM → "Launch Web Console"
+- Power on/off: `govc vm.power -on=true <VM>` (govc CLI ile)
+
+---
+
+## 14. Acil İletişim (Eskalasyon)
+
+| Rol | Kontak |
+|-----|--------|
+| Operatör (gündüz) | `{{ customer_contact_operator | default('Oğuz Küçükbarak <oguz.kucukbarak@smartmessage.com>') }}` |
+| SRE on-call | iLert pager (Slack `#smp-common-{{ env | default('prod') }}` route, severity=critical → page) |
+| Müşteri kontak | `{{ customer_contact_customer | default('—') }}` |
+| Network/DC team | `{{ customer_contact_network | default('—') }}` |
+{% if smp_mta_enabled | default(false) %}
+| Deliverability (MTA) | `{{ customer_contact_mta | default('Orçun Kurt (UNPA8DFT9 Slack) — bounce/SPF/DKIM/DMARC') }}` |
+{% endif %}
+| Slack | `#smp-common-{{ env | default('prod') }}` |
+{% if smp_mta_enabled | default(false) %}
+| Slack (MTA-spesifik) | `#smp-common-{{ env | default('prod') }}` (TEMP: #smp-common-dev) |
+{% endif %}
+
+{% if smp_mta_enabled | default(false) %}
+---
+
+## 15. MTA (Outbound SMTP) {{ '— smp_mta_enabled=true' }}
+
+> Bu section sadece `smp_mta_enabled: true` ortamlarda render edilir (örn: prod-mta).
+
+### 15.1 Public Outbound (SMTP Egress)
+
+| Bilgi | Değer |
+|-------|-------|
+| Worker public NIC | ens224 |
+| IP blokları | 212.2.200.192/27 (32 IP) + ek dummy0 alias'lar (42 source IP) |
+| Source IP atama | `mta-ips.sh` systemd unit (her boot'ta dummy0 + ens224 alias) |
+| Policy routing | Table 100 + `onlink` flag (kernel reachability bypass) |
+| MTA engine | kumomta DaemonSet, hostNetwork: true, `role=mta` label |
+
+### 15.2 Public DNS (aka.sm)
+
+| Tip | Host | Değer |
+|-----|------|-------|
+| TXT | `dkim._domainkey.aka.sm` | DKIM TXT record (selector=dkim) |
+| TXT | `_dmarc.aka.sm` | DMARC policy (v=DMARC1; p=quarantine; ...) |
+| TXT | `aka.sm` | SPF (`v=spf1 include:_spf.aka.sm -all`) |
+| A | `mta{1..508}.aka.sm` | EHLO hostname IP'leri |
+| PTR | reverse DNS | DC/network team task |
+
+### 15.3 MTA Management Console
+
+```bash
+# NodePort 30880 (kubw-01 üzerinden)
+echo http://10.111.73.71:30880
+# Admin user (VSO Secret üzerinden):
+kubectl -n smp-mta get secret smpmta-secrets -o jsonpath='{.data.smpmta-ui-username}' | base64 -d
+kubectl -n smp-mta get secret smpmta-secrets -o jsonpath='{.data.smpmta-ui-password}' | base64 -d
+```
+
+### 15.4 Dragonfly (MTA Redis)
+
+```bash
+# NodePort 31379, password VSO Secret üzerinden:
+PASS=$(kubectl -n smp-mta get secret smpmta-secrets -o jsonpath='{.data.redis-password}' | base64 -d)
+redis-cli -h 10.111.73.71 -p 31379 -a "$PASS" INFO server | head -10
+```
+
+### 15.5 K8s Workload Detayı (smp-mta namespace)
+
+```bash
+kubectl -n smp-mta get all
+# DaemonSet smpmta: 5 worker'da pod (role=mta)
+# StatefulSet smpmta-tsa: 5 replica
+# Deployment smp-mta-management: 2 replica
+# Deployment dragonfly: 1 replica
+```
+{% endif %}
