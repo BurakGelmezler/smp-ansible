@@ -26,7 +26,7 @@ ENV=${1:?usage: $0 <dev|uat|zrh|prod|prod-mta>}
 case "$ENV" in
   dev)      DOC="../../docs/infrastructure/access/DEV-VM-INVENTORY-v1.0.md";   HOST_PREFIX="dev-x-"; CUSTOMER_DIR="dev" ;;
   uat)      DOC="customers/uat/docs/UAT-VM-INVENTORY-v1.0.md";                  HOST_PREFIX="uat-x-"; CUSTOMER_DIR="uat" ;;
-  zrh)      DOC="customers/legacy-prod/docs/ZRH-VM-INVENTORY-v2.0.md";          HOST_PREFIX="zrh-y-"; CUSTOMER_DIR="legacy-prod" ;;
+  zrh)      DOC="customers/zurich/docs/ZRH-VM-INVENTORY-v2.0.md";                HOST_PREFIX="zrh-y-"; CUSTOMER_DIR="zurich" ;;
   prod)     DOC="customers/prod/docs/PROD-VM-INVENTORY.md";                     HOST_PREFIX="prd-y-"; CUSTOMER_DIR="prod" ;;
   prod-mta) DOC="customers/prod-mta/docs/PROD-MTA-VM-INVENTORY.md";             HOST_PREFIX="prd-x-"; CUSTOMER_DIR="prod-mta" ;;
   *)        echo "unknown env: $ENV (use dev|uat|zrh|prod|prod-mta)" >&2; exit 2 ;;
