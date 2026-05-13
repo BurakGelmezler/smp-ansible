@@ -15,6 +15,41 @@
 
 ---
 
+## 0. Status
+
+| Component | Durum |
+|-----------|-------|
+| K8s cluster ({{ (groups.get('kube_master', []) | length) }}M + {{ (groups.get('kube_worker', []) | length) }}W, RKE2 `{{ versions.rke2 | default('?') }}`) | {% if groups.get('kube_master') %}✅ Çalışıyor{% else %}⏳ Kurulmadı{% endif %} |
+| Kernel hedefi | Rocky Linux 9.7 (5.14.0-611.54.1+) |
+| Cilium CNI ({{ versions.cilium | default('?') }}) | {% if rke2_cni == 'cilium' %}✅{% else %}⏳{% endif %} |
+| kube-vip ({{ versions.kube_vip | default('?') }}) | {% if rke2_vip_enabled | default(false) %}✅ `{{ rke2_vip_address }}`{% else %}⏳ devre dışı{% endif %} |
+| Longhorn ({{ versions.longhorn | default('?') }}) | {% if rke2_longhorn_enabled | default(false) %}✅{% else %}⏳{% endif %} |
+| Vault HA (3-pod Raft, {{ versions.vault | default('?') }}) | ✅ `smp-secret` ns |
+| VSO (vault-secrets-operator) | ✅ |
+| cert_provider | `{{ cert_provider | default('static') }}` |
+| Observability (Prometheus + Grafana + ECK + Jaeger + OTel) | ✅ |
+| ArgoCD ({{ versions.argocd | default('?') }}) | ✅ smp-delivery |
+
+---
+
+## 0.1 Ansible-Vault Password
+
+```
+Password file: ~/.config/ansible/{{ customer }}-vault-pass   (operator Mac, chmod 600)
+```
+
+Tüm ansible-vault encrypted dosyalar bu parola ile decrypt edilir:
+- `customers/{{ customer }}/group_vars/all/vault.yml`
+- `customers/{{ customer }}/host_vars/*.yml`
+
+Decrypt test:
+```bash
+ansible-vault view customers/{{ customer }}/group_vars/all/vault.yml \
+  --vault-password-file ~/.config/ansible/{{ customer }}-vault-pass
+```
+
+---
+
 ## 1. Cluster Info
 
 | Key | Value |
@@ -146,4 +181,79 @@ Operators fetch the cluster kubeconfig from a master node:
 ssh {{ ansible_user | default('thor') }}@{{ (groups.get('kube_master', []) | first) if groups.get('kube_master') else '<master-ip>' }} \
   sudo cat /etc/rancher/rke2/rke2.yaml | \
   sed 's/127.0.0.1/{{ rke2_vip_address | default('$VIP') }}/' > ~/.kube/{{ customer }}.yaml
+```
+
+---
+
+## 8. Helm Releases (live)
+
+> `kubectl` ile her namespace'te aktif chart'ları listele.
+
+```bash
+for ns in $(kubectl get ns -o name | cut -d/ -f2); do
+  helm -n $ns list 2>/dev/null | tail -n +2
+done
+```
+
+Beklenen release'ler:
+- `kube-prometheus-stack` (smp-observability) — Prometheus + Grafana + Alertmanager
+- `elastic-operator` (smp-observability) — ECK
+- `jaeger` (smp-observability)
+- `opentelemetry-collector` (smp-observability)
+- `vault` (smp-secret) — Raft HA, 3-pod
+- `vault-secrets-operator` (vault-secrets-operator) — VSS sync
+- `longhorn-system` (longhorn-system) — block storage
+- `argo-cd` (smp-delivery / argocd) — GitOps controller
+{% if smp_mta_enabled | default(false) %}
+- `smp-mta` (smp-mta) — kumomta DaemonSet + TSA + Dragonfly + mgmt console
+{% endif %}
+
+---
+
+## 9. Operasyonel Komutlar (kubectl)
+
+```bash
+# Cluster genel sağlık
+kubectl get nodes -o wide
+kubectl get pods -A | grep -vE 'Running|Completed'
+
+# Vault sealed check
+kubectl -n smp-secret exec vault-0 -- vault status | grep -E 'Sealed|HA Mode'
+
+# Sealed ise unseal (3 key, her pod):
+for K in <K1> <K2> <K3>; do
+  for POD in vault-0 vault-1 vault-2; do
+    kubectl -n smp-secret exec $POD -- vault operator unseal "$K"
+  done
+done
+
+# ArgoCD app durumu
+kubectl -n smp-delivery get applications.argoproj.io
+
+# Bir secret oku Vault'tan
+kubectl -n smp-secret exec vault-0 -- env VAULT_TOKEN=<root> \
+  vault kv get smp/data_layer/<key>
+```
+
+---
+
+## 10. Acil Müdahale
+
+| Durum | İlk komut | Sonraki adım |
+|-------|-----------|---------------|
+| Vault sealed | `kubectl -n smp-secret exec vault-0 -- vault status` | 3 unseal key gir (§0.1 → vault.yml decrypt) |
+| Node NotReady | `kubectl describe node <name>` | SSH ile bağlan: `journalctl -u rke2-server -n 100` (master) veya `rke2-agent` (worker) |
+| Pod CrashLoopBackOff | `kubectl -n <ns> logs <pod> --previous` | OOM ise resource limit, restart loop ise readiness probe kontrol |
+| Etcd quorum loss | `kubectl -n kube-system exec etcd-<master> -- etcdctl member list` | `playbooks/vault-bootstrap.yml` runbook'tan etcd recovery |
+| Cluster API unreachable | `curl -k https://<VIP>:6443/livez` | kube-vip lease devri / static pod manifest kontrol |
+
+---
+
+## 11. Change Log
+
+Son değişiklikler için git log'a bak:
+
+```bash
+git -C smp-ansible log --oneline --all -- customers/{{ customer }}/ | head -30
+git -C smp-helm    log --oneline --all -- customers/{{ customer }}/ | head -30
 ```
