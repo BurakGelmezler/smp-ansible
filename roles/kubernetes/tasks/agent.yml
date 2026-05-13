@@ -24,7 +24,6 @@
     url: "{{ rke2_airgap_base_url }}/rke2-images.linux-amd64.tar.zst"
     dest: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
   register: rke2_airgap_tarball
   when: use_internal_mirror | default(false) | bool
 
@@ -35,7 +34,6 @@
     url: "{{ rke2_install_script_url }}"
     dest: /tmp/rke2-install.sh
     mode: "0755"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token | default('') else omit }}"
 
 - name: Run RKE2 install (agent)
   ansible.builtin.command: /tmp/rke2-install.sh

@@ -12,7 +12,6 @@
     dest: "{{ oracle_free_rpm_path }}"
     mode: "0644"
     timeout: 300
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when:
     - oracle_edition == "free"
     - not _oracle_free_rpm.stat.exists
@@ -74,7 +73,6 @@
     url: "{{ oracle_xe_rpm_url }}"
     dest: "{{ oracle_xe_rpm_path }}"
     mode: "0644"
-    headers: "{{ {'PRIVATE-TOKEN': gitlab_deploy_token} if (use_internal_mirror | default(false)) and gitlab_deploy_token else omit }}"
   when:
     - oracle_edition == "xe"
     - oracle_xe_rpm_url | length > 0
