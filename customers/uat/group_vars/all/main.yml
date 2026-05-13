@@ -223,8 +223,17 @@ customer_service_groups:
 # SMSC Mockup, SonarQube, Fortify SSC. Aktive edilirse DEV bookmark pattern'i kullan.
 
 # Env-specific extension for auto-rendered ACCESS.md §99
+
+# Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-  ### Notlar
-  - UAT cluster = SmartMessage internal UAT (Doruk DC ESXi 82, advanced mode HA)
-  - 3-master + 3-worker + data layer HA cluster'lar (Patroni + Mongo replicaset + RMQ + Redis Sentinel)
+  ### Notlar — UAT (SmartMessage internal, Doruk DC ESXi 82)
+  - 3-master + 3-worker + data layer HA cluster'lar
+  - advanced mode (Patroni + Mongo replicaset + RMQ + Redis Sentinel)
   - Hand-maintained legacy: `customers/uat/docs/_archive/` (2026-05-13)
+
+  ### Customer Action Items (Network)
+
+  UAT internal cluster — production-like test ortam:
+  - Erişim VPN (Doruk DC) üzerinden
+  - Pre-prod testing için PROD'a benzer topology
+  - Customer-facing test domains gerek değilse skip
