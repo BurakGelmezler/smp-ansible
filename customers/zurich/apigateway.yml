@@ -9,7 +9,7 @@
 # Hostname: ZRH-Y-APGW-NN (Y = Bulutistan DC)
 #
 # Usage:
-#   ansible-playbook -i customers/legacy-prod/apigateway.yml playbooks/apigateway.yml
+#   ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
 # ============================================================================
 
 all:

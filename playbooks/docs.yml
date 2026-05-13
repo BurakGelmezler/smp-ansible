@@ -8,9 +8,9 @@
 # Run at the end of an install so docs reflect actual deployed state.
 #
 # Usage:
-#   ansible-playbook -i customers/legacy-prod/k8s.yml playbooks/docs.yml \
-#     -e @customers/legacy-prod/group_vars/all/vault.yml \
-#     --vault-password-file=~/.config/ansible/legacy-prod-vault-pass
+#   ansible-playbook -i customers/zurich/k8s.yml playbooks/docs.yml \
+#     -e @customers/zurich/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/zurich-vault-pass
 # =============================================================================
 
 - name: "Render customer documentation"

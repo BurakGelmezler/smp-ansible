@@ -29,8 +29,8 @@ ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
 ansible-playbook -i inventory/dev/k8s.yml        playbooks/kubernetes.yml
 
 # Customer environments live under customers/<name>/
-ansible-playbook -i customers/legacy-prod/data.yml       playbooks/site.yml
-ansible-playbook -i customers/legacy-prod/apigateway.yml playbooks/apigateway.yml
+ansible-playbook -i customers/zurich/data.yml       playbooks/site.yml
+ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
 
 # Surgical / cross-cutting
 ansible-playbook ... --tags postgresql --limit postgresql
@@ -49,7 +49,7 @@ scripts/generate-local-certs.sh        # local self-signed certs into certs/
 scripts/vault-pki-setup.sh             # bootstrap two-tier Vault PKI
 ```
 
-Active environments right now: `inventory/dev/` (SM internal dev) and `customers/legacy-prod/` (customer prod). UAT and PROD inventories will be added when those envs are provisioned.
+Active environments right now: `inventory/dev/` (SM internal dev) and `customers/zurich/` (customer prod). UAT and PROD inventories will be added when those envs are provisioned.
 
 ## Architecture
 

@@ -21,7 +21,7 @@ smp_version: "2.14.3"
 # read_registry + read_package_registry) — runtime'da env var olarak gecilir,
 # repoya/vault'a girmez:
 #   export GITLAB_DEPLOY_TOKEN="gldt-..."
-#   ansible-playbook -i customers/legacy-prod/data.yml playbooks/site.yml
+#   ansible-playbook -i customers/zurich/data.yml playbooks/site.yml
 # playbooks/group_vars/all/registries.yml env var'i okur.
 use_internal_mirror: true
 

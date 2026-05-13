@@ -15,7 +15,7 @@ Bu dizin `dev-apgw-01` (10.111.68.82) DMZ host'undan **Ansible öncesi manuel ç
 | Dev inventory değişkenleri | `inventory/dev/apigateway.yml` (CDN cache + 13 Connect upstream + SMTP stream proxy) |
 | UAT inventory | `inventory/uat/apigateway.yml` |
 | PROD inventory | `inventory/prod/apigateway.yml` |
-| Zurich inventory | `customers/legacy-prod/apigateway.yml` |
+| Zurich inventory | `customers/zurich/apigateway.yml` |
 | Playbook | `playbooks/apigateway.yml` |
 
 ## Neden hâlâ saklanıyor
