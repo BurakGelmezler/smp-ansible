@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# Vault KMS Credentials Playbook
+# =============================================================================
+# Bootstraps the `vault-kms-creds` K8s Secret (AWS IAM creds for KMS
+# auto-unseal) into the smp-secret namespace. Idempotent.
+#
+# Run this BEFORE upgrading the vault helm chart with the `seal "awskms"`
+# stanza — the Vault StatefulSet references this Secret via
+# `server.extraSecretEnvironmentVars`.
+#
+# Inputs (customers/<env>/group_vars/all/vault.yml, ansible-vault encrypted):
+#   vault_kms_access_key_id      — IAM access key (vault-autounseal-svc)
+#   vault_kms_secret_access_key  — IAM secret access key
+#
+# Usage:
+#   # UAT (seal migration test env first)
+#   ansible-playbook -i customers/uat/k8s.yml playbooks/vault-kms-creds.yml \
+#     --vault-password-file ~/.config/ansible/uat-vault-pass
+#
+#   # DEV
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/vault-kms-creds.yml \
+#     --vault-password-file ~/.config/ansible/dev-vault-pass
+#
+#   # PROD / ZRH / PROD-MTA — same pattern with their inventory + vault-pass
+# =============================================================================
+
+- name: "Apply vault-kms-creds Secret to K8s cluster"
+  hosts: kube_master[0]   # single master kubectl is sufficient
+  become: true
+  gather_facts: false
+  roles:
+    - role: vault-kms-creds
