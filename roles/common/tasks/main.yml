@@ -68,17 +68,20 @@
     group: root
     mode: "0644"
   notify: restart-chronyd
+  tags: [chrony, time]
 
 - name: Enable and start chronyd
   ansible.builtin.systemd:
     name: chronyd
     enabled: true
     state: started
+  tags: [chrony, time]
 
 # Apply any pending chrony.conf change now so the makestep/verify below act
 # on the new config, not the old one.
 - name: Flush handlers (apply chrony.conf change before makestep/verify)
   ansible.builtin.meta: flush_handlers
+  tags: [chrony, time]
 
 # Force an immediate step if the node clock has drifted (large offset).
 # `chronyc makestep` only acts once chrony has a measurement from a source,
@@ -90,6 +93,7 @@
   retries: 6
   delay: 5
   until: _chrony_makestep.rc == 0
+  tags: [chrony, time]
 
 - name: Verify chrony is synchronised
   ansible.builtin.command: chronyc tracking
@@ -103,6 +107,7 @@
   failed_when: >-
     _chrony_tracking.rc != 0
     or 'Leap status     : Normal' not in _chrony_tracking.stdout
+  tags: [chrony, time]
 
 - name: Apply sysctl tuning
   ansible.posix.sysctl:
