@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+# Managed by roles/common — do not edit on the host. Override the NTP source
+# per environment via `chrony_ntp_servers` in
+# customers/<env>/group_vars/all/main.yml.
+
+{% for srv in chrony_ntp_servers %}
+server {{ srv }} iburst
+{% endfor %}
+
+# Record the rate at which the system clock gains/loses time.
+driftfile /var/lib/chrony/drift
+
+# Step the clock (instead of slewing) if the offset is larger than
+# {{ chrony_makestep_threshold }}s, but only for the first {{ chrony_makestep_limit }} updates after start.
+# Lets a node with a large skew (e.g. a fresh VM, or one that ran without
+# chronyd) jump straight to correct time instead of slewing for hours.
+makestep {{ chrony_makestep_threshold }} {{ chrony_makestep_limit }}
+
+# Keep the kernel RTC in sync.
+rtcsync
+
+{% if chrony_allow_subnets | length > 0 %}
+# This node serves NTP to the subnets below (airgapped-site pattern).
+{% for net in chrony_allow_subnets %}
+allow {{ net }}
+{% endfor %}
+# Serve time even when not synchronised to an upstream source (last resort).
+local stratum 10
+{% endif %}
+
+# Rocky 9 defaults — NTP auth key file + NTS cookie dir + leap-second tz.
+keyfile /etc/chrony.keys
+ntsdumpdir /var/lib/chrony
+leapsectz right/UTC
+logdir /var/log/chrony

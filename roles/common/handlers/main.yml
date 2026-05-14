@@ -10,3 +10,8 @@
     name: NetworkManager
     state: restarted
   when: ansible_os_family == "RedHat"
+
+- name: restart-chronyd
+  ansible.builtin.systemd:
+    name: chronyd
+    state: restarted
