@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# vault-kms-creds — Defaults
+# =============================================================================
+# Bootstraps the `vault-kms-creds` K8s Secret consumed by the Vault server
+# StatefulSet for AWS KMS auto-unseal (smp-helm vault chart
+# `server.extraSecretEnvironmentVars`).
+#
+# This is created out-of-band by ansible — NOT via Vault Secrets Operator —
+# because unsealing Vault cannot depend on Vault being already unsealed.
+#
+# Runs on kube_master[0] (kubectl apply). Idempotent — updates if present.
+#
+# Inputs (customers/<env>/group_vars/all/vault.yml, ansible-vault encrypted):
+#   vault_kms_access_key_id      — IAM access key for vault-autounseal-svc
+#   vault_kms_secret_access_key  — IAM secret access key
+# =============================================================================
+
+vault_kms_namespace: smp-secret
+vault_kms_secret_name: vault-kms-creds
+
+# kubectl path + kubeconfig (RKE2 default — /usr/local/bin/kubectl symlink
+# always created by RKE2 install, same as k8s-alertmanager-secrets role).
+vault_kms_kubectl_bin: /usr/local/bin/kubectl
+vault_kms_kubeconfig: /etc/rancher/rke2/rke2.yaml
+
+vault_kms_aws_access_key_id: "{{ vault_kms_access_key_id | default('') }}"
+vault_kms_aws_secret_access_key: "{{ vault_kms_secret_access_key | default('') }}"

@@ -1,0 +1,68 @@
+---
+# =============================================================================
+# vault-kms-creds — Tasks
+# =============================================================================
+# Renders + applies the `vault-kms-creds` Opaque Secret holding the AWS IAM
+# credentials Vault uses to call KMS for auto-unseal. Must be applied BEFORE
+# the vault chart is upgraded with the `seal "awskms"` stanza, otherwise the
+# Vault pods come up referencing a missing Secret.
+# =============================================================================
+
+- name: Assert AWS KMS credentials are present
+  ansible.builtin.assert:
+    that:
+      - vault_kms_aws_access_key_id | length > 0
+      - vault_kms_aws_secret_access_key | length > 0
+    fail_msg: >-
+      vault_kms_access_key_id / vault_kms_secret_access_key must be set in
+      customers/<env>/group_vars/all/vault.yml (ansible-vault encrypted).
+
+- name: Ensure namespace exists
+  ansible.builtin.command:
+    cmd: >-
+      {{ vault_kms_kubectl_bin }} --kubeconfig {{ vault_kms_kubeconfig }}
+      create namespace {{ vault_kms_namespace }}
+      --dry-run=client -o yaml
+  register: _ns_yaml
+  changed_when: false
+
+- name: Apply namespace (idempotent)
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _ns_yaml.stdout }}' |
+      {{ vault_kms_kubectl_bin }} --kubeconfig {{ vault_kms_kubeconfig }} apply -f -
+  register: _apply_ns
+  changed_when: "'created' in _apply_ns.stdout or 'configured' in _apply_ns.stdout"
+
+- name: Render vault-kms-creds Secret manifest
+  ansible.builtin.set_fact:
+    _kms_secret_yaml: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: {{ vault_kms_secret_name }}
+        namespace: {{ vault_kms_namespace }}
+        labels:
+          managed-by: smp-ansible
+          app.kubernetes.io/component: vault-autounseal
+      type: Opaque
+      stringData:
+        access_key_id: {{ vault_kms_aws_access_key_id }}
+        secret_access_key: {{ vault_kms_aws_secret_access_key }}
+  no_log: true
+
+- name: Apply vault-kms-creds Secret
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _kms_secret_yaml }}' |
+      {{ vault_kms_kubectl_bin }} --kubeconfig {{ vault_kms_kubeconfig }} apply -f -
+  register: _kms_apply
+  changed_when: "'created' in _kms_apply.stdout or 'configured' in _kms_apply.stdout"
+  no_log: true
+
+- name: Summary
+  ansible.builtin.debug:
+    msg: >-
+      vault-kms-creds Secret reconciled in namespace {{ vault_kms_namespace }}.
+      Vault pods must be (re)started to pick it up — do this as part of the
+      seal-migration runbook, not standalone.
