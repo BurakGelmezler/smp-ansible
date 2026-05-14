@@ -36,3 +36,28 @@ common_packages:
   - bash-completion
   - jq
   - yum-utils
+
+# --- Time sync (chrony) ---
+# chrony.conf is rendered from a template so the NTP source is explicit and
+# overridable per customer. Default = public pool. Airgapped customers
+# override `chrony_ntp_servers` in customers/<env>/group_vars/all/main.yml
+# with an internal time source (DC/AD usually serves NTP).
+#
+# Why managed (not OS default): PROD-MTA 2026-05-14 had chronyd inactive on
+# all 8 nodes — a 26-min clock skew built up silently and broke AWS KMS
+# auto-unseal (SigV4 rejects >5 min skew). Now the role templates the conf,
+# starts the daemon, and verifies sync — a silent drift can't recur.
+chrony_ntp_servers:
+  - 0.pool.ntp.org
+  - 1.pool.ntp.org
+  - 2.pool.ntp.org
+  - 3.pool.ntp.org
+# makestep: step (not slew) the clock if the offset exceeds <threshold>s,
+# for the first <limit> updates. Critical — without it chrony slews slowly
+# and can never close a large gap (the 26-min PROD-MTA skew).
+chrony_makestep_threshold: 1.0
+chrony_makestep_limit: 3
+# Subnets allowed to use this node as an NTP server. Empty by default.
+# Airgapped sites with no external NTP can designate one node as the source
+# (set chrony_ntp_servers to its own loopback there + list peer subnets here).
+chrony_allow_subnets: []
