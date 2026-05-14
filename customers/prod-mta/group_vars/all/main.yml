@@ -182,5 +182,5 @@ customer_extra_sections: |
   ### Açık konular
   - DKIM DNS TXT (`dkim._domainkey.aka.sm`) — Orçun task
   - 508 IP PTR records (`smrtmsg.com → aka.sm`) — DC network team
-  - kubm-02/03 + kubw-04 root/thor password rotation (Odc placeholder)
+  - kubm-02 + kubm-03 root/thor password rotation (`Odc123456!` placeholder — production-discipline gerekirse unique random per-VM rotate. kubm-01 + kubw-01..05 zaten unique Vault'ta, sadece bu 2 host placeholder.)
   - mta-ips.sh systemd unit kubw-02 reboot dayanıklılığı test
