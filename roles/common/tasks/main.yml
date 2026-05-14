@@ -56,58 +56,12 @@
   when: ansible_os_family == "RedHat"
 
 # --- Time sync (chrony) ---
-# chrony.conf is templated (NTP source overridable per customer), the daemon
-# is enabled+started, then sync is forced and verified. A silent clock drift
-# — like the 26-min skew on PROD-MTA that broke AWS KMS auto-unseal — can no
-# longer go unnoticed: the verify task fails the run if chrony is not synced.
-- name: Render chrony.conf
-  ansible.builtin.template:
-    src: chrony.conf.j2
-    dest: /etc/chrony.conf
-    owner: root
-    group: root
-    mode: "0644"
-  notify: restart-chronyd
-  tags: [chrony, time]
-
-- name: Enable and start chronyd
-  ansible.builtin.systemd:
-    name: chronyd
-    enabled: true
-    state: started
-  tags: [chrony, time]
-
-# Apply any pending chrony.conf change now so the makestep/verify below act
-# on the new config, not the old one.
-- name: Flush handlers (apply chrony.conf change before makestep/verify)
-  ansible.builtin.meta: flush_handlers
-  tags: [chrony, time]
-
-# Force an immediate step if the node clock has drifted (large offset).
-# `chronyc makestep` only acts once chrony has a measurement from a source,
-# so retry for a short while after (re)start.
-- name: Force chrony to step the clock if drifted
-  ansible.builtin.command: chronyc makestep
-  register: _chrony_makestep
-  changed_when: false
-  retries: 6
-  delay: 5
-  until: _chrony_makestep.rc == 0
-  tags: [chrony, time]
-
-- name: Verify chrony is synchronised
-  ansible.builtin.command: chronyc tracking
-  register: _chrony_tracking
-  changed_when: false
-  retries: 6
-  delay: 10
-  until: >-
-    _chrony_tracking.rc == 0
-    and 'Leap status     : Normal' in _chrony_tracking.stdout
-  failed_when: >-
-    _chrony_tracking.rc != 0
-    or 'Leap status     : Normal' not in _chrony_tracking.stdout
-  tags: [chrony, time]
+# Extracted to tasks/chrony.yml so it can also run standalone via
+# playbooks/chrony.yml (import_role tasks_from=chrony) — fleet-wide time sync
+# without the rest of common (firewall/SELinux/sysctl too invasive for a
+# live-prod data layer just to fix clocks).
+- name: Time sync (chrony)
+  ansible.builtin.import_tasks: chrony.yml
 
 - name: Apply sysctl tuning
   ansible.posix.sysctl:

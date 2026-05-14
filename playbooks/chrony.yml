@@ -1,0 +1,34 @@
+---
+# =============================================================================
+# Chrony (Time Sync) Playbook
+# =============================================================================
+# Applies ONLY the chrony / time-sync layer of the `common` role on all hosts
+# in the inventory — renders /etc/chrony.conf, enables+starts chronyd, forces a
+# makestep if drifted, and fails the run if the node is not synced.
+#
+# Why standalone: the full `common` role also does firewall / SELinux / sysctl
+# / THP — too invasive to run on a live-prod data layer just to fix clocks.
+# This playbook imports `common` with `tasks_from=chrony`, so only the 5 chrony
+# tasks run. The full `common` run still includes chrony (main.yml imports the
+# same file), so the two stay in sync.
+#
+# NTP source is overridable per customer via `chrony_ntp_servers` in
+# customers/<env>/group_vars/all/main.yml (default = public pool; airgapped
+# sites point at an internal DC/AD time source).
+#
+# Usage (run fleet-wide, every inventory of every env):
+#   ansible-playbook -i customers/dev/k8s.yml         playbooks/chrony.yml
+#   ansible-playbook -i customers/dev/data.yml        playbooks/chrony.yml
+#   ansible-playbook -i customers/dev/apigateway.yml  playbooks/chrony.yml
+#   # ...repeat for uat / zurich / prod-mta / prod
+# =============================================================================
+
+- name: "Time sync (chrony) — fleet-wide"
+  hosts: all
+  become: true
+  tasks:
+    - name: Apply chrony tasks from the common role
+      ansible.builtin.import_role:
+        name: common
+        tasks_from: chrony
+      tags: [chrony, time]
