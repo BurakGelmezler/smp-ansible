@@ -165,7 +165,6 @@ customer_docs_render:
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — DEV (SmartMessage internal, Doruk DC ESXi 83)
   - basic mode (single-instance data layer, 1 master + 3 worker)
   - Vault PKI + VSO aktif, cert_provider=vault
