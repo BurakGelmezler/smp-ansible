@@ -137,7 +137,6 @@ gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — SmartMessage PROD (Bulutistan DC, 10.51.165.x)
   - 3-master + 5-worker HA, kube-vip VIP 10.51.165.160
   - Cilium KPR enabled, firewalld disabled+masked

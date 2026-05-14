@@ -144,7 +144,6 @@ smp_mta_enabled: true
 
 # Env-specific extension for auto-rendered ACCESS.md §99
 customer_extra_sections: |
-# Env-specific extension for auto-rendered ACCESS.md §99
   ### Notlar — PROD MTA (Doruk DC, K8s-only outbound MTA)
   - 3-master + 5-worker HA, kube-vip VIP 10.111.73.10 (2026-05-13)
   - K8s-only cluster — data layer VM yok (Dragonfly K8s pod, mgmt UI K8s pod)
