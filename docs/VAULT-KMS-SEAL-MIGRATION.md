@@ -32,6 +32,27 @@ rehearsal env).
   in `server.ha.raft.config` + `server.extraSecretEnvironmentVars` referencing
   the `vault-kms-creds` Secret (branch `feat/vault-aws-kms-autounseal`).
 - The 3 Shamir unseal keys for the env (from `vault.yml` → `vault_unseal_keys`).
+- **Node clocks synced (chronyd active on every node).** AWS Signature V4
+  rejects any request whose timestamp is >5 min off AWS time with
+  `InvalidSignatureException: Signature expired`. If chronyd is inactive and
+  the node clock has drifted, the Vault pod CrashLoopBackOffs at startup
+  ("error parsing Seal configuration") and never unseals. Verify before
+  migrating:
+  ```bash
+  # on every node:
+  sudo systemctl is-active chronyd        # must be "active"
+  sudo chronyc tracking | grep 'System time'   # must be < a few seconds
+  ```
+  Fix: `sudo systemctl enable --now chronyd && sudo chronyc makestep` (wait
+  ~20s after start for chrony to reach an NTP source before makestep takes
+  effect). PROD-MTA 2026-05-14: chronyd was inactive on all 8 nodes, 26-min
+  skew, KMS migration CrashLooped until clocks were stepped.
+- **Pod egress to KMS works.** From a pod in `smp-secret`:
+  `nslookup kms.eu-central-1.amazonaws.com` must resolve and the endpoint
+  must be reachable. PROD-MTA 2026-05-14: a separate cilium misconfig
+  (`k8sServiceHost` pointing at a dead IP) had broken pod DNS cluster-wide —
+  unrelated to Vault but it surfaced during this migration. Pre-check pod
+  networking, don't assume.
 
 ## Per-env migration steps
 
