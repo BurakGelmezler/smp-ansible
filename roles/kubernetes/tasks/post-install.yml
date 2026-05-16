@@ -18,17 +18,13 @@
     - rke2_helm_enabled | bool
     - use_internal_mirror | default(false) | bool
   block:
-    - name: Download Helm tarball from mirror
-      ansible.builtin.get_url:
-        url: "{{ artifact_base_url }}/helm_cli/{{ versions.helm }}/helm-{{ versions.helm }}-linux-amd64.tar.gz"
-        dest: /tmp/helm.tar.gz
-        mode: "0644"
-        headers:
-          PRIVATE-TOKEN: "{{ gitlab_deploy_token }}"
-      register: _helm_dl
-      until: _helm_dl is succeeded
-      retries: 3
-      delay: 5
+    - name: Pull Helm tarball from GHCR (internal mirror)
+      ansible.builtin.include_role:
+        name: ghcr-pull
+      vars:
+        ghcr_pkg: "helm_cli"
+        ghcr_version: "{{ versions.helm }}"
+        ghcr_dest: "/tmp/helm.tar.gz"
 
     - name: Extract helm binary
       ansible.builtin.unarchive:

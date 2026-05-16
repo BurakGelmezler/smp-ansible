@@ -1,13 +1,9 @@
 ---
 postgres_exporter_version: "{{ versions.postgres_exporter | default('0.19.1') }}"
-# Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
+# Tarball filename + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/postgres_exporter:<ver>). External path uses this URL.
 postgres_exporter_tarball: "postgres_exporter-{{ postgres_exporter_version }}.linux-amd64.tar.gz"
-postgres_exporter_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/postgres_exporter/{{ postgres_exporter_version }}/{{ postgres_exporter_tarball }}
-  {%- else -%}
-  https://github.com/prometheus-community/postgres_exporter/releases/download/v{{ postgres_exporter_version }}/{{ postgres_exporter_tarball }}
-  {%- endif -%}
+postgres_exporter_url: "https://github.com/prometheus-community/postgres_exporter/releases/download/v{{ postgres_exporter_version }}/{{ postgres_exporter_tarball }}"
 postgres_exporter_port: 9187
 postgres_exporter_user: postgres_exporter
 postgres_exporter_group: postgres_exporter

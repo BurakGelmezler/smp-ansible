@@ -1,13 +1,9 @@
 ---
 mongodb_exporter_version: "{{ versions.mongodb_exporter | default('0.49.0') }}"
-# Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
+# Tarball filename + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/mongodb_exporter:<ver>). External path uses this URL.
 mongodb_exporter_tarball: "mongodb_exporter-{{ mongodb_exporter_version }}.linux-amd64.tar.gz"
-mongodb_exporter_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/mongodb_exporter/{{ mongodb_exporter_version }}/{{ mongodb_exporter_tarball }}
-  {%- else -%}
-  https://github.com/percona/mongodb_exporter/releases/download/v{{ mongodb_exporter_version }}/{{ mongodb_exporter_tarball }}
-  {%- endif -%}
+mongodb_exporter_url: "https://github.com/percona/mongodb_exporter/releases/download/v{{ mongodb_exporter_version }}/{{ mongodb_exporter_tarball }}"
 mongodb_exporter_port: 9216
 mongodb_exporter_user: mongodb_exporter
 mongodb_exporter_group: mongodb_exporter

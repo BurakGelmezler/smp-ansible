@@ -24,13 +24,25 @@
         (seaweedfs_version not in (_weed_installed_version.stdout | default('')))
       }}
 
-- name: Download SeaweedFS binary
+- name: Pull SeaweedFS binary from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "seaweedfs"
+    ghcr_version: "{{ seaweedfs_version }}"
+    ghcr_dest: "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - _weed_needs_install | bool
+
+- name: Download SeaweedFS binary from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ seaweedfs_url }}"
     dest: "/tmp/seaweedfs-{{ seaweedfs_version }}.tar.gz"
     mode: "0644"
-
-  when: _weed_needs_install | bool
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - _weed_needs_install | bool
 
 - name: Create temp extract directory
   ansible.builtin.file:

@@ -14,12 +14,8 @@ vault_agent_version: "{{ versions.vault_agent | default('1.21.4') }}"
 
 # Binary download (vault binary itself includes 'vault agent' subcommand).
 vault_agent_tarball: "vault_{{ vault_agent_version }}_linux_amd64.zip"
-vault_agent_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/vault/{{ vault_agent_version }}/{{ vault_agent_tarball }}
-  {%- else -%}
-  https://releases.hashicorp.com/vault/{{ vault_agent_version }}/{{ vault_agent_tarball }}
-  {%- endif -%}
+# vault_agent_url removed — internal mirror path uses ghcr-pull role,
+# external fallback constructs the HashiCorp URL inline in tasks/main.yml.
 
 vault_agent_install_dir: /usr/local/bin
 vault_agent_config_dir: /etc/vault-agent

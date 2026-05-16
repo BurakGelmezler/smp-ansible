@@ -11,38 +11,30 @@
 
 mongodb_version: "{{ versions.mongodb | default('8.0') }}"
 
-# Repo URLs — branches on use_internal_mirror (group_vars/all/registries.yml)
-mongodb_repo_baseurl: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/mongodb-{{ mongodb_version }}/el{{ ansible_distribution_major_version }}/x86_64
-  {%- else -%}
-  https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/
-  {%- endif -%}
-mongodb_repo_gpgkey: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/keys/mongodb-server-{{ mongodb_version }}.asc
-  {%- else -%}
-  https://pgp.mongodb.com/server-{{ mongodb_version }}.asc
-  {%- endif -%}
+# Upstream yum repo URLs (used when use_internal_mirror=false). Internal mirror
+# mode uses ghcr-pull for the vendored RPM bundle defined below — no yum repo.
+mongodb_repo_baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/"
+mongodb_repo_gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_version }}.asc"
 
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb
 
 # --- Vendored RPM bundle (airgap mode, used when use_internal_mirror=true) ---
-# 8 RPMs uploaded to platform-artifacts Generic Packages registry on 2026-04-30:
+# 8 RPMs uploaded to platform-artifacts on 2026-04-30:
 # mongodb-org 8.0.21 + mongosh 2.8.2 + database tools 100.16.1. `mongodb-org`
 # is a meta-package; we list every leaf RPM so `dnf localinstall` resolves
-# with zero network repo metadata.
+# with zero network repo metadata. Each RPM is pulled via ghcr-pull
+# (ghcr.io/smartmessage/<ghcr_pkg>:<ghcr_version>) — see tasks/install.yml.
 mongodb_vendored_rpms:
-  - { url: "{{ artifact_base_url }}/mongodb-org-server/8.0.21-1/mongodb-org-server-8.0.21-1.el9.x86_64.rpm",                                   filename: "mongodb-org-server-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-org-mongos/8.0.21-1/mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm",                                   filename: "mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-org-database/8.0.21-1/mongodb-org-database-8.0.21-1.el9.x86_64.rpm",                               filename: "mongodb-org-database-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-org-database-tools-extra/8.0.21-1/mongodb-org-database-tools-extra-8.0.21-1.el9.x86_64.rpm",       filename: "mongodb-org-database-tools-extra-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-org-tools/8.0.21-1/mongodb-org-tools-8.0.21-1.el9.x86_64.rpm",                                     filename: "mongodb-org-tools-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-org/8.0.21-1/mongodb-org-8.0.21-1.el9.x86_64.rpm",                                                 filename: "mongodb-org-8.0.21-1.el9.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-database-tools/100.16.1-1/mongodb-database-tools-100.16.1-1.x86_64.rpm",                           filename: "mongodb-database-tools-100.16.1-1.x86_64.rpm" }
-  - { url: "{{ artifact_base_url }}/mongodb-mongosh/2.8.2/mongodb-mongosh-2.8.2.x86_64.rpm",                                                   filename: "mongodb-mongosh-2.8.2.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org-server",              ghcr_version: "8.0.21-1",  filename: "mongodb-org-server-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org-mongos",              ghcr_version: "8.0.21-1",  filename: "mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org-database",            ghcr_version: "8.0.21-1",  filename: "mongodb-org-database-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org-database-tools-extra", ghcr_version: "8.0.21-1",  filename: "mongodb-org-database-tools-extra-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org-tools",               ghcr_version: "8.0.21-1",  filename: "mongodb-org-tools-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-org",                     ghcr_version: "8.0.21-1",  filename: "mongodb-org-8.0.21-1.el9.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-database-tools",          ghcr_version: "100.16.1-1", filename: "mongodb-database-tools-100.16.1-1.x86_64.rpm" }
+  - { ghcr_pkg: "mongodb-mongosh",                 ghcr_version: "2.8.2",     filename: "mongodb-mongosh-2.8.2.x86_64.rpm" }
 mongodb_bind_ip: "0.0.0.0"
 
 # WiredTiger cache (GB) - set to ~60% of available RAM minus OS overhead

@@ -3,11 +3,25 @@
 # RabbitMQ Role - Installation
 # =============================================================================
 
-# rpm_key's URL fetch does NOT carry auth headers. When use_internal_mirror
-# is on, the signing key URLs point at our private platform-artifacts repo
-# which requires a PRIVATE-TOKEN header — so download them first via the
-# `get_url` module (which honours `headers:`) and hand rpm_key the file path.
-- name: Download RabbitMQ signing keys
+# rpm_key's URL fetch does NOT carry auth headers / does not work on
+# air-gapped hosts. Download each key first (ghcr-pull or upstream get_url)
+# and hand rpm_key the local file path. Layer index order in the
+# signing_keys_rabbitmq:3.0 GHCR artifact: 0=release, 1=erlang, 2=server.
+- name: Pull RabbitMQ signing keys from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "signing_keys_rabbitmq"
+    ghcr_version: "3.0"
+    ghcr_dest: "/tmp/{{ item.filename }}"
+    ghcr_layer_index: "{{ item.index }}"
+  loop:
+    - { filename: "rabbitmq-release-signing-key.asc",                  index: 0 }
+    - { filename: "cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key",   index: 1 }
+    - { filename: "cloudsmith.rabbitmq-server.9F4587F226208342.key",   index: 2 }
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download RabbitMQ signing keys from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ item }}"
     dest: "/tmp/{{ item | basename }}"
@@ -16,6 +30,7 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Import RabbitMQ signing keys
   ansible.builtin.rpm_key:
@@ -36,25 +51,27 @@
     - "{{ rabbitmq_signing_key_server_url }}"
 
 # --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
-# `ansible.builtin.yum_repository` cannot inject HTTP headers, and GitLab
-# Generic Packages don't expose proper yum metadata (no repodata/repomd.xml),
-# so we sidestep yum repos entirely: download the two RPMs we actually need
-# (erlang + rabbitmq-server) directly via `get_url` (which DOES carry the
-# PRIVATE-TOKEN header) and install them with `dnf localinstall`.
-# Dependencies (socat, logrotate, ...) come from BaseOS/AppStream which are
-# always reachable, so a single localinstall resolves the full chain.
-- name: Download Erlang RPM from internal mirror (vendored airgap mode)
-  ansible.builtin.get_url:
-    url: "{{ rabbitmq_erlang_rpm_url }}"
-    dest: /tmp/erlang.rpm
-    mode: "0644"
+# `ansible.builtin.yum_repository` cannot inject auth headers, and GHCR OCI
+# artifacts don't expose yum metadata, so we sidestep yum repos entirely:
+# pull the two RPMs we actually need (erlang + rabbitmq-server) via ghcr-pull
+# and install them with `dnf localinstall`. Dependencies (socat, logrotate,
+# ...) come from BaseOS/AppStream, so a single localinstall resolves the chain.
+- name: Pull Erlang RPM from GHCR (internal mirror, vendored airgap mode)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "erlang"
+    ghcr_version: "{{ rabbitmq_erlang_rpm_version }}"
+    ghcr_dest: "/tmp/erlang.rpm"
   when: use_internal_mirror | default(false) | bool
 
-- name: Download RabbitMQ server RPM from internal mirror (vendored airgap mode)
-  ansible.builtin.get_url:
-    url: "{{ rabbitmq_server_rpm_url }}"
-    dest: /tmp/rabbitmq-server.rpm
-    mode: "0644"
+- name: Pull RabbitMQ server RPM from GHCR (internal mirror, vendored airgap mode)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "rabbitmq-server"
+    ghcr_version: "{{ rabbitmq_server_rpm_version }}"
+    ghcr_dest: "/tmp/rabbitmq-server.rpm"
   when: use_internal_mirror | default(false) | bool
 
 - name: Install Erlang + RabbitMQ from local RPMs (airgap mode)
@@ -191,12 +208,25 @@
   ansible.builtin.set_fact:
     _rmq_plugin_path: /usr/lib/rabbitmq/plugins
 
-- name: Download rabbitmq_delayed_message_exchange plugin
+- name: Pull rabbitmq_delayed_message_exchange plugin from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "rabbitmq_delayed_plugin"
+    ghcr_version: "{{ rabbitmq_delayed_plugin_version }}"
+    ghcr_dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
+
+- name: Download rabbitmq_delayed_message_exchange plugin from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ rabbitmq_delayed_plugin_url }}"
     dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
     mode: "0644"
-  when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 
 - name: Cleanup stale plugin from older rabbitmq_server-* dirs (post-upgrade)
   ansible.builtin.shell: |

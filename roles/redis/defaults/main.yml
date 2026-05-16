@@ -7,14 +7,10 @@
 redis_version: "{{ versions.redis | default('8.0') }}"
 redis_patch_version: "{{ versions.redis_patch | default('6') }}"  # full version = redis_version.redis_patch_version (8.0.6)
 
-# Source tarball — branches on use_internal_mirror
+# Source tarball + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/redis_source:<ver>). External path uses this URL.
 redis_source_tarball: "redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz"
-redis_source_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/redis_source/{{ redis_version }}.{{ redis_patch_version | default('0') }}/{{ redis_source_tarball }}
-  {%- else -%}
-  https://github.com/redis/redis/archive/{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz
-  {%- endif -%}
+redis_source_url: "https://github.com/redis/redis/archive/{{ redis_version }}.{{ redis_patch_version | default('0') }}.tar.gz"
 redis_port: 6379
 redis_tls_port: 6380
 redis_sentinel_port: 26379

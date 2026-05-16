@@ -20,11 +20,21 @@
     group: "{{ oracle_exporter_group }}"
     mode: "0750"
 
-- name: Download oracledb_exporter
+- name: Pull oracle_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "oracle_exporter"
+    ghcr_version: "{{ oracle_exporter_version }}"
+    ghcr_dest: "/tmp/oracledb_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download oracledb_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ oracle_exporter_url }}"
     dest: /tmp/oracledb_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 
 - name: Extract oracledb_exporter

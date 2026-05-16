@@ -12,11 +12,21 @@
     system: true
     create_home: false
 
-- name: Download postgres_exporter
+- name: Pull postgres_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "postgres_exporter"
+    ghcr_version: "{{ postgres_exporter_version }}"
+    ghcr_dest: "/tmp/postgres_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download postgres_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ postgres_exporter_url }}"
     dest: /tmp/postgres_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 
 - name: Extract postgres_exporter

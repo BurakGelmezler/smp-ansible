@@ -4,14 +4,15 @@
 # =============================================================================
 
 # --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
-# Same rationale as rabbitmq/mongodb roles: GitLab Generic Packages don't
-# expose yum repodata, and yum_repository can't inject PRIVATE-TOKEN.
-# Pull the single nginx RPM via get_url + dnf localinstall.
-- name: Download Nginx RPM from internal mirror (vendored airgap mode)
-  ansible.builtin.get_url:
-    url: "{{ artifact_base_url }}/nginx/{{ nginx_rpm_version | default('1.29.8-1') }}/nginx-{{ nginx_rpm_version | default('1.29.8-1') }}.el9.ngx.x86_64.rpm"
-    dest: /tmp/nginx.rpm
-    mode: "0644"
+# Same rationale as rabbitmq/mongodb roles: GHCR OCI artifacts don't expose
+# yum repodata. Pull the single nginx RPM via ghcr-pull + dnf localinstall.
+- name: Pull Nginx RPM from GHCR (internal mirror, vendored airgap mode)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "nginx"
+    ghcr_version: "{{ nginx_rpm_version | default('1.29.8-1') }}"
+    ghcr_dest: "/tmp/nginx.rpm"
   when: use_internal_mirror | default(false) | bool
 
 - name: Install Nginx from local RPM (airgap mode)

@@ -37,12 +37,25 @@
     state: present
   when: _redis_needs_install | bool
 
-- name: Download Redis {{ redis_version }} source
+- name: Pull Redis {{ redis_version }} source from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "redis_source"
+    ghcr_version: "{{ redis_version }}.{{ redis_patch_version | default('0') }}"
+    ghcr_dest: "/tmp/redis-{{ redis_version }}.tar.gz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - _redis_needs_install | bool
+
+- name: Download Redis {{ redis_version }} source from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ redis_source_url }}"
     dest: "/tmp/redis-{{ redis_version }}.tar.gz"
     mode: "0644"
-  when: _redis_needs_install | bool
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - _redis_needs_install | bool
 
 - name: Extract Redis source
   ansible.builtin.unarchive:

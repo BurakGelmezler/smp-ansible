@@ -10,14 +10,30 @@
     path: "{{ kafka_jmx_exporter_jar }}"
   register: jmx_jar_exists
 
-- name: Download JMX Prometheus Java Agent
+- name: Pull JMX Prometheus Java Agent from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "kafka_jmx_exporter"
+    ghcr_version: "{{ kafka_jmx_exporter_version }}"
+    ghcr_dest: "{{ kafka_jmx_exporter_jar }}"
+    ghcr_owner: "{{ kafka_user | default('kafka') }}"
+    ghcr_group: "{{ kafka_group | default('kafka') }}"
+    ghcr_mode: "0644"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - not jmx_jar_exists.stat.exists
+
+- name: Download JMX Prometheus Java Agent from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ kafka_jmx_exporter_download_url }}"
     dest: "{{ kafka_jmx_exporter_jar }}"
     owner: "{{ kafka_user | default('kafka') }}"
     group: "{{ kafka_group | default('kafka') }}"
     mode: "0644"
-  when: not jmx_jar_exists.stat.exists
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - not jmx_jar_exists.stat.exists
 
 - name: Deploy JMX exporter configuration
   ansible.builtin.template:

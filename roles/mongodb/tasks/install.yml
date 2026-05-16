@@ -4,15 +4,16 @@
 # =============================================================================
 
 # --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
-# Same rationale as the rabbitmq role: GitLab Generic Packages don't expose
-# yum metadata, and yum_repository can't inject PRIVATE-TOKEN headers. We
-# pull each MongoDB RPM directly via get_url (which honours headers) and
-# install them in a single dnf localinstall transaction.
-- name: Download MongoDB RPMs from internal mirror (vendored airgap mode)
-  ansible.builtin.get_url:
-    url: "{{ item.url }}"
-    dest: "/tmp/{{ item.filename }}"
-    mode: "0644"
+# GHCR OCI artifacts don't expose yum metadata, so we pull each MongoDB RPM
+# directly via the ghcr-pull helper role (curl + manifest API + bearer token)
+# and install them in a single dnf localinstall transaction.
+- name: Pull MongoDB RPMs from GHCR (internal mirror, vendored airgap mode)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "{{ item.ghcr_pkg }}"
+    ghcr_version: "{{ item.ghcr_version }}"
+    ghcr_dest: "/tmp/{{ item.filename }}"
   loop: "{{ mongodb_vendored_rpms }}"
   when: use_internal_mirror | default(false) | bool
 

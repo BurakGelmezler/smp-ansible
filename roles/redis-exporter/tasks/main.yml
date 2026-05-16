@@ -12,11 +12,21 @@
     system: true
     create_home: false
 
-- name: Download redis_exporter
+- name: Pull redis_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "redis_exporter"
+    ghcr_version: "{{ redis_exporter_version }}"
+    ghcr_dest: "/tmp/redis_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download redis_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ redis_exporter_url }}"
     dest: /tmp/redis_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Extract redis_exporter
   ansible.builtin.unarchive:

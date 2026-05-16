@@ -33,7 +33,18 @@
 # /opt/kafka-<eski> yerinde kalir (rollback icin). Degisim sonrasi
 # handler/notify service restart eder.
 
-- name: Download Kafka tarball
+- name: Pull Kafka tarball from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "kafka"
+    ghcr_version: "{{ kafka_version }}"
+    ghcr_dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - not kafka_installed.stat.exists
+
+- name: Download Kafka tarball from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ kafka_download_url }}"
     dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
@@ -42,7 +53,9 @@
   until: kafka_download is succeeded
   retries: 3
   delay: 5
-  when: not kafka_installed.stat.exists
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - not kafka_installed.stat.exists
   # Apache downloads.apache.org eski versiyonlari archive'e tasidiginda 404 verir.
   # Task'i burda fail ettirmeyip mirror fallback calissin.
   failed_when: false
@@ -53,6 +66,7 @@
     dest: "/tmp/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
     mode: "0644"
   when:
+    - not (use_internal_mirror | default(false) | bool)
     - not kafka_installed.stat.exists
     - (kafka_download.status_code | default(0)) >= 400 or (kafka_download.dest is not defined)
 
