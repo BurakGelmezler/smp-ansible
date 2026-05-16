@@ -129,12 +129,15 @@ rabbitmq_default_user: "smartmessage"
 # Oracle service (23ai Free): SID=FREE, PDB=FREEPDB1 (DEV-ACCESS-v1.0.md).
 oracle_service_name: "FREEPDB1"
 
-# Internal mirror (platform-artifacts) — dev pulls binaries from GitLab registry.
+# Internal mirror (platform-artifacts) — dev pulls binaries from GHCR.
 use_internal_mirror: true
-product_image_registry: "registry.gitlab.com/smartmessage/development-team"
-component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+product_image_registry: "ghcr.io/smartmessage"
+component_image_registry: "ghcr.io/smartmessage"
 
-# GitLab PAT for package/registry pulls (internal mirror auth). Value in vault.yml.
+# GitHub PAT for GHCR pulls (internal mirror auth, read:packages scope).
+# Variable name `gitlab_deploy_token` kept for backward compat with role code
+# (TODO: rename in coordinated PR-B with smp-helm chart updates). Value in
+# vault.yml is a GitHub PAT despite the legacy name.
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 
 # --- Vault password mappings (role-side var → vault.yml) ---

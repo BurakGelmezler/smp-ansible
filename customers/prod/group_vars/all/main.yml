@@ -132,7 +132,8 @@ customer_docs_render:
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
   - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
 
-# --- Private registry pull auth (filled in vault.yml later) ---
+# --- Private registry pull auth (GHCR, filled in vault.yml later) ---
+# Variable name kept for backward compat — value is GitHub PAT (read:packages).
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token | default('') }}"
 
 # Env-specific extension for auto-rendered ACCESS.md §99

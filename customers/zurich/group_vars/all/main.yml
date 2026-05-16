@@ -126,7 +126,10 @@ customer_interim_test_dns_target: "10.12.9.50"
 customer_interim_test_cert_provider: "GoDaddy *.aka.sm wildcard (publicly trusted, DEV/UAT shared)"
 customer_interim_test_cert_expiry: "2026-09-28"
 
-# --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
+# --- Private registry pull auth (GHCR — SMP namespace gitlab-imagepull Secret) ---
+# Variable name `gitlab_deploy_token` kept for backward compat — value is a
+# GitHub PAT (read:packages scope on smartmessage org) since 2026-05-13.
+# TODO: rename var → github_token in coordinated PR with smp-helm.
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 
 # --- CoreDNS hosts plugin — cluster-internal name resolution ---

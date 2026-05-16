@@ -2,100 +2,119 @@
 # =============================================================================
 # SmartMessage Platform — Artifact Registry Configuration
 # =============================================================================
-# Rollerde indirilen tum artifact'lar (binary tarball, RPM, JAR, container imaji)
-# iki kaynaktan birinden gelir:
+# Tüm artifact'lar (binary tarball, RPM, JAR, container image) iki kaynaktan
+# birinden gelir:
 #
-#   use_internal_mirror: true  (DEFAULT — SmartMessage internal GitLab)
-#     → gitlab.com/smartmessage/platform-artifacts Generic Package Registry
-#     → GITLAB_DEPLOY_TOKEN env var gerekli
+#   use_internal_mirror: true  (DEFAULT — SmartMessage internal mirror, GHCR)
+#     → ghcr.io/smartmessage/<package>:<version>  (OCI artifact, oras pull)
+#     → GHCR_TOKEN env var gerekli (GitHub PAT, read:packages scope)
+#     → Pipeline: smartmessage/platform-artifacts repo, mirror-bundle.yml
+#       workflow upstream'den çekip GHCR'a OCI artifact olarak push eder
 #
 #   use_internal_mirror: false
 #     → Upstream direkt (github, download.oracle.com, packages.microsoft.com, ...)
-#     → Fallback / emergency — upstream tarafinda breaking change varsa
+#     → Fallback / emergency — upstream tarafında breaking change varsa
 #
-# NOT: Ansible precedence nedeniyle bu dosya inventory all.vars'tan once
-# okunur. Per-env override icin inventory/<env>/group_vars/all/*.yml kullan,
+# NOT: Ansible precedence nedeniyle bu dosya inventory all.vars'tan önce
+# okunur. Per-env override için inventory/<env>/group_vars/all/*.yml kullan,
 # veya ansible-playbook -e use_internal_mirror=false ile per-run override.
 #
-# Musteri offline kurulumunda:
-#   - use_internal_mirror: true (zaten default)
-#   - artifact_base_url musterinin kendi mirror'ina (Harbor/Nexus) override edilir
-#   - Platform sync pipeline'i bizim mirror'dan musterinin registry'sine push eder
+# Müşteri offline (airgap) kurulumunda:
+#   1. Müşteri GHCR'dan airgap-bundle'ı çeker (oras pull)
+#   2. customer-push-to-harbor.sh ile kendi Harbor/Nexus'una push eder
+#   3. artifact_base_url + image_registry müşterinin yerel mirror'ına override
+#   4. Ansible role'lar artık dış internet'e çıkmaz — sadece müşteri mirror'ı
+#   → Detay: smartmessage/platform-artifacts/OFFLINE-INSTALL.md
 # =============================================================================
 
 # --- Master switch ---
-# NOT: Bu dosya playbook_dir/group_vars/all altinda, ve Ansible precedence
-# kurallarinda inventory group_vars'tan DAHA YUKSEK onceliklidir. Bu yuzden
-# burada `use_internal_mirror: true` hard-code edersek, customer'in
-# inventory'de yaptigi per-env override (`use_internal_mirror: false`) sessizce
-# goz ardi edilir. Bu yuzden key'i aktif etmiyoruz — rolellerdeki
-# `use_internal_mirror | default(false)` ifadesi unset case'i `false` olarak
-# alir. Customer'in mirror kullanmak istiyorsa kendi customers/<name>/group_vars
-# dosyasinda `use_internal_mirror: true` diye ayarlar (zurich bunu yapiyor).
+# NOT: Bu dosya playbook_dir/group_vars/all altında, ve Ansible precedence
+# kurallarında inventory group_vars'tan DAHA YÜKSEK önceliklidir. Burada
+# `use_internal_mirror: true` hard-code edersek, customer'ın inventory'de
+# yaptığı per-env override sessizce göz ardı edilir. Bu yüzden key'i aktif
+# etmiyoruz — rollerdeki `use_internal_mirror | default(false)` ifadesi unset
+# case'i `false` olarak alır. Customer mirror kullanmak istiyorsa kendi
+# customers/<name>/group_vars dosyasında `use_internal_mirror: true` ayarlar
+# (DEV/UAT/PROD/ZRH/PROD-MTA hepsi bunu yapıyor).
 # use_internal_mirror: false
 
-# --- GitLab mirror (default — ileride GitHub'a donecek) ---
-# Binary tarball + RPM + JAR → Generic Package Registry API.
-# Full URL layout: <base>/<package_name>/<version>/<file_name>
-# e.g. .../packages/generic/node_exporter/1.10.2/node_exporter-1.10.2.linux-amd64.tar.gz
-artifact_base_url: "https://gitlab.com/api/v4/projects/81425559/packages/generic"
+# --- GHCR mirror (default — SmartMessage GitHub Container Registry) ---
+# OCI artifact pattern: <base>/<package_name>:<version>
+# Pull pattern (in roles):
+#   oras pull ghcr.io/smartmessage/<pkg>:<ver> -o /tmp/<pkg>
+# e.g. ghcr.io/smartmessage/node_exporter:1.10.2 contains
+#   node_exporter-1.10.2.linux-amd64.tar.gz as a layer.
+#
+# artifactType: application/vnd.smartmessage.generic.v1
+# Push side: scripts/mirror-all.sh + scripts/lib.sh::mirror::push
+# (platform-artifacts repo).
+artifact_base_url: "ghcr.io/smartmessage"
 
 # =============================================================================
 # Image registries — AYRI iki adres:
-#   product_image_registry   → SMP urunleri (smp-api, smp-worker, identity-server,
+#   product_image_registry   → SMP ürünleri (smp-api, smp-worker, identity-server,
 #                               smp-platform-ui, smp-router-ui, sm-campaign-api,
 #                               sm-audience-api, smp-common-api, ...)
 #   component_image_registry → 3rd-party componentler (cilium, longhorn, vault,
 #                               prometheus, argocd, redis, postgres, haproxy, ...)
 #
-# Env bazli defaults (override edilmezse bu dosyadaki deger gecerli):
-#   DEV ortami:
-#     product_image_registry: development-team (dev-latest)
-#     component_image_registry: platform-artifacts
+# Env bazlı defaults (override edilmezse bu dosyadaki değer geçerli):
+#   DEV ortamı:
+#     product_image_registry: ghcr.io/smartmessage (dev-latest, internal)
+#     component_image_registry: ghcr.io/smartmessage
 #   UAT:
-#     product_image_registry: platform-artifacts (pinned v<VER>)
-#     component_image_registry: platform-artifacts
-#   PROD/MUSTERI:
+#     product_image_registry: ghcr.io/smartmessage (pinned v<VER>)
+#     component_image_registry: ghcr.io/smartmessage
+#   PROD/MÜŞTERİ:
 #     product_image_registry: customer Harbor/Nexus
 #     component_image_registry: customer Harbor/Nexus
 #
 # Override yerleri:
 #   - inventory/dev/data.yml            (dev-specific)
 #   - inventory/uat/data.yml            (uat-specific)
-#   - customers/<name>/group_vars/all/  (prod/musteri-specific)
+#   - customers/<name>/group_vars/all/  (prod/müşteri-specific)
 #   - ansible-playbook -e 'key=val'     (one-off per-run)
-#
-# Safe default: platform-artifacts (mirror). Dev inventory'si bunu
-# development-team'e override eder (bkz inventory/dev/data.yml).
 # =============================================================================
-product_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
-component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+product_image_registry: "ghcr.io/smartmessage"
+component_image_registry: "ghcr.io/smartmessage"
 
-# Back-compat alias. Legacy rollerde `image_registry` var; yenileri
-# component_image_registry kullanmali.
+# Back-compat alias. Legacy rolelerde `image_registry` var; yenileri
+# component_image_registry kullanmalı.
 image_registry: "{{ component_image_registry }}"
 
-# PyPI Package Registry (Spark pip deps: pymongo, phonenumbers, pandas)
-pypi_index_url: "https://gitlab.com/api/v4/projects/<PROJECT_ID>/packages/pypi/simple"
+# PyPI Package Registry (Spark pip deps: pymongo, phonenumbers, pandas).
+# GHCR'da PyPI olarak değil OCI artifact olarak tutuluyor: wheel'ler
+# ghcr.io/smartmessage/<pypi-package>:<version> altında oras pull ile çekilir.
+# Müşteri offline'da kendi Nexus/Pulp PyPI repo'sunu override eder.
+pypi_index_url: ""
 
 # Yum/RPM mirror base — müşteri Pulp/Nexus/Satellite yum repo'su için.
-# smp-ansible'da yum_repository entries buraya yönelir (mongodb, mssql, oracle repos,
-# rabbitmq packagecloud, elrepo). Bos biraksan artifact_base_url + /yum varsayilir.
-yum_mirror_base: "{{ artifact_base_url }}/yum"
+# smp-ansible'da yum_repository entries buraya yönelir (mongodb, mssql, oracle
+# repos, rabbitmq packagecloud, elrepo). GHCR yum repo serve edemediği için
+# müşteri offline kurulumunda customer-push-to-harbor.sh yum/'u local
+# yum-server'a (rsync ile) deploy eder; ansible o URL'i override eder.
+yum_mirror_base: ""
 
-# Apache tarball mirror (Kafka, Spark) — Maven Central benzer bir mirror'a denk gelir
-apache_mirror_base: "{{ artifact_base_url }}/apache"
+# Apache tarball mirror (Kafka, Spark) — Maven Central benzer bir mirror'a
+# denk gelir. GHCR OCI artifact'tan oras pull edilir.
+apache_mirror_base: "{{ artifact_base_url }}"
 
 # --- Auth ---
-# Private repo icin deploy token. Customer/env inventory'sinde set edilir
-# (ornek: customers/zurich/group_vars/all/main.yml → `gitlab_deploy_token:
-# "{{ vault_gitlab_deploy_token }}"`). CI'de `-e gitlab_deploy_token=$CI_JOB_TOKEN`.
-# Burada hardcode ETMIYORUZ — playbook_dir group_vars inventory group_vars'tan
-# DAHA YUKSEK precedence'a sahip, inventory override'lari sessizce kaybolur.
-# Rollerde `gitlab_deploy_token | default('')` fallback'i var.
+# GHCR private package'ları için GitHub PAT (read:packages scope).
+# Customer/env inventory'sinde set edilir (örnek: customers/<env>/group_vars/
+# all/main.yml → `github_token: "{{ vault_github_token }}"`).
+# Burada hardcode ETMİYORUZ — playbook_dir group_vars inventory group_vars'tan
+# DAHA YÜKSEK precedence'a sahip, inventory override'ları sessizce kaybolur.
+# Rollerde `github_token | default('')` fallback'i var; oras login için
+# `ORAS_REGISTRY_USERNAME=<actor>` + `ORAS_REGISTRY_PASSWORD=$github_token`.
 
-# --- Overriding per customer ---
-# Musteri kendi mirror'ini kullaniyorsa inventory'de override:
-#   artifact_base_url: "https://nexus.customer.local/smp-v2.14.2"
-#   image_registry: "registry.customer.local/smp"
+# --- Overriding per customer (offline / airgap) ---
+# Müşteri kendi mirror'ını kullanıyorsa inventory'de override:
 #   use_internal_mirror: true
+#   artifact_base_url:        "harbor.customer.local/smp"
+#   product_image_registry:   "harbor.customer.local/smp"
+#   component_image_registry: "harbor.customer.local/smp"
+#   yum_mirror_base:          "https://yumserver.customer.local/smp-v2.14.2"
+#   apache_mirror_base:       "harbor.customer.local/smp"
+#   pypi_index_url:           "https://nexus.customer.local/repository/smp-pypi/simple"
+# customer-push-to-harbor.sh bundle'dan müşteri registry'lerine push eder.
