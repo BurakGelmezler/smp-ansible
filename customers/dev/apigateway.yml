@@ -244,6 +244,12 @@ all:
               # SMP services (K8s Ingress)
               - path: /health
                 return: "200 'OK'"
+              - path: /conversation/ws/
+                proxy_pass: "https://dev-https"
+                proxy_ssl: true
+                websocket: true
+                proxy_read_timeout: "3600s"
+                proxy_send_timeout: "3600s"
               - path: /
                 proxy_pass: "https://dev-https"
                 proxy_ssl: true
