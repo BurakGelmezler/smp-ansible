@@ -11,9 +11,33 @@
 #   ansible-playbook -i customers/zurich/k8s.yml playbooks/docs.yml \
 #     -e @customers/zurich/group_vars/all/vault.yml \
 #     --vault-password-file=~/.config/ansible/zurich-vault-pass
+#
+# Phase 1 — Gather hardware facts (vCPU/RAM/disk/OS/kernel) from every host
+# so vm-inventory.md.j2 can populate hardware columns. Unreachable hosts are
+# tolerated (e.g. decommissioned, firewalled, partially provisioned); their
+# rows fall back to '?' in the rendered table.
+# Phase 2 — Render templates on localhost using hostvars[*] populated above.
 # =============================================================================
 
-- name: "Render customer documentation"
+- name: "Phase 1 — Gather hardware facts from all inventory hosts"
+  hosts: all
+  gather_facts: true
+  become: true
+  ignore_unreachable: true
+  any_errors_fatal: false
+  gather_subset:
+    - "!all"
+    - "min"             # hostname / ansible_host / distribution
+    - "hardware"        # processor_vcpus / memtotal_mb / devices
+    - "mounts"          # ansible_mounts (disk usage / sizes)
+  tasks:
+    - name: "Note: facts cached for localhost render in next play"
+      ansible.builtin.debug:
+        msg: "facts gathered: vcpu={{ ansible_processor_vcpus | default('?') }} ram={{ ansible_memtotal_mb | default('?') }}MB kernel={{ ansible_kernel | default('?') }}"
+      run_once: false
+      tags: [debug]
+
+- name: "Phase 2 — Render customer documentation on localhost"
   hosts: localhost
   connection: local
   gather_facts: true
