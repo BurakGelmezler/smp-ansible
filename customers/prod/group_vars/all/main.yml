@@ -11,7 +11,7 @@
 
 env: prod
 customer: smartmessage
-customer_code: "PRD"      # 3-letter code (used by customer-docs role)
+customer_code: "PROD"     # Filename prefix (4-char parity with DEV/UAT/ZRH)
 customer_display_name: "PROD"
 # customer=smartmessage anlamlı (müşteri adı); ama dosya yolu env adıyla
 # tutuluyor (DEV/UAT/ZRH ile parity).
