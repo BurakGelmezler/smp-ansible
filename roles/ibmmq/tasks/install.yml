@@ -33,7 +33,18 @@
     path: "{{ ibmmq_install_dir }}/bin/dspmqver"
   register: ibmmq_installed
 
-- name: Download IBM MQ RPM tarball
+- name: Pull IBM MQ RPM tarball from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "ibmmq"
+    ghcr_version: "{{ ibmmq_version }}.{{ ibmmq_fixpack }}"
+    ghcr_dest: "/tmp/ibmmq.tar.gz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - not ibmmq_installed.stat.exists
+
+- name: Download IBM MQ RPM tarball from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ ibmmq_download_url }}"
     dest: /tmp/ibmmq.tar.gz
@@ -42,7 +53,9 @@
   until: ibmmq_download is succeeded
   retries: 3
   delay: 5
-  when: not ibmmq_installed.stat.exists
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - not ibmmq_installed.stat.exists
 
 - name: Create extraction directory
   ansible.builtin.file:

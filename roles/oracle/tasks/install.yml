@@ -6,13 +6,26 @@
   register: _oracle_free_rpm
   when: oracle_edition == "free"
 
-- name: Download Oracle Free 23ai RPM
+- name: Pull Oracle Free 23ai RPM from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "oracle_free"
+    ghcr_version: "23ai"
+    ghcr_dest: "{{ oracle_free_rpm_path }}"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - oracle_edition == "free"
+    - not _oracle_free_rpm.stat.exists
+
+- name: Download Oracle Free 23ai RPM from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ oracle_free_rpm_url }}"
     dest: "{{ oracle_free_rpm_path }}"
     mode: "0644"
     timeout: 300
   when:
+    - not (use_internal_mirror | default(false) | bool)
     - oracle_edition == "free"
     - not _oracle_free_rpm.stat.exists
   register: _oracle_free_download

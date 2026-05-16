@@ -8,16 +8,11 @@
 kafka_jmx_exporter_version: "{{ versions.kafka_jmx_exporter | default('1.5.0') }}"
 kafka_jmx_exporter_port: 7071
 
-# Download — branches on use_internal_mirror
+# JAR filename + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/kafka_jmx_exporter:<ver>). External path uses this URL.
 # Upstream: GitHub Releases (NOT Maven — some versions like 1.1.0 never published to Maven)
-# Mirror: GitLab Generic Package Registry (/<pkg>/<ver>/<file>)
 kafka_jmx_exporter_jar_name: "jmx_prometheus_javaagent-{{ kafka_jmx_exporter_version }}.jar"
-kafka_jmx_exporter_download_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/kafka_jmx_exporter/{{ kafka_jmx_exporter_version }}/{{ kafka_jmx_exporter_jar_name }}
-  {%- else -%}
-  https://github.com/prometheus/jmx_exporter/releases/download/{{ kafka_jmx_exporter_version }}/{{ kafka_jmx_exporter_jar_name }}
-  {%- endif -%}
+kafka_jmx_exporter_download_url: "https://github.com/prometheus/jmx_exporter/releases/download/{{ kafka_jmx_exporter_version }}/{{ kafka_jmx_exporter_jar_name }}"
 
 # Paths
 kafka_jmx_exporter_jar: "{{ kafka_home_dir | default('/opt/kafka') }}/libs/jmx_prometheus_javaagent-{{ kafka_jmx_exporter_version }}.jar"

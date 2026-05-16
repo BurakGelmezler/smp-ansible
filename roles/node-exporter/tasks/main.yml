@@ -50,11 +50,21 @@
     group: "{{ node_exporter_group }}"
     mode: "0755"
 
-- name: Download node_exporter
+- name: Pull node_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "node_exporter"
+    ghcr_version: "{{ node_exporter_version }}"
+    ghcr_dest: "/tmp/node_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download node_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ node_exporter_url }}"
     dest: /tmp/node_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Extract node_exporter
   ansible.builtin.unarchive:

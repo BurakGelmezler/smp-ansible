@@ -12,79 +12,34 @@
 rabbitmq_version: "{{ versions.rabbitmq | default('4.2') }}"
 erlang_version: "{{ versions.erlang | default('27') }}"
 
-# --- Vendored RPM URLs (airgap mode) ---
-# Used when use_internal_mirror=true. RPMs uploaded to platform-artifacts
-# Generic Packages registry (yum metadata not required — direct dnf
-# localinstall of the .rpm file resolves all base-OS dependencies).
+# --- Vendored RPM versions (used in airgap mode for ghcr-pull) ---
 # 2026-04-30: erlang-27.3.4.11 + rabbitmq-server-4.2.5 uploaded for UAT.
+# Pulled via ghcr-pull (ghcr.io/smartmessage/<pkg>:<ver>) — see tasks/install.yml.
 rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.11-1') }}"
 rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.2.5-1') }}"
-rabbitmq_erlang_rpm_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/erlang/{{ rabbitmq_erlang_rpm_version }}/erlang-{{ rabbitmq_erlang_rpm_version }}.el9.x86_64.rpm
-  {%- endif -%}
-rabbitmq_server_rpm_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/rabbitmq-server/{{ rabbitmq_server_rpm_version }}/rabbitmq-server-{{ rabbitmq_server_rpm_version }}.el8.noarch.rpm
-  {%- endif -%}
 
-# RabbitMQ / Erlang repo + signing keys — branches on use_internal_mirror
-# Mirror pkg layout: signing_keys_rabbitmq/3.0/<file>
-rabbitmq_signing_key_release_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/rabbitmq-release-signing-key.asc
-  {%- else -%}
-  https://github.com/rabbitmq/signing-keys/releases/download/3.0/rabbitmq-release-signing-key.asc
-  {%- endif -%}
-rabbitmq_signing_key_erlang_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
-  {%- else -%}
-  https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key
-  {%- endif -%}
-rabbitmq_signing_key_server_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/signing_keys_rabbitmq/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
-  {%- else -%}
-  https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key
-  {%- endif -%}
-# RabbitMQ 4.x + Erlang 27 are served from RabbitMQ's own yum mirrors
-# (Cloudsmith-backed). packagecloud.io/rabbitmq/* repo is FROZEN at 3.13.x
-# and Erlang 26 — do NOT use it. Upstream switched on 2025-Q2.
-# Reference: https://www.rabbitmq.com/docs/install-rpm
-rabbitmq_erlang_repo_baseurl: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-erlang/el{{ ansible_distribution_major_version }}/$basearch
-  {%- else -%}
-  https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/$basearch
-  {%- endif -%}
-rabbitmq_erlang_repo_noarch_baseurl: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-erlang/el{{ ansible_distribution_major_version }}/noarch
-  {%- else -%}
-  https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/noarch
-  {%- endif -%}
-rabbitmq_server_repo_baseurl: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-server/el{{ ansible_distribution_major_version }}/$basearch
-  {%- else -%}
-  https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/$basearch
-  {%- endif -%}
-rabbitmq_server_repo_noarch_baseurl: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ yum_mirror_base }}/rabbitmq-server/el{{ ansible_distribution_major_version }}/noarch
-  {%- else -%}
-  https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/noarch
-  {%- endif -%}
+# Upstream signing keys (used when use_internal_mirror=false). Internal mirror
+# pulls each key via ghcr-pull (ghcr.io/smartmessage/signing_keys_rabbitmq:3.0
+# multi-layer artifact, layer index 0=release / 1=erlang / 2=server).
+rabbitmq_signing_key_release_url: "https://github.com/rabbitmq/signing-keys/releases/download/3.0/rabbitmq-release-signing-key.asc"
+rabbitmq_signing_key_erlang_url: "https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key"
+rabbitmq_signing_key_server_url: "https://github.com/rabbitmq/signing-keys/releases/download/3.0/cloudsmith.rabbitmq-server.9F4587F226208342.key"
 
-# Delayed message exchange plugin
+# Upstream yum repo baseurls — RabbitMQ 4.x + Erlang 27 are served from
+# RabbitMQ's own yum mirrors (Cloudsmith-backed). packagecloud.io/rabbitmq/*
+# repo is FROZEN at 3.13.x / Erlang 26 — do NOT use it. Upstream switched
+# 2025-Q2. Reference: https://www.rabbitmq.com/docs/install-rpm
+# Internal mirror mode does NOT use yum repos at all — it `dnf localinstall`s
+# the two vendored RPMs (erlang + rabbitmq-server) pulled via ghcr-pull.
+rabbitmq_erlang_repo_baseurl: "https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/$basearch"
+rabbitmq_erlang_repo_noarch_baseurl: "https://yum1.rabbitmq.com/erlang/el/{{ ansible_distribution_major_version }}/noarch"
+rabbitmq_server_repo_baseurl: "https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/$basearch"
+rabbitmq_server_repo_noarch_baseurl: "https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/noarch"
+
+# Delayed message exchange plugin. Internal mirror path uses ghcr-pull
+# (ghcr.io/smartmessage/rabbitmq_delayed_plugin:<ver>). Upstream URL below.
 rabbitmq_delayed_plugin_version: "{{ versions.rabbitmq_delayed_plugin | default('4.2.0') }}"
-rabbitmq_delayed_plugin_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/rabbitmq_delayed_plugin/{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
-  {%- else -%}
-  https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez
-  {%- endif -%}
+rabbitmq_delayed_plugin_url: "https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
 
 # Ports
 rabbitmq_port: 5672

@@ -1,9 +1,26 @@
 ---
-- name: Install PGDG RPM repository
+- name: Pull PGDG RPM repository package from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "pgdg"
+    ghcr_version: "latest"
+    ghcr_dest: "/tmp/pgdg-redhat-repo-latest.noarch.rpm"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Install PGDG RPM repository from internal mirror
   ansible.builtin.dnf:
-    name: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
+    name: "/tmp/pgdg-redhat-repo-latest.noarch.rpm"
     state: present
     disable_gpg_check: true
+  when: use_internal_mirror | default(false) | bool
+
+- name: Install PGDG RPM repository from upstream (use_internal_mirror=false)
+  ansible.builtin.dnf:
+    name: "{{ postgresql_pgdg_repo_url }}"
+    state: present
+    disable_gpg_check: true
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Disable built-in PostgreSQL module
   ansible.builtin.command:

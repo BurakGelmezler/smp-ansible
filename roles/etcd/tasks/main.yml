@@ -25,13 +25,25 @@
         or etcd_version not in (_etcd_installed_version.stdout | default(''))
       }}
 
-- name: Download etcd {{ etcd_version }}
+- name: Pull etcd {{ etcd_version }} from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "etcd"
+    ghcr_version: "v{{ etcd_version }}"
+    ghcr_dest: "/tmp/etcd.tar.gz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - _etcd_needs_install
+
+- name: Download etcd {{ etcd_version }} from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ etcd_url }}"
     dest: /tmp/etcd.tar.gz
     mode: "0644"
-
-  when: _etcd_needs_install
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - _etcd_needs_install
 
 - name: Extract etcd archive
   ansible.builtin.unarchive:

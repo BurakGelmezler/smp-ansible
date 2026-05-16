@@ -6,14 +6,10 @@
 # =============================================================================
 
 dragonfly_version: "{{ versions.dragonfly | default('1.37.2') }}"
-# Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
+# RPM filename + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/dragonfly:<ver>). External path uses this URL.
 dragonfly_tarball: "dragonfly.x86_64.rpm"
-dragonfly_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/dragonfly/{{ dragonfly_version }}/{{ dragonfly_tarball }}
-  {%- else -%}
-  https://github.com/dragonflydb/dragonfly/releases/download/v{{ dragonfly_version }}/{{ dragonfly_tarball }}
-  {%- endif -%}
+dragonfly_url: "https://github.com/dragonflydb/dragonfly/releases/download/v{{ dragonfly_version }}/{{ dragonfly_tarball }}"
 dragonfly_port: 6379
 dragonfly_data_dir: /data/dragonfly
 dragonfly_log_dir: /var/log/dragonfly

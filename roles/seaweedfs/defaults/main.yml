@@ -7,14 +7,10 @@
 # =============================================================================
 
 seaweedfs_version: "{{ versions.seaweedfs | default('4.17') }}"
-# Download URL — branches on use_internal_mirror (group_vars/all/registries.yml)
+# Tarball + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/seaweedfs:<ver>). External path uses this URL.
 seaweedfs_tarball: "linux_amd64_full.tar.gz"
-seaweedfs_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/seaweedfs/{{ seaweedfs_version }}/{{ seaweedfs_tarball }}
-  {%- else -%}
-  https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/{{ seaweedfs_tarball }}
-  {%- endif -%}
+seaweedfs_url: "https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/{{ seaweedfs_tarball }}"
 seaweedfs_install_dir: /usr/local/bin
 seaweedfs_data_dir: /data/seaweedfs
 seaweedfs_log_dir: /var/log/seaweedfs

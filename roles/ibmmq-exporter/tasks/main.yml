@@ -25,12 +25,25 @@
     path: "{{ ibmmq_exporter_install_dir }}/mq_prometheus"
   register: ibmmq_exporter_binary
 
-- name: Download IBM MQ Exporter
+- name: Pull IBM MQ Exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "ibmmq_exporter"
+    ghcr_version: "{{ ibmmq_exporter_version }}"
+    ghcr_dest: "/tmp/mq_prometheus.tar.gz"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - not ibmmq_exporter_binary.stat.exists
+
+- name: Download IBM MQ Exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ ibmmq_exporter_download_url }}"
     dest: /tmp/mq_prometheus.tar.gz
     mode: "0644"
-  when: not ibmmq_exporter_binary.stat.exists
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - not ibmmq_exporter_binary.stat.exists
 
 - name: Extract exporter binary
   ansible.builtin.unarchive:

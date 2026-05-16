@@ -1,12 +1,12 @@
 ---
 # RedHat/Rocky Linux specific variables
-# Airgap: customer'in yum mirror'i (pgdg mirror'lanmis); online: PGDG upstream.
-postgresql_pgdg_repo_url: >-
-  {{
-    (artifact_base_url ~ '/pgdg/pgdg-redhat-repo-latest.noarch.rpm')
-    if (use_internal_mirror | default(false))
-    else 'https://download.postgresql.org/pub/repos/yum/reporpms/EL-' ~ ansible_distribution_major_version ~ '-x86_64/pgdg-redhat-repo-latest.noarch.rpm'
-  }}
+# Upstream PGDG repo RPM (used when use_internal_mirror=false). Internal mirror
+# path pulls the same RPM via ghcr-pull (ghcr.io/smartmessage/pgdg:latest)
+# in tasks/install.yml before `dnf localinstall`.
+# NOTE: tasks/install.yml currently hardcodes the upstream URL directly; this
+# var is the canonical "if-someone-decides-to-use-it" reference. The install
+# task itself is what gets migrated for GHCR.
+postgresql_pgdg_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-x86_64/pgdg-redhat-repo-latest.noarch.rpm"
 postgresql_packages:
   - "postgresql{{ postgresql_version }}-server"
   - "postgresql{{ postgresql_version }}-contrib"

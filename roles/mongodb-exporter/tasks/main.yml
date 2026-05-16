@@ -12,11 +12,21 @@
     system: true
     create_home: false
 
-- name: Download mongodb_exporter
+- name: Pull mongodb_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "mongodb_exporter"
+    ghcr_version: "{{ mongodb_exporter_version }}"
+    ghcr_dest: "/tmp/mongodb_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download mongodb_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ mongodb_exporter_url }}"
     dest: /tmp/mongodb_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 
 - name: Extract mongodb_exporter

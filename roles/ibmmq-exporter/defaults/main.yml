@@ -22,14 +22,10 @@ ibmmq_exporter_mq_port: "{{ ibmmq_listener_port | default(1414) }}"
 # TLS disabled by design (see channel comment above).
 ibmmq_exporter_ssl_enabled: false
 
-# Download — branches on use_internal_mirror
+# Tarball + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/ibmmq_exporter:<ver>). External path uses this URL.
 ibmmq_exporter_tarball: "mq_prometheus-{{ ibmmq_exporter_version }}.linux-amd64.tar.gz"
-ibmmq_exporter_download_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/ibmmq_exporter/{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
-  {%- else -%}
-  https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}
-  {%- endif -%}
+ibmmq_exporter_download_url: "https://github.com/ibm-messaging/mq-metric-samples/releases/download/v{{ ibmmq_exporter_version }}/{{ ibmmq_exporter_tarball }}"
 
 # Paths
 ibmmq_exporter_install_dir: /opt/ibmmq-exporter

@@ -51,12 +51,28 @@
     path: "{{ vault_agent_install_dir }}/vault"
   register: _vault_bin
 
-- name: Download vault binary
+# Vault binary — internal mirror path uses GHCR OCI artifact (ghcr-pull role),
+# external fallback uses direct HashiCorp release URL (only for emergency
+# bootstraps when GHCR is unreachable AND `use_internal_mirror=false`).
+- name: Pull vault binary from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "vault"
+    ghcr_version: "{{ vault_agent_version }}"
+    ghcr_dest: "/tmp/vault.zip"
+  when:
+    - not _vault_bin.stat.exists
+    - use_internal_mirror | default(false) | bool
+
+- name: Download vault binary from upstream (use_internal_mirror=false fallback)
   ansible.builtin.get_url:
-    url: "{{ vault_agent_url }}"
+    url: "https://releases.hashicorp.com/vault/{{ vault_agent_version }}/{{ vault_agent_tarball }}"
     dest: /tmp/vault.zip
     mode: "0644"
-  when: not _vault_bin.stat.exists
+  when:
+    - not _vault_bin.stat.exists
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Check if unzip is already installed
   ansible.builtin.command: rpm -q unzip

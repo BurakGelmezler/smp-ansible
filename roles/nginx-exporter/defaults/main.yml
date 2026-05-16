@@ -4,14 +4,11 @@
 # Prometheus formatinda :9113 uzerinde metric sunar.
 nginx_exporter_version: "{{ versions.nginx_exporter | default('1.5.1') }}"
 
+# Tarball + upstream URL. Internal mirror path uses ghcr-pull role
+# (ghcr.io/smartmessage/nginx_exporter:<ver>). External path uses this URL.
 # Tarball: nginx-prometheus-exporter_<ver>_linux_amd64.tar.gz (underscore pattern)
 nginx_exporter_tarball: "nginx-prometheus-exporter_{{ nginx_exporter_version }}_linux_amd64.tar.gz"
-nginx_exporter_url: >-
-  {%- if use_internal_mirror | default(false) -%}
-  {{ artifact_base_url }}/nginx_exporter/{{ nginx_exporter_version }}/{{ nginx_exporter_tarball }}
-  {%- else -%}
-  https://github.com/nginx/nginx-prometheus-exporter/releases/download/v{{ nginx_exporter_version }}/{{ nginx_exporter_tarball }}
-  {%- endif -%}
+nginx_exporter_url: "https://github.com/nginx/nginx-prometheus-exporter/releases/download/v{{ nginx_exporter_version }}/{{ nginx_exporter_tarball }}"
 
 nginx_exporter_port: 9113
 nginx_exporter_user: nginx_exporter

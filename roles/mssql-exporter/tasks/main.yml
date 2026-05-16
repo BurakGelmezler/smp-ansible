@@ -20,11 +20,21 @@
     group: "{{ mssql_exporter_group }}"
     mode: "0750"
 
-- name: Download sql_exporter
+- name: Pull mssql_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "mssql_exporter"
+    ghcr_version: "{{ mssql_exporter_version }}"
+    ghcr_dest: "/tmp/sql_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download sql_exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ mssql_exporter_url }}"
     dest: /tmp/sql_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 
 - name: Extract sql_exporter

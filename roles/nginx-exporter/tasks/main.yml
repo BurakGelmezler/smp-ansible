@@ -12,11 +12,21 @@
     system: true
     create_home: false
 
-- name: Download nginx-prometheus-exporter
+- name: Pull nginx_exporter from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "nginx_exporter"
+    ghcr_version: "{{ nginx_exporter_version }}"
+    ghcr_dest: "/tmp/nginx_exporter.tar.gz"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download nginx-prometheus-exporter from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ nginx_exporter_url }}"
     dest: /tmp/nginx_exporter.tar.gz
     mode: "0644"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Extract nginx-prometheus-exporter
   ansible.builtin.unarchive:

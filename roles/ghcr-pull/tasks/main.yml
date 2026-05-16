@@ -1,0 +1,110 @@
+---
+# =============================================================================
+# ghcr-pull — Pull a single file from a GHCR OCI artifact via curl + manifest API
+# =============================================================================
+# Replaces `get_url` against gitlab.com/api/v4/projects/.../packages/generic.
+# Uses GHCR's Docker Registry HTTP V2 API directly (no oras CLI required —
+# Rocky 9 default install has curl + python3 which is all we need).
+#
+# Pipeline (smartmessage/platform-artifacts) pushes artifacts as:
+#   ghcr.io/smartmessage/<package>:<version>
+#   - artifactType: application/vnd.smartmessage.generic.v1
+#   - first layer: <filename> (application/octet-stream)
+#
+# Required vars (pass via include_role):
+#   ghcr_pkg       — Package name (e.g. "dragonfly", "node_exporter", "vault")
+#   ghcr_version   — Version tag (e.g. "1.38.0", "1.10.2", "v1.21.4")
+#   ghcr_dest      — Local file path to write the layer to (e.g. /tmp/x.tar.gz)
+#
+# Optional vars:
+#   ghcr_repo      — Full repo path override; default constructed from
+#                    artifact_base_url + ghcr_pkg. Use for non-standard paths.
+#   ghcr_force     — Force re-download even if dest exists. Default: false.
+#   ghcr_mode      — File mode (default "0644")
+#   ghcr_owner     — Owner (default "root")
+#   ghcr_group     — Group (default "root")
+#
+# Required group/global vars:
+#   artifact_base_url — e.g. "ghcr.io/smartmessage"  (set in registries.yml)
+#   gitlab_deploy_token — GitHub PAT with read:packages scope. Variable name
+#                         retained from GitLab era for backward compat — value
+#                         is a GitHub PAT.
+#
+# Example use (from a role's defaults pulling in this helper):
+#   - name: Pull etcd tarball from GHCR
+#     ansible.builtin.include_role:
+#       name: ghcr-pull
+#     vars:
+#       ghcr_pkg: "etcd"
+#       ghcr_version: "v{{ etcd_version }}"
+#       ghcr_dest: "/tmp/etcd.tar.gz"
+# =============================================================================
+
+- name: "ghcr-pull: validate inputs ({{ ghcr_pkg }}:{{ ghcr_version }})"
+  ansible.builtin.assert:
+    that:
+      - ghcr_pkg is defined and ghcr_pkg | length > 0
+      - ghcr_version is defined and ghcr_version | length > 0
+      - ghcr_dest is defined and ghcr_dest | length > 0
+      - artifact_base_url is defined and artifact_base_url | length > 0
+    fail_msg: "ghcr-pull requires ghcr_pkg, ghcr_version, ghcr_dest + artifact_base_url"
+
+- name: "ghcr-pull: skip if dest exists ({{ ghcr_dest }})"
+  ansible.builtin.stat:
+    path: "{{ ghcr_dest }}"
+  register: _ghcr_dest_stat
+
+- name: "ghcr-pull: pull {{ ghcr_pkg }}:{{ ghcr_version }} → {{ ghcr_dest }}"
+  when: ghcr_force | default(false) | bool or not _ghcr_dest_stat.stat.exists
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+
+      # Repo path: strip leading "ghcr.io/" if present, leaving "smartmessage/<pkg>"
+      REPO_BASE="$(echo '{{ artifact_base_url }}' | sed -E 's#^https?://##;s#^ghcr\.io/##')"
+      REPO="${REPO_BASE}/{{ ghcr_repo | default(ghcr_pkg) }}"
+      TAG="{{ ghcr_version }}"
+      DEST="{{ ghcr_dest }}"
+      DEST_DIR="$(dirname "$DEST")"
+      mkdir -p "$DEST_DIR"
+
+      # 1. Anonymous-readable packages don't need PAT, private ones do.
+      # GHCR returns a short-lived OAuth token for the requested scope.
+      AUTH_PARAM=()
+      if [ -n "${GHCR_PAT:-}" ]; then
+        AUTH_PARAM=(-u "x:${GHCR_PAT}")
+      fi
+      TOKEN_RESP=$(curl -fsSL "${AUTH_PARAM[@]}" \
+        "https://ghcr.io/token?service=ghcr.io&scope=repository:${REPO}:pull")
+      TOKEN=$(echo "$TOKEN_RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+
+      # 2. Fetch manifest (request both OCI and Docker media types — pipeline writes either)
+      MANIFEST=$(curl -fsSL \
+        -H "Authorization: Bearer $TOKEN" \
+        -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json" \
+        "https://ghcr.io/v2/${REPO}/manifests/${TAG}")
+
+      # 3. Extract first layer digest (single-file artifacts use one layer).
+      # If multiple layers (e.g. bundle artifacts), caller passes ghcr_layer_index.
+      LAYER_INDEX="{{ ghcr_layer_index | default(0) }}"
+      DIGEST=$(echo "$MANIFEST" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['layers'][${LAYER_INDEX}]['digest'])")
+
+      # 4. Download blob to dest (curl handles redirect chain to blob storage).
+      TMP="${DEST}.tmp.$$"
+      curl -fsSL -H "Authorization: Bearer $TOKEN" \
+        "https://ghcr.io/v2/${REPO}/blobs/${DIGEST}" -o "$TMP"
+      mv -f "$TMP" "$DEST"
+      echo "ghcr-pull: ${REPO}:${TAG} → ${DEST} ($(du -h "$DEST" | cut -f1))"
+    executable: /bin/bash
+  environment:
+    GHCR_PAT: "{{ gitlab_deploy_token | default(github_token | default('')) }}"
+  register: _ghcr_pull_result
+  changed_when: _ghcr_pull_result.rc == 0
+
+- name: "ghcr-pull: set ownership / mode on {{ ghcr_dest }}"
+  ansible.builtin.file:
+    path: "{{ ghcr_dest }}"
+    owner: "{{ ghcr_owner | default('root') }}"
+    group: "{{ ghcr_group | default('root') }}"
+    mode: "{{ ghcr_mode | default('0644') }}"
+    state: file
