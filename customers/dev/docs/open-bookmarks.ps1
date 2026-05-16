@@ -49,6 +49,7 @@ $groups = @(
             @{ name = "Vault"; url = "http://10.111.46.61:30820" }
             @{ name = "SonarQube"; url = "http://10.111.46.61:30900" }
             @{ name = "Fortify SSC"; url = "http://10.111.46.61:30882/ssc/" }
+            @{ name = "GitLab Archive"; url = "http://10.111.46.61:30950" }
         )
     }
     @{
