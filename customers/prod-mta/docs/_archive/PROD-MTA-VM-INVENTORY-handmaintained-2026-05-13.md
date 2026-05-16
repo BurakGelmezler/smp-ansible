@@ -74,11 +74,14 @@ ansible-vault view customers/prod-mta/host_vars/prd-x-kubm-01.yml \
 ## 0.1. thor SSH Key
 
 ```
-Private:    ~/.ssh/prod-thor          (Bulutistan PROD ile aynı key reuse, ed25519, mode 600)
-Public:     ~/.ssh/prod-thor.pub
-Pubkey:     ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF0HtE7jcgMPmB/oqyjwF9Hkud2OIl0R7MjvVB5gVzDT prod-thor@smartmessage
-Fingerprint: SHA256:WjfwOZlH1iZTpRI2uM+rtXzzkRgVi7Iy3fCgyhCOW4I
+Private:     ~/.ssh/prod-mta-thor          (cluster-specific, ed25519, mode 600)
+Public:      ~/.ssh/prod-mta-thor.pub
+Pubkey:      ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBD9IWQ0DOT0CS/2GJPcO5Xrc+h2qeijtwhF5CS+BJF3 thor@prod-mta-cluster-2026-05-12
+Fingerprint: SHA256:mRC8jrasoqmGBVqFiC9k4VbOlO/EBzP+YyEV250X5I8
+Vault path:  smp/infrastructure/ssh_keys/prod_thor (PROD-MTA Vault — private_key + public_key fields)
 ```
+
+> Bulutistan PROD'un `~/.ssh/prod-thor` key'inden **AYRI**. PROD-MTA 2026-05-12 bootstrap'inde kendi ed25519 key'iyle gelmiş; cluster'ın `/home/thor/.ssh/authorized_keys`'inde sadece bu pubkey var. Yeni operator: Vault'tan `private_key` + `public_key` field'larını `~/.ssh/prod-mta-thor{,.pub}` dosyalarına indirir, `chmod 600` (private) / `644` (public).
 
 `vm-bootstrap` bu public key'i her VM'in `/home/thor/.ssh/authorized_keys`'ine push eder. Şu an cluster'da thor user mevcut, key push edilmiş, root SSH password ile hala erişilebiliyor (cluster ilk kurulumdan beri böyle).
 

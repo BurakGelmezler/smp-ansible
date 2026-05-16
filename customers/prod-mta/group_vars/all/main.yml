@@ -101,14 +101,18 @@ dns_search: smartmessage.com
 upstream_dns: "{{ dns_servers }}"
 
 # --- SSH ---
-# thor user + prod-thor SSH key (Bulutistan PROD ile aynı key reuse).
+# thor user + cluster-specific SSH key. PROD-MTA bootstrap (2026-05-12)
+# kendi ed25519 key'iyle geldi; Bulutistan PROD'un `~/.ssh/prod-thor`
+# key'inden AYRI. Source of truth: PROD-MTA Vault
+# `smp/infrastructure/ssh_keys/prod_thor` (private_key + public_key fields).
+# Yeni operator: Vault'tan çekip `~/.ssh/prod-mta-thor{,.pub}` olarak kaydeder.
 ansible_user: thor
-ansible_ssh_private_key_file: "~/.ssh/prod-thor"
+ansible_ssh_private_key_file: "~/.ssh/prod-mta-thor"
 ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 ansible_become: true
 ansible_become_method: sudo
 
-vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
+vm_bootstrap_thor_pub_key: "~/.ssh/prod-mta-thor.pub"
 
 # --- Firewall ---
 # K8s node'larında firewalld DISABLE + MASK (CLAUDE.md standardı, RKE2 docs).

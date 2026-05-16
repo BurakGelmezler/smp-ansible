@@ -30,7 +30,7 @@ kubectl get nodes -l role=mta -o name
 
 # 4. Worker'larda /var/log/kumomta var mı?
 for N in 71 72 73 74 75; do
-  ssh -i ~/.ssh/prod-thor thor@10.111.73.$N \
+  ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.$N \
     'sudo ls /var/log/kumomta/ | head -3'
 done
 # Beklenen: tsa.db + log dosyaları
