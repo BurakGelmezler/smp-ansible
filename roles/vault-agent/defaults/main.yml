@@ -60,7 +60,12 @@ vault_agent_certs:
     output_dir: /etc/smartmessage/certs
     cert_owner: redis
     cert_group: redis
-    reload_cmd: "systemctl restart redis"
+    # Redis 6.2+ TLS hot-reload via CONFIG SET — zero connection drop.
+    # Helper /usr/local/bin/redis-tls-reload.sh shipped by this role
+    # (rendered from redis-tls-reload.sh.j2 only on `redis` group hosts).
+    # Was `systemctl restart redis` — caused ~1-2s gap → SE.Redis stale
+    # topology → READONLY exceptions on Lua EVAL (ZRH 2026-05-16, 5×/day).
+    reload_cmd: "/usr/local/bin/redis-tls-reload.sh"
   rabbitmq:
     cert_name: rabbit
     vault_role: data-cluster-svr-cli

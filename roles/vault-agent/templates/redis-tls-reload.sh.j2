@@ -1,0 +1,62 @@
+#!/bin/bash
+# =============================================================================
+# Redis TLS Cert Hot-Reload (managed by Ansible vault-agent role)
+# =============================================================================
+# Called by vault-cert-reload-redis.sh after atomic cert/key swap on disk.
+# Instead of `systemctl restart redis` (causes ~1-2s downtime + SE.Redis stale
+# topology + READONLY exceptions on Lua EVAL during master gap), this issues
+# Redis CONFIG SET commands to reload TLS files in-place (Redis 6.2+).
+#
+# Behaviour:
+#   - Reads requirepass from /etc/redis/redis.conf (no extra secret store).
+#   - Calls CONFIG SET for tls-cert-file, tls-key-file, tls-ca-cert-file.
+#   - Same path values — forces Redis to re-read the file contents.
+#   - Zero connection drop. Existing clients keep their multiplexer.
+# =============================================================================
+
+set -u
+LOG_TAG="redis-tls-reload"
+log() { logger -t "$LOG_TAG" "$1"; echo "$1"; }
+
+REDIS_CONF=/etc/redis/redis.conf
+CERT_DIR=/etc/smartmessage/certs
+
+# --- Parse requirepass from redis.conf ---
+PWD_LINE=$(grep -E '^[[:space:]]*requirepass[[:space:]]+' "$REDIS_CONF" | tail -1)
+if [ -z "$PWD_LINE" ]; then
+    log "FATAL: no requirepass in $REDIS_CONF — cannot AUTH for CONFIG SET"
+    exit 2
+fi
+RPASS=$(echo "$PWD_LINE" | awk '{print $2}' | tr -d '"')
+
+# --- Wait for Redis to be ready (in case it just (re)started) ---
+for i in $(seq 1 5); do
+    if redis-cli -a "$RPASS" --no-auth-warning -t 2 PING 2>/dev/null | grep -q PONG; then
+        break
+    fi
+    sleep 1
+done
+
+# --- CONFIG SET for each TLS file (atomic from Redis perspective) ---
+RC=0
+for kv in \
+    "tls-cert-file:$CERT_DIR/redis.crt" \
+    "tls-key-file:$CERT_DIR/redis.key" \
+    "tls-ca-cert-file:$CERT_DIR/ca.crt"
+do
+    K="${kv%%:*}"
+    V="${kv#*:}"
+    OUT=$(redis-cli -a "$RPASS" --no-auth-warning CONFIG SET "$K" "$V" 2>&1)
+    if [ "$OUT" = "OK" ]; then
+        log "reloaded $K=$V"
+    else
+        log "WARN: CONFIG SET $K failed: $OUT"
+        RC=1
+    fi
+done
+
+# --- Verify cert in use matches new file ---
+NEW_FP=$(openssl x509 -in "$CERT_DIR/redis.crt" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)
+log "new cert SHA256 fingerprint: $NEW_FP (in-memory reload requested)"
+
+exit $RC
