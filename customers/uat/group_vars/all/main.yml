@@ -44,9 +44,9 @@ smp_version: "2.14.3"
 use_internal_mirror: true
 
 # UAT/prod symmetry: BOTH SMP product images AND 3rd-party component images
-# come from platform-artifacts with pinned versions (no DEV `dev-latest`).
-product_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
-component_image_registry: "registry.gitlab.com/smartmessage/platform-artifacts"
+# come from GHCR with pinned versions (no DEV `dev-latest`).
+product_image_registry: "ghcr.io/smartmessage"
+component_image_registry: "ghcr.io/smartmessage"
 
 # Safety: never auto-generate a missing password — fail the play instead so
 # operator investigates before live cred rotation. Same as ZRH.
@@ -141,7 +141,13 @@ customer_docs_render:
   - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
 
-# --- Private registry pull auth (SMP namespace gitlab-imagepull Secret) ---
+# --- Private registry pull auth (GHCR — SMP namespace gitlab-imagepull Secret) ---
+# Variable name `gitlab_deploy_token` kept for backward compat — value is a
+# GitHub PAT (read:packages scope on smartmessage org) since 2026-05-13.
+# K8s Secret name `gitlab-imagepull` kept (helm charts reference it);
+# Secret docker-server points at ghcr.io, password is this PAT.
+# TODO: rename var → github_token + Secret → github-imagepull in coordinated
+# PR with smp-helm chart updates.
 gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 
 # --- CoreDNS hosts plugin — cluster-internal name resolution ---

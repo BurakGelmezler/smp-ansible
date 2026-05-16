@@ -278,7 +278,7 @@ The internal PROD subnet needs egress to the following destinations:
 |-----------------|-------------|---------|
 | UDP/53 | DNS provider | Name resolution |
 | UDP/123 | NTP server | Time sync (Chrony) |
-| TCP/443 | Container registry + OS mirrors | `registry.gitlab.com`, internal rpm mirror, upstream Rocky/EPEL |
+| TCP/443 | Container registry + OS mirrors | `ghcr.io` (smartmessage GHCR), internal rpm mirror, upstream Rocky/EPEL |
 | TCP/587 or TCP/25 | Customer SMTP relay | Only if the Customer MTA is in scope for outbound email/SMS |
 
 > An allow-list policy is recommended — avoid a wide `0.0.0.0/0` egress in favour of whitelisted destinations.
