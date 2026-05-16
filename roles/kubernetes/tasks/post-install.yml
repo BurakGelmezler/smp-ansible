@@ -324,7 +324,7 @@
   ansible.builtin.command: >
     kubectl create secret docker-registry gitlab-imagepull
     --namespace {{ item }}
-    --docker-server={{ (image_registry | default('registry.gitlab.com/smartmessage/platform-artifacts')).split('/')[0] }}
+    --docker-server={{ (image_registry | default('ghcr.io/smartmessage')).split('/')[0] }}
     --docker-username={{ gitlab_deploy_user | default('oauth2') }}
     --docker-password={{ gitlab_deploy_token }}
     --dry-run=client -o yaml

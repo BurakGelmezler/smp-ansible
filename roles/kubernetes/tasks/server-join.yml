@@ -19,21 +19,57 @@
     mode: "0755"
   when: use_internal_mirror | default(false) | bool
 
-- name: Download RKE2 airgap images tarball
+- name: Stat RKE2 airgap images tarball (track changed for restart trigger)
+  ansible.builtin.stat:
+    path: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
+  register: rke2_airgap_tarball_pre
+
+- name: Pull RKE2 airgap images tarball from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "rke2_airgap"
+    ghcr_repo: "rke2_airgap/{{ rke2_airgap_short_version }}"
+    ghcr_version: "rke2-images.linux-amd64.tar.zst"
+    ghcr_dest: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
+  when: use_internal_mirror | default(false) | bool
+
+- name: Download RKE2 airgap images tarball from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ rke2_airgap_base_url }}/rke2-images.linux-amd64.tar.zst"
     dest: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
     mode: "0644"
-  register: rke2_airgap_tarball
+  when: not (use_internal_mirror | default(false) | bool)
+
+- name: Stat RKE2 airgap images tarball (post-download — detect change)
+  ansible.builtin.stat:
+    path: "{{ rke2_airgap_install_dir }}/rke2-images.linux-amd64.tar.zst"
+  register: rke2_airgap_tarball_post
+
+- name: Build rke2_airgap_tarball fact (compat with restart trigger below)
+  ansible.builtin.set_fact:
+    rke2_airgap_tarball:
+      changed: "{{ (not rke2_airgap_tarball_pre.stat.exists) or
+                   (rke2_airgap_tarball_post.stat.checksum | default('')) !=
+                   (rke2_airgap_tarball_pre.stat.checksum | default('')) }}"
+
+- name: Pull RKE2 install script from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "rke2_install_script"
+    ghcr_version: "latest"
+    ghcr_dest: "/tmp/rke2-install.sh"
+    ghcr_mode: "0755"
+    ghcr_force: true
   when: use_internal_mirror | default(false) | bool
 
-- name: Download RKE2 install script
-  # Internal mirror needs PRIVATE-TOKEN header — same pattern as
-  # server-first.yml + rabbitmq role.
+- name: Download RKE2 install script from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ rke2_install_script_url }}"
     dest: /tmp/rke2-install.sh
     mode: "0755"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Run RKE2 install (server, joining)
   ansible.builtin.command: /tmp/rke2-install.sh
