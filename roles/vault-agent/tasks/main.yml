@@ -151,6 +151,20 @@
     mode: "0755"
   notify: restart-vault-agent
 
+# Redis-specific: ship the in-place TLS reload helper invoked by reload_cmd.
+# Calls `redis-cli CONFIG SET tls-{cert,key,ca-cert}-file` instead of
+# `systemctl restart redis`, so existing connections survive cert rotation
+# (Redis 6.2+ in-memory reload). Avoids ~1-2s downtime + SE.Redis stale
+# topology + READONLY exceptions on Lua EVAL during master gap.
+- name: Render Redis TLS hot-reload helper (Redis hosts only)
+  ansible.builtin.template:
+    src: redis-tls-reload.sh.j2
+    dest: /usr/local/bin/redis-tls-reload.sh
+    owner: root
+    group: root
+    mode: "0750"
+  when: _vac.cert_name == 'redis'
+
 - name: Render vault-agent config
   ansible.builtin.template:
     src: vault-agent.hcl.j2
