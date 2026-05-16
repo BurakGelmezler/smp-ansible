@@ -1,0 +1,46 @@
+---
+# =============================================================================
+# Block GitLab references — CI guard
+# =============================================================================
+# Fails the PR if any new functional GitLab reference is introduced in the
+# Ansible code. The GitLab → GHCR migration completed 2026-05-16; new pulls
+# must use the ghcr-pull helper role + `ghcr.io/smartmessage/...`.
+#
+# What is blocked (in `customers/`, `playbooks/`, `roles/`):
+#   - gitlab.com/api/v4/...        — old Generic Package Registry API
+#   - registry.gitlab.com          — old Docker image registry
+#   - PRIVATE-TOKEN header         — GitLab-specific auth header
+#
+# What is intentionally NOT in the regex (retained for backward compat):
+#   - gitlab_deploy_token / vault_gitlab_deploy_token — variable names retained
+#                                    repo-wide; value is a GitHub PAT now (see
+#                                    roles/ghcr-pull/README.md). Renaming would
+#                                    require touching every customer group_vars
+#                                    + every consumer role.
+#
+# What is intentionally allowed (excluded below):
+#   - _archive/                    — historical snapshots
+#   - worktrees/                   — local development worktrees
+#   - gitlab-imagepull             — K8s Secret name kept for backward compat
+#                                    (used in roles/kubernetes/...)
+#   - comments mentioning gitlab   — legitimate historical context
+# =============================================================================
+
+name: Block GitLab references
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  no-gitlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail if functional gitlab.com refs added
+        run: |
+          set -euo pipefail
+          # Look for gitlab.com refs in functional code, excluding archives +
+          # legitimate exceptions documented in the workflow header above.
+          ! grep -rnE "gitlab\.com/api/v4|registry\.gitlab\.com|PRIVATE-TOKEN" \
+            --include="*.yml" --include="*.yaml" --include="*.j2" \
+            customers/ playbooks/ roles/ \
+            | grep -vE "_archive|worktrees|docs/backups|gitlab-imagepull|^[^:]+:[0-9]+:\s*#"

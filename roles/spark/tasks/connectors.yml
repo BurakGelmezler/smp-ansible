@@ -16,7 +16,26 @@
     group: "{{ spark_group }}"
     mode: "0755"
 
-- name: Download connector JARs
+- name: Pull connector JARs from GHCR (internal mirror)
+  ansible.builtin.include_role:
+    name: ghcr-pull
+  vars:
+    ghcr_pkg: "{{ item.ghcr_pkg }}"
+    ghcr_version: "{{ item.ghcr_version }}"
+    ghcr_dest: "{{ spark_home_dir }}/jars/{{ item.name }}"
+    ghcr_owner: "{{ spark_user }}"
+    ghcr_group: "{{ spark_group }}"
+    ghcr_mode: "0644"
+  loop: "{{ spark_connector_jars | selectattr('enabled', 'equalto', true) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: use_internal_mirror | default(false) | bool
+  notify:
+    - restart-spark-master
+    - restart-spark-worker
+    - restart-spark-history
+
+- name: Download connector JARs from upstream Maven Central (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ item.url }}"
     dest: "{{ spark_home_dir }}/jars/{{ item.name }}"
@@ -30,6 +49,7 @@
   until: spark_connector_download is succeeded
   retries: 3
   delay: 5
+  when: not (use_internal_mirror | default(false) | bool)
   notify:
     - restart-spark-master
     - restart-spark-worker
