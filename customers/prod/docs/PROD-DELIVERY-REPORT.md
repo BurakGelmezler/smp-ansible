@@ -156,7 +156,7 @@ All dashboards are reachable from the Customer internal network via VIP `10.51.1
 
 ### 7.1 Metric Coverage — Host Exporters
 
-Host-side Prometheus exporters are installed by sm.ansible on every data-layer VM. In-cluster Prometheus scrapes them via `additionalScrapeConfigs` (GitOps-managed in smp-helm `customers/prd/values/kube-prometheus.yaml`).
+Host-side Prometheus exporters are installed by sm.ansible on every data-layer VM. In-cluster Prometheus scrapes them via `additionalScrapeConfigs` (GitOps-managed in smp-helm `customers/prod/values/kube-prometheus.yaml`).
 
 | Host grubu | Exporter | Port | Metric örnekleri |
 |---|---|---|---|
@@ -174,7 +174,7 @@ Host-side Prometheus exporters are installed by sm.ansible on every data-layer V
 
 kube-prometheus-stack default dashboards (Kubernetes resources, nodes, pods, API server, etcd, kubelet) + customer-specific panels (Patroni, MongoDB RS, Redis Sentinel, RabbitMQ cluster, Longhorn capacity, SMP API/Worker business metrics) are provisioned to Grafana via ConfigMap (`grafana_dashboard=1` label).
 
-Credentials are provided in a sealed envelope at project hand-over and can be refreshed from Vault KV / K8s Secrets at any time (see `PRD-ACCESS-v2.0.md` in the operator bundle).
+Credentials are provided in a sealed envelope at project hand-over and can be refreshed from Vault KV / K8s Secrets at any time (see `PROD-ACCESS-v2.0.md` in the operator bundle).
 
 ---
 
@@ -347,4 +347,4 @@ The Customer provides management access for the SmartMessage DevOps team:
 
 ---
 
-*This report contains no secrets or credentials. Operator access details are in the separate `PRD-ACCESS-v2.0.md` document under internal access control.*
+*This report contains no secrets or credentials. Operator access details are in the separate `PROD-ACCESS-v2.0.md` document under internal access control.*
