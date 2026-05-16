@@ -7,9 +7,12 @@
 #
 # Hostname: UAT-X-APGW-NN (X = Doruk DC)
 #
-# Topology: 2 APGW VMs, each 2-NIC (DMZ 10.111.68.x for external traffic +
-# internal 10.111.46.x for K8s reachability + keepalived VIP). External DNS
-# A records (uat-{api,app,r,cdn,demo}.aka.sm) → APGW VIP 10.111.46.219.
+# Topology: 2 APGW VMs, each on DMZ 10.111.68.x network (primary IPs
+# 68.83 + 68.84). Keepalived VIP 10.111.68.90 floats on ens192 between
+# master/backup. External DNS A records (uat-{api,app,r,cdn,demo}.aka.sm)
+# → APGW VIP 10.111.68.90. (Previously 10.111.46.219 — moved to DMZ
+# subnet 2026-05-16 so VIP, primary, and external traffic all share one
+# network, no inter-VLAN routing needed.)
 # APGW Nginx terminates TLS with *.aka.sm wildcard cert (shared with DEV)
 # and forwards to K8s ingress at VIP 10.111.109.10:80/443.
 #
@@ -44,7 +47,7 @@ all:
         # (no ansible re-run needed). DMZ → Vault:30820 firewall kurali
         # 2026-04-30 itibariyle acik.
         nginx_tls_use_vault_agent: true
-        nginx_vip: "10.111.46.219"
+        nginx_vip: "10.111.68.90"
         # Doruk DC APGW VMs use `ens192` (vmxnet3 PCI slot mapping) — same as
         # the K8s VMs. `ens33` was a copy from older non-Doruk environments
         # and broke keepalived with status=2/INVALIDARGUMENT.
