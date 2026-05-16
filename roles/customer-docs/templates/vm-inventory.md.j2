@@ -28,6 +28,24 @@
 
 ## 2. Nodes by role
 
+Hardware columns (vCPU/RAM/Disk/OS/Kernel) populated from ansible facts gathered
+by `playbooks/docs.yml` Phase 1. Unreachable hosts show `?` — re-run the
+playbook after restoring SSH connectivity to fill them in.
+
+Disk format: `<total-/-GB> / <total-data-GB>` (root `/` + `/data` if mounted).
+Hosts without `/data` show just root size.
+
+{% macro _ram_gb(h) %}{% if h.ansible_memtotal_mb is defined %}{{ (h.ansible_memtotal_mb / 1024) | round(1) }} GB{% else %}?{% endif %}{% endmacro %}
+{% macro _disk(h) %}
+{%- if h.ansible_mounts is defined -%}
+{%- set root_size = (h.ansible_mounts | selectattr('mount','equalto','/') | map(attribute='size_total') | list) -%}
+{%- set data_size = (h.ansible_mounts | selectattr('mount','equalto','/data') | map(attribute='size_total') | list) -%}
+{%- set mnt_size  = (h.ansible_mounts | selectattr('mount','equalto','/mnt/data') | map(attribute='size_total') | list) -%}
+{%- set root_gb = (root_size[0] / 1024 / 1024 / 1024) | round | int if root_size else '?' -%}
+{%- if data_size -%}{{ root_gb }}G / {{ (data_size[0] / 1024 / 1024 / 1024) | round | int }}G (data){% elif mnt_size %}{{ root_gb }}G / {{ (mnt_size[0] / 1024 / 1024 / 1024) | round | int }}G (mnt/data){% else %}{{ root_gb }}G{% endif -%}
+{%- else -%}?{%- endif -%}
+{% endmacro %}
+{% macro _os(h) %}{% if h.ansible_distribution is defined %}{{ h.ansible_distribution }} {{ h.ansible_distribution_version | default('') }}{% else %}?{% endif %}{% endmacro %}
 {% set role_groups = {
   'kube_master':   'Kubernetes Control Plane',
   'kube_worker':   'Kubernetes Workers',
@@ -45,10 +63,11 @@
 
 ### 2.{{ loop.index }} {{ title }} ({{ groups[group] | length }} nodes)
 
-| Hostname | IP |
-|----------|-----|
+| Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
+|----------|----|------|-----|------|----|--------|
 {% for host in groups[group] | sort %}
-| `{{ host }}` | `{{ hostvars[host].ansible_host | default('?') }}` |
+{% set h = hostvars[host] %}
+| `{{ host }}` | `{{ h.ansible_host | default('?') }}` | {{ h.ansible_processor_vcpus | default('?') }} | {{ _ram_gb(h) | trim }} | {{ _disk(h) | trim }} | {{ _os(h) | trim }} | `{{ h.ansible_kernel | default('?') }}` |
 {% endfor %}
 {% endif %}
 {% endfor %}
