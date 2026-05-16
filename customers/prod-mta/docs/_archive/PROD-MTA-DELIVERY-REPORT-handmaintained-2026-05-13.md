@@ -346,7 +346,7 @@ kubectl -n smp-mta exec deploy/dragonfly -- \
 **Yeni source IP ekle (UI yerine doğrudan Dragonfly + dummy0):**
 ```bash
 # 1) Worker'da dummy0'a IP ekle (kalıcı: mta-ips.sh'i güncelle + reboot etmeden ip addr add)
-ssh -i ~/.ssh/prod-thor thor@10.111.73.71
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.71
 sudo ip addr add 212.2.200.225/32 dev dummy0
 sudo ip rule add from 212.2.200.225 table 100
 
@@ -450,7 +450,7 @@ kubectl -n smp-mta logs daemonset/smpmta --tail=200 -f
 kubectl -n smp-mta logs smpmta-xxxxx -c smpmta -f
 
 # Log dosyaları host'ta (her worker'da ayrı, smpmta-spool-pv hostPath)
-ssh -i ~/.ssh/prod-thor thor@10.111.73.71 'sudo tail -f /var/log/kumomta/*.log'
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.71 'sudo tail -f /var/log/kumomta/*.log'
 
 # Kibana (eğer Filebeat kuruluysa — şu an YOK, open task)
 # http://10.111.73.71:30602 → kumomta-* index

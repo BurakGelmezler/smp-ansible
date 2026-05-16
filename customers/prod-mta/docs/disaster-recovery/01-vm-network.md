@@ -200,7 +200,7 @@ kubectl exec -n smp-mta -it daemonset/smpmta -c smpmta -- \
 ## Fix Runbook (operator manuel uygulama)
 
 ⚠️ **PRODUCTION WRITE — operator Mac'inde uygulanır, Claude bu dosyaları otomatik
-yazmaz.** Aşağıdaki adımlar `prod-thor` SSH ile her worker'a tek tek.
+yazmaz.** Aşağıdaki adımlar `~/.ssh/prod-mta-thor` SSH key'iyle her worker'a tek tek.
 
 ### §X.0 Ön koşul — NetworkManager profile audit
 
@@ -212,7 +212,7 @@ ens224'ten çıkarmak şart (yarış durumu).
 ```bash
 for N in 71 72 73 74 75; do
   echo "===== 10.111.73.$N ====="
-  ssh -i ~/.ssh/prod-thor thor@10.111.73.$N \
+  ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.$N \
     'sudo nmcli con show ens224 | grep -E "ipv4.addresses|ipv4.never-default"'
 done
 ```
@@ -320,7 +320,7 @@ ip route replace default via 212.2.200.193 dev ens224 onlink table 100
 ```bash
 # Operator Mac'inde, her worker için:
 WORKER_IP=10.111.73.75  # kubw-05; sonraki .74, .71, .72, .73
-SSH="ssh -i ~/.ssh/prod-thor thor@$WORKER_IP"
+SSH="ssh -i ~/.ssh/prod-mta-thor thor@$WORKER_IP"
 
 # 1. Backup mevcut script (rollback için)
 $SSH 'sudo cp -a /usr/local/bin/mta-ips.sh /usr/local/bin/mta-ips.sh.bak-2026-05-11'
@@ -401,16 +401,16 @@ Tüm 5 worker fix sonrası, bir worker'ı **kontrollü reboot**:
 # Önce smpmta DaemonSet'te node'u drain et (workload kayma)
 kubectl drain prd-x-kubw-05 --ignore-daemonsets --delete-emptydir-data --force
 # Drain başarılı olunca:
-ssh -i ~/.ssh/prod-thor thor@10.111.73.75 'sudo reboot'
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.75 'sudo reboot'
 
 # 3-5 dk sonra
 sleep 300
 kubectl get node prd-x-kubw-05  # NotReady → Ready dönmeli
 
 # Reboot sonrası doğrula
-ssh -i ~/.ssh/prod-thor thor@10.111.73.75 'sudo ip -br addr show dummy0 | wc -l'
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.75 'sudo ip -br addr show dummy0 | wc -l'
 # Beklenen: 24 satır (dummy0 IP'leri otomatik geldi)
-ssh -i ~/.ssh/prod-thor thor@10.111.73.75 'sudo systemctl status mta-ips.service'
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.75 'sudo systemctl status mta-ips.service'
 # Beklenen: Active: active (exited)
 
 # Node'u uncordon

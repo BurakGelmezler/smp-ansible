@@ -292,14 +292,14 @@ kubectl -n smp-mta exec deploy/dragonfly -- \
   redis-cli -a cozavAwEjicDreeezH0D BGSAVE
 
 # Snapshot dosyası: /data/dump.rdb (prd-x-kubw-02 host'ta /data/dragonfly-persistent/dump.rdb)
-ssh -i ~/.ssh/prod-thor thor@10.111.73.72 'sudo ls -la /data/dragonfly-persistent/'
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.72 'sudo ls -la /data/dragonfly-persistent/'
 ```
 
 ### Off-cluster backup
 
 ```bash
 # kubw-02'den scp ile çek
-ssh -i ~/.ssh/prod-thor thor@10.111.73.72 \
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.72 \
   'sudo tar czf /tmp/dragonfly-$(date +%F).tgz /data/dragonfly-persistent'
 scp prd-x-kubw-02:/tmp/dragonfly-*.tgz <secure-backup-location>/
 ```
@@ -469,7 +469,7 @@ kubectl -n smp-mta rollout restart deploy/dragonfly
 
 ### etcd snapshot (manuel)
 ```bash
-ssh -i ~/.ssh/prod-thor thor@10.111.73.70
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.70
 sudo rke2 etcd-snapshot save --name manual-$(date +%Y%m%d-%H%M)
 sudo ls -la /var/lib/rancher/rke2/server/db/snapshots/
 ```
@@ -540,8 +540,8 @@ kubectl -n smp-mta exec -it deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH
 
 ### Cluster ssh
 ```bash
-ssh -i ~/.ssh/prod-thor thor@10.111.73.70    # master
-ssh -i ~/.ssh/prod-thor thor@10.111.73.71    # kubw-01
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.70    # master
+ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.71    # kubw-01
 # ... 72/73/74/75
 ```
 
