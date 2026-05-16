@@ -11,7 +11,7 @@ $EnvName = "PROD"
 $NodeIP  = "10.51.165.163"
 $GwVIP   = "45.145.21.168"
 
-# Bookmark groups — each group becomes a Chrome subfolder under SmartMessage/$EnvName
+# Env-specific bookmark groups — Chrome subfolder under SmartMessage/$EnvName/<group>
 $groups = @(
     @{
         name = "Platform & API"
@@ -24,8 +24,6 @@ $groups = @(
     @{
         name = "K8s Management"
         items = @(
-            # Rancher HTTPS NodePort 31843 — Mac'ten unreachable (Bulutistan firewall).
-            # Local: kubectl -n cattle-system port-forward svc/rancher 8443:443 -> https://localhost:8443
             @{ name = "Rancher (port-forward to localhost:8443)"; url = "https://localhost:8443" }
             @{ name = "ArgoCD"; url = "http://10.51.165.163:31080" }
             @{ name = "Hubble UI"; url = "http://10.51.165.163:31235" }
@@ -38,7 +36,6 @@ $groups = @(
             @{ name = "Grafana"; url = "http://10.51.165.163:32080" }
             @{ name = "Prometheus"; url = "http://10.51.165.163:31777" }
             @{ name = "Kibana"; url = "http://10.51.165.163:30602" }
-            @{ name = "Elasticsearch"; url = "http://10.51.165.163:30909" }
             @{ name = "Jaeger"; url = "http://10.51.165.163:31388" }
             @{ name = "APM (Kibana)"; url = "http://10.51.165.163:30602/app/apm" }
             @{ name = "Uptime (Kibana)"; url = "http://10.51.165.163:30602/app/uptime" }
@@ -66,8 +63,23 @@ $groups = @(
         items = @(
             @{ name = "GitLab"; url = "https://gitlab.com/smartmessage" }
             @{ name = "GitHub"; url = "https://github.com/smartmessage" }
-            # vCenter 10.51.165.150 internal-only (Bulutistan management network)
             @{ name = "vCenter (internal-only, VPN gerekli)"; url = "https://10.51.165.150" }
+        )
+    }
+)
+
+# Shared bookmark groups — rendered at SmartMessage/<group> root level
+# (sibling to env folders). Cross-env org links (GitLab/GitHub/vCenter/ESXi)
+# that aren't tied to a specific cluster.
+$sharedGroups = @(
+    @{
+        name = "Other"
+        items = @(
+            @{ name = "GitLab"; url = "https://gitlab.com/smartmessage" }
+            @{ name = "GitHub"; url = "https://github.com/smartmessage" }
+            @{ name = "vCenter"; url = "https://10.111.109.150" }
+            @{ name = "ESXi 82"; url = "https://10.111.109.82/ui" }
+            @{ name = "ESXi 83"; url = "https://10.111.109.83/ui" }
         )
     }
 )
@@ -114,7 +126,7 @@ if (-not (Test-Path $bookmarksPath)) {
     $envFolder = New-Folder $EnvName
     $smp.children = @($smp.children) + $envFolder
 
-    # Build subfolders per group
+    # Build env-local subfolders under SmartMessage/$EnvName/
     $totalEntries = 0
     foreach ($g in $groups) {
         $subFolder = New-Folder $g.name
@@ -124,18 +136,41 @@ if (-not (Test-Path $bookmarksPath)) {
     }
 
 
+    # Shared groups — sibling to env folder, NOT inside it. Idempotent: each
+    # shared group is wiped + rebuilt so re-runs don't accumulate duplicates.
+    $sharedEntries = 0
+    foreach ($g in $sharedGroups) {
+        $existing = $smp.children | Where-Object { $_.name -eq $g.name }
+        if ($existing) {
+            $smp.children = @($smp.children | Where-Object { $_.name -ne $g.name })
+        }
+        $sharedFolder = New-Folder $g.name
+        $sharedFolder.children = $g.items | ForEach-Object { New-Bookmark $_.name $_.url }
+        $smp.children = @($smp.children) + $sharedFolder
+        $sharedEntries += $g.items.Count
+    }
+
     if ($bookmarks.PSObject.Properties.Name -contains "checksum") {
         $bookmarks.checksum = ""
     }
     $bookmarks | ConvertTo-Json -Depth 30 | Set-Content -Path $bookmarksPath -Encoding UTF8
-    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups)."
+    Write-Host "Bookmarks updated: SmartMessage/$EnvName ($totalEntries entries across $($groups.Count) groups) + SmartMessage/<shared> ($sharedEntries entries across $($sharedGroups.Count) groups)."
     Write-Host "Restart Chrome if you don't see them right away."
 }
 
 if ($Open) {
     foreach ($g in $groups) {
         foreach ($svc in $g.items) {
-            Write-Host "Opening [$($g.name)] $($svc.name)"
+            Write-Host "Opening [$EnvName/$($g.name)] $($svc.name)"
+            if ($IsMacOS) { open $svc.url }
+            elseif ($IsWindows) { Start-Process $svc.url }
+            else { xdg-open $svc.url }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    foreach ($g in $sharedGroups) {
+        foreach ($svc in $g.items) {
+            Write-Host "Opening [shared/$($g.name)] $($svc.name)"
             if ($IsMacOS) { open $svc.url }
             elseif ($IsWindows) { Start-Process $svc.url }
             else { xdg-open $svc.url }
