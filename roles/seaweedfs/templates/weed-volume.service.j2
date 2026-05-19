@@ -11,14 +11,22 @@ Requires=weed-master.service
 Type=simple
 User=seaweedfs
 Group=seaweedfs
+{# Build comma-separated -dir / -max lists.
+   Primary dir is always seaweedfs_data_dir/volume. Extra disks (e.g. a
+   secondary 1 TB volume mounted at /mnt/data on PROD swfs nodes) can be
+   appended via seaweedfs_extra_volume_dirs (list) + a matching list of
+   per-dir max counts in seaweedfs_extra_volume_max. Both default to [],
+   so existing envs without extras render exactly the original command. #}
+{% set _vol_dirs = [seaweedfs_data_dir + '/volume'] + (seaweedfs_extra_volume_dirs | default([])) %}
+{% set _vol_maxes = [seaweedfs_volume_max] + (seaweedfs_extra_volume_max | default([])) %}
 ExecStart={{ seaweedfs_install_dir }}/weed \
   -logdir={{ seaweedfs_log_dir }} \
   volume \
-  -dir={{ seaweedfs_data_dir }}/volume \
+  -dir={{ _vol_dirs | join(',') }} \
   -port={{ seaweedfs_volume_port }} \
   -ip={{ ansible_default_ipv4.address }} \
   -mserver={{ seaweedfs_distributed | bool | ternary(seaweedfs_master_peers | default(ansible_default_ipv4.address ~ ':' ~ seaweedfs_master_port), ansible_default_ipv4.address ~ ':' ~ seaweedfs_master_port) }} \
-  -max={{ seaweedfs_volume_max }} \
+  -max={{ _vol_maxes | map('string') | join(',') }} \
   -metricsPort=9322
 
 LimitNOFILE=65535

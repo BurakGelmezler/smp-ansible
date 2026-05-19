@@ -38,6 +38,15 @@ all:
         seaweedfs_distributed: true
         seaweedfs_replication: "001"
         seaweedfs_roles: [master, volume, filer, s3]
+        # 2026-05-20: each PROD swfs node got a 1 TB disk mounted at
+        # /mnt/data. Wire it as a 2nd volume server -dir so weed uses
+        # the new disk for new volumes (existing ~25 MB stays on the
+        # 48 GB root partition under /data/seaweedfs/volume). Effective
+        # cluster capacity went from 9 TB → 18 TB (max=100,100 per node).
+        seaweedfs_extra_volume_dirs:
+          - /mnt/data/seaweedfs/volume
+        seaweedfs_extra_volume_max:
+          - 100
       hosts:
         prd-y-swfs-01: { ansible_host: 10.51.165.184 }
         prd-y-swfs-02: { ansible_host: 10.51.165.185 }
