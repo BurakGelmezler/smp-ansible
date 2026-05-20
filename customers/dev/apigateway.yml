@@ -145,8 +145,8 @@ all:
 
           - name: connect-channelconnector
             servers:
-              - { host: "10.111.66.181", port: 6104 }
-              - { host: "10.111.66.183", port: 6104 }
+              - { host: "10.111.66.181", port: 6105 }
+              - { host: "10.111.66.183", port: 6105 }
             lb_method: chash
             hash_key: x_channel_request
             keepalive: 16
