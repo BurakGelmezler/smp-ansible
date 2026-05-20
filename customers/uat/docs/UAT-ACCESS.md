@@ -372,3 +372,32 @@ UAT internal cluster — production-like test ortam:
 >   -e @customers/uat/group_vars/all/vault.yml \
 >   --vault-password-file ~/.config/ansible/uat-vault-pass
 > ```
+
+---
+
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
+> Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `hvs.Q1FE8zmlxrrarGwJwptonpEg` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` |
+
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+| 1 | `q+5m18s+M/nTwNl1saHL11+7ahhDQyd/VfegajxYpoQI` |
+| 2 | `7edC2V/DdA0tMm+PqPB5yQ892QQeokqTNOmAKacTnk8g` |
+| 3 | `akBcd2RiWGJqlGnizvfnolAQ0tmPwMxhMUkow6Ibzgf0` |
+| 4 | `1wJ8yhtbn57dNnct8NdW24bs97Nkynd6Abafh2LAyptv` |
+| 5 | `+7tCtLD4nAkPg9QhkdsO8xb/XHFCa3qVCDiIh2TMoUTE` |
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```

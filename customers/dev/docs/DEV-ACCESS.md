@@ -431,3 +431,32 @@ Swagger UI'da OAuth dialog'u otomatik doldurmak için tarayıcı bookmarklet:
 >   -e @customers/dev/group_vars/all/vault.yml \
 >   --vault-password-file ~/.config/ansible/dev-vault-pass
 > ```
+
+---
+
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
+> Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `hvs.wKoYVSzVENgdYtoluoqVFuuq` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIMPwx-Ihu2dbdWKKr1GzZPXd2gAF8kDBTL0CUBxbaPuyGh4KHGh2cy40NkMzSHF6Nzk4bm5XWjhDRTFQYmhnc1g` |
+
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+| 1 | `WBLtlWIXmqnxXlUwhDXZkz9P+alKDli2R0o4hZlkpKkO` |
+| 2 | `8h+QSj8HJep+PX2sDUSfI7U7r3xvUmrpM7UU6FEswF0k` |
+| 3 | `jtZYxN5keb26eR07twbO/LbWB6OvbHGxDZn3YwSPdCfZ` |
+| 4 | `hVdeAtR5C94l00TKT+IxtLgOkeMJregK+mtTXf0udBt1` |
+| 5 | `XymcFZeF/7+KamVXoqf/NAWfpsFF2vZVmNKEhrjGQMbU` |
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```

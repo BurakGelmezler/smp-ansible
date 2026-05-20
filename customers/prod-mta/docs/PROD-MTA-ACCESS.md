@@ -451,3 +451,32 @@ ssh thor@10.111.73.72 sudo cat /data/dragonfly-persistent/dump.rdb \
 >   -e @customers/smartmessage/group_vars/all/vault.yml \
 >   --vault-password-file ~/.config/ansible/smartmessage-vault-pass
 > ```
+
+---
+
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
+> Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `hvs.RsmuUSrDIqPfDU8neRmt29wl` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `(not provisioned — VSO uses K8s auth, no app token needed yet)` |
+
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+| 1 | `R2Zk4TQtZ1xysnKNglLLEyupjUTsvXDqZDFb7cLFtWlZ` |
+| 2 | `LhW/Ga1kiUDv61EbGUV5LHLJ/aZ7tWcxoaFiMDGpHfqD` |
+| 3 | `tfjqgwLwhoPbHYc6RqM9PmlPR0Pe+xSFcze7IEvgpp9d` |
+| 4 | `pyOMJrdDNPIzBg3303Qwc6Cl7O7cyMBXyVOsR9W5j44G` |
+| 5 | `tT/gtw93oKqSsX9tLNGK6/YZ/bynQnBmx1zIjv020LMY` |
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```
