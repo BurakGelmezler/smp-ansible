@@ -462,7 +462,7 @@ ssh thor@10.111.73.72 sudo cat /data/dragonfly-persistent/dump.rdb \
 | Field | Value |
 |-------|-------|
 | Root Token (no expiry) | `hvs.RsmuUSrDIqPfDU8neRmt29wl` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `(not provisioned — VSO uses K8s auth, no app token needed yet)` |
+| App Scoped Token (smp-app policy, 720h periodic, KV-RO) | `hvs.CAESINScp6ooEkrR_f8RIte9qt2JFoPE9Y3a3Z8FiARw3OekGh4KHGh2cy5tVEZoQWluN0tIYnFRYm9mY3ZaZlQxV3o` (mirror at `smp/system/app_token`; policy = KV-RO `smp/data/*` + `smp/metadata/*`; provisioned 2026-05-12 for parity with 4 envs) |
 
 ### Unseal Keys (5/3 Shamir)
 
