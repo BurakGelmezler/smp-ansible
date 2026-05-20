@@ -13,18 +13,18 @@
   ansible.builtin.meta: end_host
   when: vault_agent_host_certs | length == 0
 
-# `_vac` = primary cert config (first entry in vault_agent_host_certs).
+# `_vac_primary` = primary cert config (first entry in vault_agent_host_certs).
 # Single-cert hosts (postgres / redis / mongo / rabbitmq / seaweedfs /
 # dragonfly / mssql / oracle / kafka / spark / clickhouse / apgw) end up
-# with a one-element list, so `_vac` is the one and only cert — backward-
+# with a one-element list, so `_vac_primary` is the one and only cert — back-
 # compatible. Multi-cert hosts (e.g. ZRH APGW: [apgw_api, apgw_app, apgw_r,
-# apgw_cdn]) keep `_vac` pointed at the first entry for non-iterating tasks
+# apgw_cdn]) keep `_vac_primary` pointed at the first entry for non-iterating tasks
 # (Redis hot-reload helper, cert-metrics export). All per-cert work below
 # (bundle template, reload script, sudoers, HCL config block) iterates
 # over the full list.
 - name: Set primary cert config fact (= vault_agent_host_certs[0])
   ansible.builtin.set_fact:
-    _vac: "{{ vault_agent_certs[vault_agent_host_certs[0]] }}"
+    _vac_primary: "{{ vault_agent_certs[vault_agent_host_certs[0]] }}"
 
 - name: Create vault-agent system group
   ansible.builtin.group:
@@ -220,7 +220,7 @@
     owner: root
     group: root
     mode: "0750"
-  when: _vac.cert_name == 'redis'
+  when: _vac_primary.cert_name == 'redis'
 
 - name: Render vault-agent config
   ansible.builtin.template:
