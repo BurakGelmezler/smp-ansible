@@ -394,3 +394,32 @@ K8s pod'lar doğrudan cluster IP'lerine gider.
 >   -e @customers/smartmessage/group_vars/all/vault.yml \
 >   --vault-password-file ~/.config/ansible/smartmessage-vault-pass
 > ```
+
+---
+
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
+> Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `hvs.tcxizwM0A9KG9eWF7D7PlM43` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIMsYXVfve42HzjkguKy6CpAF4AN4rAxeraar7KPPX5ltGh4KHGh2cy5Wa3RlcWJCdUUwN3R1NHpPUGNPRmNNZTk` |
+
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+| 1 | `xpDdVvLqBANbLr04VTiuTkSMM/rPCNs9w0FD1vgto2Ea` |
+| 2 | `6QFzFlXf+MizZHkgVDWgHxgsE7kRSx8pMORE9NGaXscb` |
+| 3 | `KOlQa383LckDb01yDQP5bW5XFzqkBhGJUxW2Cx4o3tVi` |
+| 4 | `94nZBWlhA02MCG1LPzMAzLv4JNPfENcPbcMFRr48Mffu` |
+| 5 | `I6c5DD5ki/jvq0Jl5DOtNpy+oDv1m33CleeFypogFv1O` |
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```

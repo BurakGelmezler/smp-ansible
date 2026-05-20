@@ -413,6 +413,45 @@ kubectl -n smp-mta get all
 
 ---
 
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section
+> güncellenmeli. Canonical kaynak: ansible-vault encrypted
+> `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+> Render: template `{{ vault_root_token }}` / `{{ vault_app_token }}` /
+> `{{ vault_unseal_keys }}` inventory vars'tan (vault.yml decrypt edilince
+> docs.yml playbook'una `-e @vault.yml` ile pass edilir).
+
+{% if vault_root_token is defined or vault_unseal_keys is defined %}
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `{{ vault_root_token | default('(not defined in vault.yml)') }}` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `{{ vault_app_token | default('(not defined — add to vault.yml or N/A)') }}` |
+
+{% if vault_unseal_keys is defined and (vault_unseal_keys | length) > 0 %}
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+{% for k in vault_unseal_keys %}
+| {{ loop.index }} | `{{ k }}` |
+{% endfor %}
+{% endif %}
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```
+{% else %}
+_(Vault credentials not yet rendered — ensure `vault_root_token`, `vault_unseal_keys`,
+optionally `vault_app_token` defined in `vault.yml` and pass it to docs.yml
+with `-e @vault.yml`. See section header for command.)_
+{% endif %}
+
+---
+
 ## 99. Customer-Specific Notes
 
 > **Bu section'a env-spesifik içerik eklenir.** Standart template tüm 5 env için

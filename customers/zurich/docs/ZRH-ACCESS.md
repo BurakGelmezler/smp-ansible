@@ -379,3 +379,32 @@ Customer'ın yapması gerekenler:
 >   -e @customers/zurich/group_vars/all/vault.yml \
 >   --vault-password-file ~/.config/ansible/zurich-vault-pass
 > ```
+
+---
+
+## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+
+> ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
+> Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
+
+| Field | Value |
+|-------|-------|
+| Root Token (no expiry) | `hvs.pwbnVphXxUUeg3olTAQoIZtR` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIJR21ojLpSPF8CeIUeEDRYsiOsOreMVl5u7qBGqLQJWNGh4KHGh2cy5Nc1ZPa1F6eGxGQmFJSGwwZFNoV1ZyZ1Y` |
+
+### Unseal Keys (5/3 Shamir)
+
+| # | Key |
+|---|-----|
+| 1 | `o/1vno5hrmzLElm90dgiWfgkCnvSeDDJCvoGWtHFJEXR` |
+| 2 | `DysU41ey5I4H9edyH0Pyzu9lek/HTmp+L4NCbi22kx1p` |
+| 3 | `2Vff8EbPwkODrVuC+nGG4T0ySuclE4pI8lTw8p4hngtH` |
+| 4 | `UzvjrpFVYuLiedNJ6rone6yEGKGipz3E9ohy2fxGj35h` |
+| 5 | `ruzhVHH6/13YphV1Ss1Q3y4V5wYIgnTAhM7VaMEjZHFT` |
+
+Unseal flow (pod restart sonrası, herhangi 3 key yeter):
+```bash
+for K in <K1> <K2> <K3>; do
+  kubectl -n smp-secret exec vault-0 -- vault operator unseal "$K"
+done
+```
