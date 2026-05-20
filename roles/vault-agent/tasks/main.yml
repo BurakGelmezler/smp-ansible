@@ -147,26 +147,32 @@
 - name: Render bundle template (PKI issue mode — internal CA cert+key+ca)
   ansible.builtin.template:
     src: bundle.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
+    dest: "{{ vault_agent_config_dir }}/templates/{{ vault_agent_certs[item].cert_name }}.bundle.tpl"
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
   vars:
+    # The inner Jinja template (bundle.tpl.j2) refs `_vac.vault_role`, etc.
+    # Task-level vars binds correctly INSIDE the rendered template body, but
+    # path-level `dest:` substitution reads from the persisted `set_fact`
+    # `_vac` (host-fact precedence wins over task vars for the parameter
+    # itself). Use `vault_agent_certs[item]` directly in `dest:` + `when:`
+    # to keep every iteration on its own destination.
     _vac: "{{ vault_agent_certs[item] }}"
-  when: (_vac.mode | default('pki')) == 'pki'
+  when: (vault_agent_certs[item].mode | default('pki')) == 'pki'
   loop: "{{ vault_agent_host_certs }}"
   notify: restart-vault-agent
 
 - name: Render bundle template (KV read mode — static cert from kv-v2)
   ansible.builtin.template:
     src: kv-bundle.tpl.j2
-    dest: "{{ vault_agent_config_dir }}/templates/{{ _vac.cert_name }}.bundle.tpl"
+    dest: "{{ vault_agent_config_dir }}/templates/{{ vault_agent_certs[item].cert_name }}.bundle.tpl"
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
   vars:
     _vac: "{{ vault_agent_certs[item] }}"
-  when: _vac.mode | default('pki') == 'kv'
+  when: vault_agent_certs[item].mode | default('pki') == 'kv'
   loop: "{{ vault_agent_host_certs }}"
   notify: restart-vault-agent
 
@@ -193,7 +199,7 @@
 - name: Render bundle post-render reload script (atomic split + modulus verify + reload)
   ansible.builtin.template:
     src: vault-cert-reload.sh.j2
-    dest: "/usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh"
+    dest: "/usr/local/bin/vault-cert-reload-{{ vault_agent_certs[item].cert_name }}.sh"
     owner: root
     group: root
     mode: "0755"
