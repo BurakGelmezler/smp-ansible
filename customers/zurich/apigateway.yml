@@ -16,18 +16,26 @@ all:
   children:
     apigateway:
       vars:
-        # GoDaddy *.aka.sm wildcard (DEV/UAT shared) — repo'da
-        # smp-ansible/certs/aka.sm/wildcard.{crt,key}. Browser native trust
-        # (GoDaddy CA), self-signed/Vault-PKI workaround'larına ihtiyaç yok.
-        # Müşteri customer cert teslim edene kadar ZRH testi *.aka.sm DNS
-        # üzerinden yapılır: zrh-{api,app,r,cdn}.aka.sm A kayıtları aka.sm
-        # zone'una eklenir → APGW VIP 10.12.9.50 (FortiGate Virtual Server
-        # ile customer'ın public IP'sine NAT'lanır müşteri ortamına geçince).
-        # Customer cert geldiğinde sadece nginx_tls_cert_src/key_src
-        # değişir + vhost server_name'ler customer domain'e flip; Vault
-        # PKI tarafına dönmek istenirse nginx_tls_use_vault_agent: true +
-        # vault kv put smp/certificates/apgw_tls ile provision.
-        nginx_tls_use_vault_agent: false
+        # === TLS — vault-agent multi-cert mode (2026-05-20 customer-cert handover) ===
+        # Customer (Zurich Insurance) handed 4 single-host DigiCert certs:
+        #   smp-api.zurich.com.tr / smp-app.zurich.com.tr /
+        #   smp-r.zurich.com.tr  / smp-cdn.zurich.com.tr
+        # Decrypted PEMs written to ZRH Vault at smp/data/certificates/apgw_tls_{api,app,r,cdn};
+        # vault-agent renders them to /etc/nginx/ssl/server-{api,app,r,cdn}.{crt,key} on a
+        # ~30s poll, atomically swaps, runs `nginx -t && systemctl reload nginx`.
+        # Each vhost below pins its own cert via ssl_cert/ssl_key. Refreshing
+        # a cert = `vault kv put smp/certificates/apgw_tls_<host> ...` (no ansible re-run).
+        nginx_tls_use_vault_agent: true
+        # vault-agent runs as multi-cert (4 certs in one agent process) — drives
+        # both the vault-agent role's per-cert task loop and HCL template blocks.
+        vault_agent_host_certs:
+          - apgw_api
+          - apgw_app
+          - apgw_r
+          - apgw_cdn
+        # nginx default-ssl-cert (catch-all server block) still uses GoDaddy
+        # *.aka.sm wildcard — covers the on-disk fallback in roles/nginx for
+        # any vhost that hasn't been re-pinned yet (currently none).
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
         nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
         nginx_vip: "10.12.9.50"
@@ -35,7 +43,7 @@ all:
 
         # --- CDN ---
         nginx_cdn_enabled: true
-        nginx_cdn_host: "zrh-cdn.aka.sm"
+        nginx_cdn_host: "smp-cdn.zurich.com.tr"
 
         # --- CDN proxy cache ---
         nginx_proxy_cache_enabled: true
@@ -109,11 +117,18 @@ all:
         # ingress; the K8s Ingress resources (smp-api / smp-ui)
         # dispatch by Host header to the right backend service.
         nginx_vhosts:
-          - server_name: "zrh-api.aka.sm"
+          # Each vhost pins its own customer DigiCert cert via ssl_cert/ssl_key.
+          # The files are atomically rendered by vault-agent from ZRH Vault
+          # `smp/data/certificates/apgw_tls_{api,app,r,cdn}` — see
+          # roles/vault-agent/defaults/main.yml `apgw_{api,app,r,cdn}` entries
+          # + host_vars/zrh-y-apgw-*.yml `vault_agent_host_certs` list.
+          - server_name: "smp-api.zurich.com.tr"
             listen_both: true
             cors: true
             cors_origin: "*"
             client_max_body_size: "4096m"
+            ssl_cert: "/etc/nginx/ssl/server-api.crt"
+            ssl_key: "/etc/nginx/ssl/server-api.key"
             locations:
               - path: /health
                 return: "200 'OK'"
@@ -121,11 +136,13 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "zrh-app.aka.sm"
+          - server_name: "smp-app.zurich.com.tr"
             listen_both: true
             cors: true
             cors_origin: "*"
             client_max_body_size: "100m"
+            ssl_cert: "/etc/nginx/ssl/server-app.crt"
+            ssl_key: "/etc/nginx/ssl/server-app.key"
             locations:
               - path: /health
                 return: "200 'OK'"
@@ -133,20 +150,25 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "zrh-r.aka.sm"
+          - server_name: "smp-r.zurich.com.tr"
             listen_both: true
+            ssl_cert: "/etc/nginx/ssl/server-r.crt"
+            ssl_key: "/etc/nginx/ssl/server-r.key"
             locations:
               - path: /
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
           # SeaweedFS S3 (CDN) via K8s cdn-ingress, with disk cache
+          # nginx_cdn_host = smp-cdn.zurich.com.tr (group_vars/all/main.yml swap done in PR #914 sibling).
           - server_name: "{{ nginx_cdn_host }}"
             listen_both: true
             cdn: true
             cors: true
             cors_origin: "*"
             cors_methods: "GET,HEAD,OPTIONS"
+            ssl_cert: "/etc/nginx/ssl/server-cdn.crt"
+            ssl_key: "/etc/nginx/ssl/server-cdn.key"
             locations:
               - path: /
                 proxy_pass: "http://zrh-http"

@@ -166,6 +166,53 @@ vault_agent_certs:
     cert_group: "{{ nginx_user | default('nginx') }}"
     reload_cmd: "nginx -t && systemctl reload nginx"
 
+  # ZRH multi-cert (2026-05-20) — Zurich Insurance handed 4 single-host
+  # DigiCert certs (no wildcard / no multi-SAN). One vault-agent renders all
+  # four into /etc/nginx/ssl/server-{api,app,r,cdn}.{crt,key}, each nginx
+  # vhost pins its own pair via `item.ssl_cert` / `item.ssl_key` in
+  # customers/zurich/apigateway.yml. Host_vars sets
+  # `vault_agent_host_certs: [apgw_api, apgw_app, apgw_r, apgw_cdn]`.
+  apgw_api:
+    cert_name: server-api
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_api"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+  apgw_app:
+    cert_name: server-app
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_app"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+  apgw_r:
+    cert_name: server-r
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_r"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+  apgw_cdn:
+    cert_name: server-cdn
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_cdn"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+
 # Map host group to cert key. Each data layer host gets ONE cert managed by
 # its agent. Override per-host via inventory.
 vault_agent_host_cert: "{{ (group_names | map('lower') | select('in', vault_agent_certs.keys()) | list + ['']) | first }}"
+
+# Multi-cert support (host_vars override). When set, this LIST drives every
+# per-cert task (bundle template, reload script, sudoers entry, HCL template
+# block) — one vault-agent process handles all certs in the list. Default
+# derives from singular `vault_agent_host_cert` for back-compat: existing
+# single-cert hosts keep working unchanged. To use, override in host_vars:
+#   vault_agent_host_certs: [apgw_api, apgw_app, apgw_r, apgw_cdn]
+vault_agent_host_certs: "{{ [vault_agent_host_cert] if (vault_agent_host_cert | length > 0) else [] }}"
