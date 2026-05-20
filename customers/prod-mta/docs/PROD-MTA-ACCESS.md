@@ -94,7 +94,7 @@ Replace `$NODE` with `10.111.73.71` (or any other worker IP).
 
 | Service | URL |
 |---------|-----|
-| Rancher (UI) | `https://$NODE:31443` (HTTP `:31843` redirects) |
+| Rancher (UI) | `http://10.111.73.71:31843` (HTTP, NodePort — live 2026-05-20 verified) |
 | Vault (API/UI) | `http://$NODE:30820` |
 | Longhorn (UI) | `http://$NODE:32088` |
 | Grafana | `http://$NODE:32080` |

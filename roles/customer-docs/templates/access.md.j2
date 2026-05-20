@@ -109,7 +109,7 @@ Replace `$NODE` with `{{ _node_ip }}` (or any other worker IP).
 
 | Service | URL |
 |---------|-----|
-| Rancher (UI) | `https://$NODE:31443` (HTTP `:31843` redirects) |
+| Rancher (UI) | see Vault `smp/admin_ui/rancher.url` (HTTP, NodePort varies per env) |
 | Vault (API/UI) | `http://$NODE:30820` |
 | Longhorn (UI) | `http://$NODE:32088` |
 | Grafana | `http://$NODE:32080` |
