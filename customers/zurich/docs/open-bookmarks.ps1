@@ -15,7 +15,7 @@ $groups = @(
     @{
         name = "Platform & API"
         items = @(
-            @{ name = "Platform UI"; url = "https://zrh-app.aka.sm/ui/account/login" }
+            @{ name = "Platform UI"; url = "https://smp-app.zurich.com.tr/ui/account/login" }
         )
     }
     @{

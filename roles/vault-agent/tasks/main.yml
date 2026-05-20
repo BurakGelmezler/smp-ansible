@@ -11,11 +11,20 @@
 
 - name: Skip if no cert mapping for this host
   ansible.builtin.meta: end_host
-  when: vault_agent_host_cert is none or vault_agent_host_cert | length == 0
+  when: vault_agent_host_certs | length == 0
 
-- name: Set per-host cert config fact
+# `_vac` = primary cert config (first entry in vault_agent_host_certs).
+# Single-cert hosts (postgres / redis / mongo / rabbitmq / seaweedfs /
+# dragonfly / mssql / oracle / kafka / spark / clickhouse / apgw) end up
+# with a one-element list, so `_vac` is the one and only cert — backward-
+# compatible. Multi-cert hosts (e.g. ZRH APGW: [apgw_api, apgw_app, apgw_r,
+# apgw_cdn]) keep `_vac` pointed at the first entry for non-iterating tasks
+# (Redis hot-reload helper, cert-metrics export). All per-cert work below
+# (bundle template, reload script, sudoers, HCL config block) iterates
+# over the full list.
+- name: Set primary cert config fact (= vault_agent_host_certs[0])
   ansible.builtin.set_fact:
-    _vac: "{{ vault_agent_certs[vault_agent_host_cert] }}"
+    _vac: "{{ vault_agent_certs[vault_agent_host_certs[0]] }}"
 
 - name: Create vault-agent system group
   ansible.builtin.group:
@@ -32,10 +41,10 @@
     shell: /sbin/nologin
     state: present
 
-- name: Add vault-agent to cert owner group (read PFX/key files cross-user)
+- name: Add vault-agent to ALL cert owner groups (read PFX/key files cross-user)
   ansible.builtin.user:
     name: "{{ vault_agent_user }}"
-    groups: "{{ _vac.cert_group }}"
+    groups: "{{ vault_agent_host_certs | map('extract', vault_agent_certs) | map(attribute='cert_group') | unique | list }}"
     append: true
 
 - name: Create config directory
@@ -123,6 +132,18 @@
     group: "{{ vault_agent_group }}"
     mode: "0750"
 
+# ----------------------------------------------------------------------------
+# Per-cert work — runs once per entry in vault_agent_host_certs. Single-cert
+# hosts iterate once (back-compat); multi-cert hosts (ZRH APGW) iterate N
+# times, rendering N bundle templates + N reload scripts + N sudoers entries,
+# all consumed by the SAME vault-agent process via N `template { }` blocks
+# inside agent.hcl (see vault-agent.hcl.j2 — also loops over the list).
+# Each task sets `_vac` to the current iteration's cert config via task-level
+# vars so the existing template references (`_vac.cert_name`, `_vac.mode`,
+# `_vac.output_dir`, ...) keep working without rewriting bundle.tpl.j2 /
+# kv-bundle.tpl.j2 / vault-cert-reload.sh.j2.
+# ----------------------------------------------------------------------------
+
 - name: Render bundle template (PKI issue mode — internal CA cert+key+ca)
   ansible.builtin.template:
     src: bundle.tpl.j2
@@ -130,7 +151,10 @@
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
+  vars:
+    _vac: "{{ vault_agent_certs[item] }}"
   when: (_vac.mode | default('pki')) == 'pki'
+  loop: "{{ vault_agent_host_certs }}"
   notify: restart-vault-agent
 
 - name: Render bundle template (KV read mode — static cert from kv-v2)
@@ -140,23 +164,31 @@
     owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_group }}"
     mode: "0640"
+  vars:
+    _vac: "{{ vault_agent_certs[item] }}"
   when: _vac.mode | default('pki') == 'kv'
+  loop: "{{ vault_agent_host_certs }}"
   notify: restart-vault-agent
 
-- name: Remove obsolete split-template files (pre-bundle layout)
+- name: Remove obsolete per-cert split-template files (pre-bundle layout)
+  ansible.builtin.file:
+    path: "{{ vault_agent_config_dir }}/templates/{{ vault_agent_certs[item.0].cert_name }}{{ item.1 }}"
+    state: absent
+  loop: "{{ vault_agent_host_certs | product(['.crt.tpl', '.key.tpl']) | list }}"
+
+- name: Remove obsolete shared split-template files (pre-bundle layout)
   ansible.builtin.file:
     path: "{{ vault_agent_config_dir }}/templates/{{ item }}"
     state: absent
   loop:
-    - "{{ _vac.cert_name }}.crt.tpl"
-    - "{{ _vac.cert_name }}.key.tpl"
     - ca.crt.tpl
     - reload.tpl
 
 - name: Remove obsolete .reloaded marker (pre-bundle layout)
   ansible.builtin.file:
-    path: "{{ _vac.output_dir }}/.reloaded"
+    path: "{{ vault_agent_certs[item].output_dir }}/.reloaded"
     state: absent
+  loop: "{{ vault_agent_host_certs }}"
 
 - name: Render bundle post-render reload script (atomic split + modulus verify + reload)
   ansible.builtin.template:
@@ -165,6 +197,9 @@
     owner: root
     group: root
     mode: "0755"
+  vars:
+    _vac: "{{ vault_agent_certs[item] }}"
+  loop: "{{ vault_agent_host_certs }}"
   notify: restart-vault-agent
 
 # Redis-specific: ship the in-place TLS reload helper invoked by reload_cmd.
@@ -192,12 +227,13 @@
 
 - name: Ensure cert output dir exists - group-writable for vault-agent and service
   ansible.builtin.file:
-    path: "{{ _vac.output_dir }}"
+    path: "{{ vault_agent_certs[item].output_dir }}"
     state: directory
     owner: root
-    group: "{{ _vac.cert_group }}"
+    group: "{{ vault_agent_certs[item].cert_group }}"
     # 2775 = setgid (yeni dosyalar group inherit) + group write.
     mode: "2775"
+  loop: "{{ vault_agent_host_certs }}"
 
 - name: Render systemd unit
   ansible.builtin.template:
@@ -208,14 +244,16 @@
     - daemon-reload
     - restart-vault-agent
 
-- name: Sudoers rule — vault-agent can run reload command without password
+- name: Sudoers rule — vault-agent can run all per-cert reload scripts without password
   ansible.builtin.copy:
     dest: /etc/sudoers.d/vault-agent
     content: |
       # Vault Agent post-renew hook needs root for atomic split + reload.
-      # The per-cert reload script (Ansible-rendered, hardcoded reload_cmd)
-      # is the only thing exec'd via sudo — no arbitrary shell.
-      {{ vault_agent_user }} ALL=(root) NOPASSWD: /usr/local/bin/vault-cert-reload-{{ _vac.cert_name }}.sh
+      # The per-cert reload scripts (Ansible-rendered, hardcoded reload_cmd)
+      # are the only things exec'd via sudo — no arbitrary shell.
+      {% for cert_key in vault_agent_host_certs %}
+      {{ vault_agent_user }} ALL=(root) NOPASSWD: /usr/local/bin/vault-cert-reload-{{ vault_agent_certs[cert_key].cert_name }}.sh
+      {% endfor %}
     mode: "0440"
     validate: "visudo -cf %s"
 
