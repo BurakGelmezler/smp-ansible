@@ -3,7 +3,7 @@
 # =============================================================================
 # Cert Metrics Exporter — node_exporter textfile collector format
 # =============================================================================
-# Periodically scans cert files in {{ _vac.output_dir }} and writes Prometheus
+# Periodically scans cert files in {{ _vac_primary.output_dir }} and writes Prometheus
 # metrics to {{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}.
 # Runs every 5 min via systemd timer (cert-metrics.timer).
 #
@@ -16,7 +16,7 @@
 
 set -uo pipefail
 
-CERT_DIR="{{ _vac.output_dir }}"
+CERT_DIR="{{ _vac_primary.output_dir }}"
 TEXTFILE_DIR="{{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile_collector') }}"
 OUT="${TEXTFILE_DIR}/smp_certs.prom"
 TMP="${OUT}.tmp.$$"
