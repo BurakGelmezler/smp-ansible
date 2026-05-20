@@ -90,13 +90,20 @@ server {
 {% endif %}
 
 {% for location in item.locations | default([]) %}
-    location {{ location.path }} {
+    location {% if location.internal | default(false) %}= {% endif %}{{ location.path }} {
+{% if location.internal | default(false) %}
+        internal;
+{% endif %}
 {% if location.return is defined %}
         return {{ location.return }};
 {% elif location.redirect is defined %}
         return {{ location.redirect_code | default(301) }} {{ location.redirect }};
 {% elif location.proxy_pass is defined %}
         proxy_pass {{ location.proxy_pass }};
+{% if location.mirror is defined %}
+        mirror {{ location.mirror }};
+        mirror_request_body {{ location.mirror_request_body | default('on') }};
+{% endif %}
 {% if location.websocket | default(false) %}
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";

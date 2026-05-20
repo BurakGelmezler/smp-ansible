@@ -227,6 +227,12 @@ all:
                 proxy_pass: "https://connect-botconnector/"
               - path: /connect/channelconnector/
                 proxy_pass: "https://connect-channelconnector/"
+                mirror: /mirror-cm-webhook
+                mirror_request_body: "on"
+              - path: /mirror-cm-webhook
+                internal: true
+                proxy_pass: "https://dev-https/conversation/webhooks/$request_uri"
+                proxy_ssl: true
               - path: /connect/flowdriver/
                 proxy_pass: "https://connect-flowdriver/"
               - path: /connect/identityserver/
