@@ -24,6 +24,11 @@
 # don't have direct VIP routing can hit `<any-node-IP>:30443` and let
 # kube-proxy/Cilium route to a healthy ingress pod. Belt-and-suspenders.
 #
+# default-ssl-certificate: GoDaddy *.aka.sm wildcard (kube-system/ingress-tls-wildcard)
+# ingress-nginx Fake Cert yerine gerçek wildcard kullanır → pod içi
+# https://<customer-domain> çağrıları (IS self-talk discovery fetch vb.)
+# SSL doğrulamasını geçer. Added 2026-05-21 (ZRH IS disco fetch SSL fix).
+#
 # SMTP (xSMTPListener) ingress-nginx tcp-services üzerinden YAPILMAZ.
 # Sebep: SMPMTA DaemonSet hostNetwork=true olarak :25 bind ediyor (kumod
 # outbound relay) ve ingress-nginx hostNetwork ile aynı port'ta çakışır
@@ -49,6 +54,8 @@ spec:
         - key: "node-role.kubernetes.io/master"
           operator: "Exists"
           effect: "NoSchedule"
+      extraArgs:
+        default-ssl-certificate: "kube-system/ingress-tls-wildcard"
       service:
         enabled: true
         type: NodePort
