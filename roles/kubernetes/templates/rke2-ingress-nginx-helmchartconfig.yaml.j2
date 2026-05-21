@@ -24,10 +24,16 @@
 # don't have direct VIP routing can hit `<any-node-IP>:30443` and let
 # kube-proxy/Cilium route to a healthy ingress pod. Belt-and-suspenders.
 #
-# default-ssl-certificate: GoDaddy *.aka.sm wildcard (kube-system/ingress-tls-wildcard)
-# ingress-nginx Fake Cert yerine gerçek wildcard kullanır → pod içi
-# https://<customer-domain> çağrıları (IS self-talk discovery fetch vb.)
-# SSL doğrulamasını geçer. Added 2026-05-21 (ZRH IS disco fetch SSL fix).
+# default-ssl-certificate: kube-system/ingress-tls-wildcard — VAULT PKI issued
+# wildcard (pki_int/issue/ingress-tls, *.<customer-domain>, SmartMessage
+# Intermediate CA). GoDaddy is APGW-only (external edge); cluster-internal
+# ingress serves the Vault-PKI cert so pod self-talk (IS discovery fetch to
+# https://<customer-domain>) validates against smp-ca-bundle (Vault ca_chain).
+# ingress-nginx'in default Fake Cert'i yerine geçer. Added 2026-05-21
+# (ZRH IS disco fetch SSL fix), corrected 2026-05-21 (Vault PKI, not GoDaddy).
+# NOTE: the ingress-tls-wildcard Secret itself is issued + applied manually
+# (pki_int/issue/ingress-tls → kubectl create secret tls); no playbook step
+# automates it yet — see CUSTOMER-CERT-ROLLOUT.md A.2.
 #
 # SMTP (xSMTPListener) ingress-nginx tcp-services üzerinden YAPILMAZ.
 # Sebep: SMPMTA DaemonSet hostNetwork=true olarak :25 bind ediyor (kumod
