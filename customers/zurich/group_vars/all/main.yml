@@ -148,7 +148,22 @@ gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
 # entry can be DROPPED entirely (kept here as fallback if external DNS
 # lookup is slow/unreachable from cluster nodes).
 coredns_extra_hosts:
-  "192.168.74.50":
+  # Ingress-nginx DaemonSet runs on all 3 workers (hostPort 443); kube-vip
+  # VIP 192.168.74.50 is K8s-API-only and does NOT serve port 443.
+  # Using worker IPs directly for internal DNS so IS self-talk to
+  # https://zrh-api.aka.sm/identity reaches ingress-nginx → IS service.
+  # Fixed 2026-05-21: was 192.168.74.50 (kube-vip) → disco fetch 000 → login 500.
+  "192.168.74.17":
+    - zrh-api.aka.sm
+    - zrh-app.aka.sm
+    - zrh-r.aka.sm
+    - zrh-cdn.aka.sm
+  "192.168.74.18":
+    - zrh-api.aka.sm
+    - zrh-app.aka.sm
+    - zrh-r.aka.sm
+    - zrh-cdn.aka.sm
+  "192.168.74.19":
     - zrh-api.aka.sm
     - zrh-app.aka.sm
     - zrh-r.aka.sm
