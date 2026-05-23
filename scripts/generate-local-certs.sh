@@ -54,7 +54,7 @@ fi
 if ! vault token lookup &>/dev/null; then
     echo "Vault token not set. Logging in..."
     echo "Run: vault login <token>"
-    echo "Dev token: hvs.gDRgs2QE5W9n24lV6LKMSpzB"
+    echo "Dev token: hvs.7Jqv0brVm1HaZ6CduXqelNqE"
     exit 1
 fi
 
