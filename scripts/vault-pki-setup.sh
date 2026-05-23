@@ -424,7 +424,7 @@ case "${ACTION}" in
         echo "Examples:"
         echo "  # Dev Vault - full setup:"
         echo "  export VAULT_ADDR=http://10.111.46.61:30820"
-        echo "  vault login hvs.gDRgs2QE5W9n24lV6LKMSpzB"
+        echo "  vault login hvs.7Jqv0brVm1HaZ6CduXqelNqE"
         echo "  $0 all --env sandbox"
         echo ""
         echo "  # UAT Vault - generate CSR, sign on Dev, import:"
