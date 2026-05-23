@@ -441,18 +441,18 @@ Swagger UI'da OAuth dialog'u otomatik doldurmak için tarayıcı bookmarklet:
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.wKoYVSzVENgdYtoluoqVFuuq` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIMPwx-Ihu2dbdWKKr1GzZPXd2gAF8kDBTL0CUBxbaPuyGh4KHGh2cy40NkMzSHF6Nzk4bm5XWjhDRTFQYmhnc1g` |
+| Root Token (no expiry) | `hvs.7Jqv0brVm1HaZ6CduXqelNqE` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIGhqxdWSYz4fO_yDdqc3CDpplwj68jM9Oe_r04VkHSpaGh4KHGh2cy51RnhWWHdvak9iSnpoVFZ5WllEanBYV1Q` |
 
 ### Unseal Keys (5/3 Shamir)
 
 | # | Key |
 |---|-----|
-| 1 | `WBLtlWIXmqnxXlUwhDXZkz9P+alKDli2R0o4hZlkpKkO` |
-| 2 | `8h+QSj8HJep+PX2sDUSfI7U7r3xvUmrpM7UU6FEswF0k` |
-| 3 | `jtZYxN5keb26eR07twbO/LbWB6OvbHGxDZn3YwSPdCfZ` |
-| 4 | `hVdeAtR5C94l00TKT+IxtLgOkeMJregK+mtTXf0udBt1` |
-| 5 | `XymcFZeF/7+KamVXoqf/NAWfpsFF2vZVmNKEhrjGQMbU` |
+| 1 | `2kd8TVWHdcJReQ+/K49iiLjFzygokZw1+CUqh4pNakkY` |
+| 2 | `9nTgA0WQmqv5JE2vJ8ElBmxurbhWSQ0lFhShpqgaP1oO` |
+| 3 | `+H4tLzV6i4Tb4HudVb0MLdSNsHDHQtchENHZYn3O4rvX` |
+| 4 | `lv0dsCuxEOr7A9hT33MXA6lTFK2ubJZ3Zs7gWsy9Zgro` |
+| 5 | `31zNLJdDCOQha1FDxd6QqT8zvloPTvDbmFtqFCYGBj3d` |
 
 Unseal flow (pod restart sonrası, herhangi 3 key yeter):
 ```bash
