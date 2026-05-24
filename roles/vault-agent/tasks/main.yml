@@ -231,13 +231,16 @@
     mode: "0640"
   notify: restart-vault-agent
 
-- name: Ensure cert output dir exists - group-writable for vault-agent and service
+- name: Ensure cert output dir exists - vault-agent owned, group-writable for service
   ansible.builtin.file:
     path: "{{ vault_agent_certs[item].output_dir }}"
     state: directory
-    owner: root
+    owner: "{{ vault_agent_user }}"
     group: "{{ vault_agent_certs[item].cert_group }}"
     # 2775 = setgid (yeni dosyalar group inherit) + group write.
+    # owner=vault-agent: vault-agent temp-file yazabilmeli (atomic bundle render).
+    # root owner ile cert_group write'a dayanmak group membership'in daemon'a
+    # uygulanmasina baglidir; dogrudan ownership bu bagimliligi kaldirir.
     mode: "2775"
   loop: "{{ vault_agent_host_certs }}"
 
