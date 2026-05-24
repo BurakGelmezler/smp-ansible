@@ -1,0 +1,43 @@
+---
+# =============================================================================
+# k8s-longhorn-volume-groups — Defaults
+# =============================================================================
+# Longhorn volume'larını backup grubuna atar.
+# Elasticsearch gibi büyük/gereksiz volume'lar hariç tutulur.
+#
+# Idempotent — mevcut volume'lar üzerinde tekrar çalıştırılabilir.
+# Yeni PVC'ler için de aynı playbook çalıştırılır (no-op eski, patch yeni).
+#
+# Filtre mantığı (iki katman, OR ile çalışır — biri eşleşirse hariç):
+#   1. longhorn_backup_exclude_pvc_patterns — PVC adı regex (örn: ^elasticsearch-)
+#   2. longhorn_backup_exclude_namespaces   — tüm namespace hariç (varsa)
+#
+# Backup group: RecurringJob'un groups: [default] listesiyle eşleşir.
+# Group atanmamış volume → backup ALINAMAZ (Longhorn default davranışı).
+# =============================================================================
+
+longhorn_volume_groups_namespace: longhorn-system
+longhorn_volume_groups_backup_group: default
+
+longhorn_volume_groups_kubectl_bin: /usr/local/bin/kubectl
+longhorn_volume_groups_kubeconfig: /etc/rancher/rke2/rke2.yaml
+
+# PVC adı regex pattern'leri — eşleşen volume'lar backup'tan HARIÇ tutulur.
+#
+# Hariç tutulanlar (geçici / yeniden üretilebilir veri):
+#   elasticsearch-*  ECK log storage — smp-observability, 120Gi+/node, çok büyük
+#   prometheus-*     Prometheus metrics — 20-50Gi, scraping'den yeniden üretilir
+#
+# Backup'a DAHIL edilenler (kalıcı / kritik veri):
+#   Vault PVC'leri, PostgreSQL PVC'leri, uygulama PVC'leri, Alertmanager
+#   (alertmanager: 5Gi, silence + alert state tutar, küçük ve değerli)
+#
+# Jaeger: memory mode kullanıyor → PVC yok, hariç tutmaya gerek yok.
+longhorn_backup_exclude_pvc_patterns:
+  - "^elasticsearch-"   # ECK log storage (120Gi × node-sayısı — çok büyük)
+  - "^prometheus-"      # Prometheus metrics (20-50Gi — scraping'den yeniden üretilir)
+  - "^alertmanager-"    # Alertmanager state (5Gi — silence/alert geçici, yeniden oluşturulur)
+
+# Namespace hariç tutma — tüm namespace skip edilsin istenirse (opsiyonel).
+# Normal şartlarda boş bırakılır; PVC pattern filtresi yeterli.
+longhorn_backup_exclude_namespaces: []

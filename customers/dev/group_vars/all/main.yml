@@ -178,3 +178,9 @@ customer_extra_sections: |
   Swagger UI'da OAuth dialog'u otomatik doldurmak için tarayıcı bookmarklet:
   - URL alanı: `customer_swagger_bookmarklet` group_var'ında tanımlı JS
   - Detay: `_archive/DEV-ACCESS-handmaintained-2026-05-13.md` §9
+
+# ---------------------------------------------------------------------------
+# Longhorn backup → SeaweedFS S3 (k8s-longhorn-backup-secret playbook)
+# Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
+# ---------------------------------------------------------------------------
+longhorn_backup_swfs_endpoint: "http://10.111.46.120:8333"
