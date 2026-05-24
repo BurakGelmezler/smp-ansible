@@ -87,7 +87,12 @@
       # apgw_tls roles/nginx/bootstrap-vault-cert.yml tarafından yaratılır
       # (cert+key+chain). PFX bundle artık passwordless — eski
       # cert_password / kestrel_certpassword path'leri 2026-05-04'te
-      # kaldırıldı.
+      # kaldırıldı. Bu playbook her run'da Step 6'da garantili siler
+      # (vault_deprecated_paths listesi); manuel seed / restore drift'i
+      # bir daha geri gelmez. Yeni deprecated path olursa o listeye ekle.
+      # ZRH Zurich Insurance multi-cert layout (apgw_tls_api/app/r/cdn) bu
+      # listeye DAHİL DEĞİL — vault-agent role default'unda multi-cert
+      # support'u var, customer-delivered DigiCert chain'leri için legitim.
 
       # -------- admin_ui/ (UI admin creds) ----------
       # Her UI için { username: "admin", password: "<generated|var>" }
@@ -311,7 +316,36 @@
       no_log: true
 
     # ----------------------------------------------------------------------
-    # Step 5: Özet rapor
+    # Step 6: Deprecated path drift guard — idempotent silme
+    # ----------------------------------------------------------------------
+    # Tarihte yaratılıp sonra spec'ten çıkarılan path'ler. Her seed
+    # run'ında garantili silinir (var → metadata delete; yoksa 404 OK).
+    # Yeni deprecated path eklemek için: aşağıdaki listeye `category/key`
+    # formatında ekle + commit + bir kez `ansible-playbook
+    # playbooks/vault-seed-hierarchy.yml` her envda. Bir daha geri gelmez.
+    #
+    # 2026-05-04: cert_password / kestrel_certpassword — passwordless PFX
+    #   bundle'a geçildi (roles/vault-certificates/defaults/main.yml +
+    #   roles/certificates/defaults/main.yml `cert_pfx_password: ""`).
+    #   ZRH bootstrap'ta yanlış kategori (data_layer/) altına `changeme`
+    #   placeholder olarak yazılmıştı; PROD'da ise certificates/ altında
+    #   eski real password tutuluyordu. İkisi de gereksiz, drift kaynağı.
+    - name: "Drift guard — delete deprecated KV paths"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/metadata/{{ item }}"
+        method: DELETE
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [204, 404]
+      loop:
+        - "certificates/cert_password"
+        - "certificates/kestrel_certpassword"
+        - "data_layer/cert_password"
+        - "data_layer/kestrel_certpassword"
+      loop_control:
+        label: "smp/{{ item }}"
+
+    # ----------------------------------------------------------------------
+    # Step 7: Özet rapor
     # ----------------------------------------------------------------------
     - name: "Seed summary"
       ansible.builtin.debug:
@@ -321,3 +355,4 @@
           Already present:  {{ _resolved_entries | selectattr('present') | list | length }}
           Newly written:    {{ _resolved_entries | rejectattr('present') | list | length }}
           Categories:       {{ _resolved_entries | map(attribute='category') | unique | list | join(', ') }}
+          Drift guard:      4 deprecated paths enforced removed (Step 6)
