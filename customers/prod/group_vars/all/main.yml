@@ -171,3 +171,9 @@ customer_extra_sections: |
   3. Tier 3: SeaweedFS (data layer S3)
   4. Tier 4: APGW + Observability + ArgoCD + KEDA + HAProxy + Rancher
   5. Smp-helm chart'lar ArgoCD üzerinden deploy
+
+# ---------------------------------------------------------------------------
+# Longhorn backup → SeaweedFS S3 (k8s-longhorn-backup-secret playbook)
+# Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
+# ---------------------------------------------------------------------------
+longhorn_backup_swfs_endpoint: "http://10.51.165.184:8333"

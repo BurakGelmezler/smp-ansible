@@ -1,0 +1,70 @@
+---
+# =============================================================================
+# k8s-longhorn-backup-secret — Tasks
+# =============================================================================
+# longhorn-system namespace'ine longhorn-backup-target-secret yazar.
+# Longhorn BackupTarget CRD bu secret'ı SeaweedFS S3 auth için kullanır.
+# =============================================================================
+
+- name: "Longhorn backup secret: gerekli değişkenleri doğrula"
+  ansible.builtin.assert:
+    that:
+      - longhorn_backup_swfs_key | length > 0
+      - longhorn_backup_swfs_secret | length > 0
+      - longhorn_backup_swfs_endpoint | length > 0
+    fail_msg: >-
+      vault_longhorn_backup_swfs_key / _secret / _endpoint boş olamaz.
+      customers/<env>/group_vars/all/vault.yml dosyasına ekleyin.
+
+- name: "Longhorn backup secret: namespace varlığını garantile"
+  ansible.builtin.command:
+    cmd: >-
+      {{ longhorn_backup_kubectl_bin }} --kubeconfig {{ longhorn_backup_kubeconfig }}
+      create namespace {{ longhorn_backup_namespace }}
+      --dry-run=client -o yaml
+  register: _ns_yaml
+  changed_when: false
+
+- name: "Longhorn backup secret: namespace apply (idempotent)"
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _ns_yaml.stdout }}' |
+      {{ longhorn_backup_kubectl_bin }} --kubeconfig {{ longhorn_backup_kubeconfig }} apply -f -
+  register: _apply_ns
+  changed_when: "'created' in _apply_ns.stdout or 'configured' in _apply_ns.stdout"
+
+- name: "Longhorn backup secret: manifest oluştur"
+  ansible.builtin.set_fact:
+    _longhorn_backup_secret_yaml: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: {{ longhorn_backup_secret_name }}
+        namespace: {{ longhorn_backup_namespace }}
+        labels:
+          managed-by: smp-ansible
+          app.kubernetes.io/component: longhorn-backup
+      type: Opaque
+      stringData:
+        AWS_ACCESS_KEY_ID: {{ longhorn_backup_swfs_key }}
+        AWS_SECRET_ACCESS_KEY: {{ longhorn_backup_swfs_secret }}
+        AWS_ENDPOINTS: {{ longhorn_backup_swfs_endpoint }}
+        AWS_CERT: "{{ longhorn_backup_swfs_cert }}"
+
+- name: "Longhorn backup secret: K8s'e uygula"
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _longhorn_backup_secret_yaml }}' |
+      {{ longhorn_backup_kubectl_bin }} --kubeconfig {{ longhorn_backup_kubeconfig }} apply -f -
+  register: _secret_apply
+  changed_when: "'created' in _secret_apply.stdout or 'configured' in _secret_apply.stdout"
+  no_log: true
+
+- name: "Longhorn backup secret: sonuç"
+  ansible.builtin.debug:
+    msg: >-
+      {{ longhorn_backup_secret_name }} → {{ longhorn_backup_namespace }}:
+      {{ 'oluşturuldu' if 'created' in _secret_apply.stdout
+         else 'güncellendi' if 'configured' in _secret_apply.stdout
+         else 'değişiklik yok' }}
+      (endpoint: {{ longhorn_backup_swfs_endpoint }})

@@ -270,3 +270,9 @@ customer_extra_sections: |
 etcd_backup_enabled: true
 etcd_backup_filer_url: "http://192.168.74.37:8888"
 etcd_backup_prefix: "zrh/patroni/"
+
+# ---------------------------------------------------------------------------
+# Longhorn backup → SeaweedFS S3 (k8s-longhorn-backup-secret playbook)
+# Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
+# ---------------------------------------------------------------------------
+longhorn_backup_swfs_endpoint: "http://192.168.74.37:8333"

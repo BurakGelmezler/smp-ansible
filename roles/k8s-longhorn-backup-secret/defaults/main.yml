@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# k8s-longhorn-backup-secret — Defaults
+# =============================================================================
+# Longhorn BackupTarget CRD'nin SeaweedFS S3'e erişmesi için gereken
+# K8s Secret'ını longhorn-system namespace'ine bootstrap eder.
+#
+# Secret formatı (Longhorn S3-compatible backend için):
+#   AWS_ACCESS_KEY_ID      — SeaweedFS app key
+#   AWS_SECRET_ACCESS_KEY  — SeaweedFS app secret
+#   AWS_ENDPOINTS          — http://<seaweedfs-ip>:8333
+#   AWS_CERT               — TLS CA cert (HTTP ise boş bırak)
+#
+# Gerçek değerler customers/<env>/group_vars/all/vault.yml'de (encrypted):
+#   vault_longhorn_backup_swfs_key:    "..."
+#   vault_longhorn_backup_swfs_secret: "..."
+#   vault_longhorn_backup_swfs_endpoint: "http://10.111.46.120:8333"
+#
+# Idempotent — secret zaten varsa günceller, yoksa oluşturur.
+# =============================================================================
+
+longhorn_backup_namespace: longhorn-system
+longhorn_backup_secret_name: longhorn-backup-target-secret
+
+# kubectl path + kubeconfig (RKE2 default — tüm envlerde mevcut)
+longhorn_backup_kubectl_bin: /usr/local/bin/kubectl
+longhorn_backup_kubeconfig: /etc/rancher/rke2/rke2.yaml
+
+# SeaweedFS endpoint — non-sensitive, per-env main.yml'de set edilir
+longhorn_backup_swfs_endpoint: ""   # örn: "http://10.111.46.120:8333"
+longhorn_backup_swfs_cert:     ""   # HTTP ise boş
+
+# SeaweedFS credentials — sensitive, vault.yml'de (ansible-vault encrypted):
+#   vault_longhorn_backup_swfs_key:    "<swfs_app_access_key>"
+#   vault_longhorn_backup_swfs_secret: "<swfs_app_secret_key>"
+longhorn_backup_swfs_key:    "{{ vault_longhorn_backup_swfs_key | default('') }}"
+longhorn_backup_swfs_secret: "{{ vault_longhorn_backup_swfs_secret | default('') }}"
