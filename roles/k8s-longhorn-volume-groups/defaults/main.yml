@@ -36,6 +36,7 @@ longhorn_volume_groups_kubeconfig: /etc/rancher/rke2/rke2.yaml
 longhorn_backup_exclude_pvc_patterns:
   - "^elasticsearch-"   # ECK log storage (120Gi × node-sayısı — çok büyük)
   - "^prometheus-"      # Prometheus metrics (20-50Gi — scraping'den yeniden üretilir)
+  - "^alertmanager-"    # Alertmanager state (5Gi — silence/alert geçici, yeniden oluşturulur)
 
 # Namespace hariç tutma — tüm namespace skip edilsin istenirse (opsiyonel).
 # Normal şartlarda boş bırakılır; PVC pattern filtresi yeterli.
