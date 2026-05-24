@@ -188,3 +188,10 @@ customer_extra_sections: |
   - 508 IP PTR records (`smrtmsg.com → aka.sm`) — DC network team
   - kubm-02 + kubm-03 root/thor password rotated to unique random 2026-05-14 (Vault `smp/infrastructure/vm_root/prd-x-kubm-{02,03}`); 8/8 prod-mta host artık unique parola.
   - mta-ips.sh systemd unit kubw-02 reboot dayanıklılığı test
+
+# ---------------------------------------------------------------------------
+# Longhorn backup → PROD SeaweedFS S3 (k8s-longhorn-backup-secret playbook)
+# PROD SwFS paylaşımlı kullanım — prefix: prod-mta/
+# Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
+# ---------------------------------------------------------------------------
+longhorn_backup_swfs_endpoint: "http://10.51.165.184:8333"
