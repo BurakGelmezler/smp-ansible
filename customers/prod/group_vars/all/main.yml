@@ -177,12 +177,3 @@ customer_extra_sections: |
 # Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
 # ---------------------------------------------------------------------------
 longhorn_backup_swfs_endpoint: "http://10.51.165.184:8333"
-
-# ---------------------------------------------------------------------------
-# Cilium + Hubble ServiceMonitor — kube-prometheus-stack picks up metrics
-# (release=kube-prometheus selector). Default off during bootstrap to avoid
-# CRD race (rke2-cilium installs before Prometheus operator CRDs); flip true
-# once kube-prometheus-stack is up and re-run playbooks/kubernetes.yml.
-# Dashboard: smp-helm/smp-observability/files/dashboards/smp-cilium-hubble.json
-# ---------------------------------------------------------------------------
-hubble_servicemonitor_enabled: true
