@@ -1,0 +1,97 @@
+#!/bin/bash
+# =============================================================================
+# Patroni etcd snapshot → SeaweedFS S3 filer backup
+# Ansible tarafından yönetilir — bu dosyayı el ile düzenleme.
+# Çalıştığı node: {{ inventory_hostname }} ({{ ansible_host }})
+# Cron: {{ etcd_backup_cron_hour }}:{{ etcd_backup_cron_minute }} UTC
+# =============================================================================
+set -euo pipefail
+
+ETCDCTL="{{ etcd_bin_dir }}/etcdctl"
+TMP_DIR="{{ etcd_backup_tmp_dir }}"
+FILER_URL="{{ etcd_backup_filer_url }}"
+BUCKET="{{ etcd_backup_bucket }}"
+PREFIX="{{ etcd_backup_prefix }}"
+
+TS=$(date +%Y%m%d-%H%M%S)
+SNAP_FILE="${TMP_DIR}/patroni-etcd-${TS}.snap"
+DEST_KEY="${PREFIX}etcd-${TS}.snap.gz"
+DEST_URL="${FILER_URL}/buckets/${BUCKET}/${DEST_KEY}"
+
+log() { echo "[$(date -Iseconds)] $*"; }
+
+log "=== Patroni etcd backup başlıyor ==="
+log "Node: $(hostname) ({{ ansible_host }})"
+log "Endpoint: http://127.0.0.1:{{ etcd_client_port }}"
+
+# ── 1. Snapshot al ──────────────────────────────────────────────────────────
+log "etcdctl snapshot save → ${SNAP_FILE}"
+ETCDCTL_API=3 "${ETCDCTL}" snapshot save "${SNAP_FILE}" \
+    --endpoints="http://127.0.0.1:{{ etcd_client_port }}"
+
+SNAP_SIZE=$(du -sh "${SNAP_FILE}" | cut -f1)
+log "Snapshot boyutu: ${SNAP_SIZE}"
+
+# ── 2. Snapshot doğrula ─────────────────────────────────────────────────────
+ETCDCTL_API=3 "${ETCDCTL}" snapshot status "${SNAP_FILE}" --write-out=table
+log "Snapshot doğrulandı."
+
+# ── 3. Gzip + SeaweedFS filer'a PUT ────────────────────────────────────────
+log "Gzip + upload → ${DEST_URL}"
+export _SNAP="${SNAP_FILE}"
+python3 -c '
+import gzip, sys, shutil, os
+src = os.environ["_SNAP"]
+with open(src, "rb") as f_in:
+    with gzip.GzipFile(fileobj=sys.stdout.buffer, mode="wb", compresslevel=6) as f_out:
+        shutil.copyfileobj(f_in, f_out, 1 << 20)
+' | curl --fail --silent --show-error \
+      --upload-file - \
+      "${DEST_URL}"
+
+log "Upload tamamlandı → ${DEST_URL}"
+
+# ── 4. Lokal geçici dosyayı sil ────────────────────────────────────────────
+rm -f "${SNAP_FILE}"
+log "Lokal geçici snapshot silindi."
+
+# ── 5. Filer'da eski nesneleri temizle (RETENTION_DAYS) ───────────────────
+# SeaweedFS filer HTTP ile liste çekmek karmaşık; bunun yerine objeleri
+# isimlendirme kuralına göre (etcd-YYYYMMDD-HHMMSS.snap.gz) bulup
+# 14 günden eski olanları sil.
+RETENTION_DAYS=14
+CUTOFF=$(date -d "-${RETENTION_DAYS} days" +%Y%m%d 2>/dev/null || \
+         date -v-${RETENTION_DAYS}d +%Y%m%d 2>/dev/null || echo "")
+
+if [ -n "${CUTOFF}" ]; then
+    log "Retention temizliği: ${RETENTION_DAYS} gün öncesi (cutoff: ${CUTOFF})"
+    # Filer listing JSON → eski key'leri çek → DELETE
+    curl --fail --silent "${FILER_URL}/buckets/${BUCKET}/${PREFIX}?limit=1000" \
+      | python3 -c "
+import json, sys, urllib.request, os
+cutoff = os.environ.get('CUTOFF','')
+filer  = os.environ.get('FILER_URL','')
+bucket = os.environ.get('BUCKET','')
+prefix = os.environ.get('PREFIX','')
+try:
+    data = json.load(sys.stdin)
+    for e in data.get('Entries', []):
+        name = e.get('FullPath','').split('/')[-1]
+        # isim: etcd-YYYYMMDD-HHMMSS.snap.gz
+        if name.startswith('etcd-') and name.endswith('.snap.gz'):
+            date_part = name[5:13]   # YYYYMMDD
+            if date_part < cutoff:
+                url = f'{filer}/buckets/{bucket}/{prefix}{name}'
+                print(f'Siliniyor: {url}')
+                req = urllib.request.Request(url, method='DELETE')
+                try:
+                    urllib.request.urlopen(req)
+                    print(f'Silindi: {name}')
+                except Exception as ex:
+                    print(f'Silinemedi {name}: {ex}')
+except Exception as e:
+    print(f'Retention temizlik hatası (kritik değil): {e}')
+" CUTOFF="${CUTOFF}" FILER_URL="${FILER_URL}" BUCKET="${BUCKET}" PREFIX="${PREFIX}" || true
+fi
+
+log "=== Backup tamamlandı ==="

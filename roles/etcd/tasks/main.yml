@@ -149,3 +149,10 @@
   delay: 5
   until: _etcd_health.rc == 0
   when: inventory_hostname == groups['etcd'][0]
+
+# ---------------------------------------------------------------------------
+# Backup — isteğe bağlı, etcd_backup_enabled=true ile aktif olur
+# ---------------------------------------------------------------------------
+- name: "etcd backup cron'u kur"
+  ansible.builtin.include_tasks: backup.yml
+  when: etcd_backup_enabled | bool

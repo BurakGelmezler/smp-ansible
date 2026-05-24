@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# etcd Role — Backup (Patroni etcd snapshot → SeaweedFS filer)
+# =============================================================================
+# Sadece ilk etcd node'unda cron kurulur — tüm cluster'ın snapshot'ı
+# tek bir node'dan alınır (etcdctl kendi etrafındaki leader'a yönlendirir).
+# Bağımlılık yok: curl + python3 Rocky Linux default paketleri.
+
+- name: "etcd-backup: gerekli değişkenleri doğrula"
+  ansible.builtin.assert:
+    that:
+      - etcd_backup_filer_url | length > 0
+    fail_msg: "etcd_backup_filer_url tanımlanmamış — customer group_vars'da set et"
+
+- name: "etcd-backup: geçici backup dizini oluştur"
+  ansible.builtin.file:
+    path: "{{ etcd_backup_tmp_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: inventory_hostname == groups['etcd'][0]
+
+- name: "etcd-backup: backup script'i deploy et"
+  ansible.builtin.template:
+    src: etcd-backup.sh.j2
+    dest: /usr/local/bin/etcd-backup.sh
+    owner: root
+    group: root
+    mode: "0750"
+  when: inventory_hostname == groups['etcd'][0]
+
+- name: "etcd-backup: log dosyasını oluştur"
+  ansible.builtin.file:
+    path: "{{ etcd_backup_log }}"
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  when: inventory_hostname == groups['etcd'][0]
+
+- name: "etcd-backup: cron job kur (sadece ilk etcd node)"
+  ansible.builtin.cron:
+    name: "patroni-etcd-backup"
+    hour: "{{ etcd_backup_cron_hour }}"
+    minute: "{{ etcd_backup_cron_minute }}"
+    user: root
+    job: "/usr/local/bin/etcd-backup.sh >> {{ etcd_backup_log }} 2>&1"
+    state: present
+  when: inventory_hostname == groups['etcd'][0]
+
+- name: "etcd-backup: diğer node'larda cron job olmasın (idempotent temizlik)"
+  ansible.builtin.cron:
+    name: "patroni-etcd-backup"
+    state: absent
+  when: inventory_hostname != groups['etcd'][0]
