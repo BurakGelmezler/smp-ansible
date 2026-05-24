@@ -94,6 +94,23 @@
       # listeye DAHİL DEĞİL — vault-agent role default'unda multi-cert
       # support'u var, customer-delivered DigiCert chain'leri için legitim.
 
+      # -------- identity/ (OAuth client creds for IdentityServer) ----------
+      # Path-parity 2026-05-24 — previously DEV-only, expanded to all envs.
+      # Vault'taki client_secret IdentityServer DB'sindeki kayıt ile EŞLEŞMELİ —
+      # aktivasyon için operatör IdentityServer admin UI'den client'ı yaratır
+      # (matching client_id + bu secret). UAT/PROD/ZRH'da Journey Builder
+      # `smp-engine.enabled: false` iken `client_sm_journey` consumer'sız
+      # path-parity için tutulur; rollout'ta `smp-engine.enabled: true` yeter.
+      # api_ext_client_<env> = $env-spesifik dış API client (operator/swagger).
+      - { category: "identity", key: "api_ext_client_{{ env | lower }}",
+          source: "vars",
+          vars_map: { client_id:     "vault_identity_api_ext_client_id",
+                      client_secret: "vault_identity_api_ext_client_secret" } }
+      - { category: "identity", key: "client_sm_journey",
+          source: "vars",
+          vars_map: { client_id:     "vault_identity_client_sm_journey_id",
+                      client_secret: "vault_identity_client_sm_journey_secret" } }
+
       # -------- admin_ui/ (UI admin creds) ----------
       # Her UI için { username: "admin", password: "<generated|var>" }
       - { category: "admin_ui", key: "grafana",            source: "admin_ui_user" }

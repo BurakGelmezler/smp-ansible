@@ -128,25 +128,69 @@ To add a new deprecated path:
 
 ---
 
-## 4. `smp/identity/*` — DEV-only by design
+## 4. `smp/identity/*` — Cross-env parity (since 2026-05-24)
+
+Previously DEV-only. Path-parity rolled out to UAT/PROD/ZRH 2026-05-24 so
+Journey Builder rollout to those envs only needs `smp-engine.enabled: true`
+(no vault seed scramble).
 
 | Path | DEV | UAT | PROD | ZRH | Consumer |
 |------|:---:|:---:|:----:|:---:|----------|
-| `api_ext_client_dev` | ✅ | — | — | — | DEV Swagger UI bookmarklet (`customer_swagger_bookmarklet` in `customers/dev/group_vars/all/main.yml`) |
-| `client_sm_journey` | ✅ | — | — | — | `smp-journeybuilder-wrk` — only deployed in DEV (Journey Builder MVP not yet on UAT/PROD/ZRH) |
+| `api_ext_client_<env>` | ✅ `_dev` | ✅ `_uat` | ✅ `_prod` | ✅ `_zurich` | Per-env Swagger / operator ext API client. DEV path consumed by `customer_swagger_bookmarklet` (browser bookmarklet auto-fill); UAT/PROD/ZRH operators can wire their own bookmarklet OR use admin UI. |
+| `client_sm_journey` | ✅ | ✅ | ✅ | ✅ | `smp-journeybuilder-wrk` worker — currently deployed only in DEV (`smp-engine.enabled: false` elsewhere). Path pre-seeded so activation is one-flag. |
 
-This is **not drift**. The VSS entries in `customers/dev/values/vault-secret-syncs.yaml`
-(`identity-api-ext-client` + `identity-client-sm-journey`) are intentionally
-absent from the UAT/PROD/ZRH `vault-secret-syncs.yaml` because:
+### Activation prerequisites per env
 
-1. UAT/PROD/ZRH create OAuth clients via IdentityServer admin UI (customer-specific).
-2. Journey Builder helm subchart `smp-engine.enabled: false` in those envs.
+For these vault values to actually authenticate against IdentityServer:
 
-When/if Journey Builder rolls out to other envs:
+1. **Create matching client in IdentityServer admin UI** for each env:
+   - `client_id` = exact value in vault (e.g. `API_EXT_CLIENT_ProdAccount`, `smjourney_internal`)
+   - `client_secret` = exact value in vault (`vault kv get -field=client_secret smp/identity/<path>`)
+   - Grant types / scopes per use case (client_credentials for `smjourney_internal`).
+2. **Rotate the secret** if you create the IdentityServer client first with a
+   different secret — `vault kv put smp/identity/<path> client_id=... client_secret=<from-IDS>`,
+   then `ansible-vault edit customers/<env>/group_vars/all/vault.yml` to keep
+   it in sync (`vault_identity_*_secret` fields).
+3. **Journey Builder rollout only**: flip `smp-engine.enabled: true` in the
+   relevant env's `smp-worker/values-postgre-<env>.yaml`.
 
-1. Add `customer_vault_syncs` entries to `customers/<env>/values/vault-secret-syncs.yaml`.
-2. Seed `smp/identity/client_sm_journey` in that env's Vault.
-3. Re-verify with `./scripts/vault-drift-check.sh` after adding to seed spec.
+### Seed source of truth
+
+Each env's `vault.yml` (encrypted) holds:
+
+```
+vault_identity_api_ext_client_id:        "API_EXT_CLIENT_<Env>Account"
+vault_identity_api_ext_client_secret:    "<32-char hex>"
+vault_identity_client_sm_journey_id:     "smjourney_internal"
+vault_identity_client_sm_journey_secret: "<32-char hex>"
+```
+
+`playbooks/vault-seed-hierarchy.yml` reads these and writes:
+
+```
+smp/identity/api_ext_client_{{ env | lower }}   # api_ext_client_dev / _uat / _prod / _zurich
+smp/identity/client_sm_journey                  # same path in all envs
+```
+
+### VSS consumers (helm)
+
+`customers/<env>/values/vault-secret-syncs.yaml` has 2 entries each:
+
+```yaml
+- name: identity-api-ext-client
+  namespace: smp-api
+  vaultPath: identity/api_ext_client_<env>
+  destinationSecret: identity-api-ext-client-from-vault
+
+- name: identity-client-sm-journey
+  namespace: smp-worker
+  vaultPath: identity/client_sm_journey
+  destinationSecret: identity-client-sm-journey-from-vault
+```
+
+Note: `identity-client-sm-journey-from-vault` K8s secret appears in
+`smp-worker` namespace but is **orphan until** `smp-journeybuilder-wrk`
+deployment is enabled (`smp-engine.enabled: true`). No pod restart impact.
 
 ---
 

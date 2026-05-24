@@ -11,9 +11,12 @@
 #                still present in live Vault (operator should rerun the
 #                seed playbook OR delete manually)
 #
-# By-design env-specific paths are NOT flagged (smp/identity/* DEV-only,
-# smp/admin_ui/clickhouse|fortify*|mssql_*|... DEV-only,
-# smp/certificates/apgw_tls_{api,app,r,cdn} ZRH-only multi-cert).
+# By-design env-specific paths are NOT flagged:
+#  - smp/admin_ui/{clickhouse,fortify_*,gitlab_archive,mssql_*,oracle_system,
+#    smsc_mockup_smpp,sonarqube,mta_management,github_runner} → DEV-only
+#  - smp/certificates/apgw_tls_{api,app,r,cdn} → ZRH-only multi-cert
+#  - smp/infrastructure/{rke2_token,alertmanager_*,gitlab_deploy_token} →
+#    PROD-only (operator-provided per-env, not in spec)
 #
 # Exit code: 0 = clean parity, 1 = drift detected (any env).
 # =============================================================================
@@ -32,11 +35,20 @@ ENVS=(
 )
 
 # Deprecated paths — mirror playbooks/vault-seed-hierarchy.yml Step 6 list.
+# Must NOT exist in any env.
 DEPRECATED=(
   "certificates/cert_password"
   "certificates/kestrel_certpassword"
   "data_layer/cert_password"
   "data_layer/kestrel_certpassword"
+)
+
+# Required paths — must exist in EVERY env (mirror of spec in
+# vault-seed-hierarchy.yml `vault_seed_entries`). The `{env}` placeholder
+# is per-env substituted.
+REQUIRED_ALL_ENVS=(
+  "identity/api_ext_client_{env}"
+  "identity/client_sm_journey"
 )
 
 drift_count=0
@@ -59,11 +71,25 @@ for spec in "${ENVS[@]}"; do
 
   echo "=== $env ==="
   env_drift=0
+
+  # STALE — deprecated paths still present
   for path in "${DEPRECATED[@]}"; do
     if KUBECONFIG=$kc kubectl exec vault-0 -n smp-secret -- \
         sh -c "VAULT_TOKEN=$root_token VAULT_ADDR=http://127.0.0.1:8200 \
                vault kv metadata get smp/$path" >/dev/null 2>&1; then
       echo "  ❌ STALE: smp/$path (run: ansible-playbook playbooks/vault-seed-hierarchy.yml)"
+      env_drift=$((env_drift+1))
+    fi
+  done
+
+  # MISSING — required paths absent
+  for tmpl in "${REQUIRED_ALL_ENVS[@]}"; do
+    # ZRH env-token in path is 'zurich' (matches inventory env name)
+    path="${tmpl//\{env\}/$env}"
+    if ! KUBECONFIG=$kc kubectl exec vault-0 -n smp-secret -- \
+        sh -c "VAULT_TOKEN=$root_token VAULT_ADDR=http://127.0.0.1:8200 \
+               vault kv metadata get smp/$path" >/dev/null 2>&1; then
+      echo "  ❌ MISSING: smp/$path (run: ansible-playbook playbooks/vault-seed-hierarchy.yml)"
       env_drift=$((env_drift+1))
     fi
   done
