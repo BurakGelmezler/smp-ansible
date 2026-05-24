@@ -68,3 +68,21 @@ spec:
         nodePorts:
           http: 30080
           https: 30443
+      # Prometheus metrics — /metrics endpoint port :10254 (default).
+      # ServiceMonitor kube-prometheus-stack scrape eder
+      # (release=kube-prometheus selector match).
+      # Dashboard: smp-helm/smp-observability/files/dashboards/smp-ingress-nginx.json
+      metrics:
+        enabled: true
+        port: 10254
+        portName: metrics
+        service:
+          servicePort: 10254
+          type: ClusterIP
+        serviceMonitor:
+          enabled: true
+          additionalLabels:
+            release: kube-prometheus
+          namespace: kube-system
+          scrapeInterval: 30s
+          scrapeTimeout: 10s
