@@ -3,8 +3,9 @@
 # k8s-longhorn-volume-groups — Tasks
 # =============================================================================
 # Longhorn volume'larını `default` backup grubuna atar.
-# Elasticsearch PVC'leri (^elasticsearch- pattern) hariç tutulur.
+# Elasticsearch/Prometheus/Alertmanager PVC'leri hariç tutulur.
 # Idempotent — aynı volume'a tekrar patch → "unchanged" (no-op).
+# Not: büyük JSON argüman taşımaz, temp file kullanılır.
 # =============================================================================
 
 - name: "Volume groups: jq kurulu mu?"
@@ -19,36 +20,34 @@
     state: present
   when: _jq_which.rc != 0
 
-- name: "Volume groups: tüm Longhorn volume'larını al"
-  ansible.builtin.command:
+- name: "Volume groups: tüm Longhorn volume'larını temp dosyaya yaz"
+  ansible.builtin.shell:
     cmd: >-
       {{ longhorn_volume_groups_kubectl_bin }} --kubeconfig {{ longhorn_volume_groups_kubeconfig }}
       get volumes.longhorn.io -n {{ longhorn_volume_groups_namespace }} -o json
-  register: _all_volumes_raw
+      > /tmp/longhorn-volumes.json
   changed_when: false
 
-- name: "Volume groups: patch + hariç listeleri hesapla (jq)"
+- name: "Volume groups: patch + hariç listeleri jq ile hesapla"
   ansible.builtin.shell:
     cmd: |
-      set -e
-      EXCL_NS='{{ longhorn_backup_exclude_namespaces | to_json }}'
-      EXCL_PAT='{{ longhorn_backup_exclude_pvc_patterns | to_json }}'
-
-      echo '{{ _all_volumes_raw.stdout }}' | jq -c --argjson excl_ns "$EXCL_NS" --argjson excl_pat "$EXCL_PAT" '
-        .items[] |
-        select(
-          (.status.kubernetesStatus.namespace // "") != "" and
-          (.status.kubernetesStatus.pvcName   // "") != ""
-        ) |
-        . as $v |
-        ($v.status.kubernetesStatus.namespace as $ns | $excl_ns | index($ns) != null) as $ns_excl |
-        ($v.status.kubernetesStatus.pvcName   as $pvc | $excl_pat | map(. as $p | $pvc | test($p)) | any) as $pat_excl |
-        {
-          name:      $v.metadata.name,
-          namespace: $v.status.kubernetesStatus.namespace,
-          pvc:       $v.status.kubernetesStatus.pvcName,
-          excluded:  ($ns_excl or $pat_excl)
-        }'
+      jq -c \
+        --argjson excl_ns  '{{ longhorn_backup_exclude_namespaces | to_json }}' \
+        --argjson excl_pat '{{ longhorn_backup_exclude_pvc_patterns | to_json }}' \
+        '.items[] |
+          select(
+            (.status.kubernetesStatus.namespace // "") != "" and
+            (.status.kubernetesStatus.pvcName   // "") != ""
+          ) |
+          . as $v |
+          ($v.status.kubernetesStatus.namespace as $ns | $excl_ns | index($ns) != null) as $ns_excl |
+          ($v.status.kubernetesStatus.pvcName   as $pvc | $excl_pat | map(. as $p | $pvc | test($p)) | any) as $pat_excl |
+          {
+            name:      $v.metadata.name,
+            namespace: $v.status.kubernetesStatus.namespace,
+            pvc:       $v.status.kubernetesStatus.pvcName,
+            excluded:  ($ns_excl or $pat_excl)
+          }' /tmp/longhorn-volumes.json
   register: _volume_info_raw
   changed_when: false
 
@@ -63,38 +62,32 @@
     msg: "Hariç ({{ _exclude_list | length }}): {{ _exclude_list }}"
   when: _exclude_list | length > 0
 
-- name: "Volume groups: patch edilen volume'lar (backup ALINACAK)"
-  ansible.builtin.debug:
-    msg: "Patch edilecek ({{ _patch_list | length }}): {{ _patch_list }}"
-
-- name: "Volume groups: backup olmayacak volume yok mu?"
-  ansible.builtin.debug:
-    msg: "Tüm volume'lar backup grubuna alınacak — ES filtresi eşleşmedi."
-  when: _exclude_list | length == 0
-
-- name: "Volume groups: default grubuna patch at"
-  ansible.builtin.shell:
-    cmd: |
-      RESULT=$({{ longhorn_volume_groups_kubectl_bin }} --kubeconfig {{ longhorn_volume_groups_kubeconfig }} \
-        patch volumes.longhorn.io/{{ item }} \
-        -n {{ longhorn_volume_groups_namespace }} \
-        --type=merge \
-        -p '{"spec":{"recurringJobSelector":[{"name":"{{ longhorn_volume_groups_backup_group }}","isGroup":true}]}}' \
-        2>&1)
-      echo "$RESULT"
-      # exit 0 hem configured hem unchanged için — sadece gerçek hata exit 1
-      echo "$RESULT" | grep -qE 'configured|unchanged' || exit 1
+- name: "Volume groups: default grubuna patch at ({{ _patch_list | length }} volume)"
+  ansible.builtin.command:
+    cmd: >-
+      {{ longhorn_volume_groups_kubectl_bin }} --kubeconfig {{ longhorn_volume_groups_kubeconfig }}
+      patch volumes.longhorn.io/{{ item }}
+      -n {{ longhorn_volume_groups_namespace }}
+      --type=merge
+      -p '{"spec":{"recurringJobSelector":[{"name":"{{ longhorn_volume_groups_backup_group }}","isGroup":true}]}}'
   loop: "{{ _patch_list }}"
   loop_control:
     label: "{{ item }}"
   register: _patch_results
-  changed_when: "'configured' in item.stdout"
+  changed_when: "'configured' in _patch_results.stdout"
+  failed_when: "_patch_results.rc != 0 and 'unchanged' not in _patch_results.stdout"
   when: _patch_list | length > 0
+
+- name: "Volume groups: temp dosyayı temizle"
+  ansible.builtin.file:
+    path: /tmp/longhorn-volumes.json
+    state: absent
+  changed_when: false
 
 - name: "Volume groups: özet"
   ansible.builtin.debug:
     msg: |
-      ✓ Longhorn volume group patch tamamlandı (namespace: {{ longhorn_volume_groups_namespace }}):
-        Toplam volume : {{ _volume_info | length }}
-        Backup grubu  : {{ _patch_list | length }} volume → '{{ longhorn_volume_groups_backup_group }}'
-        Hariç tutulan : {{ _exclude_list | length }} volume ({{ _exclude_list | join(', ') if _exclude_list else 'yok' }})
+      Longhorn volume group patch tamamlandı:
+        Toplam  : {{ _volume_info | length }} volume
+        Backup  : {{ _patch_list | length }} → '{{ longhorn_volume_groups_backup_group }}'
+        Hariç   : {{ _exclude_list | length }} ({{ _exclude_list | join(', ') if _exclude_list else 'yok' }})
