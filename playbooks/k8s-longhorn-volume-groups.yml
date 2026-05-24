@@ -1,0 +1,39 @@
+---
+# =============================================================================
+# K8s Longhorn Volume Groups Playbook
+# =============================================================================
+# Longhorn volume'larını backup RecurringJob grubuna atar.
+# Elasticsearch PVC'leri (^elasticsearch- name pattern) hariç tutulur —
+# ES log verileri çok büyük (120Gi+/node), backup gereksinimi yok.
+#
+# Idempotent: mevcut volume'lar üzerinde tekrar çalıştırılabilir.
+# Yeni PVC kurulumlarından sonra da koşulabilir (yeni volume'ları yakalar).
+#
+# Usage:
+#   # DEV
+#   ansible-playbook -i customers/dev/k8s.yml playbooks/k8s-longhorn-volume-groups.yml \
+#     --vault-password-file ~/.config/ansible/dev-vault-pass
+#
+#   # UAT
+#   ansible-playbook -i customers/uat/k8s.yml playbooks/k8s-longhorn-volume-groups.yml \
+#     --vault-password-file ~/.config/ansible/uat-vault-pass
+#
+#   # PROD
+#   ansible-playbook -i customers/prod/k8s.yml playbooks/k8s-longhorn-volume-groups.yml \
+#     --vault-password-file ~/.config/ansible/prod-vault-pass
+#
+#   # PROD-MTA
+#   ansible-playbook -i customers/prod-mta/k8s.yml playbooks/k8s-longhorn-volume-groups.yml \
+#     --vault-password-file ~/.config/ansible/prod-mta-vault-pass
+#
+#   # ZRH
+#   ansible-playbook -i customers/zurich/k8s.yml playbooks/k8s-longhorn-volume-groups.yml \
+#     --vault-password-file ~/.config/ansible/zrh-vault-pass
+# =============================================================================
+
+- name: "Longhorn volume'larını backup grubuna ata (ES hariç)"
+  hosts: kube_master[0]
+  become: true
+  gather_facts: false
+  roles:
+    - role: k8s-longhorn-volume-groups
