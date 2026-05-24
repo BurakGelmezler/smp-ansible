@@ -34,3 +34,28 @@ etcd_peer_cert_auth: false
 etcd_firewall_ports:
   - "{{ etcd_client_port }}/tcp"
   - "{{ etcd_peer_port }}/tcp"
+
+# ---------------------------------------------------------------------------
+# Backup — Patroni etcd snapshot → SeaweedFS filer (HTTP PUT, no auth)
+# ---------------------------------------------------------------------------
+# Snapshot alınır, gzip'lenir, SeaweedFS filer'a curl ile PUT edilir.
+# Sadece ilk etcd node'unda cron kurulur (inventory_hostname == groups['etcd'][0]).
+# aws-cli gerektirmez — curl + python3 (Rocky Linux default) yeterli.
+etcd_backup_enabled: false          # customer group_vars'da true yap
+
+# SeaweedFS filer HTTP endpoint (port 8888, auth yok)
+etcd_backup_filer_url: ""           # örn: "http://10.111.109.35:8888"
+
+# S3 bucket + prefix (filer path: /buckets/<bucket>/<prefix>etcd-<ts>.snap.gz)
+etcd_backup_bucket: "smp-etcd-snapshots"
+etcd_backup_prefix: "patroni/"     # trailing slash zorunlu
+
+# Cron zamanı — 00:00 etcd snapshot, 02:30 upload (seaweedfs traffic az)
+etcd_backup_cron_hour: "2"
+etcd_backup_cron_minute: "30"
+
+# Lokal geçici dizin (snapshot alınır → upload → silinir)
+etcd_backup_tmp_dir: "/var/lib/etcd-backup"
+
+# Lokal log dosyası
+etcd_backup_log: "/var/log/etcd-backup.log"

@@ -241,3 +241,10 @@ customer_extra_sections: |
   - Erişim VPN (Doruk DC) üzerinden
   - Pre-prod testing için PROD'a benzer topology
   - Customer-facing test domains gerek değilse skip
+
+# ---------------------------------------------------------------------------
+# etcd backup (Patroni DCS → SeaweedFS filer)
+# ---------------------------------------------------------------------------
+etcd_backup_enabled: true
+etcd_backup_filer_url: "http://10.111.109.35:8888"
+etcd_backup_prefix: "uat/patroni/"

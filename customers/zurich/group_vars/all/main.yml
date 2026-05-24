@@ -263,3 +263,10 @@ customer_extra_sections: |
     wildcard cert üretip APGW'ye verir. GoDaddy `*.aka.sm` wildcard interim
     test cert olarak çalışır.
   - **Firewall:** APGW DMZ → K8s worker (NodePort range 30000-32767)
+
+# ---------------------------------------------------------------------------
+# etcd backup (Patroni DCS → SeaweedFS filer)
+# ---------------------------------------------------------------------------
+etcd_backup_enabled: true
+etcd_backup_filer_url: "http://192.168.74.37:8888"
+etcd_backup_prefix: "zrh/patroni/"
