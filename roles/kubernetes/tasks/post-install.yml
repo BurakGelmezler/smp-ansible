@@ -354,6 +354,39 @@
   when: gitlab_deploy_token is defined
   tags: [imagepull]
 
+# --- github-imagepull: kube-system namespace (etcd-backup CronJob ihtiyacı) ---
+# etcd-backup CronJob imagePullSecrets[].name: github-imagepull referanslar.
+# kube-system zaten mevcut — namespace yaratma adımı gerekmiyor.
+- name: Create github-imagepull in kube-system
+  ansible.builtin.command: >
+    kubectl create secret docker-registry github-imagepull
+    --namespace kube-system
+    --docker-server={{ (image_registry | default('ghcr.io/smartmessage')).split('/')[0] }}
+    --docker-username={{ gitlab_deploy_user | default('oauth2') }}
+    --docker-password={{ gitlab_deploy_token }}
+    --dry-run=client -o yaml
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _kube_system_imagepull_yaml
+  changed_when: false
+  no_log: true
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
+- name: Apply github-imagepull in kube-system
+  ansible.builtin.command: "kubectl apply -f -"
+  args:
+    stdin: "{{ _kube_system_imagepull_yaml.stdout }}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _kube_system_imagepull_apply
+  changed_when: "'created' in _kube_system_imagepull_apply.stdout or 'configured' in _kube_system_imagepull_apply.stdout"
+  no_log: true
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
 - name: Display cluster info
   ansible.builtin.command: kubectl get nodes -o wide
   environment:
