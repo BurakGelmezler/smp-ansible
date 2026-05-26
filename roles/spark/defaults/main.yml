@@ -108,18 +108,22 @@ spark_numpy_version: ""  # "" = latest from pip; pin e.g. "1.26.4" if needed
 #     - "pandas==2.3.3"
 spark_pip_packages: []
 
-# When true, install Python 3.11 alongside the system Python (3.9 on
-# Rocky 9). Required for any Spark job that imports `pyspark` directly:
-# pyspark 4.x's module body uses Python 3.10+ union-type syntax
-# (`int | None`) which trips ImportError on 3.9. Off by default so
-# non-pyspark jobs (rfm, bestchannel, inbox_load, ...) keep running
-# under the current 3.9 toolchain without churn.
-spark_python311_enabled: false
+# When true, install the operator-pinned alt Python version alongside
+# the system Python (3.9 on Rocky 9). Required for any Spark job that
+# imports `pyspark` directly: pyspark 4.x's module body uses Python
+# 3.10+ union-type syntax (`int | None`) which trips ImportError on
+# 3.9. Off by default so non-pyspark jobs (rfm, bestchannel, inbox_load,
+# ...) keep running under the current 3.9 toolchain without churn.
+spark_python_alt_enabled: false
 
-# pip packages to install under python3.11 when the toggle is on.
-# Mirrors what the CDP Spark jobs need at runtime. Pin versions so a
-# transitive bump doesn't surprise PROD between rolls.
-spark_python311_pip_packages:
+# Which alt Python to install. Tracks the latest available Rocky 9
+# appstream package (3.12 as of 2026-05-26; 3.13/3.14 not yet in repo).
+# Bump as Rocky ships newer rpms.
+spark_python_alt_version: "3.12"
+
+# pip packages to install under the alt Python when the toggle is on.
+# Mirrors what the CDP Spark jobs need at runtime.
+spark_python_alt_pip_packages:
   - beautifulsoup4==4.14.3
   - numpy==2.0.2
   - pandas==2.3.3

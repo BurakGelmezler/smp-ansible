@@ -98,6 +98,10 @@ all:
     #   * `playbooks/preflight.yml` ile kapasite + erisim dogrulama
     # SSH: root password (`Odc123456!`, vault.yml'da yok — gecici, devreye
     # alininca thor user provisioned + key-based auth'a gecilir).
+    #
+    # NOTE: when this host is promoted into a real `spark` group, set
+    # `spark_python_alt_enabled: true` in its vars block (matches DEV/UAT
+    # so pyspark-importing jobs work on Rocky 9's 3.9 system Python).
     spare:
       hosts:
         zrh-y-sprk-01:

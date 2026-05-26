@@ -99,6 +99,11 @@ all:
         spark_worker_memory: "24g"     # VM RAM 32 GB → JVM headroom için 24g
         spark_driver_memory: "2g"
         spark_executor_memory: "4g"
+        # Install the operator-pinned alt Python (3.12 default) alongside
+        # system 3.9 so CDP jobs that `import pyspark` (semantic_category_job,
+        # future funnel_event_flatten_job) work — pyspark 4.x's module body
+        # uses 3.10+ union-type syntax that ImportError's on 3.9.
+        spark_python_alt_enabled: true
       hosts:
         uat-x-sprk-01: { ansible_host: 10.111.109.36, spark_role: master }
         uat-x-sprk-02: { ansible_host: 10.111.109.37, spark_role: worker }
