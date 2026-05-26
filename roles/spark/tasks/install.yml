@@ -20,22 +20,165 @@
     path: /etc/profile.d/spark-python311.sh
     state: absent
 
-- name: Install alt Python alongside system Python
+# ---------------- Alt Python (3.12 by default) ----------------
+# pyspark 4.x's module body uses Python 3.10+ union-type syntax
+# (`int | None`) — fails to import under Rocky 9's system 3.9.
+#
+# Two paths depending on whether the host has direct internet access:
+#   use_internal_mirror=true  → pull mirrored RPMs + wheels from GHCR
+#                               (multi-layer OCI artifacts pushed by
+#                               platform-artifacts/scripts/sync-python-alt.sh)
+#                               and install OFFLINE (--disablerepo / --no-index)
+#   use_internal_mirror=false → direct dnf appstream + pip PyPI (DEV pattern)
+#
+# Artifact shapes pushed by sync-python-alt.sh (verified 2026-05-26):
+#   ghcr.io/smartmessage/vendor_rpms_python_alt:<spark_python_alt_version>
+#     → one OCI artifact per .rpm via mirror::push_local in a loop. NOTE:
+#       the script's idempotency check (oras manifest fetch) currently makes
+#       only the FIRST RPM in the loop land — see PR comment / report. The
+#       fetch logic below pulls every layer present in the manifest so when
+#       the upstream script is fixed to a single multi-layer push (matching
+#       the wheel pattern) this role automatically picks up all RPMs without
+#       further change.
+#   ghcr.io/smartmessage/pypi_py312:<spark_python_alt_version>
+#     → single multi-layer OCI artifact; one .whl per layer
+#       (--artifact-type application/vnd.smartmessage.pypi.v1).
+#
+# ghcr-pull (roles/ghcr-pull) only extracts a single layer per call. To pull
+# every layer from a multi-layer artifact we hit the GHCR HTTP V2 API
+# directly here (same auth flow ghcr-pull uses).
+
+- name: alt-python | direct dnf appstream install
   ansible.builtin.dnf:
     name:
       - "python{{ spark_python_alt_version }}"
       - "python{{ spark_python_alt_version }}-pip"
     state: present
-  when: spark_python_alt_enabled | bool
+  when:
+    - spark_python_alt_enabled | bool
+    - not (use_internal_mirror | default(false) | bool)
 
-- name: Install pip packages under alt Python
+- name: alt-python | direct PyPI pip install
   ansible.builtin.pip:
     name: "{{ spark_python_alt_pip_packages }}"
     state: present
     executable: "pip{{ spark_python_alt_version }}"
-  when: spark_python_alt_enabled | bool
+  when:
+    - spark_python_alt_enabled | bool
+    - not (use_internal_mirror | default(false) | bool)
 
-- name: Export PYSPARK_PYTHON for spark+spark-submit (alt Python)
+# --- Mirrored path (airgap) ---
+
+- name: alt-python | mirror | create staging dirs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - /tmp/spark-python-alt
+    - /tmp/spark-python-alt/rpms
+    - /tmp/spark-python-alt/wheels
+  when:
+    - spark_python_alt_enabled | bool
+    - use_internal_mirror | default(false) | bool
+
+- name: alt-python | mirror | fetch every layer of vendor_rpms_python_alt + pypi_py312
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+
+      REPO_BASE="$(echo '{{ artifact_base_url }}' | sed -E 's#^https?://##;s#^ghcr\.io/##')"
+      TAG="{{ spark_python_alt_version }}"
+
+      pull_all_layers() {
+        local pkg="$1" dest_dir="$2"
+        local repo="${REPO_BASE}/${pkg}"
+
+        local auth_param=()
+        if [ -n "${GHCR_PAT:-}" ]; then
+          auth_param=(-u "x:${GHCR_PAT}")
+        fi
+        local token_resp
+        token_resp=$(curl -fsSL "${auth_param[@]}" \
+          "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull")
+        local token
+        token=$(echo "$token_resp" | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+
+        local manifest
+        manifest=$(curl -fsSL \
+          -H "Authorization: Bearer $token" \
+          -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json" \
+          "https://ghcr.io/v2/${repo}/manifests/${TAG}")
+
+        # Emit one "<digest> <filename>" line per layer. Filename comes from
+        # the OCI layer annotation org.opencontainers.image.title (set by
+        # `oras push <file>:<media-type>` automatically).
+        echo "$manifest" | python3 -c 'import json,sys; m=json.load(sys.stdin); [print(l["digest"], (l.get("annotations") or {}).get("org.opencontainers.image.title") or ("layer-" + str(i) + ".bin")) for i,l in enumerate(m.get("layers", []))]' | while read -r digest fname; do
+          local out="${dest_dir}/${fname}"
+          if [ -f "$out" ]; then
+            continue
+          fi
+          curl -fsSL -H "Authorization: Bearer $token" \
+            "https://ghcr.io/v2/${repo}/blobs/${digest}" -o "${out}.tmp"
+          mv -f "${out}.tmp" "$out"
+        done
+      }
+
+      pull_all_layers "vendor_rpms_python_alt" "/tmp/spark-python-alt/rpms"
+      pull_all_layers "pypi_py312"             "/tmp/spark-python-alt/wheels"
+
+      echo "RPMs: $(ls /tmp/spark-python-alt/rpms | wc -l)"
+      echo "Wheels: $(ls /tmp/spark-python-alt/wheels | wc -l)"
+    executable: /bin/bash
+  environment:
+    GHCR_PAT: "{{ gitlab_deploy_token | default(github_token | default('')) }}"
+  register: _alt_python_pull
+  changed_when: _alt_python_pull.rc == 0
+  when:
+    - spark_python_alt_enabled | bool
+    - use_internal_mirror | default(false) | bool
+
+- name: alt-python | mirror | install RPMs offline (no repo, no gpg)
+  # --disablerepo='*' forces dnf to resolve ONLY against the local .rpm set
+  # so no public AppStream lookup is attempted (airgap requirement). dnf will
+  # still walk transitive deps within the provided files. --nogpgcheck because
+  # GHCR-pulled RPMs come without the AppStream GPG ring on this host.
+  ansible.builtin.shell:
+    cmd: >-
+      dnf install -y --disablerepo='*' --nogpgcheck
+      /tmp/spark-python-alt/rpms/*.rpm
+    executable: /bin/bash
+  register: _alt_python_rpm_install
+  changed_when: _alt_python_rpm_install.rc == 0
+  when:
+    - spark_python_alt_enabled | bool
+    - use_internal_mirror | default(false) | bool
+
+- name: alt-python | mirror | install pip wheels offline
+  # --no-index disables PyPI lookup, --find-links points at the local wheel
+  # cache. Lists every pip spec from spark_python_alt_pip_packages so any
+  # transitive deps not yet on the wheel set surface as a fail-fast error.
+  ansible.builtin.command: >-
+    /usr/bin/python{{ spark_python_alt_version }} -m pip install
+    --no-index --find-links=/tmp/spark-python-alt/wheels
+    {{ spark_python_alt_pip_packages | join(' ') }}
+  register: _alt_python_pip_install
+  changed_when: _alt_python_pip_install.rc == 0
+  when:
+    - spark_python_alt_enabled | bool
+    - use_internal_mirror | default(false) | bool
+
+- name: alt-python | mirror | clean staging dir
+  ansible.builtin.file:
+    path: /tmp/spark-python-alt
+    state: absent
+  when:
+    - spark_python_alt_enabled | bool
+    - use_internal_mirror | default(false) | bool
+
+# --- Common: PYSPARK_PYTHON env (both paths) ---
+
+- name: alt-python | export PYSPARK_PYTHON to /etc/profile.d
   ansible.builtin.copy:
     dest: /etc/profile.d/spark-python-alt.sh
     mode: '0644'
