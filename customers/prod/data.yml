@@ -95,6 +95,12 @@ all:
         prd-y-rbmq-02: { ansible_host: 10.51.165.203 }   # LSAPP-BLTRAB-02
         prd-y-rbmq-03: { ansible_host: 10.51.165.204 }   # LSAPP-BLTRAB-03
 
+    # --- Apache Spark — NOT PROVISIONED in PROD yet ---
+    # PROD has no spark hosts; the CDP Spark workload runs DEV-only today.
+    # When a PROD spark host is added, define the `spark` group here and
+    # set `spark_python_alt_enabled: true` in its vars block (matches DEV/UAT
+    # so pyspark-importing jobs work on Rocky 9's 3.9 system Python).
+
     # --- Exporters (node-exporter on all SmartMessage-owned hosts +
     # per-service exporters routed by exporters.yml playbook to matching
     # inventory group) ---

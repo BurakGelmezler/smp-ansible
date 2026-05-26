@@ -161,11 +161,11 @@ all:
         spark_worker_memory: "20g"
         spark_driver_memory: "2g"
         spark_executor_memory: "4g"
-        # Install Python 3.11 alongside system 3.9 so CDP jobs that
-        # `import pyspark` (semantic_category_job, future
-        # funnel_event_flatten_job) work — pyspark 4.x's module body
+        # Install the operator-pinned alt Python (3.12 default) alongside
+        # system 3.9 so CDP jobs that `import pyspark` (semantic_category_job,
+        # future funnel_event_flatten_job) work — pyspark 4.x's module body
         # uses 3.10+ union-type syntax that ImportError's on 3.9.
-        spark_python311_enabled: true
+        spark_python_alt_enabled: true
 
     # --- Optional: ClickHouse ---
     clickhouse:
