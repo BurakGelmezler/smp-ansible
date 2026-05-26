@@ -95,11 +95,33 @@ all:
         prd-y-rbmq-02: { ansible_host: 10.51.165.203 }   # LSAPP-BLTRAB-02
         prd-y-rbmq-03: { ansible_host: 10.51.165.204 }   # LSAPP-BLTRAB-03
 
-    # --- Apache Spark — NOT PROVISIONED in PROD yet ---
-    # PROD has no spark hosts; the CDP Spark workload runs DEV-only today.
-    # When a PROD spark host is added, define the `spark` group here and
-    # set `spark_python_alt_enabled: true` in its vars block (matches DEV/UAT
-    # so pyspark-importing jobs work on Rocky 9's 3.9 system Python).
+    # --- Apache Spark — CDP cluster (3-node, hardened) ---
+    # Hardened: root SSH + password disabled cluster-wide on these hosts;
+    # access only via thor + ~/.ssh/thor_prod_spark_ed25519 ed25519 key.
+    # See group_vars/all/main.yml line 148 + docs/PROD-ACCESS.md §99.
+    # The dedicated key (NOT the cluster-wide ~/.ssh/prod-thor) is mandatory —
+    # the spark VMs accept only this pubkey, so the group MUST override the
+    # default ansible_ssh_private_key_file inherited from group_vars/all/main.yml.
+    spark:
+      vars:
+        ansible_user: thor
+        ansible_ssh_private_key_file: "~/.ssh/thor_prod_spark_ed25519"
+        # spark cluster + TLS are MANAGED outside Ansible today (hardened
+        # standalone install). Leave the cluster + tls roles disabled — this
+        # inventory entry exists only so the alt-Python install task (and
+        # future exporter) can target these hosts via --tags / --limit.
+        spark_cluster_enabled: false
+        spark_tls_enabled: false
+        # Install the operator-pinned alt Python (3.12 default) alongside
+        # system 3.9 so CDP jobs that `import pyspark` (semantic_category_job,
+        # future funnel_event_flatten_job) work — pyspark 4.x's module body
+        # uses 3.10+ union-type syntax that ImportError's on 3.9. Matches
+        # DEV/UAT (PR #184).
+        spark_python_alt_enabled: true
+      hosts:
+        prd-y-sprk-01: { ansible_host: 10.51.165.205, spark_role: master }
+        prd-y-sprk-02: { ansible_host: 10.51.165.206, spark_role: worker }
+        prd-y-sprk-03: { ansible_host: 10.51.165.207, spark_role: worker }
 
     # --- Exporters (node-exporter on all SmartMessage-owned hosts +
     # per-service exporters routed by exporters.yml playbook to matching
@@ -111,3 +133,4 @@ all:
         mongodb:
         redis:
         rabbitmq:
+        spark:
