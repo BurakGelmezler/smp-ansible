@@ -108,6 +108,29 @@ spark_numpy_version: ""  # "" = latest from pip; pin e.g. "1.26.4" if needed
 #     - "pandas==2.3.3"
 spark_pip_packages: []
 
+# When true, install Python 3.11 alongside the system Python (3.9 on
+# Rocky 9). Required for any Spark job that imports `pyspark` directly:
+# pyspark 4.x's module body uses Python 3.10+ union-type syntax
+# (`int | None`) which trips ImportError on 3.9. Off by default so
+# non-pyspark jobs (rfm, bestchannel, inbox_load, ...) keep running
+# under the current 3.9 toolchain without churn.
+spark_python311_enabled: false
+
+# pip packages to install under python3.11 when the toggle is on.
+# Mirrors what the CDP Spark jobs need at runtime. Pin versions so a
+# transitive bump doesn't surprise PROD between rolls.
+spark_python311_pip_packages:
+  - beautifulsoup4==4.14.3
+  - numpy==2.0.2
+  - pandas==2.3.3
+  - pika==1.4.1
+  - psycopg2-binary==2.9.11
+  - pymongo==4.16.0
+  - requests==2.25.1
+  - scikit-learn==1.6.1
+  - sentence-transformers==5.1.2
+  - torch==2.8.0
+
 # Download — branches on use_internal_mirror (Generic Package layout)
 # Upstream: downloads.apache.org for current, archive.apache.org for older.
 #
