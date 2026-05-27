@@ -44,3 +44,17 @@ spark.ssl.needClientAuth          false
 spark.ssl.historyServer.enabled   true
 spark.ssl.ui.enabled              true
 {% endif %}
+
+# --- Prometheus metrics (PrometheusServlet) ---
+# Exposes Spark master/worker/driver/executor metrics via HTTP for
+# Prometheus scrape. The matching scrape targets live in smp-helm's
+# kube-prometheus values (job: spark-cluster). spark.ui.prometheus.enabled
+# turns on the Web UI Prometheus endpoint as well so the standalone UI
+# port (8080/8081) becomes scrapable too — used for liveness probes and
+# Hubble/Cilium connection-pattern dashboards.
+spark.metrics.conf.*.sink.prometheusServlet.class               org.apache.spark.metrics.sink.PrometheusServlet
+spark.metrics.conf.master.sink.prometheusServlet.path           /metrics/master/prometheus/
+spark.metrics.conf.applications.sink.prometheusServlet.path     /metrics/applications/prometheus/
+spark.metrics.conf.driver.sink.prometheusServlet.path           /metrics/prometheus
+spark.metrics.conf.executor.sink.prometheusServlet.path         /metrics/prometheus
+spark.ui.prometheus.enabled                                     true
