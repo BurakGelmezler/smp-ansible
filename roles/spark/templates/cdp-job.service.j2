@@ -7,7 +7,7 @@
    oneshot services set TimeoutStartSec to bound a single run.
 #}
 [Unit]
-Description={{ item.description }}
+Description={{ item.service_description | default(item.description) }}
 After=network-online.target
 Wants=network-online.target
 
@@ -31,5 +31,7 @@ TimeoutStopSec={{ item.timeout_stop_sec | default("30s") }}
 TimeoutStartSec={{ item.timeout | default("1h") }}
 {% endif %}
 
+{% if item.install | default(true) %}
 [Install]
 WantedBy=multi-user.target
+{% endif %}
