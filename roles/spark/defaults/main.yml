@@ -244,6 +244,14 @@ spark_firewall_ports:
 #   cdp_jobs: "{{ cdp_jobs_default | map(...) | list }}"
 # or replace the list entirely for that env.
 
+# Environment name used as the --env argument by jobs that need it
+# (set per env in customers/<env>/group_vars/spark.yml).
+env_name: dev
+
+# Vault HTTP address used by spark host jobs (NodePort URL on the
+# matching env K8s cluster). Override per env via group_vars/spark.yml.
+vault_addr_http: "http://10.111.46.61:30820"
+
 cdp_user: spark
 cdp_group: spark
 cdp_repo_path: /opt/cdp/smp.cdp.spark-repo
@@ -253,7 +261,7 @@ cdp_env_file: /etc/cdp-spark/env
 # 14 oneshot jobs + 1 daemon. Calendar / timeout / env vars mirror the
 # 2026-05-27 live state on dev-x-sprk-01. Inline rationale per ceiling
 # preserved from the original hand-maintained units.
-cdp_jobs:
+spark_jobs:
 
   # ── pymongo daily / 6-hourly batch jobs ────────────────────────────────
   - name: cdp-rfm-pymongo
@@ -458,3 +466,22 @@ cdp_jobs:
       description: "Run CDP Inbox Saturation aggregation daily"
       calendar: "*-*-* 03:30:00"
       randomized_delay: 5min
+
+  # ── Archive: campaign migration (smp.archive.spark-repo) ──────────────
+  - name: smp-archive-campaign
+    description: "SMP Archive eligible-campaign migration (one-shot, idempotent)"
+    service_description: "SMP Archive — eligible-campaign archive job (one-shot, idempotent)"
+    working_directory: /opt/cdp/smp.archive.spark-repo
+    exec: "/bin/bash -lc 'export VAULT_TOKEN=$(cat /etc/cdp-spark/vault-token); /usr/bin/python3 -m campaign.archive_campaign_job --env {{ env_name }} --batch-size 10 --skip-live-cleanup'"
+    env:
+      VAULT_ADDR: "{{ vault_addr_http }}"
+      PYTHONPATH: /opt/cdp/smp.archive.spark-repo
+    timeout: 4h
+    log: smp-archive-campaign.log
+    timer:
+      # Start disabled everywhere — operator opts in per env after a
+      # manual smoke confirms the archive write path is healthy.
+      enabled: false
+      description: "Fire smp-archive-campaign once a day"
+      calendar: "*-*-* 03:00:00"
+      randomized_delay: 10min
