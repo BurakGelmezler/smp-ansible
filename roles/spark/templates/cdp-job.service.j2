@@ -21,13 +21,15 @@ Environment={{ k }}={{ v }}
 {% endfor %}
 EnvironmentFile=-{{ cdp_env_file }}
 ExecStart={{ item.exec }}
-StandardOutput=append:{{ cdp_log_dir }}/{{ item.log }}
-StandardError=append:{{ cdp_log_dir }}/{{ item.log }}
 {% if (item.type | default("oneshot")) == "simple" %}
 Restart={{ item.restart | default("on-failure") }}
 RestartSec={{ item.restart_sec | default("10s") }}
 TimeoutStopSec={{ item.timeout_stop_sec | default("30s") }}
+StandardOutput=append:{{ cdp_log_dir }}/{{ item.log }}
+StandardError=append:{{ cdp_log_dir }}/{{ item.log }}
 {% else %}
+StandardOutput=append:{{ cdp_log_dir }}/{{ item.log }}
+StandardError=append:{{ cdp_log_dir }}/{{ item.log }}
 TimeoutStartSec={{ item.timeout | default("1h") }}
 {% endif %}
 

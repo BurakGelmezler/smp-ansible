@@ -309,6 +309,7 @@ cdp_jobs:
 
   - name: cdp-rfm-contact-sync
     description: "CDP RFM -> AU_Contact predicted-field sync (PM_RFM bridge, pymongo)"
+    service_description: "CDP RFM → AU_Contact predicted-field sync (PM_RFM bridge, pymongo)"
     exec: "{{ cdp_repo_path }}/scripts/submit_rfm_contact_sync.sh"
     env: { ENV: prod }
     timeout: 2h
