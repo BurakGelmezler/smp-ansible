@@ -21,6 +21,10 @@
   ansible.builtin.include_tasks: cluster.yml
   when: spark_cluster_enabled | bool
 
+- name: Include CDP systemd units (only when cdp_jobs is defined)
+  ansible.builtin.include_tasks: cdp.yml
+  when: cdp_jobs is defined and (cdp_jobs | length > 0)
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"
