@@ -1,15 +1,15 @@
 ---
 # =============================================================================
-# CDP systemd units — service + (optional) timer per job.
+# Spark host systemd jobs (CDP + archive) — service + (optional) timer per job.
 # =============================================================================
 # The CDP Spark host runs 15 batch / daemon jobs that previously lived as
 # hand-maintained /etc/systemd/system/cdp-*.{service,timer} files. This
-# tasks file iterates `cdp_jobs` (defaults/cdp_jobs.yml) and templates each
-# unit through cdp-job.service.j2 / cdp-job.timer.j2.
+# tasks file iterates `spark_jobs` (defaults/spark_jobs.yml) and templates each
+# unit through spark-host-job.service.j2 / spark-host-job.timer.j2.
 #
 # Initial set extracted from dev-x-sprk-01 on 2026-05-27 — see PR description
 # for the live-unit-to-ansible cutover history. Per-env overrides go in
-# customers/<env>/group_vars/spark.yml; do NOT edit cdp_jobs in defaults.
+# customers/<env>/group_vars/spark.yml; do NOT edit spark_jobs in defaults.
 #
 # Enablement rules:
 #   - Daemon services (item.type == "simple", e.g. funnel-executor) take
@@ -19,55 +19,55 @@
 #   - Jobs without item.timer (e.g. seg-flat-full, manual-only) are left
 #     disabled and run on demand via `systemctl start <name>.service`.
 
-- name: "CDP — service unit files"
+- name: "Spark host jobs — service unit files"
   ansible.builtin.template:
-    src: cdp-job.service.j2
+    src: spark-host-job.service.j2
     dest: "/etc/systemd/system/{{ item.name }}.service"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ cdp_jobs }}"
+  loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
   notify: reload-systemd
-  tags: [spark, cdp, cdp-units]
+  tags: [spark, jobs, spark-host-jobs]
 
-- name: "CDP — timer unit files"
+- name: "Spark host jobs — timer unit files"
   ansible.builtin.template:
-    src: cdp-job.timer.j2
+    src: spark-host-job.timer.j2
     dest: "/etc/systemd/system/{{ item.name }}.timer"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ cdp_jobs }}"
+  loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.timer is defined
   notify: reload-systemd
-  tags: [spark, cdp, cdp-units]
+  tags: [spark, jobs, spark-host-jobs]
 
-- name: "CDP — flush handlers (daemon-reload before enable)"
+- name: "Spark host jobs — flush handlers (daemon-reload before enable)"
   ansible.builtin.meta: flush_handlers
-  tags: [spark, cdp, cdp-units]
+  tags: [spark, jobs, spark-host-jobs]
 
-- name: "CDP — enable daemon services (Type=simple)"
+- name: "Spark host jobs — enable daemon services (Type=simple)"
   ansible.builtin.systemd:
     name: "{{ item.name }}.service"
     enabled: "{{ (item.enabled | default(false)) | bool }}"
     state: "{{ 'started' if (item.enabled | default(false)) else 'stopped' }}"
-  loop: "{{ cdp_jobs }}"
+  loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
   when: (item.type | default('oneshot')) == 'simple'
-  tags: [spark, cdp, cdp-units]
+  tags: [spark, jobs, spark-host-jobs]
 
-- name: "CDP — enable timers"
+- name: "Spark host jobs — enable timers"
   ansible.builtin.systemd:
     name: "{{ item.name }}.timer"
     enabled: "{{ (item.timer.enabled | default(false)) | bool }}"
     state: "{{ 'started' if (item.timer.enabled | default(false)) else 'stopped' }}"
-  loop: "{{ cdp_jobs }}"
+  loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.timer is defined
-  tags: [spark, cdp, cdp-units]
+  tags: [spark, jobs, spark-host-jobs]
