@@ -315,7 +315,7 @@ cdp_jobs:
     log: cdp-rfm-contact-sync.log
     timer:
       enabled: false
-      description: "Run CDP RFM -> AU_Contact predicted-field sync daily"
+      description: "Run CDP RFM → AU_Contact predicted-field sync daily"
       calendar: "*-*-* 08:30:00"   # ~30min after RFM 06:10 expected finish
       randomized_delay: 2min
 
@@ -355,7 +355,7 @@ cdp_jobs:
 
   - name: cdp-funnel-executor
     description: "CDP Funnel executor daemon - RabbitMQ -> spark-submit funnel_execution_job.py"
-    service_description: "CDP Funnel executor daemon - RabbitMQ -> spark-submit funnel_execution_job.py -> publish funnel.execution.completed"
+    service_description: "CDP Funnel executor daemon — RabbitMQ → spark-submit funnel_execution_job.py → publish funnel.execution.completed"
     type: simple
     exec: "{{ cdp_repo_path }}/scripts/funnel_executor_daemon.py --rabbit-uri ${RABBIT_URI} --queue funnel.execution.requested --completed-exchange funnel.execution.completed --max-concurrent ${FUNNEL_MAX_CONCURRENT}"
     env:
@@ -395,6 +395,7 @@ cdp_jobs:
     log: cdp-churn-prediction.log
     timer:
       enabled: false   # DEV has 0 events -> single-class training; PROD opt-in
+      install: false  # live unit has no [Install] section; timer is static
       description: "Run CDP Churn Prediction daily"
       calendar: "*-*-* 04:30:00"
       randomized_delay: 5min
@@ -408,6 +409,7 @@ cdp_jobs:
     log: cdp-clv-prediction.log
     timer:
       enabled: false
+      install: false  # live unit has no [Install] section; timer is static
       description: "Run CDP CLV Prediction daily"
       calendar: "*-*-* 05:30:00"
       randomized_delay: 5min
@@ -421,6 +423,7 @@ cdp_jobs:
     log: cdp-predictive-segmentation.log
     timer:
       enabled: false
+      install: false  # live unit has no [Install] section; timer is static
       description: "Run CDP Predictive Segmentation daily"
       calendar: "*-*-* 06:30:00"
       randomized_delay: 5min
@@ -430,7 +433,10 @@ cdp_jobs:
     description: "CDP GDELT events ingest (geo-events for trend insight)"
     service_description: "CDP GDELT 2.0 daily TR events fetcher"
     exec: "{{ cdp_repo_path }}/scripts/submit_gdelt_events.sh"
-    env: { ENV: prod }
+    env: 
+      ENV: dev
+      SPARK_HOME: /opt/spark
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk
     timeout: 30min
     log: cdp-gdelt-events.log
     timer:
@@ -443,7 +449,7 @@ cdp_jobs:
     description: "CDP Inbox load (incoming SMS / email -> CDP_INBOX)"
     service_description: "CDP Inbox Saturation aggregation PROD (pymongo, daily)"
     exec: "{{ cdp_repo_path }}/scripts/submit_inbox_load.sh"
-    env: { ENV: prod }
+    env: { ENV: prod, WINDOWS: "7,30" }
     timeout: 2h
     log: cdp-inbox-load.log
     timer:

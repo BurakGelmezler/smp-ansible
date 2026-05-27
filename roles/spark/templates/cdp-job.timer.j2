@@ -12,5 +12,7 @@ Persistent=true
 RandomizedDelaySec={{ item.timer.randomized_delay }}
 {% endif %}
 
+{% if item.timer.install | default(true) %}
 [Install]
 WantedBy=timers.target
+{% endif %}
