@@ -227,3 +227,204 @@ spark_firewall_ports:
   - "{{ spark_worker_https_port }}/tcp"
   - "{{ spark_history_port }}/tcp"
   - "{{ spark_blockmanager_port }}/tcp"
+
+# =============================================================================
+# CDP jobs — systemd unit catalog
+# =============================================================================
+# Hand-extracted from dev-x-sprk-01 /etc/systemd/system/cdp-*.{service,timer}
+# on 2026-05-27. The role's tasks/cdp.yml renders one .service per item +
+# one .timer when item.timer is defined.
+#
+# `item.enabled` applies to daemon services (Type=simple);
+# `item.timer.enabled` applies to timer-driven jobs. Both default false so a
+# fresh host is dormant until an operator opts in.
+#
+# Per-env overrides belong in customers/<env>/group_vars/spark.yml — don't
+# edit the defaults list when only one env should differ. Pattern:
+#   cdp_jobs: "{{ cdp_jobs_default | map(...) | list }}"
+# or replace the list entirely for that env.
+
+cdp_user: spark
+cdp_group: spark
+cdp_repo_path: /opt/cdp/smp.cdp.spark-repo
+cdp_log_dir: /data/spark/logs
+cdp_env_file: /etc/cdp-spark/env
+
+# 14 oneshot jobs + 1 daemon. Calendar / timeout / env vars mirror the
+# 2026-05-27 live state on dev-x-sprk-01. Inline rationale per ceiling
+# preserved from the original hand-maintained units.
+cdp_jobs:
+
+  # ── pymongo daily / 6-hourly batch jobs ────────────────────────────────
+  - name: cdp-rfm-pymongo
+    description: "CDP RFM PROD (pymongo + Mongo aggregation, no Spark)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_rfm_pymongo.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-rfm-pymongo.log
+    timer:
+      enabled: true   # primary RFM pipeline — live on DEV 2026-05-27
+      calendar: "*-*-* 00,06,12,18:10:00"
+      randomized_delay: 5min
+
+  - name: cdp-bestchannel-pymongo
+    description: "CDP BestChannel PROD (pymongo + Mongo aggregation)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_bestchannel_pymongo.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-bestchannel-pymongo.log
+    timer:
+      enabled: true
+      calendar: "*-*-* 00,06,12,18:14:00"   # +4 min after RFM
+      randomized_delay: 5min
+
+  - name: cdp-sendingtime-pymongo
+    description: "CDP Sending-time PROD (pymongo, multi-window)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_sendingtime_pymongo.sh"
+    env: { ENV: prod, WINDOWS: "7,30" }
+    timeout: 6h
+    log: cdp-sendingtime-pymongo.log
+    timer:
+      enabled: true
+      calendar: "*-*-* 00,06,12,18:17:00"   # +7 min after RFM
+      randomized_delay: 5min
+
+  - name: cdp-nba-pymongo
+    description: "CDP Next-Best-Action PROD (pymongo)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_nba_pymongo.sh"
+    env: { ENV: prod }
+    timeout: 2h
+    log: cdp-nba-pymongo.log
+    timer:
+      enabled: false   # not yet promoted on DEV
+      calendar: "*-*-* 03,09,15,21:30:00"
+      randomized_delay: 5min
+
+  - name: cdp-rfm-contact-sync
+    description: "CDP RFM -> AU_Contact predicted-field sync (PM_RFM bridge, pymongo)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_rfm_contact_sync.sh"
+    env: { ENV: prod }
+    timeout: 2h
+    log: cdp-rfm-contact-sync.log
+    timer:
+      enabled: false
+      calendar: "*-*-* 08:30:00"   # ~30min after RFM 06:10 expected finish
+      randomized_delay: 5min
+
+  # ── SEG_Flat (full + incremental sharing the same script) ─────────────
+  - name: cdp-seg-flat-incremental
+    description: "CDP SEG_Flat Incremental Sync PROD (pymongo, dirty-contact upsert)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_seg_flat.sh"
+    env: { ENV: prod, MODE: incremental, SINCE_HOURS: "0.25" }
+    timeout: 10min   # 15-min timer cadence — must not overlap next fire
+    log: cdp-seg-flat.log
+    timer:
+      enabled: true
+      calendar: "*-*-* *:0/15:00"
+      randomized_delay: 5min
+
+  - name: cdp-seg-flat-full
+    description: "CDP SEG_Flat Full Sync PROD (pymongo, chunked, drop+rebuild)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_seg_flat.sh"
+    env: { ENV: prod, MODE: full }
+    timeout: 8h
+    log: cdp-seg-flat.log
+    # No timer — full rebuild is operator-triggered only.
+
+  # ── Funnel: oneshot flatten + daemon executor ─────────────────────────
+  - name: cdp-funnel-flatten
+    description: "CDP Funnel event flatten PROD (pymongo, every 2h)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_funnel_flatten.sh"
+    env: { ENV: prod }
+    timeout: 2h
+    log: cdp-funnel-flatten.log
+    timer:
+      enabled: true
+      calendar: "*-*-* 00/2:00:00"
+      randomized_delay: 5min
+
+  - name: cdp-funnel-executor
+    description: "CDP Funnel executor daemon - RabbitMQ -> spark-submit funnel_execution_job.py"
+    type: simple
+    exec: "{{ cdp_repo_path }}/scripts/funnel_executor_daemon.py --rabbit-uri ${RABBIT_URI} --queue funnel.execution.requested --completed-exchange funnel.execution.completed --max-concurrent ${FUNNEL_MAX_CONCURRENT}"
+    env:
+      ENV: dev
+      SPARK_HOME: /opt/spark
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk
+      PYTHONUNBUFFERED: "1"
+    log: cdp-funnel-executor.log
+    restart: on-failure
+    restart_sec: "10s"
+    timeout_stop_sec: "30s"
+    enabled: true   # daemon — keeps the RabbitMQ consumer alive
+
+  # ── Daily AI / ML jobs ────────────────────────────────────────────────
+  - name: cdp-semantic-category
+    description: "CDP AI Semantic Category job (sentence-transformers + Common LLM)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_semantic_category.sh"
+    env:
+      ENV: dev
+      SPARK_HOME: /opt/spark
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk
+    timeout: 6h
+    log: cdp-semantic-category.log
+    timer:
+      enabled: false   # daily 02:05 once enough campaign content lands
+      calendar: "*-*-* 02:05:00"
+      randomized_delay: 10min
+
+  - name: cdp-churn-prediction
+    description: "CDP Churn Prediction PROD (pymongo + scikit-learn, daily)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_churn_prediction.sh"
+    env: { ENV: prod }
+    timeout: 4h
+    log: cdp-churn-prediction.log
+    timer:
+      enabled: false   # DEV has 0 events -> single-class training; PROD opt-in
+      calendar: "*-*-* 04:30:00"
+      randomized_delay: 5min
+
+  - name: cdp-clv-prediction
+    description: "CDP CLV Prediction PROD (pymongo + scikit-learn, daily)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_clv_prediction.sh"
+    env: { ENV: prod }
+    timeout: 4h
+    log: cdp-clv-prediction.log
+    timer:
+      enabled: false
+      calendar: "*-*-* 05:30:00"
+      randomized_delay: 5min
+
+  - name: cdp-predictive-segmentation
+    description: "CDP Predictive Segmentation PROD (pymongo + scikit-learn, daily)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_predictive_segmentation.sh"
+    env: { ENV: prod }
+    timeout: 4h
+    log: cdp-predictive-segmentation.log
+    timer:
+      enabled: false
+      calendar: "*-*-* 06:30:00"
+      randomized_delay: 5min
+
+  # ── Loader / sync jobs ────────────────────────────────────────────────
+  - name: cdp-gdelt-events
+    description: "CDP GDELT events ingest (geo-events for trend insight)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_gdelt_events.sh"
+    env: { ENV: prod }
+    timeout: 30min
+    log: cdp-gdelt-events.log
+    timer:
+      enabled: false
+      calendar: "*-*-* 01:05:00"
+      randomized_delay: 10min
+
+  - name: cdp-inbox-load
+    description: "CDP Inbox load (incoming SMS / email -> CDP_INBOX)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_inbox_load.sh"
+    env: { ENV: prod }
+    timeout: 2h
+    log: cdp-inbox-load.log
+    timer:
+      enabled: false
+      calendar: "*-*-* 03:30:00"
+      randomized_delay: 5min
