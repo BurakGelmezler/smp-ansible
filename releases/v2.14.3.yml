@@ -107,6 +107,17 @@ versions:
   chrome: "147.0.7727.116"                # Google Chrome stable, RPM + DEB
   spamassassin: "4.0.2"                   # apache/spamassassin GitHub tag
 
+  # ---------- Voice / TTS (Voice Phase 1) ----------
+  # smp-piper-tts: self-hosted Piper TTS FastAPI HTTP wrapper. NOT a
+  # passthrough mirror — we build the image (smp-helm/.github/workflows/
+  # build-piper-tts-to-ghcr.yml) baking the Piper binary + two baseline
+  # voice models (tr_TR-dfki-medium, en_US-lessac-medium) into a
+  # FastAPI server matching SMP.Framework.Core.Tts.Providers.PiperTtsClient.
+  # Deployed via smp-helm/smp-piper-tts/ + customers/dev/smp-delivery/
+  # smp-piper-tts.yaml. CM Worker reaches it via SmartMessage:Tts:Piper:
+  # Endpoint = http://smp-piper-tts.smp-api.svc.cluster.local:8080.
+  smp_piper_tts: "1.0.0"
+
   # ---------- Infra misc ----------
   ingress_nginx: "v1.15.1"
   vault: "v1.21.4"                        # OSS son surum (GitHub 2026-04-14 v2.0.0 tag'i
