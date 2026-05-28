@@ -484,7 +484,12 @@ spark_jobs:
     # exits cleanly. In-flight campaign always finishes its transaction.
     # Full live cleanup (CM_CAMPAIGN.ISARCHIVED=true + CASCADE delete +
     # Mongo HW_* event purge) — smoke verified 2026-05-28.
-    exec: "/bin/bash -lc 'export VAULT_TOKEN=$(cat /etc/cdp-spark/vault-token); /usr/bin/python3 -m campaign.archive_campaign_job --env {{ env_name }} --batch-size 10 --end-time 08:00'"
+    #
+    # --workers 10: ThreadPoolExecutor parallelism inside each batch.
+    # PROD smoke 2026-05-28 measured ~6.8 s/campaign effective (~8× vs
+    # sequential 55 s baseline). PG conn budget = 2 × 10 + 1 = 21
+    # connections per run; pool comfortably handles it.
+    exec: "/bin/bash -lc 'export VAULT_TOKEN=$(cat /etc/cdp-spark/vault-token); /usr/bin/python3 -m campaign.archive_campaign_job --env {{ env_name }} --batch-size 10 --end-time 08:00 --workers 10'"
     env:
       VAULT_ADDR: "{{ vault_addr_http }}"
       PYTHONPATH: /opt/cdp/smp.archive.spark-repo
