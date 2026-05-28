@@ -1,0 +1,24 @@
+---
+# =============================================================================
+# PROD spark host overrides (prd-y-sprk-01/02/03)
+# =============================================================================
+# Applied when ansible runs against customers/prod/data.yml inventory.
+# Source of truth for the spark_jobs catalog lives in
+# roles/spark/defaults/main.yml. This file only sets env-specific values:
+#   - env_name + vault_addr_http
+#   - safety force-disables for catalog items not yet wired on PROD
+
+env_name: prod
+
+# PROD K8s Bulutistan Vault NodePort
+vault_addr_http: "http://10.51.165.163:30820"
+
+# Funnel infrastructure (RabbitMQ queue funnel.execution.requested +
+# CDP_FUNNEL_EVENT_FLAT collection + dependent UI surfaces) is DEV-validated
+# only. Keep these two disabled on PROD until the queue, the flatten output
+# collection, and the UI signoff are live. Flip these lists to empty once
+# the Funnel module is approved for PROD.
+spark_jobs_force_daemon_disabled:
+  - cdp-funnel-executor
+spark_jobs_force_timer_disabled:
+  - cdp-funnel-flatten

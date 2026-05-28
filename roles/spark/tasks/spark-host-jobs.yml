@@ -53,8 +53,8 @@
 - name: "Spark host jobs — enable daemon services (Type=simple)"
   ansible.builtin.systemd:
     name: "{{ item.name }}.service"
-    enabled: "{{ (item.enabled | default(false)) | bool }}"
-    state: "{{ 'started' if (item.enabled | default(false)) else 'stopped' }}"
+    enabled: "{{ (item.enabled | default(false)) and (item.name not in (spark_jobs_force_daemon_disabled | default([]))) }}"
+    state: "{{ 'started' if ((item.enabled | default(false)) and (item.name not in (spark_jobs_force_daemon_disabled | default([])))) else 'stopped' }}"
   loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
@@ -64,8 +64,8 @@
 - name: "Spark host jobs — enable timers"
   ansible.builtin.systemd:
     name: "{{ item.name }}.timer"
-    enabled: "{{ (item.timer.enabled | default(false)) | bool }}"
-    state: "{{ 'started' if (item.timer.enabled | default(false)) else 'stopped' }}"
+    enabled: "{{ (item.timer.enabled | default(false)) and (item.name not in (spark_jobs_force_timer_disabled | default([]))) }}"
+    state: "{{ 'started' if ((item.timer.enabled | default(false)) and (item.name not in (spark_jobs_force_timer_disabled | default([])))) else 'stopped' }}"
   loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"

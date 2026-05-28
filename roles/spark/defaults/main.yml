@@ -252,6 +252,13 @@ env_name: dev
 # matching env K8s cluster). Override per env via group_vars/spark.yml.
 vault_addr_http: "http://10.111.46.61:30820"
 
+# Per-host force-disable lists (used by tasks/spark-host-jobs.yml).
+# Names listed here are force-disabled even if the catalog has
+# enabled: true on them. Override in customers/<env>/group_vars/spark.yml
+# when PROD is not yet ready to consume a specific catalog item.
+spark_jobs_force_daemon_disabled: []
+spark_jobs_force_timer_disabled: []
+
 cdp_user: spark
 cdp_group: spark
 cdp_repo_path: /opt/cdp/smp.cdp.spark-repo
@@ -345,7 +352,7 @@ spark_jobs:
     description: "CDP SEG_Flat Full Sync PROD (pymongo, chunked, drop+rebuild)"
     exec: "{{ cdp_repo_path }}/scripts/submit_seg_flat.sh"
     env: { ENV: prod, MODE: full }
-    timeout: 8h
+    timeout: 16h
     log: cdp-seg-flat.log
     # No timer — full rebuild is operator-triggered only.
 
@@ -368,7 +375,7 @@ spark_jobs:
     type: simple
     exec: "{{ cdp_repo_path }}/scripts/funnel_executor_daemon.py --rabbit-uri ${RABBIT_URI} --queue funnel.execution.requested --completed-exchange funnel.execution.completed --max-concurrent ${FUNNEL_MAX_CONCURRENT}"
     env:
-      ENV: dev
+      ENV: "{{ env_name }}"
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk
       PYTHONUNBUFFERED: "1"
@@ -384,7 +391,7 @@ spark_jobs:
     service_description: "CDP AI Semantic Category job (sentence-transformers + OpenAI)"
     exec: "{{ cdp_repo_path }}/scripts/submit_semantic_category.sh"
     env:
-      ENV: dev
+      ENV: "{{ env_name }}"
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk
     timeout: 6h
@@ -443,10 +450,10 @@ spark_jobs:
     service_description: "CDP GDELT 2.0 daily TR events fetcher"
     exec: "{{ cdp_repo_path }}/scripts/submit_gdelt_events.sh"
     env: 
-      ENV: dev
+      ENV: "{{ env_name }}"
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk
-    timeout: 30min
+    timeout: 6h
     log: cdp-gdelt-events.log
     timer:
       enabled: false
