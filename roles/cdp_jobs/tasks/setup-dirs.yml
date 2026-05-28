@@ -1,0 +1,27 @@
+---
+- name: Create /etc/cdp-spark configuration directory
+  ansible.builtin.file:
+    path: "{{ cdp_config_dir }}"
+    state: directory
+    owner: "{{ cdp_spark_user }}"
+    group: "{{ cdp_spark_group }}"
+    mode: "0750"
+
+- name: Create Spark log directory for CDP jobs
+  ansible.builtin.file:
+    path: "{{ cdp_log_dir }}"
+    state: directory
+    owner: "{{ cdp_spark_user }}"
+    group: "{{ cdp_spark_group }}"
+    mode: "0755"
+
+- name: Ensure CDP repo working directory exists
+  ansible.builtin.file:
+    path: "{{ cdp_repo_path }}"
+    state: directory
+    owner: "{{ cdp_spark_user }}"
+    group: "{{ cdp_spark_group }}"
+    mode: "0755"
+  # Note: actual git clone is out of scope for this role;
+  # operators must ensure the repo is checked out at cdp_repo_path.
+  # This task ensures the directory has correct ownership.

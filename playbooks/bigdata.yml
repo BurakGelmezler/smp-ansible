@@ -19,6 +19,14 @@
     - role: spark
       tags: [spark, bigdata]
 
+- name: "CDP Batch Jobs"
+  hosts: spark
+  become: true
+  tags: [cdp-jobs, bigdata]
+  roles:
+    - role: cdp_jobs
+      when: cdp_jobs_enabled | default(false) | bool
+
 - name: "ClickHouse"
   hosts: clickhouse
   become: true

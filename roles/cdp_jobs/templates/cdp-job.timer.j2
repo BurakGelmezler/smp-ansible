@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Timer for: {{ item.desc }}
+
+[Unit]
+Description=Run {{ item.desc }} on schedule
+Requires=cdp-{{ item.name }}.service
+
+[Timer]
+OnCalendar={{ cdp_jobs_timers[item.name] | default('*-*-* 04:00:00') }}
+Persistent=true
+RandomizedDelaySec={{ cdp_jobs_timer_jitter }}
+
+[Install]
+WantedBy=timers.target
