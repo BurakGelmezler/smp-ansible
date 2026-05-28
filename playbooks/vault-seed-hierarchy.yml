@@ -146,6 +146,8 @@
           source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
       - { category: "data_layer", key: "mongo_permission",
           source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
+      - { category: "data_layer", key: "mongo_archive",
+          source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
       - { category: "data_layer", key: "redis_default",
           source: "generate_or_var", var_name: "vault_redis_password" }
       - { category: "data_layer", key: "redis_mta",
