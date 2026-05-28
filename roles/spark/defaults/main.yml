@@ -476,19 +476,29 @@ spark_jobs:
 
   # ── Archive: campaign migration (smp.archive.spark-repo) ──────────────
   - name: smp-archive-campaign
-    description: "SMP Archive eligible-campaign migration (one-shot, idempotent)"
-    service_description: "SMP Archive — eligible-campaign archive job (one-shot, idempotent)"
+    description: "SMP Archive eligible-campaign migration (overnight 01:00–08:00 window)"
+    service_description: "SMP Archive — eligible-campaign migration (overnight 01:00–08:00 window)"
     working_directory: /opt/cdp/smp.archive.spark-repo
-    exec: "/bin/bash -lc 'export VAULT_TOKEN=$(cat /etc/cdp-spark/vault-token); /usr/bin/python3 -m campaign.archive_campaign_job --env {{ env_name }} --batch-size 10 --skip-live-cleanup'"
+    # 01:00 → 08:00 host-local window. The job loops discover→process→repeat
+    # until wall-clock ≥ 08:00, then stops accepting new candidates and
+    # exits cleanly. In-flight campaign always finishes its transaction.
+    # Full live cleanup (CM_CAMPAIGN.ISARCHIVED=true + CASCADE delete +
+    # Mongo HW_* event purge) — smoke verified 2026-05-28.
+    exec: "/bin/bash -lc 'export VAULT_TOKEN=$(cat /etc/cdp-spark/vault-token); /usr/bin/python3 -m campaign.archive_campaign_job --env {{ env_name }} --batch-size 10 --end-time 08:00'"
     env:
       VAULT_ADDR: "{{ vault_addr_http }}"
       PYTHONPATH: /opt/cdp/smp.archive.spark-repo
-    timeout: 4h
+    # 8h hard ceiling — 1h of slack past the 08:00 cutoff for the last
+    # in-flight campaign to finish (worst-case ~2 min, but allow headroom
+    # for hydrators sweeping HW_* across large legacy collections).
+    timeout: 8h
     log: smp-archive-campaign.log
     timer:
-      # Start disabled everywhere — operator opts in per env after a
-      # manual smoke confirms the archive write path is healthy.
+      # Start disabled in the role default — this job archives + deletes
+      # live PG rows, so each env opts in explicitly. To enable on an env,
+      # add 'smp-archive-campaign' to spark_jobs_force_timer_enabled in
+      # customers/<env>/group_vars/spark.yml (see prod for a live example).
       enabled: false
-      description: "Fire smp-archive-campaign once a day"
-      calendar: "*-*-* 03:00:00"
+      description: "Fire smp-archive-campaign nightly at 01:00 (host local)"
+      calendar: "*-*-* 01:00:00"
       randomized_delay: 10min

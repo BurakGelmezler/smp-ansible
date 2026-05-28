@@ -22,3 +22,14 @@ spark_jobs_force_daemon_disabled:
   - cdp-funnel-executor
 spark_jobs_force_timer_disabled:
   - cdp-funnel-flatten
+
+# Catalog default for smp-archive-campaign is timer.enabled=false (each env
+# opts in after a smoke). PROD smoke 2026-05-28 covered:
+#   - Code path (PR #18/#19/#20): dual-source hydrator + verify gate fix +
+#     --end-time wall-clock window
+#   - 16 oldest-bucket campaigns: 10 archived (Mongo+S3+audit success),
+#     5 genuinely empty cleared via verify-gate fix, 1 full live-cleanup
+#     end-to-end (CM_SENDING/CM_MESSAGE_archive purged, ISARCHIVED=true)
+# Enable the timer → nightly 01:00 → 08:00 window starts pulling batches.
+spark_jobs_force_timer_enabled:
+  - smp-archive-campaign

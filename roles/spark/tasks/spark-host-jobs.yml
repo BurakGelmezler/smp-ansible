@@ -62,10 +62,14 @@
   tags: [spark, jobs, spark-host-jobs]
 
 - name: "Spark host jobs — enable timers"
+  # Effective state = (catalog default OR force-enabled list) AND NOT force-disabled list.
+  # force_timer_enabled lets a per-env group_vars file opt-in to a timer
+  # that's catalog-default-disabled (e.g. smp-archive-campaign on PROD).
+  # force_timer_disabled is the safety brake — wins over both.
   ansible.builtin.systemd:
     name: "{{ item.name }}.timer"
-    enabled: "{{ (item.timer.enabled | default(false)) and (item.name not in (spark_jobs_force_timer_disabled | default([]))) }}"
-    state: "{{ 'started' if ((item.timer.enabled | default(false)) and (item.name not in (spark_jobs_force_timer_disabled | default([])))) else 'stopped' }}"
+    enabled: "{{ ((item.timer.enabled | default(false)) or (item.name in (spark_jobs_force_timer_enabled | default([])))) and (item.name not in (spark_jobs_force_timer_disabled | default([]))) }}"
+    state: "{{ 'started' if (((item.timer.enabled | default(false)) or (item.name in (spark_jobs_force_timer_enabled | default([])))) and (item.name not in (spark_jobs_force_timer_disabled | default([])))) else 'stopped' }}"
   loop: "{{ spark_jobs }}"
   loop_control:
     label: "{{ item.name }}"
