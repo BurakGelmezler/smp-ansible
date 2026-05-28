@@ -166,6 +166,13 @@ all:
         # future funnel_event_flatten_job) work — pyspark 4.x's module body
         # uses 3.10+ union-type syntax that ImportError's on 3.9.
         spark_python_alt_enabled: true
+        # CDP batch job deployment
+        cdp_jobs_enabled: true
+        cdp_jobs_env: dev
+        # Deploy all jobs but run non-account-scoped ones on the dev scheduler.
+        # Per-account jobs (churn, clv, attribution, predictive-segmentation)
+        # are registered but NOT auto-enabled — dev team enables manually per
+        # test account via: systemctl enable cdp-<job>.timer
 
     # --- Optional: ClickHouse ---
     clickhouse:

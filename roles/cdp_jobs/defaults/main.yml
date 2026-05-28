@@ -1,0 +1,142 @@
+---
+# =============================================================================
+# CDP Batch Jobs Role - Defaults
+# =============================================================================
+# Deploys CDP Spark batch job systemd service+timer units onto a Spark host.
+# Jobs are one-shot batch runs triggered by their timer; they do NOT run
+# as long-lived daemons.
+# =============================================================================
+
+# --- Paths ---
+cdp_repo_path:    /opt/cdp/smp.cdp.spark-repo
+cdp_config_dir:   /etc/cdp-spark
+cdp_log_dir:      /data/spark/logs
+
+# User/group that runs the Spark jobs (same as the Spark worker user)
+cdp_spark_user:   spark
+cdp_spark_group:  spark
+
+# --- Environment ---
+# Which environment label to stamp into each service unit (dev | uat | prod).
+cdp_jobs_env: "{{ env | default('prod') }}"
+
+# --- Vault (for /etc/cdp-spark/env EnvironmentFile) ---
+# When vault is available the env template writes Vault-fetch stubs;
+# when disabled a static placeholder is written (useful for dev without Vault).
+cdp_vault_enabled: "{{ vault_enabled | default(false) | bool }}"
+cdp_vault_addr:    "{{ vault_addr    | default('') }}"
+
+# --- Which jobs to deploy (subset or all) ---
+# Default: all production jobs. Override per-inventory to limit scope.
+cdp_jobs_to_deploy:
+  - name: attribution
+    script:  submit_attribution.sh
+    timeout: 3h
+    desc:    "CDP V3 Attribution (multi-touch + CLV ROI, daily)"
+    per_account: true
+    install_timer: false   # per-account jobs: operator enables manually
+
+  - name: bestchannel-pymongo
+    script:  submit_bestchannel_pymongo.sh
+    timeout: 2h
+    desc:    "CDP Best-Channel prediction (daily)"
+    per_account: false
+    install_timer: true
+
+  - name: churn-prediction
+    script:  submit_churn_prediction.sh
+    timeout: 4h
+    desc:    "CDP Churn Prediction (sklearn/xgboost, daily)"
+    per_account: true
+    install_timer: false
+
+  - name: clv-prediction
+    script:  submit_clv_prediction.sh
+    timeout: 4h
+    desc:    "CDP CLV Forecast (BG/NBD + GG, daily)"
+    per_account: true
+    install_timer: false
+
+  - name: funnel-flatten
+    script:  submit_funnel_flatten.sh
+    timeout: 2h
+    desc:    "CDP Funnel Event Flatten (nightly)"
+    per_account: false
+    install_timer: true
+
+  - name: inbox-load
+    script:  submit_inbox_load.sh
+    timeout: 2h
+    desc:    "CDP Inbox Load Aggregation (daily)"
+    per_account: false
+    install_timer: true
+
+  - name: ml-all-accounts
+    script:  submit_ml_all_accounts.sh
+    timeout: 8h
+    desc:    "CDP ML All-Accounts Orchestrator (weekly)"
+    per_account: false
+    install_timer: true
+
+  - name: nba-pymongo
+    script:  submit_nba_pymongo.sh
+    timeout: 2h
+    desc:    "CDP Next-Best-Action scoring (daily)"
+    per_account: false
+    install_timer: true
+
+  - name: predictive-segmentation
+    script:  submit_predictive_segmentation.sh
+    timeout: 4h
+    desc:    "CDP Predictive Segmentation (sklearn, daily)"
+    per_account: true
+    install_timer: false
+
+  - name: rfm-pymongo
+    script:  submit_rfm_pymongo.sh
+    timeout: 2h
+    desc:    "CDP RFM Scoring (pymongo, daily)"
+    per_account: false
+    install_timer: true
+
+  - name: seg-flat-incremental
+    script:  submit_seg_flat.sh
+    timeout: 2h
+    desc:    "CDP Segment Flat Sync — incremental (hourly)"
+    per_account: false
+    install_timer: true
+
+  - name: semantic-category
+    script:  submit_semantic_category.sh
+    timeout: 3h
+    desc:    "CDP Semantic Category NLP (weekly)"
+    per_account: false
+    install_timer: true
+
+  - name: sendingtime-pymongo
+    script:  submit_sendingtime_pymongo.sh
+    timeout: 3h
+    desc:    "CDP Send-Time Optimisation (pymongo, daily)"
+    per_account: false
+    install_timer: true
+
+# --- Timer schedules ---
+# Override per-job in inventory group_vars/spark.yml if needed.
+# All times UTC. Use OnCalendar= systemd format.
+cdp_jobs_timers:
+  attribution:              "*-*-* 06:30:00"
+  bestchannel-pymongo:      "*-*-* 03:30:00"
+  churn-prediction:         "*-*-* 04:30:00"
+  clv-prediction:           "*-*-* 05:30:00"
+  funnel-flatten:           "*-*-* 01:00:00"
+  inbox-load:               "*-*-* 02:00:00"
+  ml-all-accounts:          "Mon *-*-* 07:00:00"
+  nba-pymongo:              "*-*-* 07:30:00"
+  predictive-segmentation:  "*-*-* 04:00:00"
+  rfm-pymongo:              "*-*-* 02:30:00"
+  seg-flat-incremental:     "*-*-* *:00:00"
+  semantic-category:        "Sun *-*-* 08:00:00"
+  sendingtime-pymongo:      "*-*-* 03:00:00"
+
+# Randomized delay (seconds) appended to each timer to smooth Mongo load
+cdp_jobs_timer_jitter: "5min"

@@ -1,0 +1,9 @@
+---
+- name: Include directory setup
+  ansible.builtin.include_tasks: setup-dirs.yml
+
+- name: Include environment file deployment
+  ansible.builtin.include_tasks: env.yml
+
+- name: Include systemd unit deployment
+  ansible.builtin.include_tasks: deploy.yml

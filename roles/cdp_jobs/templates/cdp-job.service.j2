@@ -1,0 +1,34 @@
+# {{ ansible_managed }}
+# CDP Batch Job — {{ item.desc }}
+# Deployed by: smp-ansible cdp_jobs role
+
+[Unit]
+Description={{ item.desc }} ({{ cdp_jobs_env }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ cdp_spark_user }}
+Group={{ cdp_spark_group }}
+WorkingDirectory={{ cdp_repo_path }}
+Environment=ENV={{ cdp_jobs_env }}
+EnvironmentFile=-{{ cdp_config_dir }}/env
+ExecStart={{ cdp_repo_path }}/scripts/{{ item.script }}
+StandardOutput=append:{{ cdp_log_dir }}/cdp-{{ item.name }}.log
+StandardError=append:{{ cdp_log_dir }}/cdp-{{ item.name }}.log
+TimeoutStartSec={{ item.timeout }}
+
+{% if item.per_account %}
+# NOTE: no [Install] section — this job requires an ACCOUNT_ID env override.
+# Operators must drop a file under:
+#   /etc/systemd/system/cdp-{{ item.name }}.service.d/account.conf
+# with:
+#   [Service]
+#   Environment=ACCOUNT_ID=<uuid>
+# and then: systemctl enable cdp-{{ item.name }}.timer
+{% else %}
+
+[Install]
+WantedBy=multi-user.target
+{% endif %}

@@ -1,0 +1,43 @@
+---
+- name: Deploy CDP job service units
+  ansible.builtin.template:
+    src: cdp-job.service.j2
+    dest: "/etc/systemd/system/cdp-{{ item.name }}.service"
+    mode: "0644"
+  loop: "{{ cdp_jobs_to_deploy }}"
+  loop_control:
+    label: "cdp-{{ item.name }}.service"
+  notify: reload-systemd
+
+- name: Deploy CDP job timer units
+  ansible.builtin.template:
+    src: cdp-job.timer.j2
+    dest: "/etc/systemd/system/cdp-{{ item.name }}.timer"
+    mode: "0644"
+  loop: "{{ cdp_jobs_to_deploy }}"
+  loop_control:
+    label: "cdp-{{ item.name }}.timer"
+  notify: reload-systemd
+
+- name: Flush handlers (reload systemd before enabling)
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start timers for non-per-account jobs
+  ansible.builtin.systemd:
+    name: "cdp-{{ item.name }}.timer"
+    enabled: true
+    state: started
+    daemon_reload: false
+  loop: "{{ cdp_jobs_to_deploy | selectattr('install_timer', 'equalto', true) | list }}"
+  loop_control:
+    label: "cdp-{{ item.name }}.timer"
+
+- name: Enable service units only for per-account jobs (timers must be enabled manually per account)
+  ansible.builtin.systemd:
+    name: "cdp-{{ item.name }}.service"
+    enabled: false
+    daemon_reload: false
+  loop: "{{ cdp_jobs_to_deploy | selectattr('per_account', 'equalto', true) | list }}"
+  loop_control:
+    label: "cdp-{{ item.name }}.service (per-account, timer not auto-enabled)"
+  ignore_errors: true   # unit may not be startable without ACCOUNT_ID override
