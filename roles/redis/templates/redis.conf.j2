@@ -13,12 +13,12 @@ timeout {{ redis_timeout }}
 tcp-keepalive {{ redis_tcp_keepalive }}
 
 {% if redis_tls_enabled | bool %}
-{% if redis_tls_nossl_fallback | bool %}
-# TLS + noSSL dual mode
+{% if redis_keep_plain_listener | bool %}
+# Dual listener: TLS port (clients/replication/Sentinel) + plain port (local redis_exporter / migration)
 port {{ redis_port }}
 tls-port {{ redis_tls_port }}
 {% else %}
-# TLS only mode (noSSL disabled)
+# TLS only mode (plain disabled — requires redis_exporter TLS)
 port 0
 tls-port {{ redis_tls_port }}
 {% endif %}
@@ -29,7 +29,8 @@ tls-key-file {{ redis_tls_key }}
 tls-ca-cert-file {{ redis_tls_ca }}
 tls-auth-clients {{ redis_tls_auth_clients }}
 {% if redis_sentinel_enabled | bool %}
-tls-replication {{ 'yes' if redis_tls_replication | bool else 'no' }}
+# node-to-node (replication) TLS follows the single TLS switch
+tls-replication {{ 'yes' if redis_tls_enabled | bool else 'no' }}
 {% endif %}
 tls-protocols "{{ redis_tls_protocols }}"
 tls-ciphers {{ redis_tls_ciphers }}
@@ -82,9 +83,17 @@ masterauth {{ redis_masterauth }}
 # -----------------------------------------------------------------------------
 # Replication
 # -----------------------------------------------------------------------------
+{#
+  Replication port MUST match the port Sentinel monitors and reconfigures replicas to
+  (Sentinel rewrites replicaof to <new-master>:<monitored-port> on failover). Driven by the
+  single redis_tls_enabled switch so replication + Sentinel + clients never diverge:
+    - TLS on  -> replicaof 6380 + tls-replication yes
+    - TLS off -> replicaof 6379 + tls-replication no
+  A mismatch is what makes failover abort / replicas fail to reattach.
+#}
+{% set _node_port = redis_tls_port if (redis_tls_enabled | bool) else redis_port %}
 {% if redis_sentinel_enabled | bool and redis_role | default('master') == 'slave' %}
-# When tls-replication is on, replica connects to master TLS port (6380), not plain 6379
-replicaof {{ redis_master_host }} {{ redis_master_port | default(redis_tls_port if (redis_tls_enabled | bool) else redis_port) }}
+replicaof {{ redis_master_host }} {{ redis_master_port | default(_node_port) }}
 {% endif %}
 replica-serve-stale-data yes
 replica-read-only yes
@@ -92,8 +101,11 @@ repl-diskless-sync yes
 repl-diskless-sync-delay 5
 repl-diskless-load disabled
 repl-timeout 60
-{% if redis_tls_enabled | bool and redis_sentinel_enabled | bool %}
-tls-replication yes
+{% if redis_sentinel_enabled | bool %}
+# Advertise the control-plane port so Sentinel discovers this node on the SAME port it
+# monitors / reconfigures replicas to. Rendered on all nodes (role-independent) so a
+# post-failover master->replica also advertises correctly.
+replica-announce-port {{ _node_port }}
 {% endif %}
 
 # -----------------------------------------------------------------------------

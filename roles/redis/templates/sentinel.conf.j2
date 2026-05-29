@@ -3,9 +3,23 @@
 # DO NOT EDIT MANUALLY
 # =============================================================================
 
+{#
+  Sentinel posture follows the single redis_tls_enabled switch:
+    - TLS on  -> Sentinel speaks TLS to instances + peers; TLS-only listener on the
+                 sentinel port; monitors the master on the TLS data port (6380).
+    - TLS off -> plain Sentinel listener; monitors the plain data port (6379).
+  The monitored data port MUST equal the replicaof/announce port (redis.conf) or replicas
+  cannot reattach after a failover.
+#}
+{% set _node_port = redis_tls_port if (redis_tls_enabled | bool) else redis_port %}
 # Network
 bind {{ redis_bind }}
+{% if redis_tls_enabled | bool %}
+port 0
+tls-port {{ redis_sentinel_port }}
+{% else %}
 port {{ redis_sentinel_port }}
+{% endif %}
 daemonize no
 pidfile {{ redis_pid_dir }}/sentinel.pid
 logfile {{ redis_sentinel_logfile }}
@@ -15,26 +29,19 @@ dir {{ redis_data_dir }}
 requirepass {{ redis_sentinel_password }}
 
 # Master monitoring
-sentinel monitor {{ redis_sentinel_master_name }} {{ _redis_master_ip | trim }} {{ redis_port }} {{ redis_sentinel_quorum }}
+sentinel monitor {{ redis_sentinel_master_name }} {{ _redis_master_ip | trim }} {{ _node_port }} {{ redis_sentinel_quorum }}
 sentinel auth-pass {{ redis_sentinel_master_name }} {{ redis_password }}
 sentinel down-after-milliseconds {{ redis_sentinel_master_name }} {{ redis_sentinel_down_after }}
 sentinel failover-timeout {{ redis_sentinel_master_name }} {{ redis_sentinel_failover_timeout }}
 sentinel parallel-syncs {{ redis_sentinel_master_name }} {{ redis_sentinel_parallel_syncs }}
 
 {% if redis_tls_enabled | bool %}
-# TLS settings for Sentinel
-{% if redis_tls_nossl_fallback | bool %}
-# Sentinel listens on plain port, connects to master/replicas via TLS
-tls-port {{ redis_sentinel_port | int + 1 }}
-{% else %}
-port 0
-tls-port {{ redis_sentinel_port }}
-{% endif %}
+# TLS material (used as client to instances/peers, and for the TLS listener when node=true)
 tls-cert-file {{ redis_tls_cert }}
 tls-key-file {{ redis_tls_key }}
 tls-ca-cert-file {{ redis_tls_ca }}
 tls-auth-clients {{ redis_tls_auth_clients }}
-tls-replication {{ 'no' if redis_tls_nossl_fallback | bool else 'yes' }}
+tls-replication {{ 'yes' if redis_tls_enabled | bool else 'no' }}
 tls-protocols "{{ redis_tls_protocols }}"
 tls-ciphers {{ redis_tls_ciphers }}
 tls-ciphersuites {{ redis_tls_ciphersuites }}
