@@ -46,7 +46,15 @@ dragonfly_proactor_threads: 4
 # SeaweedFS
 seaweedfs_distributed: true
 seaweedfs_replication: "001"  # 1 replica on different rack
-seaweedfs_volume_max: 500
+# Each S3 bucket = a separate SeaweedFS collection, and each collection pre-grows
+# ~6 logical volumes × 2 replicas (001) = ~12 volume-slots — regardless of how
+# little data it holds (archive packs keep objects tiny). The campaign archive
+# uses MONTHLY buckets (was weekly = 52 collections/yr → slot exhaustion; PROD
+# hit the 300-slot cap → Free=0 → S3 write timeouts on 2026-05-31). 600/node ×
+# 3 = 1800 slots = multi-year headroom for monthly buckets + the weekly backlog.
+# Volumes are sparse (size limit 30 GB but only grown on write), so empty slots
+# cost ~nothing on disk (PROD /mnt/data 1.1 T, 2% used).
+seaweedfs_volume_max: 600
 
 # IBM MQ (Multi-instance HA)
 ibmmq_ha_enabled: true
