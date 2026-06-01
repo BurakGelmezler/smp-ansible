@@ -50,11 +50,14 @@ seaweedfs_replication: "001"  # 1 replica on different rack
 # ~6 logical volumes × 2 replicas (001) = ~12 volume-slots — regardless of how
 # little data it holds (archive packs keep objects tiny). The campaign archive
 # uses MONTHLY buckets (was weekly = 52 collections/yr → slot exhaustion; PROD
-# hit the 300-slot cap → Free=0 → S3 write timeouts on 2026-05-31). 600/node ×
-# 3 = 1800 slots = multi-year headroom for monthly buckets + the weekly backlog.
-# Volumes are sparse (size limit 30 GB but only grown on write), so empty slots
-# cost ~nothing on disk (PROD /mnt/data 1.1 T, 2% used).
-seaweedfs_volume_max: 600
+# hit the 300-slot cap → Free=0 → S3 write timeouts on 2026-05-31). 1000/node ×
+# 3 = 3000 slots = multi-year headroom for monthly buckets + the weekly backlog.
+# Raised 600→1000 on 2026-06-01 (rolling, replication-safe) ahead of the bulk
+# 24/7 backlog drain: archiving every historical month 2022→now creates a fresh
+# monthly collection per gap-month, which would have approached the old 1800 cap
+# (Free was down to 408). Volumes are sparse (size limit 30 GB but only grown on
+# write), so empty slots cost ~nothing on disk (PROD /mnt/data 1.1 T, ~6% used).
+seaweedfs_volume_max: 1000
 
 # IBM MQ (Multi-instance HA)
 ibmmq_ha_enabled: true
