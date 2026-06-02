@@ -283,6 +283,18 @@ spark_jobs:
       calendar: "*-*-* 00,06,12,18:10:00"
       randomized_delay: 5min
 
+  - name: cdp-flows
+    description: "CDP Flows / Paths (pymongo, event transitions + top paths)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_flows.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-flows.log
+    timer:
+      enabled: true   # V2c flows -> CDP_FLOWS (Sankey edges + top paths)
+      description: "Run CDP Flows/Paths job every scheduled interval"
+      calendar: "*-*-* 00,06,12,18:32:00"   # +10 min after retention, staggered
+      randomized_delay: 5min
+
   - name: cdp-retention
     description: "CDP Retention cohort curves (pymongo, no Spark)"
     exec: "{{ cdp_repo_path }}/scripts/submit_retention.sh"
