@@ -283,6 +283,18 @@ spark_jobs:
       calendar: "*-*-* 00,06,12,18:10:00"
       randomized_delay: 5min
 
+  - name: cdp-retention
+    description: "CDP Retention cohort curves (pymongo, no Spark)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_retention.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-retention.log
+    timer:
+      enabled: true   # V2c retention cohort curves -> CDP_RETENTION
+      description: "Run CDP Retention cohort job every scheduled interval"
+      calendar: "*-*-* 00,06,12,18:22:00"   # +12 min after RFM, staggered
+      randomized_delay: 5min
+
   - name: cdp-bestchannel-pymongo
     description: "CDP BestChannel PROD (pymongo + Mongo aggregation)"
     service_description: "CDP BestChannel PROD (pymongo + Mongo aggregation, no Spark)"
