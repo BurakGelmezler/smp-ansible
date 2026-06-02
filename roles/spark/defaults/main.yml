@@ -283,6 +283,18 @@ spark_jobs:
       calendar: "*-*-* 00,06,12,18:10:00"
       randomized_delay: 5min
 
+  - name: cdp-install-attribution
+    description: "CDP mobile install attribution (pymongo, CDP_MOBILE_INSTALL -> CDP_INSTALL_ATTRIBUTION + CDP_CHANNEL_ROI)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_install_attribution.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-install-attribution.log
+    timer:
+      enabled: true   # V3 paid-UA / Adjust-foundation install attribution
+      description: "Run CDP mobile install attribution every scheduled interval"
+      calendar: "*-*-* 00,06,12,18:52:00"   # +10 min after cohort :42, staggered
+      randomized_delay: 5min
+
   - name: cdp-cohort
     description: "CDP behavioral cohorts (pymongo, new/active/power/dormant/reactivated)"
     exec: "{{ cdp_repo_path }}/scripts/submit_cohort.sh"
