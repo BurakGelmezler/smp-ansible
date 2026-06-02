@@ -387,6 +387,65 @@
   when: gitlab_deploy_token is defined
   tags: [imagepull]
 
+# --- github-imagepull: smp-content-safety namespace ---
+# spamd engine image (ghcr.io/smartmessage/sm-contentbuilder-api:spamassasian-*)
+# PRIVATE GHCR → github-imagepull pull auth gerekir. clamav docker.io/clamav
+# (public) secret istemez. smp-content-safety, smp-helm clamav/spamd ArgoCD
+# app'leri tarafindan deploy edilir; ns ansible-run aninda henuz olmayabilir,
+# o yuzden once ns'i ensure ediyoruz. 2026-06-02: 4 cluster'da secret canli
+# kopyalanmisti (drift) — bu task ile reproducible hale getirildi.
+- name: Ensure smp-content-safety namespace (pre-secret)
+  ansible.builtin.command: "kubectl create namespace smp-content-safety --dry-run=client -o yaml"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cs_ns_yaml
+  changed_when: false
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
+- name: Apply smp-content-safety namespace
+  ansible.builtin.command: "kubectl apply -f -"
+  args:
+    stdin: "{{ _cs_ns_yaml.stdout }}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cs_ns_apply
+  changed_when: "'created' in _cs_ns_apply.stdout"
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
+- name: Create github-imagepull in smp-content-safety
+  ansible.builtin.command: >
+    kubectl create secret docker-registry github-imagepull
+    --namespace smp-content-safety
+    --docker-server={{ (image_registry | default('ghcr.io/smartmessage')).split('/')[0] }}
+    --docker-username={{ gitlab_deploy_user | default('oauth2') }}
+    --docker-password={{ gitlab_deploy_token }}
+    --dry-run=client -o yaml
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cs_imagepull_yaml
+  changed_when: false
+  no_log: true
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
+- name: Apply github-imagepull in smp-content-safety
+  ansible.builtin.command: "kubectl apply -f -"
+  args:
+    stdin: "{{ _cs_imagepull_yaml.stdout }}"
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig_path }}"
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  register: _cs_imagepull_apply
+  changed_when: "'created' in _cs_imagepull_apply.stdout or 'configured' in _cs_imagepull_apply.stdout"
+  no_log: true
+  when: gitlab_deploy_token is defined
+  tags: [imagepull]
+
 - name: Display cluster info
   ansible.builtin.command: kubectl get nodes -o wide
   environment:
