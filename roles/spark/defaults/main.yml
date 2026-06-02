@@ -283,6 +283,18 @@ spark_jobs:
       calendar: "*-*-* 00,06,12,18:10:00"
       randomized_delay: 5min
 
+  - name: cdp-cohort
+    description: "CDP behavioral cohorts (pymongo, new/active/power/dormant/reactivated)"
+    exec: "{{ cdp_repo_path }}/scripts/submit_cohort.sh"
+    env: { ENV: prod }
+    timeout: 8h
+    log: cdp-cohort.log
+    timer:
+      enabled: true   # V2c cohorts -> CDP_COHORT (behavioral groups + weekly-active trend)
+      description: "Run CDP behavioral-cohort job every scheduled interval"
+      calendar: "*-*-* 00,06,12,18:42:00"   # +10 min after flows :32, staggered
+      randomized_delay: 5min
+
   - name: cdp-flows
     description: "CDP Flows / Paths (pymongo, event transitions + top paths)"
     exec: "{{ cdp_repo_path }}/scripts/submit_flows.sh"
