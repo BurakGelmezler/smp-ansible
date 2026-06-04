@@ -1,0 +1,54 @@
+---
+# =============================================================================
+# vakifkatilim — on-prem 2.14.1 install (group_vars/all)
+# =============================================================================
+# Modeled on customers/zurich/group_vars/all/main.yml, adapted for
+# vakifkatilim's ON-PREM / AIR-GAPPED, CONJUR-based deployment.
+#
+# ⚠ Secrets: vakifkatilim uses CONJUR (Summon), NOT HashiCorp Vault. So this
+#   customer has NO vault.yml / zz-vault-runtime.yml (those are Vault lookups).
+#   DB/Redis/Rabbit/Mongo passwords resolve from Conjur at runtime (Summon /
+#   conjur lookup). Fill <TODO> from clients/vakifkatilim docs.
+# =============================================================================
+
+env: prod
+customer: vakifkatilim
+customer_code: "VKF"            # 3-letter code for hostnames + doc filenames
+deployment_mode: advanced
+smp_version: "2.14.1"           # component versions: platform-artifacts/releases/v2.14.1.yml
+
+# On-prem air-gapped: customer pulls the platform-artifacts 2.14.1 bundle into
+# their own Harbor/quay, then installs from there (not GHCR).
+use_internal_mirror: true
+artifact_registry: "quay.vakifkatilim.local/release/smartmessage"
+image_pull_policy: "IfNotPresent"
+
+# --- Secrets: CONJUR (not Vault). TWO injection points: ---
+#   1) APP pods (runtime): Conjur **Summon** baked into the image entrypoint
+#      (summon -f secrets.yml -> virtual env vars). The framework SecretProvider
+#      is BYPASSED. This is NOT ansible's job — it ships in the image.
+#      (Ref: clients/vakifkatilim/SmartMessageConjurSummonEntegrasyonu.md.)
+#   2) ANSIBLE (data-layer provisioning of PG/Redis/Mongo/Rabbit VMs): admin
+#      passwords below resolve from Conjur via the ansible Conjur lookup
+#      (cyberark.conjur.conjur_variable) — analogous to zurich's Vault
+#      zz-vault-runtime.yml, but Conjur. No vault.yml / zz-vault-runtime.yml here.
+secret_provider: conjur
+conjur:
+  appliance_url: "https://<TODO: vakifkatilim conjur appliance url>"
+  account: "<TODO: conjur account>"
+  # authn (host/apikey or authn-k8s) + policy loaded out-of-band.
+
+# --- Data-layer admin passwords (ansible provisioning) — from Conjur lookup ---
+postgresql_admin_password: "{{ conjur_postgresql_admin_password | default('') }}"
+redis_password:            "{{ conjur_redis_password | default('') }}"
+mongodb_admin_password:    "{{ conjur_mongodb_admin_password | default('') }}"
+rabbitmq_default_pass:     "{{ conjur_rabbitmq_admin_password | default('') }}"
+
+rabbitmq_cluster_enabled: true
+
+# --- Endpoints / hosts (fill from vakifkatilim infra) ---
+# See customers/vakifkatilim/host_vars/*.yml (to be added, mirror zurich) and
+# clients/vakifkatilim/CUSTOMER-ENVIRONMENT.md.
+# api_domain:    "<TODO>"
+# router_domain: "<TODO>"
+# app_domain:    "<TODO>"
