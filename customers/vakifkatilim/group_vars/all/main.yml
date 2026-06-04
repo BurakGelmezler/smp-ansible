@@ -23,17 +23,22 @@ use_internal_mirror: true
 artifact_registry: "quay.vakifkatilim.local/release/smartmessage"
 image_pull_policy: "IfNotPresent"
 
-# --- Secret provider: CONJUR (not Vault) ---
+# --- Secrets: CONJUR (not Vault). TWO injection points: ---
+#   1) APP pods (runtime): Conjur **Summon** baked into the image entrypoint
+#      (summon -f secrets.yml -> virtual env vars). The framework SecretProvider
+#      is BYPASSED. This is NOT ansible's job — it ships in the image.
+#      (Ref: clients/vakifkatilim/SmartMessageConjurSummonEntegrasyonu.md.)
+#   2) ANSIBLE (data-layer provisioning of PG/Redis/Mongo/Rabbit VMs): admin
+#      passwords below resolve from Conjur via the ansible Conjur lookup
+#      (cyberark.conjur.conjur_variable) — analogous to zurich's Vault
+#      zz-vault-runtime.yml, but Conjur. No vault.yml / zz-vault-runtime.yml here.
 secret_provider: conjur
 conjur:
   appliance_url: "https://<TODO: vakifkatilim conjur appliance url>"
   account: "<TODO: conjur account>"
-  # Authn (host/apikey or authn-k8s) + policy load done out-of-band per
-  # clients/vakifkatilim/SmartMessageConjurSummonEntegrasyonu.md.
-  # Service appsettings SecretProvider.Provider = Conjur.
+  # authn (host/apikey or authn-k8s) + policy loaded out-of-band.
 
-# --- Data-layer admin passwords come from Conjur at runtime (Summon) ---
-# (zurich pulled these from Vault via zz-vault-runtime.yml; vakifkatilim = Conjur)
+# --- Data-layer admin passwords (ansible provisioning) — from Conjur lookup ---
 postgresql_admin_password: "{{ conjur_postgresql_admin_password | default('') }}"
 redis_password:            "{{ conjur_redis_password | default('') }}"
 mongodb_admin_password:    "{{ conjur_mongodb_admin_password | default('') }}"

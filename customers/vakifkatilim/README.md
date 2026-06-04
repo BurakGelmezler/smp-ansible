@@ -26,8 +26,17 @@ README.md
 5. Confirm component versions pin to `platform-artifacts/releases/v2.14.1.yml`
    and the 2.14.1 bundle is mirrored into `quay.vakifkatilim.local`.
 
-## Secret model (Conjur, NOT Vault)
-No `vault.yml` / `zz-vault-runtime.yml` here. DB/Redis/Rabbit/Mongo passwords
-resolve from **Conjur** at runtime (`conjur_*` vars / Summon). The SmartMessage
-services' `SecretProvider.Provider` is set to `Conjur` (see the smp-helm
-`customers/vakifkatilim` values + per-service appsettings).
+## Secret model (Conjur, NOT Vault) — two injection points
+No `vault.yml` / `zz-vault-runtime.yml` here. Conjur is used in **two** places:
+1. **App pods (runtime): Conjur Summon**, baked into the container entrypoint
+   (`summon -f secrets.yml <app>` → virtual env vars). The framework's
+   `SecretProvider` is **BYPASSED** (not set to Conjur or Vault — Summon injects
+   externally). This ships in the image, NOT via ansible.
+2. **Ansible (data-layer provisioning)**: the PG/Redis/Mongo/Rabbit admin
+   passwords (`conjur_*` vars in `main.yml`) resolve from Conjur via the ansible
+   Conjur lookup (`cyberark.conjur.conjur_variable`) — the Conjur analogue of
+   zurich's Vault `zz-vault-runtime.yml`.
+
+No vault-secrets-operator / Vault Agent / Vault PKI. TLS certs come from the
+customer's own PKI (delivered as K8s TLS secrets + CA bundle), and cert material
+is also reachable to pods via Summon.
