@@ -126,12 +126,12 @@ Replace `$NODE` with `10.111.46.61` (or any other worker IP).
 
 ## 4. Credentials (Vault KV — single source of truth)
 
-All passwords live in HashiCorp Vault KV mount `smp-admin/dev/*`.
+All passwords live in HashiCorp Vault KV mount `smp/data_layer/*`.
 Read the current value for any service with:
 
 ```
 kubectl -n smp-secret exec vault-0 -- \
-  vault kv get -field=password smp-admin/dev/<key>
+  vault kv get -field=password smp/data_layer/<key>
 ```
 
 | Service | Username | Vault KV key |
