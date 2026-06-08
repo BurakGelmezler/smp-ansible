@@ -10,6 +10,10 @@
   ansible.builtin.include_tasks: tls.yml
   when: nginx_tls_enabled | bool
 
+- name: Install Brotli dynamic modules
+  ansible.builtin.include_tasks: brotli.yml
+  when: nginx_brotli_enabled | default(false) | bool
+
 - name: Configure Nginx
   ansible.builtin.include_tasks: configure.yml
 

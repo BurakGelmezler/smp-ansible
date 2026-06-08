@@ -1,0 +1,11 @@
+---
+- name: restart fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
+- name: reload firewalld
+  ansible.builtin.command: firewall-cmd --reload
+  changed_when: false

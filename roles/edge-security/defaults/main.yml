@@ -1,0 +1,45 @@
+---
+# =============================================================================
+# edge-security role — Defaults
+# =============================================================================
+# Per-IP, behaviour-based abuse/fraud protection for the APGW (nginx) edges.
+# Opt-in: set edge_security_enabled: true in the target inventory/group_vars.
+# Layers: fail2ban (12 behavioural jails) + threat-intel blocklist (firewalld
+# ipset) + Slack alerting. NOT a geo/allow-list (that false-blocks legit
+# customers — see PR rationale).
+# =============================================================================
+
+edge_security_enabled: false          # master switch (prod group_vars sets true)
+
+# --- fail2ban ---
+edge_fail2ban_enabled: true
+edge_fail2ban_bantime: "1h"
+edge_fail2ban_findtime: "10m"
+edge_fail2ban_maxretry: 20
+edge_fail2ban_banaction: "nftables-multiport"        # works with firewalld nft backend; survives reload
+edge_fail2ban_banaction_allports: "nftables-allports"
+
+# IPs/CIDRs that must NEVER be banned by any jail (internal + known customers).
+# Internal RFC1918 always included; add customer ranges per env.
+edge_fail2ban_ignoreip_base: "127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+edge_customer_whitelist: []           # e.g. ["213.161.147.0/24", "46.234.13.0/24"]
+
+# --- Slack alerting (fail2ban ban + attack-wave digest) ---
+edge_slack_enabled: false
+edge_slack_webhook: ""                # set from Vault in prod group_vars
+
+# --- Threat-intel blocklist (firewalld ipset) ---
+edge_threatintel_enabled: false       # prod-only (opt-in)
+edge_threatintel_ipset: "threatintel"
+edge_threatintel_min_entries: 100     # fail-safe: abort if fewer (keep existing)
+edge_threatintel_cron_hour: 3
+edge_threatintel_cron_minute: 17
+edge_threatintel_sources:
+  - "https://www.spamhaus.org/drop/drop.txt"
+  - "https://lists.blocklist.de/lists/all.txt"
+  - "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
+  - "https://rules.emergingthreats.net/fwrules/emerging-Block-IPs.txt"
+  - "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset"
+# Own public ranges to never block (APGW public IPs / LB)
+edge_own_public_ranges:
+  - "45.145.21.0/24"

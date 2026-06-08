@@ -1,0 +1,21 @@
+---
+- name: edge-security | gate on master switch
+  ansible.builtin.debug:
+    msg: "edge-security disabled (edge_security_enabled=false) — skipping"
+  when: not edge_security_enabled | bool
+
+- block:
+    - name: edge-security | firewalld base
+      ansible.builtin.import_tasks: firewalld.yml
+      tags: [edge-security, firewalld]
+
+    - name: edge-security | fail2ban
+      ansible.builtin.import_tasks: fail2ban.yml
+      when: edge_fail2ban_enabled | bool
+      tags: [edge-security, fail2ban]
+
+    - name: edge-security | threat-intel blocklist
+      ansible.builtin.import_tasks: threatintel.yml
+      when: edge_threatintel_enabled | bool
+      tags: [edge-security, threatintel]
+  when: edge_security_enabled | bool
