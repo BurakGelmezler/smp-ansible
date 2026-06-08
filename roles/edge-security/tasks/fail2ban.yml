@@ -1,0 +1,100 @@
+---
+- name: fail2ban | EPEL (RHEL/Rocky)
+  ansible.builtin.package:
+    name: epel-release
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: fail2ban | install
+  ansible.builtin.package:
+    name:
+      - fail2ban
+      - fail2ban-server
+    state: present
+
+- name: fail2ban | custom filters
+  ansible.builtin.copy:
+    src: "filter.d/{{ item }}"
+    dest: "/etc/fail2ban/filter.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - nginx-slowloris.conf
+    - nginx-exploit.conf
+    - nginx-login.conf
+    - nginx-scan.conf
+    - nginx-badbots.conf
+    - nginx-forbidden.conf
+    - nginx-4xxflood.conf
+    - nginx-apiabuse.conf
+  notify: restart fail2ban
+
+- name: fail2ban | jail.local
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart fail2ban
+
+- name: fail2ban | Slack webhook secret
+  ansible.builtin.copy:
+    content: "{{ edge_slack_webhook }}\n"
+    dest: /etc/fail2ban/slack_webhook
+    owner: root
+    group: root
+    mode: "0600"
+  when: edge_slack_enabled | bool and edge_slack_webhook | length > 0
+  no_log: true
+
+- name: fail2ban | Slack helper scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - f2b-slack.sh
+    - attack-watch.sh
+  when: edge_slack_enabled | bool
+
+- name: fail2ban | Slack notify action
+  ansible.builtin.copy:
+    src: slack-notify.conf
+    dest: /etc/fail2ban/action.d/slack-notify.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: edge_slack_enabled | bool
+  notify: restart fail2ban
+
+- name: fail2ban | attack-wave digest cron
+  ansible.builtin.cron:
+    name: "attack-watch"
+    cron_file: attack-watch
+    user: root
+    minute: "*/5"
+    job: "/usr/local/sbin/attack-watch.sh >/dev/null 2>&1"
+  when: edge_slack_enabled | bool
+
+- name: fail2ban | auto-restart drop-in (survive crashes)
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      Restart=on-failure
+      RestartSec=10
+    dest: /etc/systemd/system/fail2ban.service.d/restart.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart fail2ban
+
+- name: fail2ban | enabled + running
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true
+    daemon_reload: true

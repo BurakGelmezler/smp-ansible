@@ -1,0 +1,23 @@
+---
+- name: threatintel | refresh script
+  ansible.builtin.template:
+    src: threatintel-refresh.sh.j2
+    dest: /usr/local/sbin/threatintel-refresh.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: threatintel | daily refresh cron
+  ansible.builtin.cron:
+    name: "threatintel-refresh"
+    cron_file: threatintel-refresh
+    user: root
+    hour: "{{ edge_threatintel_cron_hour }}"
+    minute: "{{ edge_threatintel_cron_minute }}"
+    job: "/usr/local/sbin/threatintel-refresh.sh >/var/log/threatintel.log 2>&1"
+
+- name: threatintel | initial population (runs script once)
+  ansible.builtin.command: /usr/local/sbin/threatintel-refresh.sh
+  register: ti_run
+  changed_when: "'loaded' in ti_run.stdout"
+  failed_when: false

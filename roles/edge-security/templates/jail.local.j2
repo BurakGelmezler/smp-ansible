@@ -1,0 +1,116 @@
+# Managed by Ansible (edge-security) — do not edit by hand
+{% set slack = edge_slack_enabled | bool %}
+[DEFAULT]
+bantime  = {{ edge_fail2ban_bantime }}
+findtime = {{ edge_fail2ban_findtime }}
+maxretry = {{ edge_fail2ban_maxretry }}
+banaction = {{ edge_fail2ban_banaction }}
+banaction_allports = {{ edge_fail2ban_banaction_allports }}
+backend = auto
+ignoreip = {{ edge_fail2ban_ignoreip_base }}{% if edge_customer_whitelist | length > 0 %} {{ edge_customer_whitelist | join(' ') }}{% endif %}{% if edge_own_public_ranges | length > 0 %} {{ edge_own_public_ranges | join(' ') }}{% endif %}
+
+
+[sshd]
+enabled  = true
+backend  = systemd
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+{% if slack %}
+action   = %(action_)s
+           slack-notify
+{% endif %}
+
+[nginx-limit-req]
+enabled  = true
+filter   = nginx-limit-req
+logpath  = /var/log/nginx/error.log
+findtime = 5m
+maxretry = 10
+bantime  = 1h
+
+[nginx-botsearch]
+enabled  = true
+filter   = nginx-botsearch
+logpath  = /var/log/nginx/access.log
+maxretry = 10
+bantime  = 2h
+
+[nginx-slowloris]
+enabled  = true
+filter   = nginx-slowloris
+logpath  = /var/log/nginx/access.log
+findtime = 5m
+maxretry = 15
+bantime  = 2h
+
+[nginx-exploit]
+enabled  = true
+filter   = nginx-exploit
+logpath  = /var/log/nginx/access.log
+findtime = 1d
+maxretry = 1
+bantime  = 1d
+{% if slack %}
+action   = %(action_)s
+           slack-notify
+{% endif %}
+
+[nginx-login]
+enabled  = true
+filter   = nginx-login
+logpath  = /var/log/nginx/access.log
+findtime = 10m
+maxretry = 10
+bantime  = 2h
+
+[nginx-scan]
+enabled  = true
+filter   = nginx-scan
+logpath  = /var/log/nginx/access.log
+findtime = 5m
+maxretry = 25
+bantime  = 2h
+
+[nginx-badbots]
+enabled  = true
+filter   = nginx-badbots
+logpath  = /var/log/nginx/access.log
+maxretry = 2
+bantime  = 1d
+
+[nginx-forbidden]
+enabled  = true
+filter   = nginx-forbidden
+logpath  = /var/log/nginx/access.log
+findtime = 10m
+maxretry = 15
+bantime  = 2h
+
+[nginx-4xxflood]
+enabled  = true
+filter   = nginx-4xxflood
+logpath  = /var/log/nginx/access.log
+findtime = 60
+maxretry = 100
+bantime  = 1h
+
+[nginx-apiabuse]
+enabled  = true
+filter   = nginx-apiabuse
+logpath  = /var/log/nginx/access.log
+findtime = 5m
+maxretry = 40
+bantime  = 6h
+
+[recidive]
+enabled   = true
+logpath   = /var/log/fail2ban.log
+banaction = {{ edge_fail2ban_banaction_allports }}
+bantime   = 1w
+findtime  = 1d
+maxretry  = 5
+{% if slack %}
+action   = %(action_)s
+           slack-notify
+{% endif %}
