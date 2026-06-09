@@ -86,6 +86,7 @@ postgresql_replication_password: "{{ hostvars['localhost'].pm_postgresql_replica
 # postgresql_databases:
 #   - name: mydb
 #     owner: myuser
+#     pgvector: true        # optional — enable the pgvector `vector` extension (CDP semantic search / bge-m3 embeddings)
 # postgresql_users:
 #   - name: myuser
 #     password: "{{ vault_myuser_password }}"
