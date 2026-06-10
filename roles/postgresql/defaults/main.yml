@@ -7,6 +7,9 @@ postgresql_conf_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_log_dir: "/var/log/postgresql"
 postgresql_bin_dir: "/usr/pgsql-{{ postgresql_version }}/bin"
 
+# pgvector extension (PGDG package: pgvector_<major>). dev'de kurulu; env parity.
+postgresql_install_pgvector: true
+
 # Connection
 postgresql_listen_addresses: "*"
 postgresql_max_connections: 200
@@ -86,7 +89,6 @@ postgresql_replication_password: "{{ hostvars['localhost'].pm_postgresql_replica
 # postgresql_databases:
 #   - name: mydb
 #     owner: myuser
-#     pgvector: true        # optional — enable the pgvector `vector` extension (CDP semantic search / bge-m3 embeddings)
 # postgresql_users:
 #   - name: myuser
 #     password: "{{ vault_myuser_password }}"

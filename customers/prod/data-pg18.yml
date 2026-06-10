@@ -1,0 +1,40 @@
+---
+# ============================================================================
+# PROD — YENİ PostgreSQL 18 cluster (standalone, blue/green migration hedefi)
+# ============================================================================
+# Mevcut Percona 14.13 cluster'ından (10.51.165.177/178/179) BAĞIMSIZ, AYRI
+# makinalarda kurulur. Bu inventory eski prod'a HİÇ dokunmaz — eski cluster
+# customers/prod/data.yml'da (EXPORTER ONLY) durur.
+#
+# Akış:  ansible-playbook -i customers/prod/data-pg18.yml playbooks/sql.yml \
+#          --vault-password-file ~/.config/ansible/prod-vault-pass
+#
+# group_vars/all/{main.yml,vault.yml} (customers/prod/) otomatik yüklenir
+# (ansible_user=thor, ~/.ssh/prod-thor, versions.postgresql=18, vault).
+# Cutover sonrası eski .177-179 decommission edilince bunlar "the" prod olur.
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd Cluster (Patroni DCS) — yeni, eski cluster'la paylaşılmaz ---
+    etcd:
+      hosts:
+        prd-y-etcd-01: { ansible_host: 10.51.165.214 }
+        prd-y-etcd-02: { ansible_host: 10.51.165.215 }
+        prd-y-etcd-03: { ansible_host: 10.51.165.216 }
+
+    # --- PostgreSQL 18 Patroni Cluster ---
+    postgresql:
+      vars:
+        patroni_cluster_name: "prod-pg18"
+        postgresql_ha_enabled: true
+        postgresql_ha_external_etcd: true
+        patroni_etcd_hosts: "10.51.165.214:2379,10.51.165.215:2379,10.51.165.216:2379"
+        # Data büyük diskte (/mnt/data → ~8TB). Role default /data (root fs) DEĞİL.
+        postgresql_data_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
+        postgresql_install_pgvector: true
+      hosts:
+        prd-y-psql-01: { ansible_host: 10.51.165.211, patroni_role: primary }
+        prd-y-psql-02: { ansible_host: 10.51.165.212, patroni_role: replica }
+        prd-y-psql-03: { ansible_host: 10.51.165.213, patroni_role: replica }
