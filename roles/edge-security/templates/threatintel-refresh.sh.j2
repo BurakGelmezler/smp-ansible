@@ -1,0 +1,66 @@
+#\!/bin/bash
+# =============================================================================
+# Threat-intel blocklist refresh — Managed by Ansible (edge-security)
+# Consolidates reputable feeds into ONE firewalld ipset, with:
+#   - customer/internal/own-IP whitelist (CIDR-aware) — NEVER block legit
+#   - collapse_addresses (firewalld hash:net rejects overlapping entries)
+#   - bulk --add-entries-from-file (one-by-one firewall-cmd is 100x slower)
+#   - sanity check (keep existing set if download fails / too few entries)
+# =============================================================================
+set -uo pipefail
+W=/run/threatintel; mkdir -p "$W"; : > "$W/raw"
+IPSET="{{ edge_threatintel_ipset }}"
+MIN={{ edge_threatintel_min_entries }}
+
+for u in \
+{% for src in edge_threatintel_sources %}
+  "{{ src }}"{{ '' }} \
+{% endfor %}
+; do
+  curl -fsS -m 40 "$u" >> "$W/raw" 2>/dev/null && echo "  ok: $u" || echo "  FAIL: $u"
+done
+
+python3 - <<'PY'
+import ipaddress, re
+white = [ipaddress.ip_network(c) for c in [
+  "10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16",
+{% for c in edge_own_public_ranges %}
+  "{{ c }}",
+{% endfor %}
+{% for c in edge_customer_whitelist %}
+  "{{ c }}",
+{% endfor %}
+]]
+nets = []
+for line in open("/run/threatintel/raw", "r", errors="ignore"):
+    m = re.match(r'\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?:/[0-9]+)?)', line)
+    if not m:
+        continue
+    try:
+        net = ipaddress.ip_network(m.group(1), strict=False)
+    except Exception:
+        continue
+    if net.version \!= 4 or any(net.overlaps(w) for w in white):
+        continue
+    nets.append(net)
+collapsed = list(ipaddress.collapse_addresses(nets))
+open("/run/threatintel/final", "w").write("\n".join(str(n) for n in collapsed) + "\n")
+print("COLLAPSED", len(collapsed))
+PY
+
+n=$(grep -c . "$W/final" 2>/dev/null || echo 0)
+echo "entries=$n"
+if [ "$n" -lt "$MIN" ]; then
+  echo "$(date) ABORT: too few entries ($n < $MIN) — keeping existing ipset"
+  exit 1
+fi
+
+# Rebuild firewalld ipset cleanly (remove rich-rule + ipset, recreate, re-add)
+firewall-cmd --permanent --zone=public --remove-rich-rule="rule source ipset=\"$IPSET\" drop" 2>/dev/null
+firewall-cmd --permanent --delete-ipset="$IPSET" 2>/dev/null
+firewall-cmd --reload >/dev/null 2>&1
+firewall-cmd --permanent --new-ipset="$IPSET" --type=hash:net --option=maxelem=400000 >/dev/null 2>&1
+firewall-cmd --permanent --ipset="$IPSET" --add-entries-from-file="$W/final" >/dev/null 2>&1
+firewall-cmd --permanent --zone=public --add-rich-rule="rule source ipset=\"$IPSET\" drop" >/dev/null 2>&1
+firewall-cmd --reload >/dev/null 2>&1
+echo "$(date) loaded $n entries into firewalld ipset '$IPSET'"

@@ -44,3 +44,17 @@ spark.ssl.needClientAuth          false
 spark.ssl.historyServer.enabled   true
 spark.ssl.ui.enabled              true
 {% endif %}
+
+# --- Prometheus UI endpoint ---
+# The PrometheusServlet sink config itself lives in metrics.properties
+# (templated by this role from templates/metrics.properties.j2).
+# This single line enables the Spark Web UI Prometheus endpoint so the
+# standalone master/worker UIs (8080/8081) and driver/executor pages
+# expose /metrics/executors/prometheus and friends. Independent of the
+# sink config — together they cover Prometheus scrape of both the
+# daemon JVM metrics (via the sink) and the per-application UI
+# breakdown (via this flag). Verified on dev-x-sprk-01 2026-05-28:
+# GET http://10.111.46.110:8080/metrics/master/prometheus/ already
+# returned full JVM/G1 series, so the sink lines from the previous
+# iteration of this block were redundant with metrics.properties.
+spark.ui.prometheus.enabled                                     true

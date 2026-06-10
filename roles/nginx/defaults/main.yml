@@ -51,10 +51,29 @@ nginx_proxy_buffers: "4 32k"
 nginx_proxy_busy_buffers_size: "64k"
 
 # --- Rate limiting ---
-nginx_rate_limit_enabled: true
+# KAPALI (default): per-IP limit_req HACME gore kisitlar; tek IP = tek yogun
+# musteri oldugu icin mesru yuksek-hacimli musteriyi cezalandirir. Davranis-
+# bazli per-IP abuse/fraud korumasi edge-security role'unde (fail2ban + threat-
+# intel). Gerekirse env bazinda yeniden aciliabilir.
+nginx_rate_limit_enabled: false
 nginx_rate_limit_zone: "api_limit"
 nginx_rate_limit_rate: "100r/s"
 nginx_rate_limit_burst: 200
+
+# --- Edge hardening (slowloris savunmasi + request buffer'lar) ---
+# client_body_buffer_size: bundan buyuk govdeler temp dosyaya tasar. Buyuk ic
+# payload proxy'leyen APGW node'lari (or. /permission/permissions/get) temp-file
+# uyari saganagini onlemek icin 100M'e cekmeli (prod group_vars).
+nginx_client_body_buffer_size: "16k"
+nginx_client_body_timeout: 10
+nginx_client_header_timeout: 10
+nginx_send_timeout: 30
+nginx_reset_timedout_connection: "on"
+
+# --- Brotli (dinamik moduller roles/nginx/files/brotli/ icinde) ---
+# nginx 1.31.1 icin onceden derlendi (--with-compat). gzip yaninda
+# Content-Encoding: br sunmak icin env bazinda (prod) acilir.
+nginx_brotli_enabled: false
 
 # --- Logging ---
 nginx_access_log_format: main

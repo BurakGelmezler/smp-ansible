@@ -1,0 +1,22 @@
+---
+# Brotli dinamik modulleri (nginx 1.31.1 icin --with-compat ile onceden derlendi).
+# nginx.org repo brotli paketlemiyor; .so'lar roles/nginx/files/brotli/ icinde.
+- name: Brotli | modules dizini
+  ansible.builtin.file:
+    path: /etc/nginx/modules
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Brotli | onceden derlenmis .so modulleri kopyala
+  ansible.builtin.copy:
+    src: "brotli/{{ item }}"
+    dest: "/etc/nginx/modules/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - ngx_http_brotli_filter_module.so
+    - ngx_http_brotli_static_module.so
+  notify: restart-nginx

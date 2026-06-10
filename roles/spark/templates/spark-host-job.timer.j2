@@ -1,0 +1,18 @@
+{# Jinja2 template — rendered per item in cdp_jobs where item.timer is set. #}
+[Unit]
+Description={{ item.timer.description | default("Run " ~ item.name ~ " on schedule") }}
+Requires={{ item.name }}.service
+
+[Timer]
+OnCalendar={{ item.timer.calendar }}
+{% if item.timer.persistent | default(true) %}
+Persistent=true
+{% endif %}
+{% if item.timer.randomized_delay is defined %}
+RandomizedDelaySec={{ item.timer.randomized_delay }}
+{% endif %}
+
+{% if item.timer.install | default(true) %}
+[Install]
+WantedBy=timers.target
+{% endif %}

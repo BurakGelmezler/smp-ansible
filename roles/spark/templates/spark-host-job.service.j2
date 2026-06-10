@@ -1,0 +1,39 @@
+{# Jinja2 template — rendered per item in spark_jobs. Each job item provides:
+   {name, description, exec, type=oneshot|simple, env={}, timeout, log,
+    timer={enabled,calendar,persistent,randomized_delay,description}|absent,
+    enabled, restart, restart_sec, timeout_stop_sec}.
+
+   Daemon services (type=simple) skip TimeoutStartSec and set Restart instead;
+   oneshot services set TimeoutStartSec to bound a single run.
+#}
+[Unit]
+Description={{ item.service_description | default(item.description) }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type={{ item.type | default("oneshot") }}
+User={{ cdp_user }}
+Group={{ cdp_group }}
+WorkingDirectory={{ item.working_directory | default(cdp_repo_path) }}
+{% for k, v in (item.env | default({})).items() %}
+Environment={{ k }}={{ v }}
+{% endfor %}
+EnvironmentFile=-{{ cdp_env_file }}
+ExecStart={{ item.exec }}
+{% if (item.type | default("oneshot")) == "simple" %}
+Restart={{ item.restart | default("on-failure") }}
+RestartSec={{ item.restart_sec | default("10s") }}
+TimeoutStopSec={{ item.timeout_stop_sec | default("30s") }}
+StandardOutput=append:{{ cdp_log_dir }}/{{ item.log }}
+StandardError=append:{{ cdp_log_dir }}/{{ item.log }}
+{% else %}
+StandardOutput=append:{{ cdp_log_dir }}/{{ item.log }}
+StandardError=append:{{ cdp_log_dir }}/{{ item.log }}
+TimeoutStartSec={{ item.timeout | default("1h") }}
+{% endif %}
+
+{% if item.install | default(true) %}
+[Install]
+WantedBy=multi-user.target
+{% endif %}

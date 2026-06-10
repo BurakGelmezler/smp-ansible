@@ -38,6 +38,12 @@
       - python3-psycopg2
     state: present
 
+- name: Install pgvector extension package (pgvector_{{ postgresql_version }})
+  ansible.builtin.dnf:
+    name: "pgvector_{{ postgresql_version }}"
+    state: present
+  when: postgresql_install_pgvector | default(true) | bool
+
 - name: Ensure postgres system group exists
   ansible.builtin.group:
     name: postgres

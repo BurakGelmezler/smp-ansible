@@ -21,6 +21,14 @@
   ansible.builtin.include_tasks: cluster.yml
   when: spark_cluster_enabled | bool
 
+- name: Include spark host jobs (only when spark_jobs is defined)
+  ansible.builtin.include_tasks: spark-host-jobs.yml
+  when: spark_jobs is defined and (spark_jobs | length > 0)
+
+- name: Include spark host jobs (only when spark_jobs is defined)
+  ansible.builtin.include_tasks: spark-host-jobs.yml
+  when: spark_jobs is defined and (spark_jobs | length > 0)
+
 - name: Open firewall ports
   ansible.posix.firewalld:
     port: "{{ item }}"

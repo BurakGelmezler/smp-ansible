@@ -167,6 +167,33 @@
       - { category: "data_layer", key: "ftp_default",
           source: "literal", literal: { password: "ftp-not-in-use" } }
 
+      # -------- common/ (license-key issuance — HQ signer) ----------
+      # Private key MUST come from operator-supplied vars in vault.yml:
+      #   vault_license_signing_kid             (e.g. "smp-lic-v1")
+      #   vault_license_signing_issuer          (e.g. "SmartMessage")
+      #   vault_license_signing_private_key_pem (PKCS#8 RSA-2048)
+      #   vault_license_signing_public_key_pem  (SubjectPublicKeyInfo)
+      # Generate via:  pwsh -File smp.common-repo/scripts/generate-license-signing-key.ps1
+      # The seed playbook will SKIP this entry if the path already
+      # exists in Vault — first-write only, never overwrites.
+      - { category: "common", key: "license_signing",
+          source: "vars",
+          vars_map: { kid:             "vault_license_signing_kid",
+                      issuer:          "vault_license_signing_issuer",
+                      private_key_pem: "vault_license_signing_private_key_pem",
+                      public_key_pem:  "vault_license_signing_public_key_pem",
+                      revoked:         "vault_license_signing_revoked" } }
+
+      # -------- identity/ (license verifier — trusted issuer public key) ----------
+      # Same public key as common/license_signing, exposed separately
+      # so verifier deployments (Identity Server in customer envs) can
+      # consume just the public material without seeing the private key.
+      - { category: "identity", key: "license_trusted_issuer",
+          source: "vars",
+          vars_map: { issuer:         "vault_license_signing_issuer",
+                      kid:            "vault_license_signing_kid",
+                      public_key_pem: "vault_license_signing_public_key_pem" } }
+
   tasks:
 
     # ----------------------------------------------------------------------

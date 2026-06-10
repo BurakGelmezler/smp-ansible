@@ -38,6 +38,30 @@ all:
         # Public LB (45.145.21.168) does failover/LB at L4 → no internal VIP.
         nginx_ha_enabled: false
 
+        # --- Edge hardening (canli prod hardened state, 2026-06) ---
+        # Rate-limit defaults'ta KAPALI (mesru yuksek-hacimli musteriyi kesiyordu).
+        nginx_client_body_buffer_size: "100M"   # buyuk ic payload temp-file uyari saganagini onler
+        nginx_brotli_enabled: true              # gzip + Content-Encoding: br
+
+        # --- Edge security: fail2ban + threat-intel + Slack (per-IP, davranis-bazli) ---
+        edge_security_enabled: true
+        edge_threatintel_enabled: true          # PROD-only blocklist (Spamhaus/ET/Firehol/abuse.ch)
+        edge_slack_enabled: true
+        edge_slack_webhook: "{{ vault_edge_slack_webhook | default('') }}"   # Vault/ansible-vault'tan
+        # Mesru musteriler — ipdeny ulke-listesinde OLMAYAN TR kurumsallari dahil.
+        # Hicbir jail veya threat-intel ipset bunlari bloklamaz (geo-incident dersi):
+        edge_customer_whitelist:
+          - "213.161.147.0/24"   # Petrol Ofisi A.S.
+          - "46.234.13.0/24"     # Halk Yatirim
+          - "195.155.66.0/24"    # TI Sparkle Turkey
+          - "95.0.22.0/24"       # TTNet
+          - "85.111.98.0/24"     # TTNet
+          - "40.68.59.182/32"    # Azure-hosted customer (MessageService)
+          - "20.50.162.96/32"    # Azure-hosted customer (MessageService)
+          - "193.37.135.65/32"
+          - "217.174.44.17/32"
+          - "212.252.168.253/32"
+
         # Vault-agent KV mode enabled (4-env parity 2026-05-01). Bootstrap seeds
         # smp/data/certificates/apgw_tls with the *.smartmessage.com wildcard
         # below if the KV path is empty; subsequent cert refreshes are written

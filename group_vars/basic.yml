@@ -36,7 +36,10 @@ dragonfly_proactor_threads: 2
 
 # SeaweedFS
 seaweedfs_distributed: false
-seaweedfs_volume_max: 100
+# Single-node (replication 000 = 1 copy → ~6 volume-slots per S3-bucket
+# collection). The campaign archive creates a collection per monthly bucket;
+# 300 gives DEV-scale headroom without slot exhaustion (see advanced.yml note).
+seaweedfs_volume_max: 300
 
 # IBM MQ
 ibmmq_ha_enabled: false

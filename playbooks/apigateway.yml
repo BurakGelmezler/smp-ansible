@@ -124,6 +124,17 @@
     - role: nginx
       tags: [nginx, apigateway, gateway]
 
+# --- Phase 3.6: Edge security (fail2ban + threat-intel + firewalld) ---
+# Per-IP, davranis-bazli abuse/fraud korumasi. Opt-in: edge_security_enabled.
+# Geo/allow-list DEGIL (o mesru musterileri yanlislikla bloklar). nginx'ten
+# sonra calisir (log path'leri + firewalld hazir olsun diye).
+- name: "Phase 3.6 - Edge security"
+  hosts: apigateway
+  become: true
+  roles:
+    - role: edge-security
+      tags: [edge-security, fail2ban, threatintel, security]
+
 # --- Phase 3.7: keepalived cleanup (nginx_ha_enabled=false) ---
 # Idempotent disable + mask — eski deploy'larda keepalived install edilmiş
 # olsa bile (HA enable sonrası HA disable senaryosu) systemd unit "failed"

@@ -42,6 +42,23 @@
   loop: "{{ postgresql_databases }}"
   when: is_patroni_primary | bool
 
+- name: Enable pgvector extension in flagged databases
+  # CREATE EXTENSION requires superuser, so it runs here as postgres (the
+  # application's smp_app role cannot enable it). Opt-in per database via
+  # `pgvector: true`. Powers CDP semantic search / audience matching (bge-m3
+  # embeddings); the pgvector RPM is installed in install.yml. Idempotent.
+  community.postgresql.postgresql_ext:
+    name: vector
+    db: "{{ item.name }}"
+    port: "{{ postgresql_port }}"
+    login_user: "{{ postgresql_admin_user }}"
+  become: true
+  become_user: postgres
+  loop: "{{ postgresql_databases }}"
+  when:
+    - item.pgvector | default(false) | bool
+    - is_patroni_primary | bool
+
 - name: Grant database privileges
   community.postgresql.postgresql_privs:
     database: "{{ item.name }}"

@@ -1,0 +1,22 @@
+---
+- name: firewalld | install + enable
+  ansible.builtin.package:
+    name: firewalld
+    state: present
+
+- name: firewalld | service enabled+running
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+
+- name: firewalld | ensure edge ports open (public zone)
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+    zone: public
+  loop:
+    - "{{ nginx_http_port | default(80) }}/tcp"
+    - "{{ nginx_https_port | default(443) }}/tcp"

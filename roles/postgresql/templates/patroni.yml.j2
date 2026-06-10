@@ -96,6 +96,9 @@ postgresql:
     port: {{ postgresql_port }}
     max_connections: {{ postgresql_max_connections }}
     shared_buffers: {{ postgresql_shared_buffers }}
+{% if postgresql_shared_preload_libraries | default('') | length > 0 %}
+    shared_preload_libraries: '{{ postgresql_shared_preload_libraries }}'
+{% endif %}
     effective_cache_size: {{ postgresql_effective_cache_size }}
     work_mem: {{ postgresql_work_mem }}
     maintenance_work_mem: {{ postgresql_maintenance_work_mem }}

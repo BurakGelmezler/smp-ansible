@@ -1,0 +1,77 @@
+---
+# =============================================================================
+# Spark host systemd jobs (CDP + archive) — service + (optional) timer per job.
+# =============================================================================
+# The CDP Spark host runs 15 batch / daemon jobs that previously lived as
+# hand-maintained /etc/systemd/system/cdp-*.{service,timer} files. This
+# tasks file iterates `spark_jobs` (defaults/spark_jobs.yml) and templates each
+# unit through spark-host-job.service.j2 / spark-host-job.timer.j2.
+#
+# Initial set extracted from dev-x-sprk-01 on 2026-05-27 — see PR description
+# for the live-unit-to-ansible cutover history. Per-env overrides go in
+# customers/<env>/group_vars/spark.yml; do NOT edit spark_jobs in defaults.
+#
+# Enablement rules:
+#   - Daemon services (item.type == "simple", e.g. funnel-executor) take
+#     their enabled flag from item.enabled directly.
+#   - Timer-driven jobs take their enabled flag from item.timer.enabled; the
+#     underlying .service is left static (started by the timer firing).
+#   - Jobs without item.timer (e.g. seg-flat-full, manual-only) are left
+#     disabled and run on demand via `systemctl start <name>.service`.
+
+- name: "Spark host jobs — service unit files"
+  ansible.builtin.template:
+    src: spark-host-job.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ spark_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: reload-systemd
+  tags: [spark, jobs, spark-host-jobs]
+
+- name: "Spark host jobs — timer unit files"
+  ansible.builtin.template:
+    src: spark-host-job.timer.j2
+    dest: "/etc/systemd/system/{{ item.name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ spark_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.timer is defined
+  notify: reload-systemd
+  tags: [spark, jobs, spark-host-jobs]
+
+- name: "Spark host jobs — flush handlers (daemon-reload before enable)"
+  ansible.builtin.meta: flush_handlers
+  tags: [spark, jobs, spark-host-jobs]
+
+- name: "Spark host jobs — enable daemon services (Type=simple)"
+  ansible.builtin.systemd:
+    name: "{{ item.name }}.service"
+    enabled: "{{ (item.enabled | default(false)) and (item.name not in (spark_jobs_force_daemon_disabled | default([]))) }}"
+    state: "{{ 'started' if ((item.enabled | default(false)) and (item.name not in (spark_jobs_force_daemon_disabled | default([])))) else 'stopped' }}"
+  loop: "{{ spark_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: (item.type | default('oneshot')) == 'simple'
+  tags: [spark, jobs, spark-host-jobs]
+
+- name: "Spark host jobs — enable timers"
+  # Effective state = (catalog default OR force-enabled list) AND NOT force-disabled list.
+  # force_timer_enabled lets a per-env group_vars file opt-in to a timer
+  # that's catalog-default-disabled (e.g. smp-archive-campaign on PROD).
+  # force_timer_disabled is the safety brake — wins over both.
+  ansible.builtin.systemd:
+    name: "{{ item.name }}.timer"
+    enabled: "{{ ((item.timer.enabled | default(false)) or (item.name in (spark_jobs_force_timer_enabled | default([])))) and (item.name not in (spark_jobs_force_timer_disabled | default([]))) }}"
+    state: "{{ 'started' if (((item.timer.enabled | default(false)) or (item.name in (spark_jobs_force_timer_enabled | default([])))) and (item.name not in (spark_jobs_force_timer_disabled | default([])))) else 'stopped' }}"
+  loop: "{{ spark_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.timer is defined
+  tags: [spark, jobs, spark-host-jobs]

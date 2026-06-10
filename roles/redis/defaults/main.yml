@@ -27,14 +27,18 @@ redis_bind: "0.0.0.0"
 redis_maxmemory: "2gb"
 redis_maxmemory_policy: "allkeys-lru"
 
-# TLS / SSL
+# TLS / SSL — SINGLE switch. There is intentionally NO client-vs-node split:
+# for a Sentinel-managed cluster the two cannot diverge (Sentinel monitors ONE port and
+# advertises it to BOTH replicas and clients), so when TLS is on it applies end-to-end —
+# client<->server AND node<->node (replication) AND Sentinel — all on the TLS port.
 redis_tls_enabled: "{{ tls_enabled | default(true) }}"
-redis_tls_nossl_fallback: "{{ tls_nossl_fallback | default(true) }}"
 redis_tls_cert: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/redis.crt"
 redis_tls_key: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/redis.key"
 redis_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') }}/ca.crt"
 redis_tls_auth_clients: "no"
-redis_tls_replication: true
+# Keep a plain 6379 listener for the (plain) redis_exporter even in TLS mode; clients,
+# replication and Sentinel all use the TLS port. Set false to harden (requires exporter TLS).
+redis_keep_plain_listener: true
 redis_tls_protocols: "TLSv1.2 TLSv1.3"
 redis_tls_ciphers: "DEFAULT:!MEDIUM"
 redis_tls_ciphersuites: "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
