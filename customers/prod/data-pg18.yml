@@ -34,6 +34,7 @@ all:
         # Data büyük diskte (/mnt/data → ~8TB). Role default /data (root fs) DEĞİL.
         postgresql_data_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
         postgresql_install_pgvector: true
+        postgresql_shared_preload_libraries: "pg_stat_statements"   # eski prod parity
       hosts:
         prd-y-psql-01: { ansible_host: 10.51.165.211, patroni_role: primary }
         prd-y-psql-02: { ansible_host: 10.51.165.212, patroni_role: replica }
