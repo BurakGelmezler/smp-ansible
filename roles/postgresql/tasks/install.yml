@@ -35,15 +35,14 @@
       - "postgresql{{ postgresql_version }}-server"
       - "postgresql{{ postgresql_version }}-contrib"
       - "postgresql{{ postgresql_version }}-libs"
-      # pgvector — vector(N) type + HNSW/IVFFlat indexes. Same PGDG repo
-      # (pgdg{{ postgresql_version }}) as the server packages, so the existing
-      # use_internal_mirror PGDG path covers it in airgap — no separate mirror entry
-      # IF that path is a full pgdg clone; if curated, add pgvector_{{ postgresql_version }}
-      # to it too. Powers CDP semantic search / audience matching on bge-m3 embeddings
-      # (smp-ollama stack). CREATE EXTENSION vector is per-database (app/migration enables it).
-      - "pgvector_{{ postgresql_version }}"
       - python3-psycopg2
     state: present
+
+- name: Install pgvector extension package (pgvector_{{ postgresql_version }})
+  ansible.builtin.dnf:
+    name: "pgvector_{{ postgresql_version }}"
+    state: present
+  when: postgresql_install_pgvector | default(true) | bool
 
 - name: Ensure postgres system group exists
   ansible.builtin.group:
