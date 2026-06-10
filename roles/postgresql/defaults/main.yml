@@ -10,6 +10,10 @@ postgresql_bin_dir: "/usr/pgsql-{{ postgresql_version }}/bin"
 # pgvector extension (PGDG package: pgvector_<major>). dev'de kurulu; env parity.
 postgresql_install_pgvector: true
 
+# shared_preload_libraries (boş = role dokunmaz). Env'de set edilirse patroni
+# postgresql.parameters'a yazılır (restart gerekir). PROD parity: pg_stat_statements.
+postgresql_shared_preload_libraries: ""
+
 # Connection
 postgresql_listen_addresses: "*"
 postgresql_max_connections: 200
