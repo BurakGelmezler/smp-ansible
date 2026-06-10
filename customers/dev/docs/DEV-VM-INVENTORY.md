@@ -57,7 +57,7 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-mong-01` | `10.111.46.101` | 4 | 7.5 GB | 88G | Rocky 9.7 | `5.14.0-611.47.1.el9_7.x86_64` |
+| `dev-x-mong-01` | `10.111.46.101` | 8 | 16 GB | 88G | Rocky 9.7 | `5.14.0-611.47.1.el9_7.x86_64` |
 
 ### 2.5 Redis Sentinel (1 nodes)
 
