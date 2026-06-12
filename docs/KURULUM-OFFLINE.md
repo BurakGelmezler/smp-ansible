@@ -26,18 +26,19 @@ Detaylı adım adım (oras pull → reassemble → push):
 
 ## B. smp-ansible'ı internal-mirror moduna al
 
-`customers/<ad>/group_vars/all/main.yml`:
+Online'a göre **tek fark `artifact_base_url`'i Harbor'a çevirmek** (+ vendor yum
+ve stok OS mirror'larını vermek). `use_internal_mirror` zaten `true` pinli — set
+etmene gerek yok. `customers/<ad>/group_vars/all/main.yml`:
 
 ```yaml
-use_internal_mirror: true
-# Generic OCI + product + component image'leri — HEPSİ tek Harbor projesinden:
-artifact_base_url:        "harbor.customer.local/smp"
+# Online'da GHCR olan bu değer offline'da müşteri Harbor'ına çevrilir:
+artifact_base_url:        "harbor.customer.local/smp"   # ← TEK kritik fark
 product_image_registry:   "harbor.customer.local/smp"
 component_image_registry: "harbor.customer.local/smp"
 apache_mirror_base:       "harbor.customer.local/smp"
 artifact_registry_username: "robot$smp-pull"
 artifact_registry_password: "{{ vault_artifact_registry_password }}"
-# Vendor RPM (yum) + stok OS repoları (BaseOS/AppStream/CRB):
+# Vendor RPM (yum) + stok OS repoları (BaseOS/AppStream/CRB) — müşteri mirror'ları:
 yum_mirror_base:   "https://yumserver.customer.local/smp-v2.14.5"
 os_mirror_base:    "https://rockymirror.customer.local/rocky/9"
 ```

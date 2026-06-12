@@ -27,16 +27,17 @@
 #   → Detay: smartmessage/platform-artifacts/OFFLINE-INSTALL.md
 # =============================================================================
 
-# --- Master switch ---
-# NOT: Bu dosya playbook_dir/group_vars/all altında, ve Ansible precedence
-# kurallarında inventory group_vars'tan DAHA YÜKSEK önceliklidir. Burada
-# `use_internal_mirror: true` hard-code edersek, customer'ın inventory'de
-# yaptığı per-env override sessizce göz ardı edilir. Bu yüzden key'i aktif
-# etmiyoruz — rollerdeki `use_internal_mirror | default(false)` ifadesi unset
-# case'i `false` olarak alır. Customer mirror kullanmak istiyorsa kendi
-# customers/<name>/group_vars dosyasında `use_internal_mirror: true` ayarlar
-# (DEV/UAT/PROD/ZRH/PROD-MTA hepsi bunu yapıyor).
-# use_internal_mirror: false
+# --- Master switch: artifact'lar HER ZAMAN internal mirror'dan gelir ---
+# TEK KAYNAK İLKESİ: SM artifact'ları daima ya bizim GHCR'imizden (online) ya da
+# müşteri Harbor'ından (offline) iner — asla upstream'den (docker.io/github/...).
+# Bu yüzden use_internal_mirror burada `true` PİNLENMİŞTİR: bu dosya
+# (playbook_dir/group_vars/all) inventory'den YÜKSEK precedence'a sahip → her
+# ortamda true olur, hiçbir env/müşteri ayrıca set etmek zorunda kalmaz.
+# Online ↔ offline arasındaki TEK fark `artifact_base_url`'dür:
+#   online  → ghcr.io/smartmessage (varsayılan, aşağıda)
+#   offline → harbor.customer.local/smp (müşteri group_vars override eder)
+# Acil durumda upstream'e düşmek için tek seferlik: -e use_internal_mirror=false.
+use_internal_mirror: true
 
 # --- GHCR mirror (default — SmartMessage GitHub Container Registry) ---
 # OCI artifact pattern: <base>/<package_name>:<version>
