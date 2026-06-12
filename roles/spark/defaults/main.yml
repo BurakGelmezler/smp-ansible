@@ -365,7 +365,7 @@ spark_jobs:
     timeout: 2h
     log: cdp-nba-pymongo.log
     timer:
-      enabled: false   # not yet promoted on DEV
+      enabled: true    # promoted on DEV 2026-06-12 (verified green)
       description: "Run CDP NBA (pymongo) every scheduled interval"
       calendar: "*-*-* 03,09,15,21:30:00"
       randomized_delay: 5min
@@ -378,7 +378,7 @@ spark_jobs:
     timeout: 2h
     log: cdp-rfm-contact-sync.log
     timer:
-      enabled: false
+      enabled: true
       description: "Run CDP RFM → AU_Contact predicted-field sync daily"
       calendar: "*-*-* 08:30:00"   # ~30min after RFM 06:10 expected finish
       randomized_delay: 2min
@@ -445,7 +445,7 @@ spark_jobs:
     timeout: 6h
     log: cdp-semantic-category.log
     timer:
-      enabled: false   # daily 02:05 once enough campaign content lands
+      enabled: true    # daily 02:05 (enabled 2026-06-12, verified green on DEV)
       description: "Run the CDP Semantic Category job daily at 02:05"
       calendar: "*-*-* 02:05:00"
       randomized_delay: 10min
@@ -458,8 +458,8 @@ spark_jobs:
     timeout: 4h
     log: cdp-churn-prediction.log
     timer:
-      enabled: false   # DEV has 0 events -> single-class training; PROD opt-in
-      install: false  # live unit has no [Install] section; timer is static
+      enabled: true    # enabled 2026-06-12 (single-class heuristic fallback on sparse DEV)
+      install: true   # cluster-wide schedule needs [Install] to persist the enable
       description: "Run CDP Churn Prediction daily"
       calendar: "*-*-* 04:30:00"
       randomized_delay: 5min
@@ -472,8 +472,8 @@ spark_jobs:
     timeout: 4h
     log: cdp-clv-prediction.log
     timer:
-      enabled: false
-      install: false  # live unit has no [Install] section; timer is static
+      enabled: true
+      install: true   # cluster-wide schedule needs [Install] to persist the enable
       description: "Run CDP CLV Prediction daily"
       calendar: "*-*-* 05:30:00"
       randomized_delay: 5min
@@ -486,8 +486,8 @@ spark_jobs:
     timeout: 4h
     log: cdp-predictive-segmentation.log
     timer:
-      enabled: false
-      install: false  # live unit has no [Install] section; timer is static
+      enabled: true
+      install: true   # cluster-wide schedule needs [Install] to persist the enable
       description: "Run CDP Predictive Segmentation daily"
       calendar: "*-*-* 06:30:00"
       randomized_delay: 5min
@@ -504,7 +504,7 @@ spark_jobs:
     timeout: 6h
     log: cdp-gdelt-events.log
     timer:
-      enabled: false
+      enabled: true
       description: "Run the CDP GDELT events fetcher daily at 01:05"
       calendar: "*-*-* 01:05:00"
       randomized_delay: 10min
@@ -517,7 +517,7 @@ spark_jobs:
     timeout: 2h
     log: cdp-inbox-load.log
     timer:
-      enabled: false
+      enabled: true
       description: "Run CDP Inbox Saturation aggregation daily"
       calendar: "*-*-* 03:30:00"
       randomized_delay: 5min
