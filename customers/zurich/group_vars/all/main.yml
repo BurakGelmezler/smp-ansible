@@ -16,13 +16,10 @@ deployment_mode: advanced
 # commit edilmis olmali, aksi takdirde HEAD versions.yml'a fallback).
 smp_version: "2.14.3"
 
-# Pull binaries / RPMs from our internal mirror (platform-artifacts,
-# GitLab project 81425559). Deploy token `smp-ansible-read` (read-only:
-# read_registry + read_package_registry) — runtime'da env var olarak gecilir,
-# repoya/vault'a girmez:
-#   export GITLAB_DEPLOY_TOKEN="gldt-..."
-#   ansible-playbook -i customers/zurich/data.yml playbooks/site.yml
-# playbooks/group_vars/all/registries.yml env var'i okur.
+# Pull binaries / RPMs / images from our internal mirror, ghcr.io/smartmessage.
+# Auth is the `vault_artifact_registry_password` var (a GitHub PAT with
+# `read:packages` scope) stored in vault.yml — there is NO env var to export.
+# playbooks/group_vars/all/registries.yml reads it from vault.yml.
 use_internal_mirror: true
 
 # Safety: Zurich is an established cluster. Never let password-manager
