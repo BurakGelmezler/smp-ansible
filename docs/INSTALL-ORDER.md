@@ -1,7 +1,7 @@
-# Sıfırdan Kurulum — Install Order
+# Sıfırdan Kurulum — Kurulum Sırası
 
-**Audience:** smp-ansible operator (yeni env veya yeni müşteri kurulumu).
-**Scope:** Ansible-only (+ Helm/ArgoCD K8s sonrasında).
+**Kime yönelik:** smp-ansible operatörü (yeni ortam veya yeni müşteri kurulumu).
+**Kapsam:** Yalnızca Ansible (+ K8s sonrasında Helm/ArgoCD).
 
 > **Önkoşul:** VM'ler provisioned (vCenter/ESXi tarafı tamam — bkz. `customers/<env>/docs/<ENV>-VM-INVENTORY-v*.md`). Tüm VM'lerde fresh Rocky Linux 9.x + temporary root password (örn: `Odc123456!`). Hostname'ler vCenter'da set edilmiş.
 
