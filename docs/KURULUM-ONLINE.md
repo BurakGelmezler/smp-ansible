@@ -28,18 +28,24 @@ scripts/inject-inventory.sh <env>     # server_ips.json → inventory/<env>/
 
 ## 2. Tek online gereksinim: GHCR PAT
 
-SMP GHCR paketleri **private** olduğu için `read:packages` yetkili bir GitHub PAT
-gerekir. `customers/<env>/group_vars/all/main.yml` (minimal):
+**Tek kaynak ilkesi:** SM artifact'ları daima internal mirror'dan iner —
+online'da bu **bizim GHCR**'imizdir (`ghcr.io/smartmessage`). `use_internal_mirror`
+zaten `registries.yml`'de `true` pinli ve `artifact_base_url` varsayılan olarak
+GHCR'dir; **online'da ekstra hiçbir şey set etmene gerek yok.** Online ↔ offline
+farkı sadece `artifact_base_url`'dür (offline'da Harbor'a override edilir).
+
+SMP GHCR paketleri **private** olduğu için tek gereksinim `read:packages` yetkili
+bir GitHub PAT. `customers/<env>/group_vars/all/main.yml` (minimal):
 
 ```yaml
-# use_internal_mirror:  SET ETME — default false → artifact'lar ghcr.io/smartmessage'dan
-# artifact_base_url:    SET ETME — default ghcr.io/smartmessage
+# artifact_base_url: ghcr.io/smartmessage   ← varsayılan, online'da DOKUNMA
 artifact_registry_username: "x"                                       # GHCR username'i yok sayar
 artifact_registry_password: "{{ vault_artifact_registry_password }}"  # GitHub PAT, read:packages
 ```
 
-OS paketleri (BaseOS/AppStream + dnf) doğrudan internet/Rocky mirror'ından iner
-(`os_mirror_base` set edilmez).
+OS paketleri (BaseOS/AppStream + dnf) bu ortamın kendi OS repo'larından gelir
+(`os_mirror_base` set edilmezse internet/Rocky mirror; tam kilitli ortamda
+müşteri OS mirror'ı).
 
 ## 3. Tier'ları sırayla koş (yapı = offline ile aynı)
 
