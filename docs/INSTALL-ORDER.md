@@ -29,6 +29,47 @@ Sıra **kritik**: PKI cert provisioning Vault'a bağlı (Tier 2), Vault K8s'e ba
 
 ---
 
+## Artifact kaynağı — Online (GHCR) vs Air-gap
+
+**Bu runbook varsayılan olarak NORMAL ONLINE (GHCR) kurulumu anlatır.** Aşağıdaki
+tüm tier'lar her iki modda da aynıdır; **tek fark artifact'ların nereden indiği**.
+
+### Online (GHCR) — VARSAYILAN
+
+İnternet erişimi olan ortam (SM internal dev/uat, ya da egress'i olan müşteri).
+Hiçbir Harbor/bundle/mirror kurmana gerek yok:
+
+- `use_internal_mirror` **set edilmez** (default `false`) → tüm artifact'lar
+  `ghcr.io/smartmessage`'dan iner (binary/tarball/exporter/rke2 = `ghcr-pull`
+  OCI; container image'ler = chart values'daki `ghcr.io/smartmessage`).
+- **Tek gereksinim:** SMP GHCR paketleri **private** olduğu için `read:packages`
+  scope'lu bir **GitHub PAT**. Vault'ta `vault_artifact_registry_password` olarak
+  tutulur, role'lar `artifact_registry_password` (eski adı `gitlab_deploy_token`)
+  ile okur. Public paketler için PAT gerekmez.
+- OS paketleri (BaseOS/AppStream + dnf) doğrudan internet/Rocky mirror'ından iner
+  (`os_mirror_base` set edilmez).
+
+```yaml
+# customers/<env>/group_vars/all/main.yml  (ONLINE — minimal)
+# use_internal_mirror:  (set etme — default false)
+# artifact_base_url:    (default ghcr.io/smartmessage — override etme)
+artifact_registry_username: "x"                                  # GHCR username'i yok sayar
+artifact_registry_password: "{{ vault_artifact_registry_password }}"  # GitHub PAT, read:packages
+```
+
+Doğrula (dry-run): artifact task'larında registry `ghcr.io/smartmessage/<pkg>:<ver>`
+olmalı.
+
+### Air-gap — müşteri kendi Harbor/mirror'ı
+
+İnternet erişimi olmayan ortam. Bundle'ı çekip kendi Harbor + yum + OS mirror'una
+push etme + override değişkenleri ayrı bir runbook'tur:
+**[platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md)**
+(set edilenler: `use_internal_mirror: true` + `artifact_base_url`/`*_image_registry`/
+`yum_mirror_base`/`os_mirror_base` → müşteri registry'leri). Tier sırası birebir aynıdır.
+
+---
+
 ## Tier 0 — VM Hardening (Operator Mac → all VMs)
 
 | # | Playbook | Hedef | Süre |
