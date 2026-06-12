@@ -39,7 +39,7 @@ Tüm kurulum rehberleri **platform-artifacts (delivery repo)** altında toplanm�
 | 🌐 **Online (GHCR)** | [platform-artifacts `docs/KURULUM-ONLINE.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/KURULUM-ONLINE.md) |
 | 📦 **Offline (Air-Gap)** | [platform-artifacts `docs/KURULUM-OFFLINE.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/KURULUM-OFFLINE.md) |
 | Ortak tier runbook'u (K8s-first, smp-sre bootstrap) | [platform-artifacts `docs/INSTALL-ORDER.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/INSTALL-ORDER.md) |
-| Offline bundle → Harbor detayı | [platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md) |
+| Offline bundle → Harbor detayı | [platform-artifacts `docs/KURULUM-OFFLINE.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/KURULUM-OFFLINE.md) |
 
 - Artifact/mirror değişkenleri (bu repoda): [`playbooks/group_vars/all/registries.yml`](playbooks/group_vars/all/registries.yml)
 
@@ -52,29 +52,29 @@ Tüm kurulum rehberleri **platform-artifacts (delivery repo)** altında toplanm�
 ansible-galaxy collection install -r requirements.yml
 
 # 2. Preflight check (baglanti/ortam testi)
-ansible-playbook -i inventory/dev/data.yml playbooks/preflight.yml
+ansible-playbook -i customers/dev/data.yml playbooks/preflight.yml
 
 # 3. Data katmani (PG, Mongo, RMQ, Redis, Dragonfly, SeaweedFS ... + opsiyonel Oracle/MSSQL/...)
-ansible-playbook -i inventory/dev/data.yml playbooks/site.yml
+ansible-playbook -i customers/dev/data.yml playbooks/site.yml
 
 # 4. Opsiyonel servisler (inventory'de grup varsa)
-ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags oracle --limit oracle
-ansible-playbook -i inventory/dev/data.yml playbooks/site.yml --tags mssql  --limit mssql
+ansible-playbook -i customers/dev/data.yml playbooks/site.yml --tags oracle --limit oracle
+ansible-playbook -i customers/dev/data.yml playbooks/site.yml --tags mssql  --limit mssql
 
 # 5. API Gateway
-ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
+ansible-playbook -i customers/dev/apigateway.yml playbooks/apigateway.yml
 
 # 6. API Gateway HA (musteri prod - 2 node active/passive + VIP)
 ansible-playbook -i customers/zurich/apigateway.yml playbooks/apigateway.yml
 
 # 7. Kubernetes cluster
-ansible-playbook -i inventory/dev/k8s.yml playbooks/kubernetes.yml
+ansible-playbook -i customers/dev/k8s.yml playbooks/kubernetes.yml
 
 # 8. Sadece exporter'lar
-ansible-playbook -i inventory/dev/data.yml playbooks/exporters.yml
+ansible-playbook -i customers/dev/data.yml playbooks/exporters.yml
 
 # 9. Sadece sertifika dagitimi
-ansible-playbook -i inventory/dev/data.yml playbooks/certificates.yml
+ansible-playbook -i customers/dev/data.yml playbooks/certificates.yml
 ```
 
 ## Secici Calistirma (Tags)
@@ -285,7 +285,7 @@ SM.Ansible/
 
 | Ortam | Inventory | Icerik | Durum |
 |-------|-----------|--------|-------|
-| Dev | `inventory/dev/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
+| Dev | `customers/dev/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
 | UAT | `inventory/uat/` | — | Henuz yok, kurulunca eklenir |
 | Prod | `inventory/prod/` | — | Henuz yok, kurulunca eklenir |
 | Zurich | `customers/zurich/` | `data.yml` + `apigateway.yml` + `k8s.yml` + `docs/` | Aktif (musteri prod) |

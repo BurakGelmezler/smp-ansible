@@ -23,11 +23,11 @@ all:
     tls_enabled: true
     tls_nossl_fallback: true
 
-    # --- Internal mirror (GitLab platform-artifacts) ---
-    # Dev pulls all binaries/JARs/RPMs from gitlab.com/smartmessage/platform-artifacts
-    # instead of upstream. Set GITLAB_DEPLOY_TOKEN env var before running:
-    #   export GITLAB_DEPLOY_TOKEN="glpat-..."
-    #   ansible-playbook -i customers/dev/data.yml playbooks/site.yml
+    # --- Internal mirror (GHCR — ghcr.io/smartmessage) ---
+    # Dev pulls all binaries/JARs/RPMs/images from ghcr.io/smartmessage
+    # instead of upstream. Auth is the `vault_artifact_registry_password`
+    # var (a GitHub PAT with `read:packages` scope) stored in vault.yml.
+    # There is NO env var to export — the playbooks read it from vault.yml.
     use_internal_mirror: true
 
     # --- Registry: DEV pulls all images from GHCR (smartmessage org) ---
