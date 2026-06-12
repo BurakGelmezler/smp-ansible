@@ -106,7 +106,10 @@ rke2_longhorn_enabled: true
 rke2_longhorn_replica_count: 3
 rke2_longhorn_set_default_sc: true
 rke2_cni: "cilium"
-gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"   # platform-artifacts pull
+# Artifact registry auth (GHCR online, müşteri Harbor air-gap). Legacy adı
+# gitlab_deploy_token geriye dönük uyum için kabul edilir; değeri GitHub PAT
+# (online, read:packages) veya Harbor robot secret (air-gap).
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
 ```
 
 **Tier 1 sonrası doğrulama:**
@@ -209,11 +212,21 @@ ansible-playbook -i /smp-ansible/customers/<env>/data.yml \
 - Customer'a özgü vhost listesi (örn: ZRH'nin `app.zurich.local`'i public DNS değildir, CoreDNS hosts plugin gerekir → `coredns_extra_hosts` group var).
 
 **4.2 / 4.3 ArgoCD:**
+
+> **Önkoşul:** ArgoCD'nin kurulu olması. Hiçbir playbook ArgoCD kurmaz — manuel
+> helm: `helm upgrade --install argocd smp-helm/argo-cd -n smp-delivery --create-namespace`
+> (bkz. `smp-helm/argo-cd/README.md`). Bunu Tier 4'ten önce yap.
+
 ```bash
-# Operator Mac veya smp-sre pod
-kubectl apply -f smp-helm/customers/<env>/smp-delivery/parent-app.yaml
+# Operator Mac veya smp-sre pod — app-of-apps root (parent-app.yaml DEĞİL):
+kubectl apply -f smp-helm/customers/<env>/smp-delivery/smp-delivery.yaml
 # Sonra ArgoCD UI'dan veya CLI: argocd app sync smp-delivery --prune
 ```
+
+> **Air-gap:** Application manifest'leri `repoURL: https://github.com/smartmessage/smp-helm.git`'i
+> hardcode eder. Air-gap cluster github.com'a ulaşamaz → `smp-helm`'i müşterinin
+> iç Git'ine mirror'la ve `customers/<env>/smp-delivery/*.yaml`'daki tüm `repoURL`'leri
+> o iç mirror'a çevir (bootstrap'ta sed veya per-customer commit).
 
 ArgoCD applications (alfabetik):
 - elastic-operator (ECK)
@@ -236,27 +249,31 @@ ArgoCD applications (alfabetik):
 
 ## Airgap notları
 
-**Source-of-truth:** `gitlab.com/smartmessage/platform-artifacts` (private GitLab repo, deploy token `glpat-...`).
+> **Tam müşteri air-gap runbook'u (bundle → kendi Harbor → adım adım kurulum):**
+> [platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md).
+> Aşağısı bu runbook'un smp-ansible tarafının özeti.
 
-| Asset | Path |
-|-------|------|
-| RPM packages | Generic packages → yum repos under `/yum/<repo>/el9/` |
-| Container images | Container Registry → `registry.gitlab.com/smartmessage/platform-artifacts/<image>:<tag>` |
-| Helm chart tarballs | Vendored under `smp-helm/<chart>/charts/<dep>-<ver>.tgz` |
-| RKE2 install script + bundles | Generic packages |
-| .NET SDK / Erlang / Spark / SeaweedFS binaries | Generic packages |
+**Source-of-truth:** `github.com/smartmessage/platform-artifacts` → GHCR (`ghcr.io/smartmessage/...`). Air-gap müşteri bundle'ı GHCR'dan çekip kendi Harbor + yum + OS mirror'una mirror'lar. GitLab kullanılmıyor (migration tamam).
 
-**Token:** `GITLAB_DEPLOY_TOKEN` env var (CI) veya `gitlab_deploy_token` ansible var (`vault_gitlab_deploy_token` vault.yml'da encrypted).
+| Asset | Air-gap kaynağı (müşteri tarafı) | Ansible var |
+|-------|----------------------------------|-------------|
+| Generic OCI artifact'lar (binary/jar/tarball/exporter/rke2) | Harbor OCI `<project>/<pkg>:<ver>` | `artifact_base_url` |
+| Container images (product + component) | Harbor OCI | `product_image_registry` / `component_image_registry` |
+| Helm chart'lar | Harbor OCI `<helm-project>/<chart>:<ver>` | ArgoCD (repoURL iç mirror) |
+| Vendor RPM'ler (PG/Mongo/RabbitMQ/Erlang/MSSQL) | Müşteri yum server (createrepo) | `yum_mirror_base` |
+| Stok OS repoları (BaseOS/AppStream/CRB) | Müşteri Rocky mirror | `os_mirror_base` |
 
-**Version pinning:** `customers/<env>/group_vars/all/main.yml::smp_version: "2.14.2"` → `releases/v2.14.2.yml` component version manifest'i okur (common role include_vars).
+**Auth (Harbor):** `artifact_registry_username` + `artifact_registry_password` (robot account önerilir). Eski `gitlab_deploy_token` adı geriye dönük uyum için duruyor ama değeri artık GitHub PAT / Harbor secret'tır — bkz. `playbooks/group_vars/all/registries.yml`.
+
+**Version pinning:** `customers/<env>/group_vars/all/main.yml::smp_version: "2.14.3"` → `releases/v2.14.3.yml` component version manifest'i okunur (common role include_vars).
 
 ---
 
 ## Sıkça Karşılaşılan Hatalar
 
-### 1. RKE2 install script HTTP 401
-- **Sebep:** `vault_gitlab_deploy_token` vault.yml'da yok veya placeholder
-- **Fix:** `ansible-vault edit customers/<env>/group_vars/all/vault.yml` → real token gir → re-run
+### 1. Artifact pull HTTP 401 (RKE2 install script / binary / image)
+- **Sebep:** `vault_artifact_registry_password` (eski adı `vault_gitlab_deploy_token`) vault.yml'da yok veya placeholder; ya da air-gap'te Harbor robot account'un `pull` yetkisi yok
+- **Fix:** `ansible-vault edit customers/<env>/group_vars/all/vault.yml` → gerçek token/secret gir → re-run. Air-gap'te `artifact_base_url`'in Harbor projesini gösterdiğini ve robot'un pull yetkisini doğrula
 
 ### 2. Phase 2 vault-certificates "Authenticate to Vault" timeout
 - **Sebep:** `vault_pki_addr` set edilmiş ama Vault henüz yok (Tier 2'den önce çalıştırılırsa)
