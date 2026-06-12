@@ -24,6 +24,24 @@ common_ulimits:
   nofile: "{{ ulimit_nofile | default(65536) }}"
   nproc: "{{ ulimit_nproc | default(65536) }}"
 
+# --- Airgap OS repos (BaseOS / AppStream / CRB) ---
+# When os_mirror_base is set (offline/airgap customers), common repoints the
+# stock Rocky/RHEL repos at the customer mirror so every `dnf install` (base
+# packages, redis -devel build deps, fail2ban epel, k8s prereqs) stays offline.
+# Empty (default) → stock repos untouched, online install unchanged.
+# os_mirror_base is defined globally in playbooks/group_vars/all/registries.yml.
+# Repo id → mirror sub-path. Override per-customer if their mirror layout differs.
+os_mirror_repos:
+  baseos:    "BaseOS/{{ ansible_architecture | default('x86_64') }}/os"
+  appstream: "AppStream/{{ ansible_architecture | default('x86_64') }}/os"
+  crb:       "CRB/{{ ansible_architecture | default('x86_64') }}/os"
+# Stock repo files (/etc/yum.repos.d/<id>.repo) to disable when mirroring so
+# they don't race to the public mirrorlist. Override if your base image differs.
+os_mirror_disable_repos:
+  - rocky
+  - rocky-addons
+  - rocky-extras
+
 # Base packages
 common_packages:
   - chrony

@@ -49,6 +49,12 @@
     policy: targeted
   when: ansible_os_family == "RedHat"
 
+# Airgap: repoint stock OS repos (BaseOS/AppStream/CRB) at the customer mirror
+# BEFORE the first dnf transaction below, so OS-package installs stay offline.
+# No-op unless os_mirror_base is set. See tasks/os-repos.yml.
+- name: Airgap OS repo mirroring
+  ansible.builtin.import_tasks: os-repos.yml
+
 - name: Install base packages
   ansible.builtin.dnf:
     name: "{{ common_packages }}"

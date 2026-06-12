@@ -108,13 +108,47 @@ apache_mirror_base: "{{ artifact_base_url }}"
 # Rollerde `github_token | default('')` fallback'i var; oras login için
 # `ORAS_REGISTRY_USERNAME=<actor>` + `ORAS_REGISTRY_PASSWORD=$github_token`.
 
+# --- Artifact registry auth (ghcr-pull role) ---
+# ghcr-pull artifact_base_url'den registry HOST'u türetir ve standart Docker
+# Registry v2 auth handshake (WWW-Authenticate) kullanır — GHCR ve müşteri
+# Harbor/Nexus/quay aynı kodla çalışır. Auth değişkenleri:
+#   artifact_registry_username — registry kullanıcısı. Default "x" (GHCR
+#                                username'i yok sayar, PAT'i password olarak
+#                                okur). Harbor'da robot account: "robot$smp-pull".
+#   artifact_registry_password — registry password/token. Default sırası:
+#                                gitlab_deploy_token → github_token (GHCR-only
+#                                dönem ile geriye dönük uyum). GHCR'da GitHub
+#                                PAT (read:packages); müşteri mirror'ında robot
+#                                secret.
+#   artifact_registry_scheme   — "https" (default) veya TLS'siz internal
+#                                registry için "http".
+artifact_registry_username: "x"
+# artifact_registry_password: "{{ vault_artifact_registry_password }}"   # per-customer
+artifact_registry_scheme: "https"
+
+# --- OS repos (BaseOS / AppStream / CRB) — airgap mirror ---
+# DİKKAT: yum_mirror_base SADECE vendor add-on repolarına (mongodb, mssql,
+# oracle, clickhouse, rabbitmq, elrepo) yönelir — stok Rocky/RHEL repolarına
+# (BaseOS/AppStream/CRB) DOKUNMAZ. Airgap host'ta `dnf install` (common base
+# packages, redis -devel build deps, fail2ban epel) bu stok repolar üzerinden
+# hâlâ internete (mirrors.rockylinux.org) çıkar. os_mirror_base set edilirse
+# common rolü stok repoları bu mirror'a repoint eder ve CRB'yi enable eder.
+# Boşsa (default) stok repolar dokunulmaz — online kurulum bozulmaz.
+#   os_mirror_base: "https://rockymirror.customer.local/rocky/9"
+# Beklenen layout: <base>/BaseOS/x86_64/os, <base>/AppStream/x86_64/os,
+#                  <base>/CRB/x86_64/os  (override: os_mirror_repos).
+os_mirror_base: ""
+
 # --- Overriding per customer (offline / airgap) ---
 # Müşteri kendi mirror'ını kullanıyorsa inventory'de override:
 #   use_internal_mirror: true
 #   artifact_base_url:        "harbor.customer.local/smp"
 #   product_image_registry:   "harbor.customer.local/smp"
 #   component_image_registry: "harbor.customer.local/smp"
+#   artifact_registry_username: "robot$smp-pull"
+#   artifact_registry_password: "{{ vault_artifact_registry_password }}"
 #   yum_mirror_base:          "https://yumserver.customer.local/smp-v2.14.2"
+#   os_mirror_base:           "https://rockymirror.customer.local/rocky/9"
 #   apache_mirror_base:       "harbor.customer.local/smp"
 #   pypi_index_url:           "https://nexus.customer.local/repository/smp-pypi/simple"
 # customer-push-to-harbor.sh bundle'dan müşteri registry'lerine push eder.

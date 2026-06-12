@@ -1,9 +1,15 @@
 ---
-- name: fail2ban | EPEL (RHEL/Rocky)
+# fail2ban lives in EPEL. Online: pull epel-release from the internet. Airgap
+# (use_internal_mirror): do NOT reach out — the customer mirror must already
+# serve epel-release + fail2ban (mirror EPEL into yum_mirror_base/os_mirror_base).
+# Installing epel-release unconditionally was an air-gap leak.
+- name: fail2ban | EPEL (online only)
   ansible.builtin.package:
     name: epel-release
     state: present
-  when: ansible_os_family == "RedHat"
+  when:
+    - ansible_os_family == "RedHat"
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: fail2ban | install
   ansible.builtin.package:

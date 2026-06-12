@@ -25,10 +25,24 @@
 #   ghcr_group     — Group (default "root")
 #
 # Required group/global vars:
-#   artifact_base_url — e.g. "ghcr.io/smartmessage"  (set in registries.yml)
-#   gitlab_deploy_token — GitHub PAT with read:packages scope. Variable name
-#                         retained from GitLab era for backward compat — value
-#                         is a GitHub PAT.
+#   artifact_base_url — e.g. "ghcr.io/smartmessage" (GHCR default) OR a customer
+#                       offline mirror like "harbor.customer.local/smp". The
+#                       registry HOST is derived from this value (NOT hardcoded),
+#                       so overriding it for airgap actually redirects the pull.
+#
+# Auth vars (any Docker Registry v2 endpoint — GHCR, Harbor, Nexus, quay):
+#   artifact_registry_username — registry user. Default "x" (GHCR ignores the
+#                       username and reads the PAT as the password). For Harbor
+#                       use a robot account, e.g. "robot$smp-pull".
+#   artifact_registry_password — registry password / token. Defaults (in order)
+#                       to gitlab_deploy_token → github_token for back-compat
+#                       with the GHCR-only era (value is a GitHub PAT there).
+#   artifact_registry_scheme   — "https" (default) or "http" for an internal
+#                       registry without TLS.
+#
+#   NOTE: `gitlab_deploy_token` is a legacy variable name retained for
+#   back-compat — its value is a GitHub PAT (read:packages) on GHCR, or the
+#   registry password on a customer mirror. Prefer artifact_registry_password.
 #
 # Example use (from a role's defaults pulling in this helper):
 #   - name: Pull etcd tarball from GHCR
@@ -60,44 +74,67 @@
     cmd: |
       set -euo pipefail
 
-      # Repo path: strip leading "ghcr.io/" if present, leaving "smartmessage/<pkg>"
-      REPO_BASE="$(echo '{{ artifact_base_url }}' | sed -E 's#^https?://##;s#^ghcr\.io/##')"
+      # --- Resolve registry HOST + repo path from artifact_base_url ---
+      # artifact_base_url is "ghcr.io/smartmessage" by default, or a customer
+      # offline mirror like "harbor.customer.local/smp". The host MUST come from
+      # this value — not be hardcoded — otherwise overriding artifact_base_url
+      # for airgap silently still pulls from ghcr.io. (That was the bug.)
+      BASE="$(echo '{{ artifact_base_url }}' | sed -E 's#^https?://##; s#/+$##')"
+      REGISTRY_HOST="${BASE%%/*}"                       # ghcr.io | harbor.customer.local
+      REPO_BASE="${BASE#*/}"                            # smartmessage | smp
       REPO="${REPO_BASE}/{{ ghcr_repo | default(ghcr_pkg) }}"
       TAG="{{ ghcr_version }}"
+      SCHEME="{{ artifact_registry_scheme | default('https') }}"
       DEST="{{ ghcr_dest }}"
       DEST_DIR="$(dirname "$DEST")"
       mkdir -p "$DEST_DIR"
+      REG_USER="${REG_USER:-x}"
 
-      # 1. Anonymous-readable packages don't need PAT, private ones do.
-      # GHCR returns a short-lived OAuth token for the requested scope.
-      AUTH_PARAM=()
-      if [ -n "${GHCR_PAT:-}" ]; then
-        AUTH_PARAM=(-u "x:${GHCR_PAT}")
+      # --- Standard Docker Registry v2 auth handshake ---
+      # Probe /v2/ and read the WWW-Authenticate challenge. This makes auth work
+      # for GHCR (realm=https://ghcr.io/token, service=ghcr.io) AND a customer
+      # Harbor/Nexus/quay (realm=https://<host>/service/token) with no
+      # per-registry config. GHCR returns the same challenge it always did, so
+      # the existing online path is unchanged.
+      CHALLENGE=$(curl -sSI "${SCHEME}://${REGISTRY_HOST}/v2/" | tr -d '\r' \
+        | grep -i '^Www-Authenticate:' || true)
+
+      AUTH=()
+      if echo "$CHALLENGE" | grep -qi 'bearer'; then
+        REALM=$(echo "$CHALLENGE"   | sed -nE 's/.*[Rr]ealm="([^"]+)".*/\1/p')
+        SERVICE=$(echo "$CHALLENGE" | sed -nE 's/.*[Ss]ervice="([^"]+)".*/\1/p')
+        CRED=()
+        if [ -n "${REG_PASS:-}" ]; then CRED=(-u "${REG_USER}:${REG_PASS}"); fi
+        TOKEN_RESP=$(curl -fsSL "${CRED[@]}" \
+          "${REALM}?service=${SERVICE}&scope=repository:${REPO}:pull")
+        TOKEN=$(echo "$TOKEN_RESP" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("token") or d.get("access_token"))')
+        AUTH=(-H "Authorization: Bearer $TOKEN")
+      elif [ -n "${REG_PASS:-}" ]; then
+        # Registry takes basic auth directly on /v2/ (no token service).
+        AUTH=(-u "${REG_USER}:${REG_PASS}")
       fi
-      TOKEN_RESP=$(curl -fsSL "${AUTH_PARAM[@]}" \
-        "https://ghcr.io/token?service=ghcr.io&scope=repository:${REPO}:pull")
-      TOKEN=$(echo "$TOKEN_RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 
-      # 2. Fetch manifest (request both OCI and Docker media types — pipeline writes either)
-      MANIFEST=$(curl -fsSL \
-        -H "Authorization: Bearer $TOKEN" \
+      # --- Manifest → first layer digest → blob ---
+      # (request both OCI and Docker media types — pipeline writes either)
+      MANIFEST=$(curl -fsSL "${AUTH[@]}" \
         -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json" \
-        "https://ghcr.io/v2/${REPO}/manifests/${TAG}")
+        "${SCHEME}://${REGISTRY_HOST}/v2/${REPO}/manifests/${TAG}")
 
-      # 3. Extract first layer digest (single-file artifacts use one layer).
-      # If multiple layers (e.g. bundle artifacts), caller passes ghcr_layer_index.
+      # First layer digest (single-file artifacts use one layer; bundle
+      # artifacts pass ghcr_layer_index).
       LAYER_INDEX="{{ ghcr_layer_index | default(0) }}"
       DIGEST=$(echo "$MANIFEST" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['layers'][${LAYER_INDEX}]['digest'])")
 
-      # 4. Download blob to dest (curl handles redirect chain to blob storage).
+      # Download blob to dest (curl follows the redirect chain to blob storage).
       TMP="${DEST}.tmp.$$"
-      curl -fsSL -H "Authorization: Bearer $TOKEN" \
-        "https://ghcr.io/v2/${REPO}/blobs/${DIGEST}" -o "$TMP"
+      curl -fsSL "${AUTH[@]}" \
+        "${SCHEME}://${REGISTRY_HOST}/v2/${REPO}/blobs/${DIGEST}" -o "$TMP"
       mv -f "$TMP" "$DEST"
-      echo "ghcr-pull: ${REPO}:${TAG} → ${DEST} ($(du -h "$DEST" | cut -f1))"
+      echo "ghcr-pull: ${REGISTRY_HOST}/${REPO}:${TAG} → ${DEST} ($(du -h "$DEST" | cut -f1))"
     executable: /bin/bash
   environment:
-    GHCR_PAT: "{{ gitlab_deploy_token | default(github_token | default('')) }}"
+    REG_USER: "{{ artifact_registry_username | default('x') }}"
+    REG_PASS: "{{ artifact_registry_password | default(gitlab_deploy_token | default(github_token | default(''))) }}"
   register: _ghcr_pull_result
   changed_when: _ghcr_pull_result.rc == 0
 
