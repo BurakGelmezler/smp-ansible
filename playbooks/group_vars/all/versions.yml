@@ -63,8 +63,8 @@ versions:
   spark_oracle_jdbc: "23.26.1.0.0"
 
   # ---------- Kubernetes stack (app versions) ----------
-  kube: "1.35"
-  rke2: "v1.35.4+rke2r1"                  # bumped 2026-05-12 (was v1.35.3+rke2r3 — Rancher stable+latest channel'da v1.35.4 yayınlandı). PROD-MTA rolling update sırasında dnf otomatik v1.35.4'e bumpladı; tüm 5 cluster parite için pin'i de güncel.
+  kube: "1.36"
+  rke2: "v1.36.1+rke2r2"                  # latest channel (2026-05-28); was v1.35.4+rke2r1. v2.14.5 için 1.36'ya bump.
   cilium: "1.19.3"                        # was "1.19" — explicit patch pin
   kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
   helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
