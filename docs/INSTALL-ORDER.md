@@ -9,27 +9,138 @@
 
 ## Kurulum tier'ları
 
+**Ansible NEREDEN koşar — kritik:** K8s ve smp-sre pod'u daha YOK iken kurulum
+**operatörün kendi iş istasyonundan** başlar. Cluster + smp-sre ayağa kalkınca
+(Tier 2) Ansible **smp-sre pod'unun içine** taşınır. Sağdaki "koşulduğu yer"e dikkat:
+
 ```
-[Tier 0]  VM hardening (operator → all VMs)
+[Tier 0 öncesi] Operatör iş istasyonu hazırlığı     ← KENDİ makinen (cluster yok)
+   │              (ansible, collections, kubectl, helm, vault CLI, SSH key,
+   │               vault-pass, GHCR PAT, repo, server_ips.json → inventory)
+   ▼
+[Tier 0]  VM hardening                                ← operatör iş istasyonundan → all VMs
    │
    ▼
-[Tier 1]  K8s cluster (operator → 6 K8s VMs)
+[Tier 1]  K8s cluster (RKE2)                          ← operatör iş istasyonundan → 6 K8s VM
+   │       (bu adımdan sonra cluster VAR)
+   ▼
+[Tier 2]  smp-sre pod + Vault HA + Vault bootstrap    ← 2.1/2.2 iş istasyonu (helm),
+   │       (smp-sre kalkar → İÇİNE gir)                  2.3+ smp-sre pod İÇİNDEN
+   ▼
+[Tier 3]  Data layer                                  ← smp-sre pod İÇİNDEN → 21 data VM
    │
    ▼
-[Tier 2]  smp-sre + Vault HA + Vault bootstrap (helm install + ansible from smp-sre pod)
-   │
-   ▼
-[Tier 3]  Data layer (ansible from smp-sre pod → 21 data VMs)
-   │
-   ▼
-[Tier 4]  API Gateway + SMP application Helm charts
+[Tier 4]  API Gateway + ArgoCD app-of-apps            ← smp-sre pod (veya iş istasyonu)
 ```
 
-Sıra **kritik**: PKI cert provisioning Vault'a bağlı (Tier 2), Vault K8s'e bağlı (Tier 1). Data layer cert'leri Vault'tan gelir → Vault önce gelmeli.
+Sıra **kritik**: PKI cert provisioning Vault'a bağlı (Tier 2), Vault K8s'e bağlı (Tier 1). Data layer cert'leri Vault'tan gelir → Vault önce gelmeli. **Ve:** Tier 2'ye kadar her şey operatör iş istasyonundan koşar — çünkü Ansible'ı içinden çalıştıracağın smp-sre pod'u henüz kurulmamıştır.
 
 ---
 
-## Tier 0 — VM Hardening (Operator Mac → all VMs)
+## Artifact kaynağı — Online (GHCR) vs Air-gap
+
+**Bu runbook varsayılan olarak NORMAL ONLINE (GHCR) kurulumu anlatır.** Aşağıdaki
+tüm tier'lar her iki modda da aynıdır; **tek fark artifact'ların nereden indiği**.
+
+### Online (GHCR) — VARSAYILAN
+
+İnternet erişimi olan ortam (SM internal dev/uat, ya da egress'i olan müşteri).
+Hiçbir Harbor/bundle/mirror kurmana gerek yok:
+
+- `use_internal_mirror` **set edilmez** (default `false`) → tüm artifact'lar
+  `ghcr.io/smartmessage`'dan iner (binary/tarball/exporter/rke2 = `ghcr-pull`
+  OCI; container image'ler = chart values'daki `ghcr.io/smartmessage`).
+- **Tek gereksinim:** SMP GHCR paketleri **private** olduğu için `read:packages`
+  scope'lu bir **GitHub PAT**. Vault'ta `vault_artifact_registry_password` olarak
+  tutulur, role'lar `artifact_registry_password` (eski adı `gitlab_deploy_token`)
+  ile okur. Public paketler için PAT gerekmez.
+- OS paketleri (BaseOS/AppStream + dnf) doğrudan internet/Rocky mirror'ından iner
+  (`os_mirror_base` set edilmez).
+
+```yaml
+# customers/<env>/group_vars/all/main.yml  (ONLINE — minimal)
+# use_internal_mirror:  (set etme — default false)
+# artifact_base_url:    (default ghcr.io/smartmessage — override etme)
+artifact_registry_username: "x"                                  # GHCR username'i yok sayar
+artifact_registry_password: "{{ vault_artifact_registry_password }}"  # GitHub PAT, read:packages
+```
+
+Doğrula (dry-run): artifact task'larında registry `ghcr.io/smartmessage/<pkg>:<ver>`
+olmalı.
+
+### Air-gap — müşteri kendi Harbor/mirror'ı
+
+İnternet erişimi olmayan ortam. Bundle'ı çekip kendi Harbor + yum + OS mirror'una
+push etme + override değişkenleri ayrı bir runbook'tur:
+**[platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md)**
+(set edilenler: `use_internal_mirror: true` + `artifact_base_url`/`*_image_registry`/
+`yum_mirror_base`/`os_mirror_base` → müşteri registry'leri). Tier sırası birebir aynıdır.
+
+---
+
+## Tier 0 öncesi — Operatör iş istasyonu (smp-sre'den ÖNCE)
+
+> **Neden bu bölüm:** Tier 2'de Ansible'ı smp-sre pod'unun içinden koşacaksın —
+> ama o pod K8s'in içinde, K8s de henüz kurulmadı. Yani Tier 0 ve Tier 1, **senin
+> kendi makinenden** (operatör iş istasyonu / bastion) koşar. Cluster kalkıp
+> smp-sre pod'u ayağa gelene kadar tek "kontrol noktan" burasıdır.
+
+**İş istasyonu ne olmalı:** macOS veya Linux bir makine (ya da bastion VM) —
+**hedef değil**. Gereken erişimler:
+- Tüm hedef VM'lere **SSH** (Tier 0'da `root` + geçici parola; sonra `thor` + key).
+- K8s API'ye (Tier 1 sonrası `kubectl`) ve internete/GHCR'a (online) **veya** müşteri
+  mirror'ına (air-gap) erişim.
+
+### 1. Toolchain kur (makinende)
+
+| Araç | Sürüm | Ne zaman gerekir |
+|------|-------|------------------|
+| `ansible-core` + Python | ≥ 2.14 / Python 3.9+ | Tier 0'dan itibaren |
+| Galaxy collection'lar | `ansible-galaxy collection install -r requirements.yml` | Tier 0 |
+| `kubectl` | cluster sürümüne yakın | Tier 1 doğrulama + Tier 2 |
+| `helm` | v3 | Tier 2.1/2.2 (smp-sre + Vault helm install) |
+| `vault` CLI | — | Tier 2 (opsiyonel; bootstrap pod'dan da koşar) |
+| `git`, `jq`, `openssh` | — | repo + inventory + SSH |
+
+> Bu CLI'ların bir kopyası smp-sre pod'unda da var — **ama** Tier 1 ve Tier 2.1/2.2
+> pod'dan ÖNCE çalıştığı için makinende de bulunmaları gerekir.
+
+### 2. Repo + secret'lar + inventory hazırla
+
+```bash
+# 2.1 Repo
+git clone https://github.com/smartmessage/smp-ansible && cd smp-ansible
+ansible-galaxy collection install -r requirements.yml
+
+# 2.2 SSH key (thor break-glass) + ansible-vault parola dosyası
+ssh-keygen -t ed25519 -f ~/.ssh/<env>-thor            # yoksa üret (veya teslim alınan key)
+printf '%s' '<vault-parolası>' > ~/.config/ansible/<env>-vault-pass && chmod 600 ~/.config/ansible/<env>-vault-pass
+
+# 2.3 Secret'lar (ansible-vault ile encrypted) — customers/<env>/group_vars/all/vault.yml
+#   - vault_artifact_registry_password : GHCR PAT (read:packages)  [ONLINE]
+#   - vault_rke2_token, vault_host_root_password / _thor_password, vb.
+ansible-vault edit customers/<env>/group_vars/all/vault.yml
+
+# 2.4 Inventory üret — server_ips.json'u doldur, sonra:
+scripts/inject-inventory.sh <env>     # → inventory/<env>/{hosts.yml,k8s.yml}
+#   apigateway.yml elle bakımlanır. Müşteri ortamları customers/<name>/ altında.
+```
+
+### 3. Doğrula (hâlâ makinende, Tier 0'dan önce)
+
+```bash
+ansible --version                                      # >= 2.14
+kubectl version --client && helm version               # kurulu mu
+ansible -i customers/<env>/data.yml all -m ping        # tüm VM'lere erişim (Tier 0 sonrası thor ile)
+```
+
+Bunlar tamamsa **Tier 0**'a geç. Tier 2.3'te smp-sre pod'u kalkınca
+`kubectl -n smp-sre exec -it deploy/sre -- bash` ile **içine girip** kalanını
+oradan koşacaksın (pod smp-ansible'ı kendine klonlar; ansible+kubectl+helm+vault hazır).
+
+---
+
+## Tier 0 — VM Hardening (Operatör iş istasyonu → all VMs)
 
 | # | Playbook | Hedef | Süre |
 |---|----------|-------|------|
