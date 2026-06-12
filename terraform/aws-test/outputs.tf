@@ -3,8 +3,8 @@
 # (consumed by scripts/inject-inventory.sh — see README).
 # =============================================================================
 locals {
-  _masters = [for h, n in local.nodes : { hostname = h, ip = aws_instance.node[h].public_ip } if n.svc == "kube_master"]
-  _workers = [for h, n in local.nodes : { hostname = h, ip = aws_instance.node[h].public_ip } if n.svc == "kube_worker"]
+  _masters      = [for h, n in local.nodes : { hostname = h, ip = aws_instance.node[h].public_ip } if n.svc == "kube_master"]
+  _workers      = [for h, n in local.nodes : { hostname = h, ip = aws_instance.node[h].public_ip } if n.svc == "kube_worker"]
   _first_master = [for h, n in local.nodes : h if n.svc == "kube_master"][0]
 
   # Data services that carry a per-node role.
