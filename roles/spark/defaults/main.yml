@@ -523,6 +523,19 @@ spark_jobs:
       randomized_delay: 5min
 
   # ── Archive: campaign migration (smp.archive.spark-repo) ──────────────
+  - name: cdp-healthcheck
+    description: "CDP job healthcheck — alert to Slack on failed/overdue CDP jobs"
+    service_description: "CDP job healthcheck (systemd is-failed + overdue-timer -> Slack)"
+    exec: "/usr/bin/python3 {{ cdp_repo_path }}/scripts/cdp_healthcheck.py"
+    env: { ENV: prod }
+    timeout: 5min
+    log: cdp-healthcheck.log
+    timer:
+      enabled: true
+      description: "Run CDP job healthcheck hourly"
+      calendar: "*-*-* *:07:00"
+      randomized_delay: 2min
+
   - name: smp-archive-campaign
     description: "SMP Archive eligible-campaign migration (overnight 01:00–08:00 window)"
     service_description: "SMP Archive — eligible-campaign migration (overnight 01:00–08:00 window)"
