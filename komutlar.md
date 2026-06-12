@@ -76,17 +76,19 @@ Her adımdan sonra bir sonrakine geçmeden önce servisi doğrulamak istersen sc
 
 ---
 
-# DEV upgrade + GitLab mirror E2E test
+# DEV upgrade + GHCR mirror E2E test
 
 Dev inventory `use_internal_mirror: true` modunda — tüm artifact'lar
-`gitlab.com/smartmessage/platform-artifacts` Generic Package Registry'den
-iniyor (upstream'e hiç gitmiyor).
+`ghcr.io/smartmessage` GHCR OCI artifact'larından iniyor (upstream'e hiç
+gitmiyor).
 
 ## Ön hazırlık
 
 ```bash
-# 1. Deploy token'ı env var olarak ayarla (GitLab → Settings → Access Tokens)
-export GITLAB_DEPLOY_TOKEN="glpat-7SYMLOqObCzEerG47uE1sWM6MQpvOjEKdTpnaDVidg8.01.170ej4su7"
+# 1. GHCR PAT'ı env var olarak ayarla (GitHub → Settings → Developer settings →
+#    Personal access tokens, read:packages scope). DEĞERİ BURAYA YAZMA —
+#    repo'ya commit'leme; vault.yml veya shell history'den oku.
+export GITHUB_TOKEN="<github-pat-read-packages>"
 
 # 2. Ansible collections güncel mi kontrol
 ansible-galaxy collection install -r requirements.yml --force
@@ -105,9 +107,9 @@ ansible-playbook -i inventory/dev/data.yml playbooks/site.yml \
   --check --diff -v
 ```
 
-Dry-run çıktısında "Download node_exporter" task'ında URL'nin
-`https://gitlab.com/api/v4/projects/81425559/packages/generic/...` ile
-başladığını doğrula. Upstream değil.
+Dry-run çıktısında "Pull node_exporter from GHCR" task'ında registry'nin
+`ghcr.io/smartmessage/node_exporter:...` (air-gap'te `artifact_base_url`'in
+Harbor projesi) olduğunu doğrula. Upstream değil.
 
 ## Gerçek kurulum (dev'i upgrade et)
 
