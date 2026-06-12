@@ -65,10 +65,10 @@ customer_service_groups:
 # Component versions resolved from releases/v2.14.2.yml via common role.
 smp_version: "2.14.3"
 
-# Airgap pull from internal mirror (gitlab platform-artifacts repo).
-# Deploy token must be exported as env var at runtime:
-#   export GITLAB_DEPLOY_TOKEN="gldt-..."
-# (group_vars/registries.yml reads the env var into ansible vars)
+# Pull from internal mirror, ghcr.io/smartmessage.
+# Auth is the `vault_artifact_registry_password` var (a GitHub PAT with
+# `read:packages` scope) stored in vault.yml — there is NO env var to export.
+# playbooks/group_vars/all/registries.yml reads it from vault.yml.
 use_internal_mirror: true
 
 # Safety: PROD is live. Do not auto-generate random passwords for keys
