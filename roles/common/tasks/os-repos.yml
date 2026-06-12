@@ -1,0 +1,62 @@
+---
+# =============================================================================
+# Common Role - Airgap OS repo mirroring (BaseOS / AppStream / CRB)
+# =============================================================================
+# Stock Rocky/RHEL repos ship with mirrorlist=/metalink= pointing at the public
+# internet (mirrors.rockylinux.org). yum_mirror_base only repoints VENDOR add-on
+# repos (mongodb/mssql/oracle/...), never these — so on an airgap host every
+# `dnf install` of an OS package (common base packages, redis -devel build deps,
+# fail2ban epel, k8s prereqs) silently leaks to the internet even with
+# use_internal_mirror: true.
+#
+# When os_mirror_base is set, repoint BaseOS/AppStream/CRB at the customer's
+# Rocky mirror and disable the stock repos. CRB is enabled (default-off on
+# Rocky 9) because several -devel build deps live there. Empty os_mirror_base
+# (the default) → this whole file is skipped, online installs unchanged.
+#
+# Runs in common BEFORE "Install base packages" — and after DNS — so the very
+# first dnf transaction already uses the mirror. (DNS-before-dnf ordering is a
+# hard requirement; see CLAUDE.md.)
+# =============================================================================
+
+- name: Airgap OS repos | mirror config
+  when:
+    - ansible_os_family == "RedHat"
+    - use_internal_mirror | default(false) | bool
+    - os_mirror_base | default('') | length > 0
+  block:
+    - name: Airgap OS repos | write mirror .repo (BaseOS/AppStream/CRB)
+      ansible.builtin.yum_repository:
+        name: "smp-{{ item.key }}"
+        description: "SMP airgap mirror - {{ item.key }}"
+        file: smp-os-mirror
+        baseurl: "{{ os_mirror_base | regex_replace('/+$', '') }}/{{ item.value }}"
+        enabled: true
+        gpgcheck: "{{ os_mirror_gpgcheck | default(false) | bool }}"
+        gpgkey: "{{ os_mirror_gpgkey | default(omit) }}"
+        sslverify: "{{ os_mirror_sslverify | default(true) | bool }}"
+      loop: "{{ os_mirror_repos | dict2items }}"
+      loop_control:
+        label: "smp-{{ item.key }} → {{ item.value }}"
+
+    - name: Airgap OS repos | find stock repo files to disable
+      ansible.builtin.stat:
+        path: "/etc/yum.repos.d/{{ item }}.repo"
+      register: _stock_repo_files
+      loop: "{{ os_mirror_disable_repos }}"
+      loop_control:
+        label: "{{ item }}.repo"
+
+    - name: Airgap OS repos | disable stock mirrorlist repos (no internet race)
+      ansible.builtin.replace:
+        path: "{{ item.stat.path }}"
+        regexp: '^enabled\s*=\s*1'
+        replace: 'enabled=0'
+      loop: "{{ _stock_repo_files.results | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item }}.repo"
+
+    - name: Airgap OS repos | rebuild dnf cache from mirror
+      ansible.builtin.command:
+        cmd: dnf -q makecache
+      changed_when: false

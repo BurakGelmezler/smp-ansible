@@ -19,8 +19,20 @@ smp_version: "2.14.1"           # component versions: platform-artifacts/release
 
 # On-prem air-gapped: customer pulls the platform-artifacts 2.14.1 bundle into
 # their own Harbor/quay, then installs from there (not GHCR).
+# NOTE: the role-read vars are artifact_base_url / product_image_registry /
+# component_image_registry / yum_mirror_base / os_mirror_base — NOT a single
+# `artifact_registry` (that name is read by nothing; see registries.yml).
 use_internal_mirror: true
-artifact_registry: "quay.vakifkatilim.local/release/smartmessage"
+artifact_base_url:        "quay.vakifkatilim.local/release/smartmessage"
+product_image_registry:   "quay.vakifkatilim.local/release/smartmessage"
+component_image_registry: "quay.vakifkatilim.local/release/smartmessage"
+apache_mirror_base:       "quay.vakifkatilim.local/release/smartmessage"
+# Registry robot account for OCI artifact pulls (ghcr-pull role):
+artifact_registry_username: "<TODO: quay robot user, e.g. robot$smp-pull>"
+artifact_registry_password: "{{ conjur_artifact_registry_password | default('') }}"
+# Vendor yum + stock OS (BaseOS/AppStream/CRB) repos — customer mirrors:
+yum_mirror_base:          "<TODO: https://nexus.vakifkatilim.local/repository/smp-yum>"
+os_mirror_base:           "<TODO: https://rockymirror.vakifkatilim.local/rocky/9>"
 image_pull_policy: "IfNotPresent"
 
 # --- Secrets: CONJUR (not Vault). TWO injection points: ---
