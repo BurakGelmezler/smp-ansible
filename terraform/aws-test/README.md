@@ -1,7 +1,7 @@
 # AWS test environment — smp-ansible install runbook
 
 Stands up **Rocky Linux 9 EC2 instances** on AWS that match the `basic` or
-`advanced` topology, so you can follow [`docs/INSTALL-ORDER.md`](../../docs/INSTALL-ORDER.md)
+`advanced` topology, so you can follow [`INSTALL-ORDER.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/INSTALL-ORDER.md)
 (the **normal online / GHCR** install) by hand and validate the bootstrap chain
 (VM → RKE2 → smp-sre → Vault → data → ArgoCD).
 
@@ -50,7 +50,7 @@ hand-written (the generator only produces `hosts.yml` + `k8s.yml`).
 
 ### Run the install
 
-Follow [`docs/INSTALL-ORDER.md`](../../docs/INSTALL-ORDER.md) from **Tier 0**.
+Follow [`INSTALL-ORDER.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/INSTALL-ORDER.md) from **Tier 0**.
 The first `vm-bootstrap.yml` pass uses root + the password from `terraform.tfvars`:
 
 ```bash
