@@ -1,0 +1,29 @@
+#cloud-config
+# Match the on-prem precondition INSTALL-ORDER.md expects: fresh Rocky 9 with a
+# temporary ROOT password reachable over SSH, so playbooks/vm-bootstrap.yml can
+# run as `-e ansible_user=root -e ansible_password=...` on the first pass.
+# (vm-bootstrap then creates `thor`, pushes keys, and disables root SSH.)
+preserve_hostname: false
+hostname: ${hostname}
+fqdn: ${hostname}
+
+ssh_pwauth: true
+disable_root: false
+
+chpasswd:
+  expire: false
+  users:
+    - name: root
+      password: ${root_password}
+      type: text
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-smp-bootstrap.conf
+    content: |
+      # Temporary — enables the root+password bootstrap. vm-bootstrap.yml
+      # hardens this back to PermitRootLogin no afterward.
+      PermitRootLogin yes
+      PasswordAuthentication yes
+
+runcmd:
+  - systemctl restart sshd || systemctl restart ssh || true

@@ -1,0 +1,27 @@
+# Copy to terraform.tfvars and edit. (terraform.tfvars is gitignored.)
+
+# REQUIRED — your public IP so SSH/k8s-API/HTTP is locked to you.
+#   find it: curl -s https://checkip.amazonaws.com
+operator_cidr = "X.X.X.X/32"
+
+# REQUIRED — SSH public key (rocky-user fallback). Generate a throwaway key:
+#   ssh-keygen -t ed25519 -f ~/.ssh/awstest-thor -N ''
+ssh_public_key = "ssh-ed25519 AAAA... your-key"
+
+# --- Common knobs (defaults shown) ---
+region          = "eu-central-1"
+env_name        = "awstest"
+deployment_mode = "basic"   # or "advanced"
+use_spot        = true      # false = on-demand (no spot interruptions)
+
+# root_password = "Odc123456!"   # throwaway; set in vault for real envs
+
+# --- Sizing overrides (optional) ---
+# k8s_master_type = "t3.large"
+# k8s_worker_type = "t3.large"
+# data_type       = "t3.medium"
+# worker_count_basic = 2
+
+# --- basic-mode optional services ---
+# basic_enable_seaweedfs = false
+# basic_enable_etcd      = false
