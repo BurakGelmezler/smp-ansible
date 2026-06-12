@@ -33,9 +33,9 @@ Mevcut wildcard sertifikalar (GoDaddy):
 
 | Senaryo | Doküman |
 |---------|---------|
-| **Sıfırdan kurulum sırası** (tier-by-tier: VM → RKE2 → smp-sre+Vault → data → apigw → ArgoCD) | [`docs/INSTALL-ORDER.md`](docs/INSTALL-ORDER.md) ← **kanonik sıra (K8s-first)** |
+| **Normal online (GHCR) kurulum** — sıfırdan, tier-by-tier (VM → RKE2 → smp-sre+Vault → data → apigw → ArgoCD). Artifact'lar `ghcr.io/smartmessage`'dan; tek gereksinim `read:packages` GitHub PAT. | [`docs/INSTALL-ORDER.md`](docs/INSTALL-ORDER.md) ← **kanonik sıra (K8s-first)** + "Artifact kaynağı — Online (GHCR)" bölümü |
 | **Air-gap / offline müşteri kurulumu** (bundle → kendi Harbor → adım adım) | [platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md) |
-| Air-gap mirror değişkenleri | [`playbooks/group_vars/all/registries.yml`](playbooks/group_vars/all/registries.yml) |
+| Artifact/mirror değişkenleri (online + air-gap) | [`playbooks/group_vars/all/registries.yml`](playbooks/group_vars/all/registries.yml) |
 
 > ⚠️ Aşağıdaki "Hızlı Başlangıç" tek tek playbook'ları gösterir; **gerçek kurulum sırası için `docs/INSTALL-ORDER.md`'yi izle** (data-layer'dan önce K8s + Vault gelir).
 
