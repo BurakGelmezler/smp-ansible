@@ -31,17 +31,17 @@ Mevcut wildcard sertifikalar (GoDaddy):
 
 ## Kurulum dokümanları
 
-**İki kurulum modu, AYNI yapı** (tier sırası birebir aynı; tek fark artifact kaynağı):
+**İki kurulum modu, AYNI yapı** (tier sırası birebir aynı; tek fark artifact kaynağı).
+Tüm kurulum rehberleri **platform-artifacts (delivery repo)** altında toplanmıştır:
 
-| Mod | Doküman | Artifact kaynağı |
-|-----|---------|------------------|
-| **🌐 Online (GHCR)** | [`docs/KURULUM-ONLINE.md`](docs/KURULUM-ONLINE.md) | `ghcr.io/smartmessage` (tek gereksinim: `read:packages` PAT) |
-| **📦 Offline (Air-Gap)** | [`docs/KURULUM-OFFLINE.md`](docs/KURULUM-OFFLINE.md) | müşteri Harbor + yum + OS mirror (bundle'dan) |
+| Mod | Doküman |
+|-----|---------|
+| 🌐 **Online (GHCR)** | [platform-artifacts `docs/KURULUM-ONLINE.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/KURULUM-ONLINE.md) |
+| 📦 **Offline (Air-Gap)** | [platform-artifacts `docs/KURULUM-OFFLINE.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/KURULUM-OFFLINE.md) |
+| Ortak tier runbook'u (K8s-first, smp-sre bootstrap) | [platform-artifacts `docs/INSTALL-ORDER.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/INSTALL-ORDER.md) |
+| Offline bundle → Harbor detayı | [platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md) |
 
-Her iki mod da ortak tier runbook'unu izler:
-- [`docs/INSTALL-ORDER.md`](docs/INSTALL-ORDER.md) — kanonik tier sırası (K8s-first), operatör iş istasyonu, smp-sre bootstrap.
-- Offline bundle detayı: [platform-artifacts `docs/customer-air-gapped-setup.md`](https://github.com/smartmessage/platform-artifacts/blob/main/docs/customer-air-gapped-setup.md)
-- Artifact/mirror değişkenleri: [`playbooks/group_vars/all/registries.yml`](playbooks/group_vars/all/registries.yml)
+- Artifact/mirror değişkenleri (bu repoda): [`playbooks/group_vars/all/registries.yml`](playbooks/group_vars/all/registries.yml)
 
 > ⚠️ Aşağıdaki "Hızlı Başlangıç" tek tek playbook'ları gösterir; **gerçek kurulum sırası için yukarıdaki doküman(lar)ı izle** (data-layer'dan önce K8s + Vault gelir).
 
