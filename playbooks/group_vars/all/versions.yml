@@ -8,21 +8,26 @@
 # Update flow:
 #   1. Bump a value here → commit
 #   2. Renovate/CI syncs to platform-artifacts/versions.yml
-#   3. Mirror pipeline re-runs → new version pushed to GitLab Generic Package
+#   3. Mirror pipeline re-runs → new version pushed to GHCR (OCI artifact)
 #   4. Next ansible-playbook run picks up new version
+#
+# Aligned to platform-artifacts releases/v2.14.5.yml (2026-06). Data-layer/infra
+# subset only — CM/LLM pods (ollama/langfuse/presidio/rasa) live in versions.yml
+# HEAD on the platform-artifacts side, not installed by ansible.
 # =============================================================================
 
-product_version: "2.14.3"
+product_version: "2.14.5"
 
 versions:
   # ---------- Data layer ----------
-  postgresql: "18"                        # latest minor 18.3 auto via yum
-  mongodb: "8.0"                          # latest 8.0.20 auto via yum
-  rabbitmq: "4.3"                         # latest 4.2.5 auto via packagecloud
+  postgresql: "18.4"                      # exact (latest 18.x as of 2026-06)
+  mongodb: "8.0"                          # latest 8.0.x auto via yum
+  rabbitmq: "4.2.5"                       # exact patch pin (was wrongly 4.3 — comment said 4.2.5)
   rabbitmq_delayed_plugin: "4.2.0"
-  erlang: "28"                            # RabbitMQ 4.2 fully supports 26.2–27.x. Erlang 28 only
-                                          # "supported for brand new clusters" per RabbitMQ docs —
-                                          # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
+  erlang: "27"                            # HELD at 27 (was wrongly 28). RabbitMQ pinned 4.2.5 and the
+                                          # community delayed_plugin (4.2.0) has no 4.3-compatible build
+                                          # yet → erlang 28/rabbitmq 4.3 breaks the plugin. Bump together
+                                          # once a 4.3-compatible delayed_plugin ships.
   redis: "8.6"                            # was 8.0 — latest 8.x minor
   redis_patch: "2"                        # full: 8.6.2
   dragonfly: "1.38.0"
@@ -64,24 +69,23 @@ versions:
   kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
   helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
   longhorn: "v1.11.1"                     # NEW — replaces NFS CSI (block storage, K8s-native)
-  rancher: "v2.14.0"                      # Rancher chart publishes up to 2.13.3 as of 2026-04;
-                                          # v2.14.0 app exists but no helm chart yet — stay on 2.13.3
+  rancher: "v2.14.0"                      # latest stable chart published 2026-04 (chart 2.14.0)
   cert_manager: "v1.20.2"
   metrics_server: "0.8.1"
 
   # ---------- Observability stack (app versions) ----------
-  prometheus: "v3.11.2"
-  grafana: "13.0.1"
-  alertmanager: "v0.32.0"
-  eck_operator: "3.3.2"                   # chart 3.3.2 → app 3.3.2 (bumped from 3.3.1)
-  elasticsearch: "8.19.14"
-  kibana: "8.19.14"
+  prometheus: "v3.11.3"                   # 2026-05-17 obs sweep
+  grafana: "13.0.1-security-01"           # security patch; docker tag uses '-' not '+'
+  alertmanager: "v0.32.1"
+  eck_operator: "3.4.0"                   # ECK 3.4 GA → ES/Kibana 9.x support
+  elasticsearch: "9.4.1"                  # ES 9.x (requires ECK ≥ 3.4)
+  kibana: "9.4.1"                         # matches ES
   jaeger: "2.17.0"                        # Jaeger v2 unified binary (replaces v1 all-in-one+collector+query+agent).
                                           # Single docker.io/jaegertracing/jaeger image, bumped from 2.6.0.
-  otel_collector: "0.150.1"               # contrib distribution app version
+  otel_collector: "0.152.0"               # contrib distribution app version (2026-05-12)
 
   # ---------- Platform stack (app versions) ----------
-  argocd: "v3.3.8"                        # chart 9.5.2 ships app v3.3.7 (bumped from v3.3.5)
+  argocd: "v3.4.2"                        # chart 9.5.14 ships app v3.4.2 (2026-05-17)
   # HAProxy — K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
   # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. smp-ansible
   # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
@@ -113,6 +117,14 @@ versions:
                                           # sadece Enterprise HSM FIPS; OSS hala 1.21.x).
                                           # Helm chart 0.32.0 bunu deploy eder.
 
+  # ---------- CyberArk Conjur + Summon (vakifkatilim — Vault yerine) ----------
+  # Parity with platform-artifacts; mirrored for air-gap (image + summon binary +
+  # conjur-oss subchart + cyberark.conjur collection). See requirements.yml.
+  conjur: "1.21.1"                        # cyberark/conjur server image (conjur-oss 2.0.7 appVersion)
+  conjur_oss_chart: "2.0.7"
+  summon: "0.11.0"
+  summon_conjur: "0.9.3"
+
   # ===========================================================================
   # Helm chart versions (upstream published, distinct from app versions)
   # ===========================================================================
@@ -121,10 +133,10 @@ versions:
   # (argo-cd 9.x ships ArgoCD 3.3.x). Mirror pipeline uses THESE versions.
   cert_manager_chart: "v1.20.2"           # usually matches app
   rancher_chart: "2.14.0"                 # latest published chart (no v prefix)
-  argocd_chart: "9.5.4"                   # bumped from 7.8.2 (app v3.3.7)
-  kube_prometheus_stack: "84.0.1"         # bumped from 82.0.1
-  eck_chart: "3.3.2"                      # eck-operator + eck-operator-crds (bumped 3.3.1)
-  eck_stack_chart: "0.18.2"               # eck-stack — different chart, different version
+  argocd_chart: "9.5.14"                  # ships app v3.4.2
+  kube_prometheus_stack: "85.1.2"         # ships prometheus v3.11.x + grafana 13
+  eck_chart: "3.4.0"                      # eck-operator + eck-operator-crds (ES 9.x GA)
+  eck_stack_chart: "0.19.0"               # eck-stack (ES 9.x stack)
   jaeger_operator_chart: "2.57.0"         # chart 2.57.0 → operator app 1.61.0
   otel_chart: "0.152.0"                   # bumped from 0.108.0
   vault_chart: "0.32.0"                   # chart 0.32.0 ships Vault 1.21.2 (no v2.0.0 chart yet)

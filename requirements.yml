@@ -12,3 +12,8 @@ collections:
     version: ">=1.7.0"
   - name: community.postgresql
     version: ">=3.0.0"
+  # vakifkatilim uses CyberArk Conjur (not Vault) — the conjur_variable lookup
+  # resolves data-layer admin passwords. Air-gap: the collection tarball must
+  # ship in the offline bundle (no Galaxy access on the control node).
+  - name: cyberark.conjur
+    version: ">=1.3.0"
