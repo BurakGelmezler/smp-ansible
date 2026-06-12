@@ -22,9 +22,11 @@ rke2_install_script_url: "https://get.rke2.io"
 # When use_internal_mirror=true: pulled from GHCR via the ghcr-pull helper role
 # (ghcr.io/smartmessage/rke2_airgap/<short_ver>:<filename>). Otherwise upstream
 # below (GitHub releases).
-# short_ver = versions.rke2 stripped after '+' (e.g. v1.35.3+rke2r3 → v1.35.3).
-rke2_airgap_short_version: "{{ versions.rke2.split('+')[0] }}"
-rke2_airgap_base_url: "https://github.com/rancher/rke2/releases/download/{{ rke2_airgap_short_version }}%2B{{ versions.rke2.split('+')[1] | default('rke2r1') }}"
+# short_ver = rke2_version stripped after '+' (e.g. v1.36.1+rke2r2 → v1.36.1).
+# rke2_version'dan türet (versions.rke2 değil) — operatör host_vars/-e ile
+# rke2_version'ı ezerse airgap zst dosyaları da o sürüme göre türesin.
+rke2_airgap_short_version: "{{ rke2_version.split('+')[0] }}"
+rke2_airgap_base_url: "https://github.com/rancher/rke2/releases/download/{{ rke2_airgap_short_version }}%2B{{ rke2_version.split('+')[1] | default('rke2r1') }}"
 rke2_airgap_install_dir: /var/lib/rancher/rke2/agent/images
 
 # Cluster networking

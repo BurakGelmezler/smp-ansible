@@ -11,10 +11,15 @@
   register: _patroni_state
   changed_when: false
   failed_when: false
+  when: postgresql_ha_enabled | bool          # basic mode'da Patroni yok — sorma
 
+# basic (single-instance) mode: tek node primary'dir → user provisioning çalışır.
+# HA mode: Patroni REST'i sorgula. `_patroni_state.json` Connection Refused'da
+# OLUŞMAZ; (_patroni_state.json | default({})) ile güvenli eriş (aksi halde
+# 'dict object has no attribute json' playbook'u kırardı).
 - name: Set fact — is_patroni_primary
   ansible.builtin.set_fact:
-    is_patroni_primary: "{{ (_patroni_state.json.role | default('replica')) in ['primary', 'leader', 'master'] }}"
+    is_patroni_primary: "{{ not (postgresql_ha_enabled | bool) or ((_patroni_state.json | default({})).role | default('replica') in ['primary', 'leader', 'master']) }}"
 
 - name: Create additional PostgreSQL users
   community.postgresql.postgresql_user:
