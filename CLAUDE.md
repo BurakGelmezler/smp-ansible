@@ -38,7 +38,7 @@ ansible-playbook ... --check -v
 ansible -i inventory/<env>/data.yml all -m ping
 ```
 
-Canonical install order for a new env: `preflight.yml` → `site.yml` (data layer) → `apigateway.yml` → `kubernetes.yml`. See [komutlar.md](komutlar.md) for the prod runbook.
+Canonical install order for a new env: `preflight.yml` → `site.yml` (data layer) → `apigateway.yml` → `kubernetes.yml`. See [docs/komutlar.md](docs/komutlar.md) for the prod runbook.
 
 Validation / helpers:
 ```bash
@@ -66,7 +66,7 @@ Optional services are **opt-in by group presence**: if the inventory defines an 
 
 **Host naming convention:** `<env>-<dc>-<role>-<nn>` lowercase — e.g. `dev-x-psql-01`, `prd-y-kubm-01`, `zrh-y-mong-03`. DC code is 1 letter (`x` = SM internal, `y` = SM PROD / Bulutistan for Zurich). Role codes are 4 chars (`psql`, `mong`, `rbmq`, `rdis`, `drgf`, `swfs`, `nfss`, `etcd`, `kubm`, `kubw`, `msql`, `orcl`, `ibmq`, `kfka`, `sprk`, `clch`, `apgw`, `sftp`). Real VM hostnames (vCenter) may differ; inventory key is for Ansible only.
 
-**Variable precedence matters here.** `ansible_dns`/DNS-related facts get overridden by inventory `all.vars`. A recurring fix (documented in [hatalar_cozumler.md](hatalar_cozumler.md)) is: DNS/timezone/hostname live in `inventory/<env>/data.yml` `all.vars` (or `customers/<x>/group_vars/all/main.yml`), not in `group_vars/all.yml`, because gathered facts can shadow group_vars but not inventory vars. The `common` role also drops `/etc/NetworkManager/conf.d/99-no-dns.conf` so NetworkManager does not overwrite `/etc/resolv.conf` after Ansible sets it. DNS tasks must run **before** any `dnf install` in the common role, or fresh hosts fail to resolve `mirrors.rockylinux.org`.
+**Variable precedence matters here.** `ansible_dns`/DNS-related facts get overridden by inventory `all.vars`. A recurring fix (documented in [docs/hatalar_cozumler.md](docs/hatalar_cozumler.md)) is: DNS/timezone/hostname live in `inventory/<env>/data.yml` `all.vars` (or `customers/<x>/group_vars/all/main.yml`), not in `group_vars/all.yml`, because gathered facts can shadow group_vars but not inventory vars. The `common` role also drops `/etc/NetworkManager/conf.d/99-no-dns.conf` so NetworkManager does not overwrite `/etc/resolv.conf` after Ansible sets it. DNS tasks must run **before** any `dnf install` in the common role, or fresh hosts fail to resolve `mirrors.rockylinux.org`.
 
 **Playbook structure — category-based, self-contained.**
 - `common.yml` — OS preparation (runs `common` role on all hosts).
