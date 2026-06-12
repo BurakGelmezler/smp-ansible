@@ -13,12 +13,12 @@
 #     (long-lived SA-token Secret pattern; survives 24h kubectl-token TTL)
 #
 # Usage (first install — generates new keys, prints them to stdout):
-#   ansible-playbook -i inventory/customers/<env>/k8s.yml \
+#   ansible-playbook -i customers/<env>/k8s.yml \
 #     playbooks/vault-bootstrap.yml \
 #     --vault-password-file=~/.config/ansible/<env>-vault-pass
 #
 # IMPORTANT: After first run, copy root_token + unseal_keys output to
-#            inventory/customers/<env>/group_vars/all/vault.yml and encrypt.
+#            customers/<env>/group_vars/all/vault.yml and encrypt.
 #            Subsequent runs read from vault.yml and are idempotent.
 # =============================================================================
 
