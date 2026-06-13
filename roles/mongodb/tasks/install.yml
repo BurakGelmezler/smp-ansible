@@ -3,34 +3,45 @@
 # MongoDB Role - Install
 # =============================================================================
 
-# --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
-# GHCR OCI artifacts don't expose yum metadata, so we pull each MongoDB RPM
-# directly via the ghcr-pull helper role (curl + manifest API + bearer token)
-# and install them in a single dnf localinstall transaction.
-- name: Pull MongoDB RPMs from GHCR (internal mirror, vendored airgap mode)
-  ansible.builtin.include_role:
-    name: ghcr-pull
+# --- Internal mirror (GHCR-only): pull the WHOLE vendor_rpms_mongodb-<ver>
+#     artifact (mongodb-org-* + mongosh + el9 deps — every RPM a layer) and install
+#     offline. Was a per-RPM ghcr-pull loop + filename-pinned dnf — fragile to
+#     version drift and depended on each RPM being its own GHCR package (it isn't:
+#     the mirror publishes one vendor_rpms_<group> artifact). ---
+- name: "Install MongoDB {{ mongodb_version }} from GHCR vendor RPMs (internal mirror)"
+  when: use_internal_mirror | default(false) | bool
   vars:
-    ghcr_pkg: "{{ item.ghcr_pkg }}"
-    ghcr_version: "{{ item.ghcr_version }}"
-    ghcr_dest: "/tmp/{{ item.filename }}"
-  loop: "{{ mongodb_vendored_rpms }}"
-  when: use_internal_mirror | default(false) | bool
+    _mongo_dir: "/tmp/vendor_rpms_mongodb-{{ mongodb_version }}"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.shell: |
+        set -e
+        command -v /usr/local/bin/oras >/dev/null 2>&1 && exit 0
+        cd /tmp
+        v="{{ oras_version | default('1.2.0') }}"
+        curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${v}/oras_${v}_linux_amd64.tar.gz"
+        tar -xzf "oras_${v}_linux_amd64.tar.gz" -C /usr/local/bin oras
+      args:
+        creates: /usr/local/bin/oras
 
-- name: Install MongoDB packages from local RPMs (airgap mode)
-  ansible.builtin.dnf:
-    name: "{{ mongodb_vendored_rpms | map(attribute='filename') | map('regex_replace', '^', '/tmp/') | list }}"
-    state: present
-    disable_gpg_check: true   # GPG verified at registry side; vendored bundles trusted
-    allow_downgrade: true
-  when: use_internal_mirror | default(false) | bool
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
 
-- name: Cleanup downloaded MongoDB RPMs after install
-  ansible.builtin.file:
-    path: "/tmp/{{ item.filename }}"
-    state: absent
-  loop: "{{ mongodb_vendored_rpms }}"
-  when: use_internal_mirror | default(false) | bool
+    - name: "Pull vendor_rpms_mongodb-{{ mongodb_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_mongodb-{{ mongodb_version }}:{{ smp_version }}
+          -o {{ _mongo_dir }}
+      changed_when: true
+
+    - name: Install MongoDB RPMs offline (from pulled artifact)
+      ansible.builtin.shell: "dnf install -y --nogpgcheck {{ _mongo_dir }}/*.rpm"
+      register: _mongo_offline_install
+      changed_when: "'Complete!' in _mongo_offline_install.stdout or 'Installed:' in _mongo_offline_install.stdout"
 
 # --- Upstream yum repo mode (non-airgap) ---
 - name: Add MongoDB {{ mongodb_version }} repository (upstream)
