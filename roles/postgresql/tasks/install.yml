@@ -1,27 +1,4 @@
 ---
-- name: Pull PGDG RPM repository package from GHCR (internal mirror)
-  ansible.builtin.include_role:
-    name: ghcr-pull
-  vars:
-    ghcr_pkg: "pgdg"
-    ghcr_version: "latest"
-    ghcr_dest: "/tmp/pgdg-redhat-repo-latest.noarch.rpm"
-  when: use_internal_mirror | default(false) | bool
-
-- name: Install PGDG RPM repository from internal mirror
-  ansible.builtin.dnf:
-    name: "/tmp/pgdg-redhat-repo-latest.noarch.rpm"
-    state: present
-    disable_gpg_check: true
-  when: use_internal_mirror | default(false) | bool
-
-- name: Install PGDG RPM repository from upstream (use_internal_mirror=false)
-  ansible.builtin.dnf:
-    name: "{{ postgresql_pgdg_repo_url }}"
-    state: present
-    disable_gpg_check: true
-  when: not (use_internal_mirror | default(false) | bool)
-
 - name: Disable built-in PostgreSQL module
   ansible.builtin.command:
     cmd: dnf module disable postgresql -y
@@ -29,7 +6,66 @@
   changed_when: "'Nothing to do' not in _pg_module_disable.stdout"
   failed_when: _pg_module_disable.rc != 0
 
-- name: Install PostgreSQL {{ postgresql_version }} packages
+# --- Internal mirror (GHCR-only) ---
+# Pull the WHOLE vendor_rpms_postgresql<MAJOR> artifact (server + contrib + libs +
+# pgvector + el9 deps — every RPM is a layer) and install offline. The old `pgdg`
+# repo-RPM path is gone: (a) it was never mirrored under that name, and (b) even
+# with the repo RPM, `dnf install postgresql<ver>-server` resolved against
+# download.postgresql.org — i.e. NOT GHCR-only. oras-pull-the-group + local dnf
+# install is the only true GHCR-only path. (Same pattern applies to mongodb /
+# rabbitmq / redis — should be factored into a shared ghcr-pull artifact mode.)
+# NOTE: group name uses the MAJOR version (vendor_rpms_postgresql18), while
+# postgresql_version may carry the full version (e.g. 18.4) → derive major.
+- name: "Install PostgreSQL from GHCR vendor RPMs (internal mirror)"
+  when: use_internal_mirror | default(false) | bool
+  vars:
+    _pg_major: "{{ (postgresql_version | string).split('.')[0] }}"
+    _pg_dir: "/tmp/vendor_rpms_postgresql{{ (postgresql_version | string).split('.')[0] }}"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.shell: |
+        set -e
+        command -v /usr/local/bin/oras >/dev/null 2>&1 && exit 0
+        cd /tmp
+        v="{{ oras_version | default('1.2.0') }}"
+        curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${v}/oras_${v}_linux_amd64.tar.gz"
+        tar -xzf "oras_${v}_linux_amd64.tar.gz" -C /usr/local/bin oras
+      args:
+        creates: /usr/local/bin/oras
+
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: "Pull vendor_rpms_postgresql{{ _pg_major }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_postgresql{{ _pg_major }}:{{ smp_version }}
+          -o {{ _pg_dir }}
+      changed_when: true
+
+    - name: "Install PostgreSQL {{ _pg_major }} RPMs offline (from pulled artifact)"
+      ansible.builtin.shell: "dnf install -y {{ _pg_dir }}/*.rpm"
+      register: _pg_offline_install
+      changed_when: "'Complete!' in _pg_offline_install.stdout or 'Installed:' in _pg_offline_install.stdout"
+
+    - name: Ensure python3-psycopg2 present (from OS base repos)
+      ansible.builtin.dnf:
+        name: python3-psycopg2
+        state: present
+
+# --- Upstream (use_internal_mirror=false): PGDG repo + dnf install ---
+- name: Install PGDG RPM repository from upstream (use_internal_mirror=false)
+  ansible.builtin.dnf:
+    name: "{{ postgresql_pgdg_repo_url }}"
+    state: present
+    disable_gpg_check: true
+  when: not (use_internal_mirror | default(false) | bool)
+
+- name: Install PostgreSQL {{ postgresql_version }} packages (upstream PGDG repo)
   ansible.builtin.dnf:
     name:
       - "postgresql{{ postgresql_version }}-server"
@@ -37,12 +73,15 @@
       - "postgresql{{ postgresql_version }}-libs"
       - python3-psycopg2
     state: present
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install pgvector extension package (pgvector_{{ postgresql_version }})
+- name: Install pgvector extension package (upstream PGDG repo)
   ansible.builtin.dnf:
     name: "pgvector_{{ postgresql_version }}"
     state: present
-  when: postgresql_install_pgvector | default(true) | bool
+  when:
+    - postgresql_install_pgvector | default(true) | bool
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Ensure postgres system group exists
   ansible.builtin.group:
