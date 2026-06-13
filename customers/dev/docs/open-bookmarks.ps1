@@ -37,6 +37,7 @@ $groups = @(
             @{ name = "Prometheus"; url = "http://10.111.46.61:31777" }
             @{ name = "Kibana"; url = "http://10.111.46.61:30602" }
             @{ name = "Jaeger"; url = "http://10.111.46.61:31388" }
+            @{ name = "Langfuse (LLM traces)"; url = "http://10.111.46.61:30300" }
             @{ name = "APM (Kibana)"; url = "http://10.111.46.61:30602/app/apm" }
             @{ name = "Uptime (Kibana)"; url = "http://10.111.46.61:30602/app/uptime" }
             @{ name = "Synthetics (Kibana)"; url = "http://10.111.46.61:30602/app/synthetics" }
