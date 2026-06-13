@@ -48,6 +48,8 @@ echo
 # =============================================================================
 # Python helper — inventory YAML üreteci
 # =============================================================================
+# Python heredoc reads os.environ["_DRY_RUN"]; export it so --dry-run is honored.
+export _DRY_RUN="$DRY_RUN"
 python3 - "$JSON_FILE" "$TARGET_ENV" "$ANSIBLE_ROOT" <<'PYEOF'
 import json, sys, os, textwrap
 from pathlib import Path
@@ -351,15 +353,10 @@ def gen_prod_k8s(env_name: str, cfg: dict) -> str:
         "    ansible_ssh_common_args: \"-o StrictHostKeyChecking=no\"",
         "",
         "    # Kubernetes",
-        "    kube_version: \"1.32\"",
-        "    kube_cni_plugin: calico",
-        "    kube_pod_network_cidr: \"10.244.0.0/16\"",
-        "    kube_service_cidr: \"10.96.0.0/12\"",
         "    kube_nodeport_range: \"30000-32767\"",
         "    kube_metrics_server_enabled: true",
         "    kube_helm_enabled: true",
         "",
-        f"    kube_control_plane_endpoint: \"{cpe}\"",
         "    kube_apiserver_extra_sans:",
         f"      - \"{cpe_ip}\"",
         "",
