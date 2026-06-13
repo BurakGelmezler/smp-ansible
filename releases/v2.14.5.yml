@@ -1,0 +1,190 @@
+# =============================================================================
+# SmartMessage Platform — Pinned Component Versions
+# =============================================================================
+# Latest stable audit: 2026-04-19
+# Single source of truth for all role defaults. Kept in sync with
+# platform-artifacts/versions.yml (mirror pipeline reads same pins).
+#
+# Update flow:
+#   1. Bump a value here → commit
+#   2. Renovate/CI syncs to platform-artifacts/versions.yml
+#   3. Mirror pipeline re-runs → new version pushed to GitLab Generic Package
+#   4. Next ansible-playbook run picks up new version
+# =============================================================================
+# Values synced from platform-artifacts/releases/v2.14.5.yml (data-layer / infra
+# subset only — matches the v2.14.3.yml key set). The CM/LLM/Voice/ClamAV/Conjur
+# stack present in the platform-artifacts manifest is intentionally NOT mirrored
+# here (not consumed by these ansible roles).
+# =============================================================================
+
+product_version: "2.14.5"
+
+versions:
+  # ---------- Data layer ----------
+  postgresql: "18.4"                      # exact (latest 18.x as of 2026-06); was "18"
+  mongodb: "8.0"                          # latest 8.0.20 auto via yum
+  rabbitmq: "4.2.5"                         # exact patch pin (4.3 community delayed_plugin uyumsuz)
+  rabbitmq_delayed_plugin: "4.2.0"
+  erlang: "27"                            # RabbitMQ 4.2.x ile uyumlu (28 sadece 4.3+)
+                                          # "supported for brand new clusters" per RabbitMQ docs —
+                                          # Khepri rolling upgrade 27→28 broken. Stay on 27 until 4.3.
+  redis: "8.6"                            # was 8.0 — latest 8.x minor
+  redis_patch: "2"                        # full: 8.6.2
+  dragonfly: "1.38.0"
+  seaweedfs: "4.21"
+  etcd: "3.6.10"                          # ⚠ MAJOR minor: 3.5→3.6 storage format change
+
+  # ---------- Optional data services ----------
+  oracle: "23ai"
+  mssql: "2025"
+  ibmmq: "9.4.5"
+  kafka: "4.2.0"
+  kafka_scala: "2.13"
+  spark: "4.1.1"                          # ⚠ MAJOR: was 3.5.8
+                                          #   - Scala 2.12 destegi dustu (2.13 only)
+                                          #   - Tarball naming: spark-VER-bin-hadoopH.tgz
+                                          #     (scala suffix YOK artik)
+                                          #   - Python 3.9+ mandatory (spark-pandas 3.x ile uyumlu)
+                                          #   - mongo-spark-connector 11.x gerekli (10.x Spark 3.x'te kaldi)
+  spark_hadoop: "3"
+  spark_scala: "2.13"                     # Spark 4 sadece 2.13
+  clickhouse: "26.3.9"                    # LTS patch bump
+
+  # ---------- Spark PyPI ----------
+  spark_pymongo: "4.17.0"
+  spark_phonenumbers: "9.0.28"
+  spark_pandas: "3.0.2"                   # ⚠ MAJOR: was 2.3.3
+
+  # ---------- Spark JARs (Maven Central) ----------
+  spark_mongo_connector: "11.0.1"         # ⚠ MAJOR: was 10.5.0. Spark 4 icin 11.x.
+  spark_mongo_driver: "5.6.5"             # latest 5.x (6.x henuz Maven'da yok)
+  spark_postgresql_jdbc: "42.7.10"
+  spark_mssql_jdbc: "13.4.0.jre11"        # ⚠ MAJOR: was 12.8.1.jre11
+  spark_oracle_jdbc: "23.26.1.0.0"
+
+  # ---------- Kubernetes stack (app versions) ----------
+  kube: "1.36"                            # was 1.35
+  rke2: "v1.36.1+rke2r2"                  # latest channel (2026-05-28); was v1.35.3+rke2r3
+  cilium: "1.19.3"                        # was "1.19" — explicit patch pin
+  kube_vip: "v1.1.2"                      # ⚠ MAJOR: was 0.8.9
+  helm: "v4.1.4"                          # ⚠ MAJOR: was 3.17
+  longhorn: "v1.11.1"                     # NEW — replaces NFS CSI (block storage, K8s-native)
+  rancher: "v2.14.0"                      # latest stable chart published 2026-04.
+  cert_manager: "v1.20.2"
+  metrics_server: "0.8.1"
+
+  # ---------- Observability stack (app versions) ----------
+  prometheus: "v3.11.3"                   # patch bump (2026-04-27); was v3.11.2
+  grafana: "13.0.1-security-01"           # security patch (2026-05-12); was 13.0.1
+  alertmanager: "v0.32.1"                 # patch bump (2026-04-29); was v0.32.0
+  eck_operator: "3.4.0"                   # chart 3.4.0 → app 3.4.0, ES 9.x GA; was 3.3.2
+  elasticsearch: "9.4.1"                  # ES 9.x (requires ECK ≥ 3.4); was 9.3.3
+  kibana: "9.4.1"                         # matches ES; was 9.3.3
+  jaeger: "2.17.0"                        # Jaeger v2 unified binary (replaces v1 all-in-one+collector+query+agent).
+                                          # Single docker.io/jaegertracing/jaeger image.
+  otel_collector: "0.152.0"               # contrib distribution app version; was 0.150.1
+
+  # ---------- Platform stack (app versions) ----------
+  argocd: "v3.4.2"                        # chart 9.5.14 ships app v3.4.2 (MAJOR bump from v3.3.8)
+  # HAProxy — K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
+  # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. smp-ansible
+  # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
+  haproxy: "3.3.6"
+  # NOT: Fortify SSC + SonarQube bundle disinda — sadece SmartMessage ic
+  # kullanim icin, musteri kurulumuna dahil degil.
+
+  # ---------- Prometheus exporters ----------
+  node_exporter: "1.11.1"
+  nginx_exporter: "1.5.1"
+  postgres_exporter: "0.19.1"
+  mongodb_exporter: "0.50.0"
+  redis_exporter: "1.82.0"
+  kafka_jmx_exporter: "1.5.0"
+  mssql_exporter: "0.22.3"                # ⚠ pre-1.0 MAJOR: was 0.17.0
+  oracle_exporter: "0.6.0"
+  ibmmq_exporter: "5.7.1"                 # pin updated; upstream has no binary assets (skipped in mirror)
+
+  # ---------- Content-builder runtime deps ----------
+  # sm.contentbuilder docker image'i Chrome headless + libxss + spamassassin
+  # sidecar kullaniyor. Container build + air-gapped VM kurulumu icin her
+  # ikisi de gerekli.
+  chrome: "147.0.7727.116"                # Google Chrome stable, RPM + DEB
+  spamassassin: "4.0.2"                   # apache/spamassassin GitHub tag
+
+  # ---------- Voice / TTS (Voice Phase 1) ----------
+  # smp-piper-tts: self-hosted Piper TTS FastAPI HTTP wrapper. NOT a
+  # passthrough mirror — we build the image (smp-helm/.github/workflows/
+  # build-piper-tts-to-ghcr.yml) baking the Piper binary + two baseline
+  # voice models (tr_TR-dfki-medium, en_US-lessac-medium) into a
+  # FastAPI server matching SMP.Framework.Core.Tts.Providers.PiperTtsClient.
+  # Deployed via smp-helm/smp-piper-tts/ + customers/dev/smp-delivery/
+  # smp-piper-tts.yaml. CM Worker reaches it via SmartMessage:Tts:Piper:
+  # Endpoint = http://smp-piper-tts.smp-api.svc.cluster.local:8080.
+  smp_piper_tts: "1.0.0"
+
+  # ---------- Infra misc ----------
+  ingress_nginx: "v1.15.1"
+  vault: "v1.21.4"                        # OSS son surum (GitHub 2026-04-14 v2.0.0 tag'i
+                                          # sadece Enterprise HSM FIPS; OSS hala 1.21.x).
+                                          # Helm chart 0.32.0 bunu deploy eder.
+
+  # ===========================================================================
+  # Helm chart versions (upstream published, distinct from app versions)
+  # ===========================================================================
+  # Helm charts have their own versioning track independent of the app they
+  # deploy. Some match (longhorn), some lag (rancher, vault), some race ahead
+  # (argo-cd 9.x ships ArgoCD 3.4.x). Mirror pipeline uses THESE versions.
+  cert_manager_chart: "v1.20.2"           # usually matches app
+  rancher_chart: "2.14.0"                 # latest published chart (no v prefix)
+  argocd_chart: "9.5.14"                  # bumped 9.5.4 → 9.5.14 (ships v3.4.2)
+  kube_prometheus_stack: "85.1.2"         # bumped from 84.0.1 — ships prometheus v3.11.x + grafana 13
+  eck_chart: "3.4.0"                      # eck-operator + eck-operator-crds (bumped 3.3.2 → 3.4.0, ES 9.x GA)
+  eck_stack_chart: "0.19.0"               # eck-stack — bumped 0.18.2 → 0.19.0 (ES 9.x stack)
+  jaeger_operator_chart: "2.57.0"         # chart 2.57.0 → operator app 1.61.0
+  otel_chart: "0.152.0"                   # bumped from 0.108.0
+  vault_chart: "0.32.0"                   # chart 0.32.0 ships Vault 1.21.2 (no v2.0.0 chart yet)
+  haproxy_chart: "1.28.1"                 # bumped from 1.24.0
+  ingress_nginx_chart: "4.15.1"           # bumped from 4.14.1
+  kube_vip_chart: "0.9.8"                 # bumped from 0.7.2
+  longhorn_chart: "1.11.1"                # matches app (no v prefix in chart)
+
+# =============================================================================
+# Breaking change warnings (2026-04-19 bump):
+# -----------------------------------------------------------------------------
+# erlang 27 (held):
+#   RabbitMQ 4.2 docs explicitly state: Erlang 26.2–27.x fully supported,
+#   Erlang 28 "only supported for brand new clusters — Khepri rolling
+#   upgrade 27→28 has a known issue." Zurich is existing prod that will
+#   receive rolling upgrades, so 28 is risky. Hold at 27 until RabbitMQ 4.3
+#   (or later) confirms upgrade-safe Erlang 28 support.
+#
+# etcd 3.5 → 3.6:
+#   Storage format changed. NEW clusters fine; EXISTING cluster requires
+#   migration plan (snapshot + restore on 3.6). Do not bump live cluster
+#   without pre-tested migration.
+#
+# helm 3 → 4:
+#   Chart API v3 still supported but v2 deprecated. Most charts (cert-manager,
+#   rancher) already published v3. `helm install` semantics mostly unchanged.
+#
+# vault 1 → 2:
+#   Vault 2.0 introduces new CLI/API. AppRole auth still works. PKI secret
+#   engine path conventions may differ. TEST before bumping prod.
+#
+# spark_pandas 2 → 3:
+#   Python 2 support dropped (Python 3.9+ required). Numeric types stricter.
+#   User's Spark jobs must be tested — `mapPartitions` closures may fail.
+#
+# spark_mssql_jdbc 12 → 13:
+#   MSSQL 2025 (our pin) requires JDBC 13.4 for full feature support. OK.
+#
+# kube_vip 0 → 1:
+#   RBAC + CR API stable in 1.x. Existing deployments need ServiceAccount
+#   update. See: https://kube-vip.io/docs/installation/
+#
+# cert-manager 1.14 → 1.20:
+#   CRD apiVersion still v1. Some validation stricter. Re-apply CRDs on bump.
+#
+# mssql_exporter (sql_exporter) 0.17 → 0.22.3:
+#   Config format changed — tool is pre-1.0 and breaking. Review YAML config.
+# =============================================================================
