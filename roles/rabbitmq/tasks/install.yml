@@ -45,8 +45,11 @@
 - name: "Install Erlang + RabbitMQ from GHCR vendor RPMs (internal mirror)"
   when: use_internal_mirror | default(false) | bool
   vars:
-    _erl_dir: "/tmp/vendor_rpms_erlang-{{ erlang_version }}"
-    _rmq_dir: "/tmp/vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}"
+    # Both groups pull into the SAME dir so the shared OS deps (glibc, coreutils,
+    # erlang, rocky-release, ... — dragged in by --resolve --alldeps at mirror time)
+    # DEDUP by filename. Installing two separate dirs gave dnf "cannot install both
+    # X from @commandline and X from @commandline" on every common dependency.
+    _rpm_dir: "/tmp/vendor_rpms_rabbitmq_all"
   block:
     - name: Ensure oras CLI is present
       ansible.builtin.include_role:
@@ -60,30 +63,27 @@
       no_log: true
       changed_when: false
 
-    - name: Ensure clean RPM pull dirs (oras pull appends — avoid stale RPMs on re-pull)
+    - name: Ensure clean RPM pull dir (oras pull appends — avoid stale RPMs on re-pull)
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ _rpm_dir }}"
         state: absent
-      loop:
-        - "{{ _erl_dir }}"
-        - "{{ _rmq_dir }}"
 
     - name: "Pull vendor_rpms_erlang-{{ erlang_version }}:{{ smp_version }} group artifact"
       ansible.builtin.command:
         cmd: >-
           /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_erlang-{{ erlang_version }}:{{ smp_version }}
-          -o {{ _erl_dir }}
+          -o {{ _rpm_dir }}
       changed_when: true
 
     - name: "Pull vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}:{{ smp_version }} group artifact"
       ansible.builtin.command:
         cmd: >-
           /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}:{{ smp_version }}
-          -o {{ _rmq_dir }}
+          -o {{ _rpm_dir }}
       changed_when: true
 
-    - name: Install Erlang + RabbitMQ RPMs offline (from pulled artifacts)
-      ansible.builtin.shell: "dnf install -y --nogpgcheck {{ _erl_dir }}/*.rpm {{ _rmq_dir }}/*.rpm"
+    - name: Install Erlang + RabbitMQ RPMs offline (from pulled artifacts, deduped)
+      ansible.builtin.shell: "dnf install -y --nogpgcheck {{ _rpm_dir }}/*.rpm"
       register: _rmq_offline_install
       changed_when: "'Complete!' in _rmq_offline_install.stdout or 'Installed:' in _rmq_offline_install.stdout"
 
