@@ -231,21 +231,31 @@
     - crictl
     - ctr
 
-- name: Ensure thor .kube directory
+# Drop a kubeconfig for the box's operator user. Defaults to the connection user
+# (rke2_kubeconfig_user → ansible_user): 'thor' in SM-internal envs, 'root' in cloud
+# labs, or whatever the CUSTOMER's VM policy provides. NOT hardcoded to 'thor' (that
+# is an SM-internal convention only — a customer-supplied VM won't have it). Home dir
+# is resolved from passwd so root (/root) and /home/<user> both work.
+- name: Resolve kubeconfig owner home dir
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ rke2_kubeconfig_user }}"
+
+- name: "Ensure {{ rke2_kubeconfig_user }} .kube directory"
   ansible.builtin.file:
-    path: /home/thor/.kube
+    path: "{{ getent_passwd[rke2_kubeconfig_user][4] }}/.kube"
     state: directory
-    owner: thor
-    group: thor
+    owner: "{{ rke2_kubeconfig_user }}"
+    group: "{{ rke2_kubeconfig_user }}"
     mode: "0700"
 
-- name: Copy kubeconfig for thor
+- name: "Copy kubeconfig for {{ rke2_kubeconfig_user }}"
   ansible.builtin.copy:
     src: "{{ rke2_kubeconfig_path }}"
-    dest: /home/thor/.kube/config
+    dest: "{{ getent_passwd[rke2_kubeconfig_user][4] }}/.kube/config"
     remote_src: true
-    owner: thor
-    group: thor
+    owner: "{{ rke2_kubeconfig_user }}"
+    group: "{{ rke2_kubeconfig_user }}"
     mode: "0600"
 
 - name: Wait for node to be Ready
