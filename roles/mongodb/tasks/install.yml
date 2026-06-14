@@ -31,6 +31,11 @@
       no_log: true
       changed_when: false
 
+    - name: Ensure clean RPM pull dir (oras pull appends — avoid stale RPMs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _mongo_dir }}"
+        state: absent
+
     - name: "Pull vendor_rpms_mongodb-{{ mongodb_version }}:{{ smp_version }} group artifact"
       ansible.builtin.command:
         cmd: >-

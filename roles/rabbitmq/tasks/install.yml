@@ -66,6 +66,14 @@
       no_log: true
       changed_when: false
 
+    - name: Ensure clean RPM pull dirs (oras pull appends — avoid stale RPMs on re-pull)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ _erl_dir }}"
+        - "{{ _rmq_dir }}"
+
     - name: "Pull vendor_rpms_erlang-{{ erlang_version }}:{{ smp_version }} group artifact"
       ansible.builtin.command:
         cmd: >-

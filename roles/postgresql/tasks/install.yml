@@ -40,6 +40,11 @@
       no_log: true
       changed_when: false
 
+    - name: Ensure clean RPM pull dir (oras pull appends — avoid stale RPMs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _pg_dir }}"
+        state: absent
+
     - name: "Pull vendor_rpms_postgresql{{ _pg_major }}:{{ smp_version }} group artifact"
       ansible.builtin.command:
         cmd: >-
