@@ -1,0 +1,37 @@
+---
+# Stage the RKE2 runtime binary tarball (rke2.linux-amd64.tar.gz + checksum) so
+# install.sh installs it OFFLINE via INSTALL_RKE2_ARTIFACT_PATH. Included by
+# server-first / server-join / agent BEFORE "Run RKE2 install".
+#
+# Why this exists: rke2_airgap_install_dir (/var/lib/rancher/rke2/agent/images)
+# only holds CONTAINER IMAGES, auto-loaded by RKE2 at runtime. It does NOT contain
+# the rke2 runtime binary/RPM. Without the binary tarball staged + ARTIFACT_PATH
+# set, install.sh downloads rke2 from get.rke2.io / github.com — unreachable in a
+# GHCR-only env, so the install silently fell back to an internet fetch (masked in
+# tests where the node had egress). Mirror-time the pipeline already publishes
+# rke2_airgap/<short_ver>:rke2.linux-amd64.tar.gz and :sha256sum-amd64.txt.
+#
+# Only stages in internal-mirror mode; online installs let install.sh fetch the
+# binary as before (INSTALL_RKE2_ARTIFACT_PATH resolves to '' → treated as unset).
+- name: Stage RKE2 binary tarball for offline install (internal mirror)
+  when: use_internal_mirror | default(false) | bool
+  block:
+    - name: Ensure RKE2 airgap artifacts dir
+      ansible.builtin.file:
+        path: "{{ rke2_airgap_artifacts_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Pull RKE2 binary tarball + checksum from GHCR
+      ansible.builtin.include_role:
+        name: ghcr-pull
+      vars:
+        ghcr_pkg: "rke2_airgap"
+        ghcr_repo: "rke2_airgap/{{ rke2_airgap_short_version }}"
+        ghcr_version: "{{ item }}"
+        ghcr_dest: "{{ rke2_airgap_artifacts_dir }}/{{ item }}"
+      loop:
+        - rke2.linux-amd64.tar.gz
+        - sha256sum-amd64.txt

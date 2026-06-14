@@ -1,5 +1,5 @@
 ---
-node_exporter_version: "{{ versions.node_exporter | default('1.10.2') }}"
+node_exporter_version: "{{ versions.node_exporter | default('1.11.1') }}"
 
 # Tarball filename + upstream URL. Internal mirror path uses ghcr-pull role
 # (ghcr.io/smartmessage/node_exporter:<ver>). External path uses this URL.

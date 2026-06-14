@@ -22,15 +22,9 @@
     _f2b_dir: /tmp/vendor_rpms_fail2ban
   block:
     - name: fail2ban | ensure oras CLI is present
-      ansible.builtin.shell: |
-        set -e
-        command -v /usr/local/bin/oras >/dev/null 2>&1 && exit 0
-        cd /tmp
-        v="{{ oras_version | default('1.2.0') }}"
-        curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${v}/oras_${v}_linux_amd64.tar.gz"
-        tar -xzf "oras_${v}_linux_amd64.tar.gz" -C /usr/local/bin oras
-      args:
-        creates: /usr/local/bin/oras
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
 
     - name: fail2ban | log in to GHCR for oras
       ansible.builtin.command:

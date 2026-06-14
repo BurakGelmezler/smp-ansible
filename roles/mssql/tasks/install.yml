@@ -1,5 +1,46 @@
 ---
-- name: Add Microsoft SQL Server {{ mssql_version }} repository
+# --- Internal mirror (GHCR-only) ---
+# packages.microsoft.com is NOT reachable in a GHCR-only env. Pull the whole
+# vendor_rpms_mssql-<ver> group (mssql-server + mssql-tools18 + unixODBC deps,
+# each a layer) from GHCR and install offline. Same pattern as postgresql/mongodb.
+- name: "Install SQL Server from GHCR vendor RPMs (internal mirror)"
+  when: use_internal_mirror | default(false) | bool
+  vars:
+    _mssql_dir: "/tmp/vendor_rpms_mssql-{{ mssql_version }}"
+  block:
+    - name: MSSQL | ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: MSSQL | log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: MSSQL | ensure clean RPM pull dir
+      ansible.builtin.file:
+        path: "{{ _mssql_dir }}"
+        state: absent
+
+    - name: "MSSQL | pull vendor_rpms_mssql-{{ mssql_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_mssql-{{ mssql_version }}:{{ smp_version }}
+          -o {{ _mssql_dir }}
+      changed_when: true
+
+    - name: MSSQL | install RPMs offline (from pulled artifact)
+      ansible.builtin.shell: "dnf install -y {{ _mssql_dir }}/*.rpm"
+      environment:
+        ACCEPT_EULA: "Y"
+      register: _mssql_offline_install
+      changed_when: "'Complete!' in _mssql_offline_install.stdout or 'Installed:' in _mssql_offline_install.stdout"
+
+# --- Online mode (packages.microsoft.com reachable) ---
+- name: Add Microsoft SQL Server {{ mssql_version }} repository (online)
   ansible.builtin.yum_repository:
     name: "packages-microsoft-com-mssql-server-{{ mssql_version }}"
     description: "Microsoft SQL Server {{ mssql_version }}"
@@ -7,8 +48,9 @@
     gpgcheck: true
     gpgkey: "{{ mssql_repo_gpgkey }}"
     enabled: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Add Microsoft SQL Server tools repository
+- name: Add Microsoft SQL Server tools repository (online)
   ansible.builtin.yum_repository:
     name: "packages-microsoft-com-prod"
     description: "Microsoft Production Repository"
@@ -16,13 +58,15 @@
     gpgcheck: true
     gpgkey: "{{ mssql_repo_gpgkey }}"
     enabled: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install SQL Server {{ mssql_version }}
+- name: Install SQL Server {{ mssql_version }} (online)
   ansible.builtin.dnf:
     name: mssql-server
     state: present
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install SQL Server command-line tools
+- name: Install SQL Server command-line tools (online)
   ansible.builtin.dnf:
     name:
       - mssql-tools18
@@ -30,6 +74,7 @@
     state: present
   environment:
     ACCEPT_EULA: "Y"
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Add sqlcmd to PATH
   ansible.builtin.copy:

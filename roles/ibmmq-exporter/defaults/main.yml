@@ -5,7 +5,7 @@
 # Uses ibm-messaging/mq-metric-samples (mq_prometheus collector)
 # =============================================================================
 
-ibmmq_exporter_version: "{{ versions.ibmmq_exporter | default('5.6.1') }}"
+ibmmq_exporter_version: "{{ versions.ibmmq_exporter | default('5.7.1') }}"
 ibmmq_exporter_port: 9157
 
 # IBM MQ connection

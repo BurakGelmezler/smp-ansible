@@ -10,7 +10,10 @@
 # (vault_pki_approle_role_id + secret_id, vault.yml'da encrypted).
 # =============================================================================
 
-vault_agent_version: "{{ versions.vault_agent | default('1.21.4') }}"
+# Tracks versions.vault (the single source; there is no versions.vault_agent key).
+# v-stripped: GHCR tag is vault:1.21.4 (pipeline strips the 'v') and the hashicorp
+# URL path is .../vault/1.21.4/... — both want the bare version.
+vault_agent_version: "{{ (versions.vault | default('v1.21.4')) | regex_replace('^v', '') }}"
 
 # Binary download (vault binary itself includes 'vault agent' subcommand).
 vault_agent_tarball: "vault_{{ vault_agent_version }}_linux_amd64.zip"

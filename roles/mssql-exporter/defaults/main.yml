@@ -6,7 +6,7 @@
 # Microsoft SQL Server via the go-mssqldb driver.
 # =============================================================================
 
-mssql_exporter_version: "{{ versions.mssql_exporter | default('0.17.0') }}"
+mssql_exporter_version: "{{ versions.mssql_exporter | default('0.22.3') }}"
 # Tarball filename + upstream URL. Internal mirror path uses ghcr-pull role
 # (ghcr.io/smartmessage/mssql_exporter:<ver>). External path uses this URL.
 mssql_exporter_tarball: "sql_exporter-{{ mssql_exporter_version }}.linux-amd64.tar.gz"

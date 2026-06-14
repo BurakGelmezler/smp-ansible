@@ -49,15 +49,9 @@
     _rmq_dir: "/tmp/vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}"
   block:
     - name: Ensure oras CLI is present
-      ansible.builtin.shell: |
-        set -e
-        command -v /usr/local/bin/oras >/dev/null 2>&1 && exit 0
-        cd /tmp
-        v="{{ oras_version | default('1.2.0') }}"
-        curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${v}/oras_${v}_linux_amd64.tar.gz"
-        tar -xzf "oras_${v}_linux_amd64.tar.gz" -C /usr/local/bin oras
-      args:
-        creates: /usr/local/bin/oras
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
 
     - name: Log in to GHCR for oras
       ansible.builtin.command:

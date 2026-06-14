@@ -19,6 +19,24 @@
 # hard requirement; see CLAUDE.md.)
 # =============================================================================
 
+# Fail fast: airgap install needs an OS package mirror. Base OS packages
+# (BaseOS/AppStream/CRB) are NOT in GHCR — they come from the customer's Rocky/RHEL
+# mirror. Without os_mirror_base, every OS-package dnf would silently leak to
+# mirrors.rockylinux.org (masked in tests with egress). Surface it loudly instead.
+- name: Airgap OS repos | assert os_mirror_base is set (no silent internet leak)
+  ansible.builtin.assert:
+    that:
+      - os_mirror_base | default('') | length > 0
+    fail_msg: >-
+      use_internal_mirror=true but os_mirror_base is empty. OS base packages would
+      install from the public internet (mirrors.rockylinux.org), breaking the
+      GHCR-only guarantee. Set os_mirror_base to the customer Rocky/RHEL mirror,
+      or set use_internal_mirror=false for an online install.
+    success_msg: "os_mirror_base set → OS packages resolve from the mirror."
+  when:
+    - ansible_os_family == "RedHat"
+    - use_internal_mirror | default(false) | bool
+
 - name: Airgap OS repos | mirror config
   when:
     - ansible_os_family == "RedHat"
