@@ -134,7 +134,9 @@ rke2_helm_version: "{{ versions.helm | default('3.17') }}"
 # to the shared pool. Requires open-iscsi + nfs-utils on every node (handled
 # by common role prereqs).
 rke2_longhorn_enabled: true
-rke2_longhorn_version: "{{ versions.longhorn | default('v1.11.1') }}"
+# CHART version (no 'v' — charts.longhorn.io + the GHCR charts/longhorn OCI tag use
+# 1.11.1). versions.longhorn (v1.11.1, WITH v) is the IMAGE tag, not the chart tag.
+rke2_longhorn_version: "{{ versions.longhorn_chart | default('1.11.1') }}"
 # Replica count per volume — default 3 means 3 workers needed. Dev (1 worker)
 # override this to 1 via inventory.
 rke2_longhorn_replica_count: 3

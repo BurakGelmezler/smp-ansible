@@ -122,7 +122,7 @@
 - name: Install/upgrade Cilium (OCI mirror — air-gapped / internal)
   ansible.builtin.command: >
     helm upgrade --install cilium
-    oci://{{ image_registry }}/helm/cilium
+    oci://{{ image_registry }}/charts/cilium
     --namespace kube-system
     --version {{ versions.cilium | default('1.19.3') }}
     --set kubeProxyReplacement=true
@@ -248,14 +248,18 @@
     # stdout boşsa app yok → install OK; doluysa app var → skip.
     - (longhorn_argocd_check.stdout | default('') | trim | length) == 0
 
-# Legacy OCI mirror install — used when chart is published to
-# `<image_registry>/helm/longhorn` and `rke2_longhorn_chart_bundle` is unset.
+# OCI mirror install — used when rke2_longhorn_chart_bundle is unset. Chart is
+# published to `<image_registry>/charts/longhorn` (sync-helm-charts.sh pushes ALL
+# helm charts to oci://ghcr.io/smartmessage/charts/*, NOT /helm/*). global.imageRegistry
+# repoints the chart's images to GHCR path-preserved (ghcr.io/smartmessage/longhornio/*),
+# matching sync-images.sh — otherwise the raw upstream chart pulls from docker.io.
 - name: Install Longhorn (OCI mirror — air-gapped / internal)
   ansible.builtin.command: >
     helm upgrade --install longhorn
-    oci://{{ image_registry }}/helm/longhorn
+    oci://{{ image_registry }}/charts/longhorn
     --namespace longhorn-system --create-namespace
     --version {{ rke2_longhorn_version }}
+    --set global.imageRegistry={{ image_registry }}
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
     --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
     --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
