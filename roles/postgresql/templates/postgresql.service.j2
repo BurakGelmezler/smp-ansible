@@ -12,7 +12,8 @@ Group=postgres
 
 Environment=PGDATA={{ postgresql_data_dir }}
 
-ExecStartPre={{ postgresql_bin_dir }}/postgresql-{{ postgresql_version }}-check-db-dir ${PGDATA}
+{# PGDG names the check-db-dir helper postgresql-<MAJOR>-check-db-dir (e.g. -18), not the full version #}
+ExecStartPre={{ postgresql_bin_dir }}/postgresql-{{ (postgresql_version | string).split('.')[0] }}-check-db-dir ${PGDATA}
 ExecStart={{ postgresql_bin_dir }}/postgres -D ${PGDATA}
 ExecReload=/bin/kill -HUP $MAINPID
 KillMode=mixed
