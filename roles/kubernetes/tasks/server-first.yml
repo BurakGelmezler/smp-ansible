@@ -187,8 +187,9 @@
     - rke2_install.rc != 0
     - "'already installed' not in rke2_install.stdout"
 
-- name: Verify rke2-server package is installed
-  ansible.builtin.command: rpm -q rke2-server
+- name: Verify rke2 is installed (tarball or rpm method)
+  # Airgap = tarball method (INSTALL_RKE2_ARTIFACT_PATH) → /usr/local/bin/rke2, no RPM.
+  ansible.builtin.shell: "command -v rke2 || test -x /usr/local/bin/rke2"
   register: rke2_rpm_check
   changed_when: false
   failed_when: rke2_rpm_check.rc != 0
