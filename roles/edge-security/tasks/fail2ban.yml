@@ -127,6 +127,14 @@
     job: "/usr/local/sbin/attack-watch.sh >/dev/null 2>&1"
   when: edge_slack_enabled | bool
 
+- name: fail2ban | ensure systemd drop-in dir exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/fail2ban.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: fail2ban | auto-restart drop-in (survive crashes)
   ansible.builtin.copy:
     content: |
@@ -138,6 +146,20 @@
     group: root
     mode: "0644"
   notify: restart fail2ban
+
+# The [recidive] jail tails fail2ban's own log (/var/log/fail2ban.log, the EL9
+# default logtarget). On a fresh host that file does not exist yet, so fail2ban
+# aborts at config validation ("Have not found any log file for recidive jail")
+# before it ever writes its first line. Pre-create it so the jail validates;
+# fail2ban then owns + appends to it.
+- name: fail2ban | ensure log file exists (recidive jail tails it)
+  ansible.builtin.file:
+    path: /var/log/fail2ban.log
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+  changed_when: false
 
 - name: fail2ban | enabled + running
   ansible.builtin.systemd:

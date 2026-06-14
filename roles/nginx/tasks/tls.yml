@@ -120,8 +120,8 @@
     creates: "{{ nginx_tls_key }}"
   when:
     - nginx_tls_cert_src is not defined
-    - cert_provider | default('static') != 'vault'
     - not (nginx_tls_use_vault_agent | default(false) | bool)
+    - (cert_provider | default('static') != 'vault') or (not (_vault_nginx_cert.stat.exists | default(false)))
   notify: reload-nginx
 
 - name: Set self-signed key permissions
@@ -132,8 +132,8 @@
     mode: "0600"
   when:
     - nginx_tls_cert_src is not defined
-    - cert_provider | default('static') != 'vault'
     - not (nginx_tls_use_vault_agent | default(false) | bool)
+    - (cert_provider | default('static') != 'vault') or (not (_vault_nginx_cert.stat.exists | default(false)))
 
 - name: Generate self-signed wildcard certificate
   ansible.builtin.command:
@@ -147,8 +147,8 @@
     creates: "{{ nginx_tls_cert }}"
   when:
     - nginx_tls_cert_src is not defined
-    - cert_provider | default('static') != 'vault'
     - not (nginx_tls_use_vault_agent | default(false) | bool)
+    - (cert_provider | default('static') != 'vault') or (not (_vault_nginx_cert.stat.exists | default(false)))
   notify: reload-nginx
 
 - name: Set self-signed cert permissions
@@ -159,8 +159,8 @@
     mode: "0644"
   when:
     - nginx_tls_cert_src is not defined
-    - cert_provider | default('static') != 'vault'
     - not (nginx_tls_use_vault_agent | default(false) | bool)
+    - (cert_provider | default('static') != 'vault') or (not (_vault_nginx_cert.stat.exists | default(false)))
 
 - name: Display self-signed cert warning
   ansible.builtin.debug:
@@ -171,8 +171,8 @@
       Vault PKI with cert_provider=vault.
   when:
     - nginx_tls_cert_src is not defined
-    - cert_provider | default('static') != 'vault'
     - not (nginx_tls_use_vault_agent | default(false) | bool)
+    - (cert_provider | default('static') != 'vault') or (not (_vault_nginx_cert.stat.exists | default(false)))
 
 # --- Backend TLS (static only - vault handled above) ---
 - name: Copy internal CA for backend verification (static)
