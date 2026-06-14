@@ -21,7 +21,7 @@
 |-----------|-------|
 | K8s cluster ({{ (groups.get('kube_master', []) | length) }}M + {{ (groups.get('kube_worker', []) | length) }}W, RKE2 `{{ versions.rke2 | default('?') }}`) | {% if groups.get('kube_master') %}✅ Çalışıyor{% else %}⏳ Kurulmadı{% endif %} |
 | Kernel hedefi | Rocky Linux 9.7 (5.14.0-611.54.1+) |
-| Cilium CNI ({{ versions.cilium | default('?') }}) | {% if rke2_cni == 'cilium' %}✅{% else %}⏳{% endif %} |
+| Cilium CNI ({{ versions.cilium | default('?') }}) | {% if rke2_cni | default('') == 'cilium' %}✅{% else %}⏳{% endif %} |
 | kube-vip ({{ versions.kube_vip | default('?') }}) | {% if rke2_vip_enabled | default(false) %}✅ `{{ rke2_vip_address }}`{% else %}⏳ devre dışı{% endif %} |
 | Longhorn ({{ versions.longhorn | default('?') }}) | {% if rke2_longhorn_enabled | default(false) %}✅{% else %}⏳{% endif %} |
 | Vault HA (3-pod Raft, {{ versions.vault | default('?') }}) | ✅ `smp-secret` ns |
@@ -103,7 +103,7 @@ _(K8s-only cluster — data layer VM yok)_
 
 `kube-vip` runs in **control-plane mode** — the VIP `{{ rke2_vip_address | default('?') }}` is bound on the master and only forwards API server traffic (`:6443`). NodePort services listen on **worker** nodes only, so all NodePort URLs use a worker IP. Pick any worker (multi-AZ later).
 
-{% set _kubw_first = (groups.get('kube_worker', []) | first) %}
+{% set _kubw_first = (groups.get('kube_worker', []) | first) if (groups.get('kube_worker', []) | length) > 0 else '' %}
 {% set _node_ip = hostvars[_kubw_first].ansible_host if _kubw_first else '?' %}
 Replace `$NODE` with `{{ _node_ip }}` (or any other worker IP).
 
@@ -418,8 +418,8 @@ kubectl -n smp-mta get all
 > ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section
 > güncellenmeli. Canonical kaynak: ansible-vault encrypted
 > `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
-> Render: template `{{ vault_root_token }}` / `{{ vault_app_token }}` /
-> `{{ vault_unseal_keys }}` inventory vars'tan (vault.yml decrypt edilince
+> Render: template {% raw %}`{{ vault_root_token }}` / `{{ vault_app_token }}` /
+> `{{ vault_unseal_keys }}`{% endraw %} inventory vars'tan (vault.yml decrypt edilince
 > docs.yml playbook'una `-e @vault.yml` ile pass edilir).
 
 {% if vault_root_token is defined or vault_unseal_keys is defined %}
