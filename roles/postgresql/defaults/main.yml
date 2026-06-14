@@ -5,7 +5,10 @@ postgresql_port: 5432
 postgresql_data_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_conf_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_log_dir: "/var/log/postgresql"
-postgresql_bin_dir: "/usr/pgsql-{{ postgresql_version }}/bin"
+# PGDG installs binaries under /usr/pgsql-<MAJOR> (e.g. /usr/pgsql-18), NOT the full
+# version. postgresql_version may carry a minor (versions.postgresql=18.4) → derive
+# major for the bin dir (matches the vendor_rpms_postgresql<major> group in install.yml).
+postgresql_bin_dir: "/usr/pgsql-{{ (postgresql_version | string).split('.')[0] }}/bin"
 
 # pgvector extension (PGDG package: pgvector_<major>). dev'de kurulu; env parity.
 postgresql_install_pgvector: true
