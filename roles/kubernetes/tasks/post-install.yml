@@ -56,6 +56,24 @@
     force: true
   when: rke2_helm_enabled | bool
 
+# helm OCI pulls of the GHCR charts (charts/longhorn, charts/cilium) need helm's
+# OWN registry auth — the smartmessage charts/* packages are PRIVATE, so without
+# this every `helm upgrade --install oci://...` 401s (and failed_when:false hid it
+# → Longhorn/Cilium silently never deployed). curl-based ghcr-pull auth does NOT
+# carry over to helm. Runs on the first master only, internal-mirror mode.
+- name: helm registry login to GHCR (for OCI chart pulls)
+  ansible.builtin.command:
+    cmd: "helm registry login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+    stdin: "{{ artifact_registry_password }}"
+  environment:
+    PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin"
+  no_log: true
+  changed_when: false
+  when:
+    - rke2_helm_enabled | bool
+    - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
+
 # --- Cilium CNI + Hubble (when rke2_cni == "cilium") ---
 # RKE2 with `cni: cilium` skips its bundled canal but does NOT install Cilium
 # itself — we deploy it via the upstream Helm chart below. Runs once on the
@@ -253,6 +271,35 @@
 # helm charts to oci://ghcr.io/smartmessage/charts/*, NOT /helm/*). global.imageRegistry
 # repoints the chart's images to GHCR path-preserved (ghcr.io/smartmessage/longhornio/*),
 # matching sync-images.sh — otherwise the raw upstream chart pulls from docker.io.
+# The GHCR images are PRIVATE → a pull secret in longhorn-system + global.imagePullSecrets
+# is required (else ImagePullBackOff). Create the ns + secret BEFORE the helm install.
+- name: Ensure longhorn-system namespace (pre-secret)
+  ansible.builtin.command: kubectl create namespace longhorn-system --dry-run=client -o yaml
+  register: _lh_ns_yaml
+  changed_when: false
+  environment: { KUBECONFIG: "{{ rke2_kubeconfig_path }}", PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin" }
+  when:
+    - rke2_longhorn_enabled | bool
+    - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
+
+- name: Apply longhorn-system namespace + github-imagepull secret
+  ansible.builtin.shell: |
+    set -e
+    kubectl apply -f - <<<'{{ _lh_ns_yaml.stdout }}'
+    kubectl -n longhorn-system create secret docker-registry github-imagepull \
+      --docker-server={{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} \
+      --docker-username={{ artifact_registry_username | default('x') }} \
+      --docker-password='{{ artifact_registry_password }}' \
+      --dry-run=client -o yaml | kubectl apply -f -
+  no_log: true
+  changed_when: true
+  environment: { KUBECONFIG: "{{ rke2_kubeconfig_path }}", PATH: "/usr/local/bin:{{ rke2_data_dir }}/bin:/usr/bin:/bin" }
+  when:
+    - rke2_longhorn_enabled | bool
+    - use_internal_mirror | default(false) | bool
+    - inventory_hostname == groups['kube_master'][0]
+
 - name: Install Longhorn (OCI mirror — air-gapped / internal)
   ansible.builtin.command: >
     helm upgrade --install longhorn
@@ -260,6 +307,7 @@
     --namespace longhorn-system --create-namespace
     --version {{ rke2_longhorn_version }}
     --set global.imageRegistry={{ image_registry }}
+    {{ (use_internal_mirror | default(false) | bool) | ternary('--set global.imagePullSecrets[0].name=github-imagepull', '') }}
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
     --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
     --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
