@@ -1,5 +1,10 @@
 ---
-- name: Add Oracle Linux 9 repo for preinstall package
+# free-edition preinstall comes from yum.oracle.com (ol9_appstream) — NOT reachable
+# in a GHCR-only env. Gated to online only. In airgap the preinstall meta-package is
+# skipped: this role already replicates its effects below (sysctl kernel params,
+# /etc/security/limits.d, oracle user+groups+dirs) and installs the required Oracle
+# libs (libaio, compat-openssl11, ksh, ...) from the mirrored OS base repo.
+- name: Add Oracle Linux 9 repo for preinstall package (online)
   ansible.builtin.yum_repository:
     name: ol9_appstream
     description: "Oracle Linux 9 AppStream"
@@ -7,14 +12,18 @@
     gpgcheck: true
     gpgkey: "{{ oracle_ol9_gpgkey }}"
     enabled: true
-  when: oracle_edition == "free"
+  when:
+    - oracle_edition == "free"
+    - not (use_internal_mirror | default(false) | bool)
 
-- name: Install Oracle Database preinstall package
+- name: Install Oracle Database preinstall package (online)
   ansible.builtin.dnf:
     name: "oracle-database-preinstall-23ai"
     state: present
     disable_gpg_check: true
-  when: oracle_edition == "free"
+  when:
+    - oracle_edition == "free"
+    - not (use_internal_mirror | default(false) | bool)
   register: _oracle_preinstall
 
 - name: Pull Oracle XE preinstall RPM from GHCR (internal mirror)
@@ -54,7 +63,9 @@
   ansible.builtin.command:
     cmd: dnf config-manager --set-disabled ol9_appstream
   changed_when: true
-  when: oracle_edition == "free"
+  when:
+    - oracle_edition == "free"
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Install required packages for Oracle
   ansible.builtin.dnf:

@@ -1,0 +1,47 @@
+---
+# Ensure /usr/local/bin/oras exists, for multi-layer `vendor_rpms_<group>` pulls
+# (postgresql/mongodb/rabbitmq/clickhouse/mssql/fail2ban). Included via:
+#   include_role: { name: ghcr-pull, tasks_from: ensure-oras }
+#
+# GHCR-only: the previous bootstrap curled github.com INSIDE the airgap branch —
+# a leak that fails in a true GHCR-only env. Here the oras tarball is pulled from
+# GHCR via the curl-based ghcr-pull primitive (no oras needed to fetch oras), then
+# extracted. Online mode still fetches from github releases.
+- name: Check for oras CLI
+  ansible.builtin.stat:
+    path: /usr/local/bin/oras
+  register: _oras_bin
+
+- name: Bootstrap oras CLI from GHCR (internal mirror)
+  when:
+    - not _oras_bin.stat.exists
+    - use_internal_mirror | default(false) | bool
+  block:
+    - name: Pull oras tarball from GHCR
+      ansible.builtin.include_role:
+        name: ghcr-pull
+      vars:
+        ghcr_pkg: "oras"
+        ghcr_version: "{{ oras_version | default('1.2.0') }}"
+        ghcr_dest: "/tmp/oras.tar.gz"
+
+    - name: Extract oras binary to /usr/local/bin
+      ansible.builtin.unarchive:
+        src: /tmp/oras.tar.gz
+        dest: /usr/local/bin
+        remote_src: true
+        include: [oras]
+        mode: "0755"
+
+- name: Bootstrap oras CLI from upstream github (use_internal_mirror=false)
+  when:
+    - not _oras_bin.stat.exists
+    - not (use_internal_mirror | default(false) | bool)
+  ansible.builtin.shell: |
+    set -e
+    cd /tmp
+    v="{{ oras_version | default('1.2.0') }}"
+    curl -fsSLO "https://github.com/oras-project/oras/releases/download/v${v}/oras_${v}_linux_amd64.tar.gz"
+    tar -xzf "oras_${v}_linux_amd64.tar.gz" -C /usr/local/bin oras
+  args:
+    creates: /usr/local/bin/oras

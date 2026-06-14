@@ -11,12 +11,53 @@
     - ansible_os_family == "RedHat"
     - not (use_internal_mirror | default(false) | bool)
 
-- name: fail2ban | install
+# --- Internal mirror (GHCR-only) ---
+# Customer env has NO EPEL — fail2ban + deps come from the vendor_rpms_fail2ban
+# group artifact (oras-pull whole group + offline dnf install). Same pattern as
+# the postgresql/mongodb/rabbitmq/nginx roles. platform-artifacts
+# sync-vendor-rpms.sh section 6 builds this group from EPEL at mirror time.
+- name: fail2ban | install from GHCR vendor RPMs (internal mirror)
+  when: use_internal_mirror | default(false) | bool
+  vars:
+    _f2b_dir: /tmp/vendor_rpms_fail2ban
+  block:
+    - name: fail2ban | ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: fail2ban | log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: fail2ban | ensure clean RPM pull dir
+      ansible.builtin.file:
+        path: "{{ _f2b_dir }}"
+        state: absent
+
+    - name: "fail2ban | pull vendor_rpms_fail2ban:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_fail2ban:{{ smp_version }}
+          -o {{ _f2b_dir }}
+      changed_when: true
+
+    - name: fail2ban | install RPMs offline (from pulled artifact)
+      ansible.builtin.shell: "dnf install -y {{ _f2b_dir }}/*.rpm"
+      register: _f2b_offline_install
+      changed_when: "'Complete!' in _f2b_offline_install.stdout or 'Installed:' in _f2b_offline_install.stdout"
+
+# --- Online mode (EPEL reachable) ---
+- name: fail2ban | install (online, from EPEL)
   ansible.builtin.package:
     name:
       - fail2ban
       - fail2ban-server
     state: present
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: fail2ban | custom filters
   ansible.builtin.copy:

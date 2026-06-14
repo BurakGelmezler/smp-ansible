@@ -11,7 +11,10 @@
     name: ghcr-pull
   vars:
     ghcr_pkg: "nginx"
-    ghcr_version: "{{ nginx_rpm_version | default('1.29.8-1') }}"
+    # MUST track versions.nginx (pipeline pushes nginx:<versions.nginx>-1) AND the
+    # prebuilt Brotli .so in files/brotli (compiled --with-compat for that version).
+    # Was hardcoded 1.29.8-1 while brotli was built for 1.31.1 → ABI mismatch.
+    ghcr_version: "{{ nginx_rpm_version | default((versions.nginx | default('1.31.1')) ~ '-1') }}"
     ghcr_dest: "/tmp/nginx.rpm"
   when: use_internal_mirror | default(false) | bool
 

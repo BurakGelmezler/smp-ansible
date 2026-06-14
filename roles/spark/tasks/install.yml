@@ -194,18 +194,27 @@
       export PYSPARK_DRIVER_PYTHON=/usr/bin/python{{ spark_python_alt_version }}
   when: spark_python_alt_enabled | bool
 
-- name: Install NumPy (required by Spark MLlib / PySpark)
+# These hit pypi.org via the system pip3 — gated to online only. In a GHCR-only
+# env numpy/pandas are installed offline under python{{ spark_python_alt_version }}
+# by the alt-python wheel block above (spark_python_alt_pip_packages), and
+# PYSPARK_PYTHON is pinned to that interpreter — so the system-python3 numpy here
+# is redundant air-gapped. Customers needing extra job deps offline add them to
+# spark_python_alt_pip_packages (mirrored into pypi_py312), not spark_pip_packages.
+- name: Install NumPy (required by Spark MLlib / PySpark) — online
   ansible.builtin.pip:
     name: "numpy{{ ('==' + spark_numpy_version) if spark_numpy_version | default('') != '' else '' }}"
     state: present
     executable: pip3
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install extra pip packages needed by Spark jobs
+- name: Install extra pip packages needed by Spark jobs — online
   ansible.builtin.pip:
     name: "{{ spark_pip_packages }}"
     state: present
     executable: pip3
-  when: spark_pip_packages | length > 0
+  when:
+    - spark_pip_packages | length > 0
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Create spark group
   ansible.builtin.group:

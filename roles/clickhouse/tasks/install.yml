@@ -3,19 +3,60 @@
 # ClickHouse - Installation (official RPM repo)
 # =============================================================================
 
-- name: Add ClickHouse RPM repository
+# --- Internal mirror (GHCR-only) ---
+# packages.clickhouse.com is NOT reachable in a GHCR-only env. Pull the whole
+# vendor_rpms_clickhouse group artifact (clickhouse-server/client/common + deps,
+# each a layer) from GHCR and install offline. Same pattern as postgresql/mongodb.
+- name: "Install ClickHouse from GHCR vendor RPMs (internal mirror)"
+  when: use_internal_mirror | default(false) | bool
+  vars:
+    _ch_dir: /tmp/vendor_rpms_clickhouse
+  block:
+    - name: ClickHouse | ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: ClickHouse | log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: ClickHouse | ensure clean RPM pull dir
+      ansible.builtin.file:
+        path: "{{ _ch_dir }}"
+        state: absent
+
+    - name: "ClickHouse | pull vendor_rpms_clickhouse:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_clickhouse:{{ smp_version }}
+          -o {{ _ch_dir }}
+      changed_when: true
+
+    - name: ClickHouse | install RPMs offline (from pulled artifact)
+      ansible.builtin.shell: "dnf install -y {{ _ch_dir }}/*.rpm"
+      register: _ch_offline_install
+      changed_when: "'Complete!' in _ch_offline_install.stdout or 'Installed:' in _ch_offline_install.stdout"
+
+# --- Online mode (packages.clickhouse.com reachable) ---
+- name: Add ClickHouse RPM repository (online)
   ansible.builtin.yum_repository:
     name: clickhouse
     description: ClickHouse LTS
     baseurl: "{{ clickhouse_repo_url }}"
     gpgcheck: false
     enabled: true
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Install ClickHouse packages
+- name: Install ClickHouse packages (online)
   ansible.builtin.dnf:
     name: "{{ clickhouse_packages }}"
     state: present
     disable_gpg_check: true
+  when: not (use_internal_mirror | default(false) | bool)
 
 - name: Ensure config.d directory exists
   ansible.builtin.file:

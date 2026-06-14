@@ -13,7 +13,7 @@
 
 - name: Pull kafka-ui image
   containers.podman.podman_image:
-    name: "{{ kafka_ui_image | default('docker.io/provectuslabs/kafka-ui:latest') }}"
+    name: "{{ kafka_ui_image }}"
 
 - name: Create kafka-ui systemd quadlet directory
   ansible.builtin.file:
@@ -32,7 +32,7 @@
       After=network-online.target
 
       [Container]
-      Image={{ kafka_ui_image | default('docker.io/provectuslabs/kafka-ui:latest') }}
+      Image={{ kafka_ui_image }}
       ContainerName=kafka-ui
       PublishPort={{ kafka_ui_port | default(8080) }}:8080
       Environment=KAFKA_CLUSTERS_0_NAME={{ kafka_ui_cluster_name | default('dev-kafka') }}

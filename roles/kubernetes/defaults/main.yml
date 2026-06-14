@@ -26,6 +26,12 @@ rke2_install_script_url: "https://get.rke2.io"
 rke2_airgap_short_version: "{{ versions.rke2.split('+')[0] }}"
 rke2_airgap_base_url: "https://github.com/rancher/rke2/releases/download/{{ rke2_airgap_short_version }}%2B{{ versions.rke2.split('+')[1] | default('rke2r1') }}"
 rke2_airgap_install_dir: /var/lib/rancher/rke2/agent/images
+# RKE2 runtime binary tarball (rke2.linux-amd64.tar.gz + sha256sum-amd64.txt) staged
+# here so install.sh installs the binary OFFLINE via INSTALL_RKE2_ARTIFACT_PATH. The
+# images dir above only holds container images (auto-loaded at runtime) — without the
+# binary tarball + ARTIFACT_PATH the install script fetches rke2 from get.rke2.io,
+# which is unreachable in a GHCR-only env.
+rke2_airgap_artifacts_dir: /root/rke2-artifacts
 
 # Cluster networking
 rke2_cluster_cidr: "10.42.0.0/16"            # pod CIDR (matches dev)

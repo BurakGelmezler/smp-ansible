@@ -169,12 +169,18 @@
     mode: "0755"
   when: not (use_internal_mirror | default(false) | bool)
 
+# Stage rke2 runtime binary tarball so install.sh installs it offline (GHCR-only).
+- name: Stage RKE2 binary tarball (airgap)
+  ansible.builtin.include_tasks: rke2-airgap-binary.yml
+
 - name: Run RKE2 install (server)
   ansible.builtin.command: /tmp/rke2-install.sh
   environment:
     INSTALL_RKE2_TYPE: "server"
     INSTALL_RKE2_VERSION: "{{ rke2_version | default('', true) }}"
     INSTALL_RKE2_CHANNEL: "{{ rke2_channel }}"
+    # Set only in airgap → install.sh installs the staged binary offline.
+    INSTALL_RKE2_ARTIFACT_PATH: "{{ rke2_airgap_artifacts_dir if (use_internal_mirror | default(false) | bool) else '' }}"
   register: rke2_install
   changed_when: "'Installing' in rke2_install.stdout or 'symlink' in rke2_install.stdout"
   failed_when:

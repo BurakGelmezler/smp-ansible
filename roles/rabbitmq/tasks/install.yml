@@ -3,24 +3,9 @@
 # RabbitMQ Role - Installation
 # =============================================================================
 
-# rpm_key's URL fetch does NOT carry auth headers / does not work on
-# air-gapped hosts. Download each key first (ghcr-pull or upstream get_url)
-# and hand rpm_key the local file path. Layer index order in the
-# signing_keys_rabbitmq:3.0 GHCR artifact: 0=release, 1=erlang, 2=server.
-- name: Pull RabbitMQ signing keys from GHCR (internal mirror)
-  ansible.builtin.include_role:
-    name: ghcr-pull
-  vars:
-    ghcr_pkg: "signing_keys_rabbitmq"
-    ghcr_version: "3.0"
-    ghcr_dest: "/tmp/{{ item.filename }}"
-    ghcr_layer_index: "{{ item.index }}"
-  loop:
-    - { filename: "rabbitmq-release-signing-key.asc",                  index: 0 }
-    - { filename: "cloudsmith.rabbitmq-erlang.E495BB49CC4BBE5B.key",   index: 1 }
-    - { filename: "cloudsmith.rabbitmq-server.9F4587F226208342.key",   index: 2 }
-  when: use_internal_mirror | default(false) | bool
-
+# --- Signing keys: only the UPSTREAM yum-repo mode needs them. The internal
+#     (GHCR-only) path installs the vendored RPMs offline with --nogpgcheck, so
+#     no key import is required there. ---
 - name: Download RabbitMQ signing keys from upstream (use_internal_mirror=false)
   ansible.builtin.get_url:
     url: "{{ item }}"
@@ -32,7 +17,7 @@
     - "{{ rabbitmq_signing_key_server_url }}"
   when: not (use_internal_mirror | default(false) | bool)
 
-- name: Import RabbitMQ signing keys
+- name: Import RabbitMQ signing keys (upstream mode)
   ansible.builtin.rpm_key:
     key: "/tmp/{{ item | basename }}"
     state: present
@@ -40,8 +25,9 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
+  when: not (use_internal_mirror | default(false) | bool)
 
-- name: Clean up downloaded signing keys
+- name: Clean up downloaded signing keys (upstream mode)
   ansible.builtin.file:
     path: "/tmp/{{ item | basename }}"
     state: absent
@@ -49,49 +35,57 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
+  when: not (use_internal_mirror | default(false) | bool)
 
-# --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
-# `ansible.builtin.yum_repository` cannot inject auth headers, and GHCR OCI
-# artifacts don't expose yum metadata, so we sidestep yum repos entirely:
-# pull the two RPMs we actually need (erlang + rabbitmq-server) via ghcr-pull
-# and install them with `dnf localinstall`. Dependencies (socat, logrotate,
-# ...) come from BaseOS/AppStream, so a single localinstall resolves the chain.
-- name: Pull Erlang RPM from GHCR (internal mirror, vendored airgap mode)
-  ansible.builtin.include_role:
-    name: ghcr-pull
+# --- Internal mirror (GHCR-only): oras-pull the whole vendor_rpms_erlang-<ver>
+#     and vendor_rpms_rabbitmq-<ver> group artifacts (every RPM a layer) and
+#     install offline. Was per-RPM ghcr-pull of bare `erlang` / `rabbitmq-server`
+#     packages — which the mirror does not publish under those names (it ships
+#     vendor_rpms_<group> artifacts). ---
+- name: "Install Erlang + RabbitMQ from GHCR vendor RPMs (internal mirror)"
+  when: use_internal_mirror | default(false) | bool
   vars:
-    ghcr_pkg: "erlang"
-    ghcr_version: "{{ rabbitmq_erlang_rpm_version }}"
-    ghcr_dest: "/tmp/erlang.rpm"
-  when: use_internal_mirror | default(false) | bool
+    _erl_dir: "/tmp/vendor_rpms_erlang-{{ erlang_version }}"
+    _rmq_dir: "/tmp/vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
 
-- name: Pull RabbitMQ server RPM from GHCR (internal mirror, vendored airgap mode)
-  ansible.builtin.include_role:
-    name: ghcr-pull
-  vars:
-    ghcr_pkg: "rabbitmq-server"
-    ghcr_version: "{{ rabbitmq_server_rpm_version }}"
-    ghcr_dest: "/tmp/rabbitmq-server.rpm"
-  when: use_internal_mirror | default(false) | bool
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
 
-- name: Install Erlang + RabbitMQ from local RPMs (airgap mode)
-  ansible.builtin.dnf:
-    name:
-      - /tmp/erlang.rpm
-      - /tmp/rabbitmq-server.rpm
-    state: present
-    disable_gpg_check: true   # GPG verified at registry side; vendored bundles trusted
-    allow_downgrade: true
-  when: use_internal_mirror | default(false) | bool
+    - name: Ensure clean RPM pull dirs (oras pull appends — avoid stale RPMs on re-pull)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ _erl_dir }}"
+        - "{{ _rmq_dir }}"
 
-- name: Cleanup downloaded RPMs after install
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /tmp/erlang.rpm
-    - /tmp/rabbitmq-server.rpm
-  when: use_internal_mirror | default(false) | bool
+    - name: "Pull vendor_rpms_erlang-{{ erlang_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_erlang-{{ erlang_version }}:{{ smp_version }}
+          -o {{ _erl_dir }}
+      changed_when: true
+
+    - name: "Pull vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_rabbitmq-{{ rabbitmq_vendor_version | default('4.2.5') }}:{{ smp_version }}
+          -o {{ _rmq_dir }}
+      changed_when: true
+
+    - name: Install Erlang + RabbitMQ RPMs offline (from pulled artifacts)
+      ansible.builtin.shell: "dnf install -y --nogpgcheck {{ _erl_dir }}/*.rpm {{ _rmq_dir }}/*.rpm"
+      register: _rmq_offline_install
+      changed_when: "'Complete!' in _rmq_offline_install.stdout or 'Installed:' in _rmq_offline_install.stdout"
 
 # --- Upstream yum repo mode (non-airgap, internet-connected installs) ---
 # Used when `use_internal_mirror=false` — DEV cluster bootstrap or local lab.

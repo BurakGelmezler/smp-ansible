@@ -96,8 +96,12 @@
       # Harbor/Nexus/quay (realm=https://<host>/service/token) with no
       # per-registry config. GHCR returns the same challenge it always did, so
       # the existing online path is unchanged.
-      CHALLENGE=$(curl -sSI "${SCHEME}://${REGISTRY_HOST}/v2/" | tr -d '\r' \
-        | grep -i '^Www-Authenticate:' || true)
+      # MUST be a GET (headers via -D -), NOT a HEAD (-I): GHCR's /v2/ replies to
+      # HEAD with "405 Method Not Allowed" and NO Www-Authenticate header, so the
+      # challenge came back empty → bearer branch skipped → basic-auth fallback →
+      # 401 on every pull. GET returns 401 + the bearer challenge as designed.
+      CHALLENGE=$(curl -sS -o /dev/null -D - "${SCHEME}://${REGISTRY_HOST}/v2/" \
+        | tr -d '\r' | grep -i '^Www-Authenticate:' || true)
 
       AUTH=()
       if echo "$CHALLENGE" | grep -qi 'bearer'; then
