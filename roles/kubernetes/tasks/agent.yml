@@ -90,8 +90,11 @@
     - rke2_agent.rc != 0
     - "'already installed' not in rke2_agent.stdout"
 
-- name: Verify rke2-agent package is installed
-  ansible.builtin.command: rpm -q rke2-agent
+- name: Verify rke2 is installed (tarball or rpm method)
+  # Airgap uses the TARBALL method (INSTALL_RKE2_ARTIFACT_PATH) → binary at
+  # /usr/local/bin/rke2, NO rke2-agent RPM. `command -v` covers both /usr/bin
+  # (rpm) and /usr/local/bin (tarball) since both are on PATH.
+  ansible.builtin.shell: "command -v rke2 || test -x /usr/local/bin/rke2"
   register: rke2_rpm_check
   changed_when: false
   failed_when: rke2_rpm_check.rc != 0

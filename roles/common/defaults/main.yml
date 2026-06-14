@@ -45,6 +45,8 @@ os_mirror_disable_repos:
 # Base packages
 common_packages:
   - chrony
+  - firewalld          # role's "Ensure firewalld is started" assumed it preinstalled;
+                       # minimal cloud images (e.g. Rocky 9 AWS AMI) ship without it.
   - open-vm-tools
   - tar
   - wget
