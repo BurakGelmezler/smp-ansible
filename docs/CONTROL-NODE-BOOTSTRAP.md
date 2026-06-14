@@ -12,17 +12,26 @@ needs a Rust toolchain; `jq` and a real `python3` are often missing — the Stor
 `python3` stub breaks `inject-inventory.sh`). Ansible's controller is also not
 supported on Windows.
 
-**Bootstrap the control node ON ONE OF THE TARGET HOSTS instead** — e.g. the
-`apigateway` node. It is the same network as the rest (reaches every node by its
-**private** IP), already Rocky 9, and only needs a few packages. This is also the
-realistic customer-side model (a jump/control host inside the install network).
+**Bootstrap the control node ON ONE OF THE TARGET HOSTS instead** — it is the same
+network as the rest (reaches every node by its **private** IP), already Rocky 9, and
+only needs a few packages. This is the realistic customer-side model (a control host
+inside the install network).
 
-## Steps (control node = apigateway host)
+**Which host? Prefer the Kubernetes MASTER (`kube_master[0]`) or a dedicated internal
+jump host — NOT the apigateway node.** The `apigateway` host is frequently placed in a
+**DMZ** at customer sites, isolated from the data-layer / Kubernetes subnets, so it
+often CANNOT reach the other nodes' private IPs. The master sits in the internal
+network and reaches everything. (In a flat lab VPC like `awstest` either works; the
+master is the safe default.) Whatever host you pick, it must have SSH to every node's
+private IP and egress to GHCR (+ an OS mirror for its own `dnf install` of ansible).
+
+## Steps (control node = master, or any internal host with reach to all nodes)
 
 ```bash
-# 0. From your laptop: SSH to the chosen host (operator_cidr must allow :22).
-#    Key auth — the install SSH key is authorized on every node (cloud-init / golden image).
-ssh -i ~/.ssh/<install_key> root@<apgw_public_ip>
+# 0. From your laptop: SSH to the chosen control host — master or internal jump host
+#    (operator_cidr must allow :22). Key auth — the install SSH key is authorized on
+#    every node (cloud-init / golden image). Avoid apigateway if it may be DMZ-isolated.
+ssh -i ~/.ssh/<install_key> root@<control_host_public_ip>
 
 # 1. Tooling (Rocky 9 AppStream — host needs egress OR a mirror for THIS step):
 dnf install -y ansible-core git jq sshpass
