@@ -1,9 +1,11 @@
 # DEV — VM Inventory
 
-**Rendered:** 2026-05-16T09:19:53Z
+**Rendered:** 2026-06-15T00:00:00Z (hand-updated)
 **Inventory:** `customers/dev/`
 **Env:** `dev`
-**OS:** Rocky Linux 9.7 (all nodes)
+**OS:** Rocky Linux 9.8 (all nodes)
+
+> **2026-06-15 OS upgrade:** Tüm node'lar Rocky 9.7 → **9.8** (kernel `5.14.0-687.15.1.el9_8`), K8s RKE2 v1.35.4+rke2r1 → **v1.35.5+rke2r2** (dnf update + reboot, failover-safe). Elle güncellendi — kanonik tazeleme: `playbooks/docs.yml`.
 
 > This file is **generated** by ansible role `customer-docs`. Do not edit by hand.
 > Regenerate with: `ansible-playbook -i customers/dev/k8s.yml playbooks/docs.yml`.
@@ -37,45 +39,45 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-kubm-01` | `10.111.46.60` | 4 | 15.4 GB | 69G / 100G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `dev-x-kubm-01` | `10.111.46.60` | 4 | 15.4 GB | 69G / 100G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.2 Kubernetes Workers (3 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-kubw-01` | `10.111.46.61` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `dev-x-kubw-02` | `10.111.46.62` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `dev-x-kubw-03` | `10.111.46.63` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `dev-x-kubw-01` | `10.111.46.61` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `dev-x-kubw-02` | `10.111.46.62` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `dev-x-kubw-03` | `10.111.46.63` | 32 | 62.3 GB | 99G / 600G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.3 PostgreSQL (Patroni) (1 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-psql-01` | `10.111.46.105` | 2 | 7.5 GB | 88G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `dev-x-psql-01` | `10.111.46.105` | 2 | 7.5 GB | 88G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.4 MongoDB (1 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-mong-01` | `10.111.46.101` | 8 | 16 GB | 88G | Rocky 9.7 | `5.14.0-611.47.1.el9_7.x86_64` |
+| `dev-x-mong-01` | `10.111.46.101` | 8 | 16 GB | 88G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.5 Redis Sentinel (1 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-rdis-01` | `10.111.46.102` | 16 | 31.1 GB | 88G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `dev-x-rdis-01` | `10.111.46.102` | 16 | 31.1 GB | 88G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.6 RabbitMQ Cluster (1 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-rbmq-01` | `10.111.46.103` | 8 | 15.3 GB | 88G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `dev-x-rbmq-01` | `10.111.46.103` | 8 | 15.3 GB | 88G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.8 SeaweedFS (S3) (1 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `dev-x-swfs-01` | `10.111.46.120` | 4 | 7.5 GB | 61G / 98G (data) | Rocky 9.7 | `5.14.0-611.47.1.el9_7.x86_64` |
+| `dev-x-swfs-01` | `10.111.46.120` | 4 | 7.5 GB | 61G / 98G (data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.9 API Gateway (DMZ) (1 nodes)
 

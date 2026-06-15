@@ -1,9 +1,11 @@
 # PROD MTA — VM Inventory
 
-**Rendered:** 2026-05-16T09:25:40Z
+**Rendered:** 2026-06-15T00:00:00Z (hand-updated)
 **Inventory:** `customers/smartmessage/`
 **Env:** `prod-mta`
-**OS:** Rocky Linux 9.7 (all nodes)
+**OS:** Rocky Linux 9.8 (all nodes)
+
+> **2026-06-15 OS upgrade:** Tüm node'lar Rocky 9.7 → **9.8** (kernel `5.14.0-687.15.1.el9_8`), K8s RKE2 v1.35.4+rke2r1 → **v1.35.5+rke2r2** (dnf update + reboot, failover-safe). Elle güncellendi — kanonik tazeleme: `playbooks/docs.yml`.
 
 > This file is **generated** by ansible role `customer-docs`. Do not edit by hand.
 > Regenerate with: `ansible-playbook -i customers/smartmessage/k8s.yml playbooks/docs.yml`.
@@ -37,19 +39,19 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-x-kubm-01` | `10.111.73.70` | 4 | 7.5 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubm-02` | `10.111.73.69` | 4 | 7.5 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubm-03` | `10.111.73.76` | 4 | 7.5 GB | 85G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-x-kubm-01` | `10.111.73.70` | 4 | 7.5 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubm-02` | `10.111.73.69` | 4 | 7.5 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubm-03` | `10.111.73.76` | 4 | 7.5 GB | 85G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.2 Kubernetes Workers (5 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-x-kubw-01` | `10.111.73.71` | 8 | 31.1 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubw-02` | `10.111.73.72` | 8 | 31.1 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubw-03` | `10.111.73.73` | 8 | 31.1 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubw-04` | `10.111.73.74` | 8 | 31.1 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-x-kubw-05` | `10.111.73.75` | 8 | 31.1 GB | 84G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-x-kubw-01` | `10.111.73.71` | 8 | 31.1 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubw-02` | `10.111.73.72` | 8 | 31.1 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubw-03` | `10.111.73.73` | 8 | 31.1 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubw-04` | `10.111.73.74` | 8 | 31.1 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-x-kubw-05` | `10.111.73.75` | 8 | 31.1 GB | 84G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ---
 

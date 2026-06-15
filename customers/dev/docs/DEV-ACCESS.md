@@ -15,8 +15,8 @@
 
 | Component | Durum |
 |-----------|-------|
-| K8s cluster (1M + 3W, RKE2 `v1.35.4+rke2r1`) | ✅ Çalışıyor |
-| Kernel hedefi | Rocky Linux 9.7 (5.14.0-611.54.1+) |
+| K8s cluster (1M + 3W, RKE2 `v1.35.5+rke2r2`) | ✅ Çalışıyor |
+| Kernel hedefi | Rocky Linux 9.8 (5.14.0-687.15.1+) |
 | Cilium CNI (1.19.3) | ✅ |
 | kube-vip (v1.1.2) | ⏳ devre dışı |
 | Longhorn (v1.11.1) | ✅ |
@@ -330,8 +330,8 @@ VM operations (vSphere CLI veya UI üzerinden):
 
 | Bileşen | Pin | Notlar |
 |---------|-----|--------|
-| RKE2 | `v1.35.4+rke2r1` | K8s distribution |
-| Kernel hedefi | 5.14.0-611.54.1+ (Rocky 9.7 latest) | dnf update --refresh ile bump |
+| RKE2 | `v1.35.5+rke2r2` | K8s distribution |
+| Kernel hedefi | 5.14.0-687.15.1+ (Rocky 9.8 latest) | dnf update --refresh ile bump |
 | Cilium | `1.19.3` | CNI + eBPF + Hubble |
 | kube-vip | `v1.1.2` | Control-plane VIP |
 | Longhorn | `v1.11.1` | Block storage |

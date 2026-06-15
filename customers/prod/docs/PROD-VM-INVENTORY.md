@@ -1,9 +1,11 @@
 # PROD — VM Inventory
 
-**Rendered:** 2026-05-16T09:30:24Z
+**Rendered:** 2026-06-15T00:00:00Z (hand-updated)
 **Inventory:** `customers/smartmessage/`
 **Env:** `prod`
-**OS:** Rocky Linux 9.7 (all nodes)
+**OS:** Rocky Linux **9.8** (K8s masters/workers + apgw) / **9.7** (data-layer — pending)
+
+> **2026-06-15 OS upgrade (PARTIAL):** K8s (kubm×3, kubw×5) + apgw → Rocky **9.8** (kernel `5.14.0-687.15.1.el9_8`), RKE2 → **v1.35.5+rke2r2**. Data-layer (psql/mong/rbmq/rdis/swfs/etcd/hapr/sprk) hâlâ **9.7** — prod-thor key çözülünce yapılacak. Elle güncellendi; kanonik tazeleme: `playbooks/docs.yml`.
 
 > This file is **generated** by ansible role `customer-docs`. Do not edit by hand.
 > Regenerate with: `ansible-playbook -i customers/smartmessage/k8s.yml playbooks/docs.yml`.
@@ -37,19 +39,19 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-y-kubm-01` | `10.51.165.161` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubm-02` | `10.51.165.162` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubm-03` | `10.51.165.168` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-y-kubm-01` | `10.51.165.161` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubm-02` | `10.51.165.162` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubm-03` | `10.51.165.168` | 4 | 15.4 GB | 48G / 98G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.2 Kubernetes Workers (5 nodes)
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-y-kubw-01` | `10.51.165.163` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-02` | `10.51.165.164` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-03` | `10.51.165.165` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-04` | `10.51.165.166` | 16 | 62.3 GB | 47G / 491G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-05` | `10.51.165.169` | 16 | 62.3 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-y-kubw-01` | `10.51.165.163` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubw-02` | `10.51.165.164` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubw-03` | `10.51.165.165` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubw-04` | `10.51.165.166` | 16 | 62.3 GB | 47G / 491G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-kubw-05` | `10.51.165.169` | 16 | 62.3 GB | 48G / 492G (mnt/data) | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ### 2.3 PostgreSQL (Patroni) (3 nodes)
 
@@ -95,8 +97,8 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-y-apgw-01` | `10.135.9.50` | 2 | 3.6 GB | 96G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-apgw-02` | `10.135.9.51` | 2 | 3.6 GB | 96G | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-y-apgw-01` | `10.135.9.50` | 2 | 3.6 GB | 96G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
+| `prd-y-apgw-02` | `10.135.9.51` | 2 | 3.6 GB | 96G | Rocky 9.8 | `5.14.0-687.15.1.el9_8.x86_64` |
 
 ---
 
