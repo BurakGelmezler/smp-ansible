@@ -34,7 +34,13 @@ seaweedfs_buckets:
 # Config
 seaweedfs_distributed: false
 seaweedfs_replication: "000"  # no replication for single node
-seaweedfs_volume_max: 100
+# Per-volume-server volume COUNT cap (weed volume -max). NOT a disk limit —
+# disk usage is bounded by volume_size_limit_mb × this. 100 was too low for
+# single-node envs (DEV 2026-06-15: 100/100 slots full with disk 98% free →
+# new collections like smp-longhorn-backup couldn't allocate a volume → S3
+# PutObject "InternalError" → Longhorn PVC backups failed). 300 gives headroom
+# (multi-node envs already effectively had 100×nodes).
+seaweedfs_volume_max: 300
 seaweedfs_volume_size_limit_mb: 30000
 
 # Master peers (for distributed mode, auto-computed from inventory)
