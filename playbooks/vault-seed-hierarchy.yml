@@ -129,7 +129,8 @@
       - { category: "admin_ui", key: "smsc_mockup_smpp",   source: "admin_ui_user" }
 
       # -------- data_layer/ (app runtime) ----------
-      # vault-seed.yml ile eşit liste. Framework ileride bu path'e geçecek.
+      # Tek seed kaynağı (standalone vault-seed.yml KALDIRILDI/consolidate edildi).
+      # Liste burada hardcoded ve env-agnostic — dev/uat/prod/zrh hepsine aynı uygulanır.
       - { category: "data_layer", key: "sql_default",
           source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
       - { category: "data_layer", key: "sql_replica",

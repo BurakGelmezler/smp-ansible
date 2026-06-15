@@ -122,26 +122,32 @@ Replace `$NODE` with `192.168.74.17` (or any other worker IP).
 
 ## 4. Credentials (Vault KV — single source of truth)
 
-All passwords live in HashiCorp Vault KV mount `smp-admin/prod/*`.
+Data-layer passwords live in HashiCorp Vault KV under mount/path `smp/data_layer/*`
+(NOT `smp-admin/prod/*` — that mount does not exist; this was a doc error).
 Read the current value for any service with:
 
 ```
 kubectl -n smp-secret exec vault-0 -- \
-  vault kv get -field=password smp-admin/prod/<key>
+  vault kv get -field=password smp/data_layer/<key>     # add -field=user for the username
 ```
 
-| Service | Username | Vault KV key |
-|---------|----------|--------------|
-| PostgreSQL admin | `postgres` | `postgresql_admin` |
-| PostgreSQL replication | `replicator` | `postgresql_replicator` |
-| PostgreSQL app (SMP) | `odc` | `postgresql_app_odc` |
-| MongoDB admin | `admin` | `mongodb_admin` |
-| Redis | (none) | `redis_default` |
-| RabbitMQ admin | `admin` | `rabbitmq_admin` |
-| RabbitMQ app user | `smartmessage` | `rabbitmq_app` |
-| RabbitMQ Erlang cookie | _(shared)_ | `rabbitmq_erlang_cookie` |
-| SeaweedFS admin (S3) | `swfs_admin` | `seaweedfs_admin` |
-| SeaweedFS app (S3) | `swfs_app` | `seaweedfs_app` |
+| Service | Username | Vault KV key (`smp/data_layer/`) |
+|---------|----------|----------------------------------|
+| PostgreSQL admin (superuser) | `postgres` | `sql_admin` |
+| PostgreSQL app | `smp_app` | `sql_default` |
+| PostgreSQL app replica | `smp_app` | `sql_replica` |
+| PostgreSQL common (app) | `smp_app` | `sql_common_default` |
+| PostgreSQL common replica | `smp_app` | `sql_common_replica` |
+| MongoDB (per-DB) | _(see DB)_ | `mongo_default`, `mongo_audience`, `mongo_history`, `mongo_permission` |
+| Redis | _(none)_ | `redis_default`, `redis_mta` |
+| RabbitMQ app | `smartmessage` | `rabbit_default` |
+| RabbitMQ admin (management) | `admin` | `rabbit_admin` |
+| Elasticsearch | `elastic` | `elastic` |
+| SeaweedFS / S3 (admin + app keys) | _(accessKey)_ | `s3_default` |
+| FTP | _(n/a)_ | `ftp_default` |
+
+> Admin-UI credentials (Grafana, Rancher, ArgoCD, Kibana, Longhorn, Jaeger,
+> Prometheus, HAProxy stats, Hubble, SeaweedFS UI) live under `smp/admin_ui/*`.
 
 ### Rancher admin
 
