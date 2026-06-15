@@ -81,6 +81,17 @@ seaweedfs_firewall_ports:
   - "{{ seaweedfs_volume_port }}/tcp"
   - "{{ seaweedfs_filer_port }}/tcp"
   - "{{ seaweedfs_s3_port }}/tcp"
+  # gRPC ports = HTTP port + 10000. REQUIRED for distributed (multi-node) mode:
+  # master/volume/filer coordination AND the S3 gateway's distributed lock client
+  # (s3.object.write locks) all use gRPC between nodes. Missing the FILER gRPC
+  # (18888) was the root cause of a UAT incident (2026-06-15): every S3 object
+  # write retried failed lock-dials to peer filers ("no route to host") then fell
+  # back to the seed filer → ~140 KB/s S3 throughput → Longhorn PVC backups timed
+  # out (DeadlineExceeded). Harmless on single-node (loopback). Open all four.
+  - "{{ seaweedfs_master_port + 10000 }}/tcp"   # 19333 master gRPC
+  - "{{ seaweedfs_volume_port + 10000 }}/tcp"   # 18080 volume gRPC
+  - "{{ seaweedfs_filer_port + 10000 }}/tcp"    # 18888 filer gRPC
+  - "{{ seaweedfs_s3_port + 10000 }}/tcp"       # 18333 s3 gRPC
   # Metrics ports — Prometheus in-cluster scrape (per-role metrics endpoint).
   - "{{ seaweedfs_metrics_master_port }}/tcp"
   - "{{ seaweedfs_metrics_volume_port }}/tcp"
