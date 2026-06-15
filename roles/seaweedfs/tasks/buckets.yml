@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# SeaweedFS - Required S3 buckets
+# =============================================================================
+# K8s backup CronJobs write here. The etcd + vault snapshot jobs auto-create
+# their own bucket (`aws s3 mb`), but Longhorn's S3 backup driver does NOT —
+# a missing bucket leaves the Longhorn BackupTarget at available:false with
+# "NoSuchBucket" and every PVC backup silently fails. So all backup buckets are
+# pre-created here, idempotently, whenever SeaweedFS is (re)provisioned.
+#
+# 2026-06-15: smp-longhorn-backup was missing on dev/uat/prod/zrh → zero PVC
+# backups across all envs until created by hand. This task makes it permanent.
+#
+# weed shell talks to the master (localhost:9333); buckets are global filer
+# metadata, so run once. Single-node seaweedfs (current topology in every env)
+# co-locates master+s3 on the one host. For a future distributed layout this
+# should delegate to a host whose seaweedfs_roles includes 'master'.
+
+- name: List existing S3 buckets
+  ansible.builtin.command:
+    cmd: "{{ seaweedfs_install_dir }}/weed shell -master localhost:{{ seaweedfs_master_port }}"
+    stdin: "s3.bucket.list"
+  register: _seaweedfs_bucket_list
+  changed_when: false
+  run_once: true
+
+- name: Create required backup buckets
+  ansible.builtin.command:
+    cmd: "{{ seaweedfs_install_dir }}/weed shell -master localhost:{{ seaweedfs_master_port }}"
+    stdin: "s3.bucket.create -name {{ item }}"
+  loop: "{{ seaweedfs_buckets }}"
+  register: _seaweedfs_bucket_create
+  changed_when: "'created bucket' in _seaweedfs_bucket_create.stdout"
+  when: item not in _seaweedfs_bucket_list.stdout
+  run_once: true

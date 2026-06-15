@@ -22,6 +22,15 @@ seaweedfs_volume_port: 8080
 seaweedfs_filer_port: 8888
 seaweedfs_s3_port: 8333
 
+# Required S3 buckets — pre-created on provision so K8s backup CronJobs have a
+# target. Longhorn's S3 driver does NOT auto-create its bucket (etcd/vault jobs
+# do via `aws s3 mb`), so a missing bucket = silent PVC-backup failure. See
+# tasks/buckets.yml. Add more here if a new service needs a fixed bucket.
+seaweedfs_buckets:
+  - smp-etcd-snapshots
+  - smp-vault-snapshots
+  - smp-longhorn-backup
+
 # Config
 seaweedfs_distributed: false
 seaweedfs_replication: "000"  # no replication for single node
