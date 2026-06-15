@@ -26,3 +26,8 @@
 
 - name: Configure SeaweedFS
   ansible.builtin.include_tasks: configure.yml
+
+# Pre-create the backup buckets the K8s CronJobs target. Must run after
+# configure.yml — the master must be up for `weed shell` to connect.
+- name: Ensure required S3 buckets exist
+  ansible.builtin.include_tasks: buckets.yml
