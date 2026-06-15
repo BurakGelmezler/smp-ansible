@@ -16,6 +16,14 @@ all:
   children:
     apigateway:
       vars:
+        # === Edge security (fail2ban) ===
+        # ZRH edge gateway is internet-facing (public 45.130.13.35 → VIP 10.12.9.50)
+        # so opt into the edge-security role: fail2ban with 12 jails (sshd + 10
+        # nginx behavioural + recidive), nftables banaction. Slack notify stays off
+        # until edge_slack_webhook is provided. (Enabled 2026-06-15 — was unset, so
+        # fail2ban had never been installed on the APGW VMs.)
+        edge_security_enabled: true
+
         # === TLS — GoDaddy *.aka.sm wildcard (pre-handover mode) ===
         # Wildcard cert shared by DEV/UAT/ZRH test. Browser trusts it natively.
         # ZRH hostnames: zrh-{api,app,r,cdn}.aka.sm  →  APGW 10.12.9.50
