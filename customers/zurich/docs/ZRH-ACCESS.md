@@ -339,7 +339,7 @@ VM operations (vSphere CLI veya UI üzerinden):
 
 ---
 
-## 99. Customer-Specific Notes
+## 15. Customer-Specific Notes
 
 > **Bu section'a env-spesifik içerik eklenir.** Standart template tüm 5 env için
 > aynı (max-detail) shape üretir; bu cluster'a özel açıklamalar, açık konular,
@@ -382,7 +382,7 @@ Customer'ın yapması gerekenler:
 
 ---
 
-## 99.1 Vault Credentials (current — sync to vault.yml on rotation)
+## 15.1 Vault Credentials (current — sync to vault.yml on rotation)
 
 > ⚠️ **PASSWORDS PLAINTEXT IN GIT.** Re-init/rekey sonrası bu section güncellenmeli.
 > Canonical kaynak: ansible-vault encrypted `group_vars/all/vault.yml` — bu MD operatör reference + recovery için mirror.
