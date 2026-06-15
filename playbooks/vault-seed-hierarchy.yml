@@ -154,6 +154,14 @@
           source: "generate_or_var", var_name: "vault_redis_password" }
       - { category: "data_layer", key: "rabbit_default",
           source: "generate_or_var", var_name: "vault_smp_rmq_smartmessage_password" }
+      # RabbitMQ management/admin user ('admin', administrator tag). The rabbitmq
+      # role creates this user from vault_rabbitmq_admin_password but nothing
+      # seeded it into Vault KV — so the admin password lived only in the encrypted
+      # ansible vault.yml and was NOT retrievable from Vault (all envs). Mirrors the
+      # sql_default/sql_admin split: rabbit_default = app (smartmessage) user,
+      # rabbit_admin = management user. (2026-06-15)
+      - { category: "data_layer", key: "rabbit_admin",
+          source: "generate_or_var", var_name: "vault_rabbitmq_admin_password" }
       - { category: "data_layer", key: "elastic",
           source: "k8s_secret",
           k8s_namespace: "smp-observability",
