@@ -2,10 +2,22 @@
 # =============================================================================
 # k8s-longhorn-volume-groups — Tasks
 # =============================================================================
-# Longhorn volume'larını `default` backup grubuna atar.
-# Elasticsearch/Prometheus/Alertmanager PVC'leri hariç tutulur.
-# Idempotent — aynı volume'a tekrar patch → "unchanged" (no-op).
-# Not: büyük JSON argüman taşımaz, temp file kullanılır.
+# Longhorn volume'larını backup grubuna VOLUME LABEL'ı ile atar.
+#
+# Longhorn 1.5+ (DEV/UAT/PROD/ZRH v1.11): recurring job üyeliği VOLUME LABEL ile
+# yönetilir — `spec.recurringJobSelector` KALDIRILDI (patch → "unknown field",
+# sessiz no-op). Label şeması:
+#   recurring-job-group.longhorn.io/<grup>: enabled
+#
+# KRİTİK: Longhorn'da hiç recurring-job label'ı OLMAYAN volume OTOMATİK olarak
+# `default` grubuna girer. Yani ES'i "patch'lememek" yetmez — aktif olarak
+# default-DIŞI bir gruba (`no-backup`) almak gerekir, yoksa yine yedeklenir.
+# (2026-06-15 DEV: bu yüzden ES yedekleniyordu.)
+#
+#   DAHİL  (yedeklenir)     -> recurring-job-group.longhorn.io/default=enabled
+#   HARİÇ  (yedeklenmez)    -> recurring-job-group.longhorn.io/no-backup=enabled
+#
+# Idempotent: `kubectl label --overwrite`; değişmezse "not labeled" → changed:false.
 # =============================================================================
 
 - name: "Volume groups: jq kurulu mu?"
@@ -28,7 +40,7 @@
       > /tmp/longhorn-volumes.json
   changed_when: false
 
-- name: "Volume groups: patch + hariç listeleri jq ile hesapla"
+- name: "Volume groups: dahil/hariç listelerini jq ile hesapla"
   ansible.builtin.shell:
     cmd: |
       jq -c \
@@ -44,39 +56,55 @@
           ($v.status.kubernetesStatus.pvcName   as $pvc | $excl_pat | map(. as $p | $pvc | test($p)) | any) as $pat_excl |
           {
             name:      $v.metadata.name,
-            namespace: $v.status.kubernetesStatus.namespace,
             pvc:       $v.status.kubernetesStatus.pvcName,
             excluded:  ($ns_excl or $pat_excl)
           }' /tmp/longhorn-volumes.json
   register: _volume_info_raw
   changed_when: false
 
-- name: "Volume groups: listeyi parse et"
+- name: "Volume groups: listeleri parse et"
   ansible.builtin.set_fact:
     _volume_info:  "{{ _volume_info_raw.stdout_lines | map('from_json') | list }}"
-    _patch_list:   "{{ _volume_info_raw.stdout_lines | map('from_json') | selectattr('excluded', 'equalto', false) | map(attribute='name') | list }}"
-    _exclude_list: "{{ _volume_info_raw.stdout_lines | map('from_json') | selectattr('excluded', 'equalto', true)  | map(attribute='pvc')  | list }}"
+    _include_list: "{{ _volume_info_raw.stdout_lines | map('from_json') | selectattr('excluded', 'equalto', false) | map(attribute='name') | list }}"
+    _exclude_list: "{{ _volume_info_raw.stdout_lines | map('from_json') | selectattr('excluded', 'equalto', true)  | map(attribute='name') | list }}"
+    _exclude_pvcs: "{{ _volume_info_raw.stdout_lines | map('from_json') | selectattr('excluded', 'equalto', true)  | map(attribute='pvc')  | list }}"
 
-- name: "Volume groups: hariç tutulan volume'lar (backup ALINMAZ)"
+- name: "Volume groups: hariç tutulan PVC'ler (backup ALINMAZ)"
   ansible.builtin.debug:
-    msg: "Hariç ({{ _exclude_list | length }}): {{ _exclude_list }}"
-  when: _exclude_list | length > 0
+    msg: "Hariç ({{ _exclude_pvcs | length }}): {{ _exclude_pvcs }}"
+  when: _exclude_pvcs | length > 0
 
-- name: "Volume groups: default grubuna patch at ({{ _patch_list | length }} volume)"
+# DAHİL: default grubuna al, no-backup varsa kaldır.
+- name: "Volume groups: DAHİL volume'leri default grubuna etiketle ({{ _include_list | length }})"
   ansible.builtin.command:
     cmd: >-
       {{ longhorn_volume_groups_kubectl_bin }} --kubeconfig {{ longhorn_volume_groups_kubeconfig }}
-      patch volumes.longhorn.io/{{ item }}
       -n {{ longhorn_volume_groups_namespace }}
-      --type=merge
-      -p '{"spec":{"recurringJobSelector":[{"name":"{{ longhorn_volume_groups_backup_group }}","isGroup":true}]}}'
-  loop: "{{ _patch_list }}"
-  loop_control:
-    label: "{{ item }}"
-  register: _patch_results
-  changed_when: "'configured' in _patch_results.stdout"
-  failed_when: "_patch_results.rc != 0 and 'unchanged' not in _patch_results.stdout"
-  when: _patch_list | length > 0
+      label volumes.longhorn.io/{{ item }}
+      recurring-job-group.longhorn.io/{{ longhorn_volume_groups_backup_group }}=enabled
+      recurring-job-group.longhorn.io/no-backup-
+      --overwrite
+  loop: "{{ _include_list }}"
+  loop_control: { label: "{{ item }}" }
+  register: _incl_res
+  changed_when: "'not labeled' not in _incl_res.stdout"
+  when: _include_list | length > 0
+
+# HARİÇ: no-backup grubuna al (auto-default'tan çıkar), default varsa kaldır.
+- name: "Volume groups: HARİÇ volume'leri no-backup grubuna etiketle ({{ _exclude_list | length }})"
+  ansible.builtin.command:
+    cmd: >-
+      {{ longhorn_volume_groups_kubectl_bin }} --kubeconfig {{ longhorn_volume_groups_kubeconfig }}
+      -n {{ longhorn_volume_groups_namespace }}
+      label volumes.longhorn.io/{{ item }}
+      recurring-job-group.longhorn.io/no-backup=enabled
+      recurring-job-group.longhorn.io/{{ longhorn_volume_groups_backup_group }}-
+      --overwrite
+  loop: "{{ _exclude_list }}"
+  loop_control: { label: "{{ item }}" }
+  register: _excl_res
+  changed_when: "'not labeled' not in _excl_res.stdout"
+  when: _exclude_list | length > 0
 
 - name: "Volume groups: temp dosyayı temizle"
   ansible.builtin.file:
@@ -87,7 +115,7 @@
 - name: "Volume groups: özet"
   ansible.builtin.debug:
     msg: |
-      Longhorn volume group patch tamamlandı:
-        Toplam  : {{ _volume_info | length }} volume
-        Backup  : {{ _patch_list | length }} → '{{ longhorn_volume_groups_backup_group }}'
-        Hariç   : {{ _exclude_list | length }} ({{ _exclude_list | join(', ') if _exclude_list else 'yok' }})
+      Longhorn volume group etiketleme tamamlandı:
+        Toplam : {{ _volume_info | length }} volume
+        Backup : {{ _include_list | length }} → '{{ longhorn_volume_groups_backup_group }}'
+        Hariç  : {{ _exclude_list | length }} → 'no-backup' ({{ _exclude_pvcs | join(', ') if _exclude_pvcs else 'yok' }})

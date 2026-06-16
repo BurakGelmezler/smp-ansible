@@ -13,7 +13,9 @@
 #   2. longhorn_backup_exclude_namespaces   — tüm namespace hariç (varsa)
 #
 # Backup group: RecurringJob'un groups: [default] listesiyle eşleşir.
-# Group atanmamış volume → backup ALINAMAZ (Longhorn default davranışı).
+# DİKKAT: Longhorn'da recurring-job label'ı OLMAYAN volume OTOMATİK `default`
+# grubuna girer → yedeklenir. Hariç tutmak için aktif olarak `no-backup`
+# grubuna etiketlemek gerekir (bkz. tasks/main.yml). "Etiketlememek" = yedeklenir.
 # =============================================================================
 
 longhorn_volume_groups_namespace: longhorn-system
@@ -37,6 +39,13 @@ longhorn_backup_exclude_pvc_patterns:
   - "^elasticsearch-"   # ECK log storage (120Gi × node-sayısı — çok büyük)
   - "^prometheus-"      # Prometheus metrics (20-50Gi — scraping'den yeniden üretilir)
   - "^alertmanager-"    # Alertmanager state (5Gi — silence/alert geçici, yeniden oluşturulur)
+  # --- Yeniden üretilebilir model/cache volume'leri (indirilir / yeniden kurulur) ---
+  - "models"            # AI model cache: ollama / whisper / nlu / reranker / *-models
+  - "voices"            # piper-tts ses modelleri (yeniden indirilir)
+  - "cache"             # buildkitd-cache / nuget / arc-* (build/pkg cache — disposable)
+  - "buildkit"          # BuildKit build cache
+  - "sre-workspace"     # SRE scratch çalışma alanı (kalıcı veri değil)
+  - "^gitlab"           # GitLab (GitHub Actions'a geçildi — emekli; ayrıca 500Gi çok büyük)
 
 # Namespace hariç tutma — tüm namespace skip edilsin istenirse (opsiyonel).
 # Normal şartlarda boş bırakılır; PVC pattern filtresi yeterli.
