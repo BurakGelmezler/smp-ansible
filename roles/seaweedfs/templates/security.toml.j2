@@ -2,10 +2,10 @@
 # SeaweedFS Security Configuration
 
 [jwt.signing]
-key = ""
+key = "{{ seaweedfs_jwt_signing_key }}"
 
 [jwt.filer_signing]
-key = ""
+key = "{{ seaweedfs_jwt_signing_key }}"
 
 {% if seaweedfs_tls_enabled | bool %}
 # --- gRPC TLS (inter-component communication) ---
