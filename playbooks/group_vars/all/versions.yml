@@ -31,7 +31,7 @@ versions:
   redis: "8.6"                            # was 8.0 — latest 8.x minor
   redis_patch: "2"                        # full: 8.6.2
   dragonfly: "1.38.0"
-  seaweedfs: "4.21"
+  seaweedfs: "4.34"
   etcd: "3.6.10"                          # ⚠ MAJOR minor: 3.5→3.6 storage format change
 
   # ---------- Optional data services ----------
