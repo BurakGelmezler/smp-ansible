@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# RabbitMQ - Enable Khepri metadata store (Raft-based; replaces Mnesia)
+# =============================================================================
+# RabbitMQ 4.3+ defaults to Khepri on FRESH installs, but a 4.2-bootstrapped
+# node/cluster stays on Mnesia until the khepri_db feature flag is enabled
+# explicitly. `enable_feature_flag` is idempotent (no-op if already enabled)
+# and cluster-wide, so we run it once on the seed node. On an existing Mnesia
+# cluster this performs a ONE-WAY migration of all definitions to Khepri.
+# Requires every node up and on a Khepri-capable version (>=3.13, default 4.x).
+
+- name: Enable khepri_db feature flag (idempotent; one-way Mnesia -> Khepri)
+  ansible.builtin.command: rabbitmqctl enable_feature_flag khepri_db
+  register: _khepri_enable
+  changed_when: "'already enabled' not in (_khepri_enable.stdout | default(''))"
+  when: >-
+    (not (rabbitmq_cluster_enabled | bool))
+    or (inventory_hostname == groups['rabbitmq'][0])
+
+- name: Read khepri_db feature flag state
+  ansible.builtin.command: rabbitmqctl list_feature_flags name state
+  register: _khepri_state
+  changed_when: false
+  when: >-
+    (not (rabbitmq_cluster_enabled | bool))
+    or (inventory_hostname == groups['rabbitmq'][0])
+
+- name: Assert Khepri is enabled
+  ansible.builtin.assert:
+    that: "'khepri_db\tenabled' in _khepri_state.stdout"
+    fail_msg: "khepri_db feature flag is not enabled: {{ _khepri_state.stdout | default('') }}"
+    success_msg: "Khepri metadata store is enabled."
+  when:
+    - _khepri_state is defined
+    - _khepri_state.stdout is defined
