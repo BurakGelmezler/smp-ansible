@@ -11,21 +11,22 @@
 
 mongodb_version: "{{ versions.mongodb | default('8.0') }}"
 
-# Upstream yum repo URLs (used when use_internal_mirror=false). Internal mirror
-# mode uses ghcr-pull for the vendored RPM bundle defined below — no yum repo.
-mongodb_repo_baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_version }}/x86_64/"
-mongodb_repo_gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_version }}.asc"
+# Distribution = Percona Server for MongoDB (drop-in, source-compatible with
+# MongoDB Community; adds free encryption-at-rest / audit / LDAP / hot-backup).
+# All SMP envs standardized on Percona 2026-06-17. percona-release wires the
+# yum repos (psmdb-80 stream -> latest 8.0.x, e.g. 8.0.23-10).
+mongodb_percona_release_rpm: "https://repo.percona.com/yum/percona-release-latest.noarch.rpm"
+mongodb_percona_stream: "psmdb-80"
 
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb
 
 # --- Vendored RPM bundle (airgap mode, used when use_internal_mirror=true) ---
-# 8 RPMs uploaded to platform-artifacts on 2026-04-30:
-# mongodb-org 8.0.21 + mongosh 2.8.2 + database tools 100.16.1. `mongodb-org`
-# is a meta-package; we list every leaf RPM so `dnf localinstall` resolves
-# with zero network repo metadata. Each RPM is pulled via ghcr-pull
-# (ghcr.io/smartmessage/<ghcr_pkg>:<ghcr_version>) — see tasks/install.yml.
+# Percona Server for MongoDB RPMs. TODO(airgap): the platform-artifacts CI
+# pipeline must vendor `vendor_rpms_percona_mongodb-<ver>` to GHCR (the old
+# mongodb-org bundle is no longer the distribution). Until then airgap installs
+# need the Percona RPMs published. Non-airgap path uses percona-release (above).
 mongodb_vendored_rpms:
   - { ghcr_pkg: "mongodb-org-server",              ghcr_version: "8.0.21-1",  filename: "mongodb-org-server-8.0.21-1.el9.x86_64.rpm" }
   - { ghcr_pkg: "mongodb-org-mongos",              ghcr_version: "8.0.21-1",  filename: "mongodb-org-mongos-8.0.21-1.el9.x86_64.rpm" }
