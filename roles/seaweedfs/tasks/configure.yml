@@ -39,6 +39,40 @@
   ansible.builtin.set_fact:
     _active_roles: "{{ ['master', 'volume', 'filer', 's3'] if not seaweedfs_distributed | bool else seaweedfs_roles }}"
 
+# --- Cleanup: foreign upstream-package SeaweedFS units ---
+# The official SeaweedFS install-script/package ships seaweedfs-*.service units
+# (seaweedfs-{master,volume,filer,s3}). If SeaweedFS is ever installed/upgraded
+# out-of-band that way, those units run a second weed instance that races our
+# ansible-managed weed-*.service for the ports (bind: address already in use on
+# 8333) and breaks S3 streaming uploads (ZRH drifted to 4.20 this way -> etcd/
+# vault/longhorn backups failed). Remove them so only the weed-*.service set runs.
+- name: Find foreign upstream seaweedfs-*.service units
+  ansible.builtin.find:
+    paths:
+      - /etc/systemd/system
+      - /usr/lib/systemd/system
+      - /lib/systemd/system
+    patterns: "seaweedfs-*.service"
+    file_type: any
+  register: _foreign_swfs_units
+
+- name: Remove foreign seaweedfs-*.service units (stop/disable/delete)
+  when: _foreign_swfs_units.files | length > 0
+  block:
+    - name: Stop and disable foreign seaweedfs-* units
+      ansible.builtin.systemd:
+        name: "{{ item.path | basename }}"
+        state: stopped
+        enabled: false
+      loop: "{{ _foreign_swfs_units.files }}"
+      failed_when: false
+    - name: Delete foreign seaweedfs-* unit files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ _foreign_swfs_units.files }}"
+      notify: reload-systemd
+
 # --- Master ---
 - name: Template weed-master systemd service
   ansible.builtin.template:
