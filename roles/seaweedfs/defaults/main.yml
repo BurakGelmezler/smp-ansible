@@ -60,6 +60,11 @@ seaweedfs_s3_admin_access_key: "swfs_admin"
 seaweedfs_s3_admin_secret_key: "{{ hostvars['localhost'].pm_seaweedfs_admin | default(vault_seaweedfs_admin_secret | default('changeme')) }}"
 seaweedfs_s3_app_access_key: "swfs_app"
 seaweedfs_s3_app_secret_key: "{{ hostvars['localhost'].pm_seaweedfs_app | default(vault_seaweedfs_app_secret | default('changeme')) }}"
+# JWT signing key — inter-component auth + S3 IAM/STS. REQUIRED non-empty on SeaweedFS
+# 4.30+ (the S3 API refuses to init its STS signer without it -> S3 serves nothing).
+# Derived from the (stable, Vault-sourced) S3 admin secret so it is non-empty, stable
+# across runs, and identical for all weed-* on the host — no separate seeding. (2026-06-16)
+seaweedfs_jwt_signing_key: "{{ (seaweedfs_s3_admin_secret_key ~ '-swfs-jwt-signing') | hash('sha256') }}"
 
 # Roles per host (for distributed mode)
 # Possible values: master, volume, filer, s3
