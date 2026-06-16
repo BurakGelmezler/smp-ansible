@@ -7,6 +7,15 @@
 #
 # Hostname standard: ZRH-Y-XXXX-NN  (Y = Bulutistan DC)
 # ============================================================================
+#
+# NOTE (2026-06-16): Tüm ZRH data VM'leri 983G veri diskini /mnt/data'ya
+# mount ediyor ama servisler veriyi 37G root üstündeki /data/* altına
+# yazıyordu (provisioning anomalisi; convention "/data = büyük disk mount",
+# dev böyle). SeaweedFS root'u doldurunca backup'lar bozuldu. Tüm data
+# katmanı /mnt/data'ya canlı migrate edildi (HA-safe, node-by-node failover).
+# Aşağıdaki *_data_dir override'ları bunu kalıcı kılar — yoksa site.yml
+# re-run /data/* dizinlerini root'ta yeniden yaratır. seaweedfs #257'de,
+# kalanlar bu PR'da.
 
 all:
   children:
@@ -25,6 +34,9 @@ all:
         postgresql_ha_enabled: true
         postgresql_ha_external_etcd: true
         patroni_etcd_hosts: "192.168.74.32:2379,192.168.74.33:2379,192.168.74.34:2379"
+        # 2026-06-16: PGDATA root 37G -> 983G /mnt/data (data-dir migration). #257 pattern.
+        postgresql_data_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
+        postgresql_conf_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
       hosts:
         zrh-y-psql-01: { ansible_host: 192.168.74.20, patroni_role: primary }
         zrh-y-psql-02: { ansible_host: 192.168.74.21, patroni_role: replica }
@@ -34,6 +46,7 @@ all:
     mongodb:
       vars:
         mongodb_replicaset_name: "smp-rs-prod"
+        mongodb_data_dir: /mnt/data/mongodb   # 2026-06-16 root 37G -> 983G /mnt/data
       hosts:
         zrh-y-mong-01: { ansible_host: 192.168.74.23, mongodb_role: primary }
         zrh-y-mong-02: { ansible_host: 192.168.74.24, mongodb_role: secondary }
@@ -43,6 +56,7 @@ all:
     rabbitmq:
       vars:
         rabbitmq_cluster_name: "smp-rmq-prod"
+        rabbitmq_data_dir: /mnt/data/rabbitmq   # 2026-06-16 root 37G -> 983G /mnt/data (RABBITMQ_MNESIA_BASE)
       hosts:
         zrh-y-rbmq-01: { ansible_host: 192.168.74.29, rabbitmq_role: disc }
         zrh-y-rbmq-02: { ansible_host: 192.168.74.30, rabbitmq_role: disc }
@@ -50,6 +64,8 @@ all:
 
     # --- Redis Sentinel ---
     redis:
+      vars:
+        redis_data_dir: /mnt/data/redis   # 2026-06-16 root 37G -> 983G /mnt/data
       children:
         redis_master:
           hosts:
