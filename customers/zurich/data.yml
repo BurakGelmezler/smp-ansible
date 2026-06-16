@@ -85,6 +85,7 @@ all:
         seaweedfs_distributed: false
         seaweedfs_replication: "000"
         seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs   # .37 root fs 37G doldu (Longhorn backups); 196G /mnt/data kullan. 2026-06-16
       hosts:
         zrh-y-swfs-01: { ansible_host: 192.168.74.37 }
 
