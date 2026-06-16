@@ -9,14 +9,14 @@
 # Both modes support simultaneous SSL + noSSL listeners.
 # =============================================================================
 
-rabbitmq_version: "{{ versions.rabbitmq | default('4.2') }}"
+rabbitmq_version: "{{ versions.rabbitmq | default('4.3') }}"
 erlang_version: "{{ versions.erlang | default('27') }}"
 
 # --- Vendored RPM versions (used in airgap mode for ghcr-pull) ---
 # 2026-04-30: erlang-27.3.4.11 + rabbitmq-server-4.2.5 uploaded for UAT.
 # Pulled via ghcr-pull (ghcr.io/smartmessage/<pkg>:<ver>) — see tasks/install.yml.
 rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.11-1') }}"
-rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.2.5-1') }}"
+rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.3.2-1') }}"
 
 # Upstream signing keys (used when use_internal_mirror=false). Internal mirror
 # pulls each key via ghcr-pull (ghcr.io/smartmessage/signing_keys_rabbitmq:3.0
@@ -36,10 +36,10 @@ rabbitmq_erlang_repo_noarch_baseurl: "https://yum1.rabbitmq.com/erlang/el/{{ ans
 rabbitmq_server_repo_baseurl: "https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/$basearch"
 rabbitmq_server_repo_noarch_baseurl: "https://yum2.rabbitmq.com/rabbitmq/el/{{ ansible_distribution_major_version }}/noarch"
 
-# Delayed message exchange plugin. Internal mirror path uses ghcr-pull
-# (ghcr.io/smartmessage/rabbitmq_delayed_plugin:<ver>). Upstream URL below.
-rabbitmq_delayed_plugin_version: "{{ versions.rabbitmq_delayed_plugin | default('4.2.0') }}"
-rabbitmq_delayed_plugin_url: "https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v{{ rabbitmq_delayed_plugin_version }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
+# Khepri metadata store (RabbitMQ 4.x Raft-based store, replaces Mnesia).
+# Enabled explicitly (tasks/khepri.yml) so 4.2-bootstrapped / Mnesia clusters
+# converge to Khepri too — not only fresh 4.3 installs. One-way migration.
+rabbitmq_enable_khepri: true
 
 # Ports
 rabbitmq_port: 5672
@@ -100,8 +100,6 @@ rabbitmq_plugins:
   - rabbitmq_management
   - rabbitmq_prometheus
   - rabbitmq_top
-  # Delayed message (69+ exchange aktif kullanımda)
-  - rabbitmq_delayed_message_exchange
   # Shovel (queue arası aktarım)
   - rabbitmq_shovel
   - rabbitmq_shovel_management

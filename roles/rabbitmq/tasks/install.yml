@@ -202,36 +202,20 @@
   ansible.builtin.set_fact:
     _rmq_plugin_path: /usr/lib/rabbitmq/plugins
 
-- name: Pull rabbitmq_delayed_message_exchange plugin from GHCR (internal mirror)
-  ansible.builtin.include_role:
-    name: ghcr-pull
-  vars:
-    ghcr_pkg: "rabbitmq_delayed_plugin"
-    ghcr_version: "{{ rabbitmq_delayed_plugin_version }}"
-    ghcr_dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
-  when:
-    - use_internal_mirror | default(false) | bool
-    - "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
-
-- name: Download rabbitmq_delayed_message_exchange plugin from upstream (use_internal_mirror=false)
-  ansible.builtin.get_url:
-    url: "{{ rabbitmq_delayed_plugin_url }}"
-    dest: "{{ _rmq_plugin_path }}/rabbitmq_delayed_message_exchange-{{ rabbitmq_delayed_plugin_version }}.ez"
-    mode: "0644"
-  when:
-    - not (use_internal_mirror | default(false) | bool)
-    - "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
-
-- name: Cleanup stale plugin from older rabbitmq_server-* dirs (post-upgrade)
+- name: Remove deprecated rabbitmq_delayed_message_exchange plugin (.ez) — DLX used now
+  # SMP moved delayed/scheduled messaging to DLX (TTL + dead-letter-exchange),
+  # so the community delayed-message-exchange plugin is no longer installed or
+  # enabled. Strip any leftover .ez from a prior install (incl. old version
+  # dirs) so enabled_plugins — rebuilt from rabbitmq_plugins, which no longer
+  # lists it — stops warning "plugins currently enabled but missing".
   ansible.builtin.shell: |
     set +e
+    rm -f /usr/lib/rabbitmq/plugins/rabbitmq_delayed_message_exchange-*.ez 2>/dev/null
     for d in /usr/lib/rabbitmq/lib/rabbitmq_server-*/plugins; do
-      # Skip current dir (active rabbitmq version)
-      rm -f "$d"/rabbitmq_delayed_message_exchange-*.ez 2>/dev/null || true
+      rm -f "$d"/rabbitmq_delayed_message_exchange-*.ez 2>/dev/null
     done
     true
   changed_when: false
-  when: "'rabbitmq_delayed_message_exchange' in rabbitmq_plugins"
 
 - name: Configure RabbitMQ environment (MNESIA_BASE, LOG_BASE)
   ansible.builtin.template:

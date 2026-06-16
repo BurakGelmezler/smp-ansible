@@ -18,6 +18,10 @@
   ansible.builtin.include_tasks: cluster.yml
   when: rabbitmq_cluster_enabled | bool
 
+- name: Enable Khepri metadata store (RabbitMQ 4.x)
+  ansible.builtin.include_tasks: khepri.yml
+  when: rabbitmq_enable_khepri | default(true) | bool
+
 - name: Ensure firewalld is started
   ansible.builtin.systemd:
     name: firewalld
