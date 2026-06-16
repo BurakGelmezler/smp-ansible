@@ -67,7 +67,7 @@ versions:
   # ---------- Kubernetes stack (app versions) ----------
   kube: "1.36"
   rke2: "v1.36.1+rke2r2"                  # latest channel (2026-05-28); was v1.35.4+rke2r1. v2.14.5 iÃ§in 1.36'ya bump.
-  cilium: "1.19.3"                        # was "1.19" â€” explicit patch pin
+  cilium: "1.19.4"                        # was "1.19" â€” explicit patch pin
   kube_vip: "v1.1.2"                      # âš  MAJOR: was 0.8.9
   helm: "v4.1.4"                          # âš  MAJOR: was 3.17
   longhorn: "v1.11.1"                     # NEW â€” replaces NFS CSI (block storage, K8s-native)
@@ -91,7 +91,7 @@ versions:
   # HAProxy â€” K8s 'smp-ingress' namespace'inde Deployment olarak calisiyor.
   # Backend: PostgreSQL Patroni (leader+replica), RabbitMQ cluster. smp-ansible
   # VM'e RPM kurmuyor, image + helm chart bundle'a dahil.
-  haproxy: "3.3.6"
+  haproxy: "3.4.0"
   # NOT: Fortify SSC + SonarQube bundle disinda â€” sadece SmartMessage ic
   # kullanim icin, musteri kurulumuna dahil degil.
 
