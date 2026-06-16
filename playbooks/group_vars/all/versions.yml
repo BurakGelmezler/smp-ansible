@@ -84,7 +84,7 @@ versions:
   kibana: "9.4.1"                         # matches ES
   jaeger: "2.17.0"                        # Jaeger v2 unified binary (replaces v1 all-in-one+collector+query+agent).
                                           # Single docker.io/jaegertracing/jaeger image, bumped from 2.6.0.
-  otel_collector: "0.152.0"               # contrib distribution app version (2026-05-12)
+  otel_collector: "0.154.0"               # contrib distribution app version (2026-05-12)
 
   # ---------- Platform stack (app versions) ----------
   argocd: "v3.4.2"                        # chart 9.5.14 ships app v3.4.2 (2026-05-17)
