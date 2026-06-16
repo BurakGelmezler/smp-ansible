@@ -15,7 +15,7 @@ erlang_version: "{{ versions.erlang | default('27') }}"
 # --- Vendored RPM versions (used in airgap mode for ghcr-pull) ---
 # 2026-04-30: erlang-27.3.4.11 + rabbitmq-server-4.2.5 uploaded for UAT.
 # Pulled via ghcr-pull (ghcr.io/smartmessage/<pkg>:<ver>) — see tasks/install.yml.
-rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.11-1') }}"
+rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.13-1') }}"
 rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.3.2-1') }}"
 
 # Upstream signing keys (used when use_internal_mirror=false). Internal mirror

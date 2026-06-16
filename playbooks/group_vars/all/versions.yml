@@ -28,7 +28,8 @@ versions:
   # (TTL + dead-letter-exchange) for delayed/scheduled messaging, so the
   # community plugin (no 4.3-compatible build) is no longer installed/enabled.
   erlang: "27"                            # RabbitMQ 4.3.2 supports Erlang 26.2-27.x (28 has a Khepri
-                                          # rolling-upgrade issue) -> stay on 27. erlang_rpm 27.3.4.11-1.
+                                          # rolling-upgrade issue) -> stay on 27 (latest 27.x patch).
+  erlang_rpm: "27.3.4.13-1"               # end of the OTP 27 line (27.3.4.x); bump as new 27 patches ship
   redis: "8.6"                            # was 8.0 — latest 8.x minor
   redis_patch: "2"                        # full: 8.6.2
   dragonfly: "1.38.0"
