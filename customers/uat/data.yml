@@ -85,6 +85,13 @@ all:
         seaweedfs_distributed: true
         seaweedfs_replication: "001"
         seaweedfs_roles: [master, volume, filer, s3]
+        # 2026-06-17: 3-node swfs verisi 45G OS root'unda (/data/seaweedfs) %100
+        # doldu, 89G /mnt/data boştu → .34/.35 master'ları crash-loop (raft
+        # LoadSnapshot panic) → raft quorum kaybı → küme çapında yazma kesintisi
+        # (vault-raft-snapshot CronJob fail'iyle ortaya çıktı). Veri /mnt/data'ya
+        # canlı migrate edildi; bu override kalıcı kılar (yoksa site.yml re-run
+        # /data/seaweedfs'i root'ta yeniden yaratır). ZRH #257 + PROD ile parite.
+        seaweedfs_data_dir: /mnt/data/seaweedfs
       hosts:
         uat-x-swfs-01: { ansible_host: 10.111.109.33 }
         uat-x-swfs-02: { ansible_host: 10.111.109.34 }
