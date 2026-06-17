@@ -22,14 +22,26 @@ seaweedfs_volume_port: 8080
 seaweedfs_filer_port: 8888
 seaweedfs_s3_port: 8333
 
-# Required S3 buckets — pre-created on provision so K8s backup CronJobs have a
-# target. Longhorn's S3 driver does NOT auto-create its bucket (etcd/vault jobs
-# do via `aws s3 mb`), so a missing bucket = silent PVC-backup failure. See
-# tasks/buckets.yml. Add more here if a new service needs a fixed bucket.
+# Required S3 buckets — pre-created on provision. Two classes, same reason:
+#   1) backup buckets — K8s backup CronJobs write here. Longhorn's S3 driver does
+#      NOT auto-create its bucket (etcd/vault jobs do via `aws s3 mb`), so a
+#      missing bucket = silent PVC-backup failure.
+#   2) app buckets — SMP services (ObjectStorageConfigs) use the non-admin
+#      `swfs_app` identity, which has Read/Write/List but NOT Admin → it CANNOT
+#      auto-create its own bucket. PutObject to a missing bucket = AccessDenied.
+#      2026-06-17: smp-content (ContentBuilder asset store) was missing on ZRH
+#      after the /mnt/data migration (only backup buckets got recreated, by the
+#      CronJobs' admin key) → every /assets/create returned S3 AccessDenied.
+#      Created by hand + codified here so (re)provision always restores it.
+# weed-shell-created buckets have no owner → any identity with global Write (app)
+# can use them. See tasks/buckets.yml. Add more here if a new service needs one.
 seaweedfs_buckets:
+  # backup buckets (CronJob targets)
   - smp-etcd-snapshots
   - smp-vault-snapshots
   - smp-longhorn-backup
+  # app buckets (SMP service object storage)
+  - smp-content
 
 # Config
 seaweedfs_distributed: false
