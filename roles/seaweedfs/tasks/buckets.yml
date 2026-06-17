@@ -24,7 +24,7 @@
   changed_when: false
   run_once: true
 
-- name: Create required backup buckets
+- name: Create required S3 buckets (backup + app)
   ansible.builtin.command:
     cmd: "{{ seaweedfs_install_dir }}/weed shell -master localhost:{{ seaweedfs_master_port }}"
     stdin: "s3.bucket.create -name {{ item }}"
