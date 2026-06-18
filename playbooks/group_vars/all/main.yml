@@ -96,6 +96,7 @@ smp_external_ports:
   smtp:        25    # External MTA → xSMTPListener       (FortiGate VS xlate)
   smtps:       465   # SMTPS implicit TLS                 (FortiGate VS xlate)
   submission:  587   # SMTP Submission STARTTLS           (FortiGate VS xlate)
+  sip:         5061  # WhatsApp Business Calling SIP/TLS  (FortiGate VS → APGW; Meta connects here)
 
 # APGW Nginx listen port'ları (FortiGate'in çevirip yolladığı backend portlar):
 # HTTP/S için passthrough (FortiGate aynı portla forward eder).
@@ -107,6 +108,7 @@ smp_apgw_listen_ports:
   smtp:        30806   # FortiGate xlate: external 25  → APGW 30806
   smtps:       30816   # FortiGate xlate: external 465 → APGW 30816
   submission:  30815   # FortiGate xlate: external 587 → APGW 30815
+  sip:         5061    # WhatsApp SIP/TLS passthrough: external 5061 → APGW 5061 (no xlate)
 
 # K8s NodePort target port'ları (xSMTPListener Service NodePort).
 # APGW Nginx upstream → K8s VIP:<smp_k8s_nodeports.*>.
@@ -115,5 +117,6 @@ smp_k8s_nodeports:
   smtp:        30806   # → Pod containerPort 5805
   smtps:       30816   # → Pod containerPort 5816
   submission:  30815   # → Pod containerPort 5815
+  sip:         30561   # → FreeSWITCH whatsapp profile TLS 5061 (ns smp-voice, svc freeswitch-sip)
   # http/https K8s tarafında ingress-nginx hostNetwork :80/:443 dinliyor;
   # NodePort katmanı yok, kube-vip VIP üzerinden direkt geçiş.
