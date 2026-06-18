@@ -67,7 +67,12 @@
   ansible.builtin.include_role:
     name: ghcr-pull
   vars:
-    ghcr_pkg: "vault"
+    # 'vault_cli' (NOT 'vault'): the Vault CLI binary zip lives in its own GHCR
+    # package now. 'vault' holds the OSS container image (vault:v<ver>); keeping
+    # the binary under a separate package stops platform-artifacts'
+    # stream-bundle.py from misclassifying the zip as an image. Pushed by
+    # platform-artifacts scripts/mirror-all.sh (run "vault_cli" ...).
+    ghcr_pkg: "vault_cli"
     ghcr_version: "{{ vault_agent_version }}"
     ghcr_dest: "/tmp/vault.zip"
   when:
