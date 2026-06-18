@@ -88,6 +88,18 @@ all:
             tls: false
             servers:
               - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.submission }}" }
+          # --- WhatsApp Business Calling SIP/TLS (Track B) ---
+          # FULL CHAIN: Meta → dev-sip.aka.sm:5061 → FortiGate VS (5061 passthrough)
+          #   → APGW(10.111.68.82):5061 [nginx stream, tls:false = TLS PASSTHROUGH]
+          #   → K8s 10.111.46.60:30561 (NodePort freeswitch-sip) → FreeSWITCH whatsapp profile (sips:5061)
+          # tls:false ON PURPOSE — FreeSWITCH terminates TLS with the *.aka.sm cert (SDES media).
+          # NOTE: covers SIP SIGNALLING (TCP) only. RTP MEDIA (UDP port range) CANNOT traverse this
+          # nginx TCP stream — needs a direct FortiGate UDP-range NAT to FreeSWITCH (+ ext-rtp-ip). Separate net task.
+          - name: whatsapp-sip
+            listen_port: "{{ smp_apgw_listen_ports.sip }}"
+            tls: false
+            servers:
+              - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.sip }}" }
 
         # --- Upstream backends ---
         nginx_upstreams:
