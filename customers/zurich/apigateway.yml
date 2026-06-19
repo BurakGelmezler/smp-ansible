@@ -24,22 +24,27 @@ all:
         # fail2ban had never been installed on the APGW VMs.)
         edge_security_enabled: true
 
-        # === TLS — GoDaddy *.aka.sm wildcard (pre-handover mode) ===
-        # Wildcard cert shared by DEV/UAT/ZRH test. Browser trusts it natively.
-        # ZRH hostnames: zrh-{api,app,r,cdn}.aka.sm  →  APGW 10.12.9.50
-        # When customer delivers *.zurich.com.tr wildcard:
-        #   1. Set nginx_tls_use_vault_agent: true + vault_agent_host_certs: [apgw]
-        #   2. Swap server_name entries + update group_vars + smp-helm values
-        #   3. Run ansible-playbook apigateway.yml + nginx.yml
-        nginx_tls_use_vault_agent: false
-        nginx_tls_cert_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.crt"
-        nginx_tls_key_src: "{{ playbook_dir }}/../certs/aka.sm/wildcard.key"
+        # === TLS — Zurich per-domain DigiCert certs (vault-agent mode) ===
+        # 2026-06-19 handover: customer delivered SEPARATE per-FQDN certs (NOT a
+        # wildcard — deviation from the usual single-wildcard default). Each
+        # smp-{api,app,cdn}.zurich.com.tr has its own DigiCert cert, stored in
+        # Vault smp/certificates/apgw_tls_{api,app,cdn}. vault-agent on APGW renders
+        # server-{api,app,cdn}.crt/.key (one template block per cert) and reloads
+        # nginx. Each vhost below pins its own ssl_cert; default_server reuses
+        # server-api. Old *.aka.sm wildcard mode retired.
+        # PENDING: smp-r.zurich.com.tr cert not yet delivered → smp-r vhost + the
+        # apgw_r host_cert are added when it arrives (Vault path apgw_tls_r).
+        nginx_tls_use_vault_agent: true
+        vault_agent_host_certs: [apgw_api, apgw_app, apgw_cdn]
+        # default_server (unknown-SNI catch-all) — reuse the api cert.
+        nginx_tls_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.crt"
+        nginx_tls_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.key"
         nginx_vip: "10.12.9.50"
         nginx_vip_interface: "ens33"
 
         # --- CDN ---
         nginx_cdn_enabled: true
-        nginx_cdn_host: "zrh-cdn.aka.sm"
+        nginx_cdn_host: "smp-cdn.zurich.com.tr"
 
         # --- CDN proxy cache ---
         nginx_proxy_cache_enabled: true
@@ -113,9 +118,11 @@ all:
         # ingress; the K8s Ingress resources (smp-api / smp-ui)
         # dispatch by Host header to the right backend service.
         nginx_vhosts:
-          # All 4 vhosts share the *.aka.sm GoDaddy wildcard (nginx_tls_cert_src).
-          # No per-vhost ssl_cert/ssl_key — role default handles it.
-          - server_name: "zrh-api.aka.sm"
+          # Per-domain DigiCert certs (vault-agent renders server-<x>.crt/.key).
+          # Each vhost pins its own cert via ssl_cert/ssl_key.
+          - server_name: "smp-api.zurich.com.tr"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.key"
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -127,7 +134,9 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "zrh-app.aka.sm"
+          - server_name: "smp-app.zurich.com.tr"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-app.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-app.key"
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -139,16 +148,23 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          - server_name: "zrh-r.aka.sm"
-            listen_both: true
-            locations:
-              - path: /
-                proxy_pass: "https://zrh-https"
-                proxy_ssl: true
+          # PENDING — smp-r.zurich.com.tr cert not delivered yet. When it arrives:
+          #   1. write Vault smp/certificates/apgw_tls_r, 2. add apgw_r to
+          #   vault_agent_host_certs above, 3. uncomment this vhost.
+          # - server_name: "smp-r.zurich.com.tr"
+          #     ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.crt"
+          #     ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.key"
+          #     listen_both: true
+          #     locations:
+          #       - path: /
+          #         proxy_pass: "https://zrh-https"
+          #         proxy_ssl: true
 
           # SeaweedFS S3 (CDN) via K8s cdn-ingress, with disk cache
-          # nginx_cdn_host = zrh-cdn.aka.sm
+          # nginx_cdn_host = smp-cdn.zurich.com.tr
           - server_name: "{{ nginx_cdn_host }}"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-cdn.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-cdn.key"
             listen_both: true
             cdn: true
             cors: true
