@@ -104,6 +104,14 @@ all:
             tls: false
             servers:
               - { host: "10.51.165.160", port: 30815 }
+          # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
+          # TLS passthrough (FreeSWITCH terminates). SIP SIGNALLING only; RTP UDP range needs a
+          # direct FortiGate UDP NAT to the media node + ext-rtp-ip (separate net task).
+          - name: whatsapp-sip
+            listen_port: 5061
+            tls: false
+            servers:
+              - { host: "10.51.165.160", port: 30561 }   # TBD: kube-vip; FreeSWITCH NodePort
 
         # --- Upstream backends (K8s ingress) ---
         # Şimdilik kube-vip 10.51.165.160 yer tutucu, Tier 1 sonrası canlı.
