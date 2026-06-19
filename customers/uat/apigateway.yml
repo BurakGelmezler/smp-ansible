@@ -128,6 +128,15 @@ all:
             tls: false
             servers:
               - { host: "10.111.109.10", port: "{{ smp_k8s_nodeports.submission }}" }
+          # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
+          # TLS passthrough (FreeSWITCH terminates with *.aka.sm cert). SIP SIGNALLING only;
+          # RTP media (UDP range) needs a direct FortiGate UDP-range NAT to the media node +
+          # ext-rtp-ip (separate net task). Ports from globals (#270).
+          - name: whatsapp-sip
+            listen_port: "{{ smp_apgw_listen_ports.sip }}"
+            tls: false
+            servers:
+              - { host: "10.111.109.10", port: "{{ smp_k8s_nodeports.sip }}" }
 
         # --- Virtual hosts ---
         # 5 public-facing UAT hostnames (DEV pattern: dev-* → UAT pattern uat-*)
