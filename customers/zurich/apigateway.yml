@@ -112,14 +112,9 @@ all:
             tls: false
             servers:
               - { host: "192.168.74.50", port: "{{ smp_k8s_nodeports.submission }}" }
-          # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
-          # TLS passthrough (FreeSWITCH terminates). SIP SIGNALLING only; RTP UDP range needs a
-          # direct FortiGate UDP NAT to the media node + ext-rtp-ip (separate net task). Ports from globals.
-          - name: whatsapp-sip
-            listen_port: "{{ smp_apgw_listen_ports.sip }}"
-            tls: false
-            servers:
-              - { host: "192.168.74.50", port: "{{ smp_k8s_nodeports.sip }}" }
+          # NOTE: WhatsApp Business Calling (voice) is intentionally NOT enabled for ZRH —
+          # the smp-voice stack is not deployed here (no need; saves resources). If ZRH ever
+          # needs outbound WhatsApp voice, add the whatsapp-sip stream (see dev/uat) + deploy smp-voice.
 
         # --- Virtual hosts ---
         # All four public-facing customer hostnames forward to the same cluster
