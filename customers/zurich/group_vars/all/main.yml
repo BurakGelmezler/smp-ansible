@@ -114,11 +114,11 @@ customer_docs_render:
 # Public DNS A records (zrh-{api,app,r,cdn}.aka.sm → 10.12.9.50 APGW VIP)
 # managed by SmartMessage in the aka.sm zone (added 2026-05-06).
 customer_interim_test_urls:
-  - { label: "Platform UI (login)",       url: "https://zrh-app.aka.sm/ui/account/login" }
-  - { label: "Identity health",           url: "https://zrh-api.aka.sm/identity/utility/authMethods" }
-  - { label: "REST API (Swagger)",        url: "https://zrh-api.aka.sm/common/swagger/index.html" }
-  - { label: "Tracking / Router",         url: "https://zrh-r.aka.sm/<short-id>" }
-  - { label: "CDN / Media (SeaweedFS S3)", url: "https://zrh-cdn.aka.sm/<bucket>/<key>" }
+  - { label: "Platform UI (login)",       url: "https://smp-app.zurich.com.tr/ui/account/login" }
+  - { label: "Identity health",           url: "https://smp-api.zurich.com.tr/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://smp-api.zurich.com.tr/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://smp-r.zurich.com.tr/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://smp-cdn.zurich.com.tr/<bucket>/<key>" }
 customer_interim_test_dns_target: "10.12.9.50"
 customer_interim_test_cert_provider: "GoDaddy *.aka.sm wildcard (publicly trusted, DEV/UAT shared)"
 customer_interim_test_cert_expiry: "2026-09-28"
@@ -148,23 +148,23 @@ coredns_extra_hosts:
   # Ingress-nginx DaemonSet runs on all 3 workers (hostPort 443); kube-vip
   # VIP 192.168.74.50 is K8s-API-only and does NOT serve port 443.
   # Using worker IPs directly for internal DNS so IS self-talk to
-  # https://zrh-api.aka.sm/identity reaches ingress-nginx → IS service.
+  # https://smp-api.zurich.com.tr/identity reaches ingress-nginx → IS service.
   # Fixed 2026-05-21: was 192.168.74.50 (kube-vip) → disco fetch 000 → login 500.
   "192.168.74.17":
-    - zrh-api.aka.sm
-    - zrh-app.aka.sm
-    - zrh-r.aka.sm
-    - zrh-cdn.aka.sm
+    - smp-api.zurich.com.tr
+    - smp-app.zurich.com.tr
+    - smp-r.zurich.com.tr
+    - smp-cdn.zurich.com.tr
   "192.168.74.18":
-    - zrh-api.aka.sm
-    - zrh-app.aka.sm
-    - zrh-r.aka.sm
-    - zrh-cdn.aka.sm
+    - smp-api.zurich.com.tr
+    - smp-app.zurich.com.tr
+    - smp-r.zurich.com.tr
+    - smp-cdn.zurich.com.tr
   "192.168.74.19":
-    - zrh-api.aka.sm
-    - zrh-app.aka.sm
-    - zrh-r.aka.sm
-    - zrh-cdn.aka.sm
+    - smp-api.zurich.com.tr
+    - smp-app.zurich.com.tr
+    - smp-r.zurich.com.tr
+    - smp-cdn.zurich.com.tr
   # SmartMessage Doruk DC — for Vault LDAPS bind from this cluster.
   # ZRH cluster ↔ DorukDC FW açıldı 2026-05-12 (TCP 636), DNS yok →
   # cluster-internal hosts override gerekli.
@@ -203,8 +203,8 @@ customer_cluster_vip: "192.168.74.50"
 customer_service_groups:
   - name: "Platform & API"
     items:
-      - { name: "Platform UI",         url: "https://zrh-app.aka.sm/ui/account/login" }
-      # - { name: "Common Swagger",    url: "https://zrh-api.aka.sm/common/swagger/index.html" }  # 2026-05-06: 404 — swagger henüz deploy edilmedi (UAT/PROD ile parite içiniz aktive)
+      - { name: "Platform UI",         url: "https://smp-app.zurich.com.tr/ui/account/login" }
+      # - { name: "Common Swagger",    url: "https://smp-api.zurich.com.tr/common/swagger/index.html" }  # 2026-05-06: 404 — swagger henüz deploy edilmedi (UAT/PROD ile parite içiniz aktive)
   - name: "K8s Management"
     items:
       - { name: "Rancher",             url: "https://192.168.74.50:31443" }
