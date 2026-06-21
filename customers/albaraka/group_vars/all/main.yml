@@ -1,0 +1,186 @@
+---
+# =============================================================================
+# Albaraka Katılım Bankası — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
+# =============================================================================
+
+env: prod
+customer: albaraka
+customer_code: "ALB"   # 3-letter code for hostnames + doc filenames
+deployment_mode: advanced
+
+# SMP v2.14.5 — Albaraka offline/airgap kurulum sürümü.
+# Offline bundle: ghcr.io/smartmessage/airgap-bundle/{images,data-layer,vendor-rpms,helm}:2.14.5
+smp_version: "2.14.5"
+
+# Safety: never auto-generate a missing password — fail instead.
+password_manager_allow_generate: false
+
+# --- Offline registry (Harbor) ---
+# Tüm container image'lar ve artifact'lar Albaraka Harbor'ından çekilir.
+# bundle: customer-push-to-harbor.sh ile Harbor'a push edilmiş olmalı.
+use_internal_mirror: true
+artifact_base_url:          "harbor.albaraka.local/smp"      # TODO: gerçek Harbor URL
+product_image_registry:     "harbor.albaraka.local/smp"
+component_image_registry:   "harbor.albaraka.local/smp"
+artifact_registry_username: "robot$smp-pull"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+# Yum mirror — airgap ortamda internet yok; RPM'ler müşteri yum sunucusundan.
+yum_mirror_base: "https://yumserver.albaraka.local/smp-v2.14.5"   # TODO: gerçek URL
+os_mirror_base:  "https://rockymirror.albaraka.local/rocky/9"      # TODO: gerçek URL
+
+# --- HA cluster flags ---
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "rs0"
+mongodb_admin_user: "albarakaturk"   # vault-manuel-seed.md: authSource=admin
+
+# RabbitMQ — Albaraka vhost + application user
+rabbitmq_vhost: "smp_albaraka_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- TLS / PKI ---
+# İlk aşamada TLS devre dışı (airgap ortam, PKI henüz kurulmadı).
+# Vault + vault-pki-setup.sh tamamlanınca: tls_enabled: true, cert_provider: vault
+tls_enabled: false
+tls_nossl_fallback: false
+
+# Vault — Albaraka için Shamir unseal (AWS KMS yok, internet yok).
+# Vault deploy sonrası NodePort URL'i yaz:
+#   kubectl -n smp-secret get svc vault → NodePort al
+vault_pki_addr: "http://TODO_K8S_VIP:30820"   # TODO: Vault deploy sonrası güncelle
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+
+# vault-seed-hierarchy.yml Step 4c — compat env-prefixed path:
+# smp/albaraka/Albaraka_<Tech>_<Config>  (env: prod olsa da burada albaraka olmalı)
+vault_seed_compat_env: "albaraka"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+# TODO: Müşteri DNS IP'lerini al
+dns_servers:
+  - TODO_DNS_1
+  - TODO_DNS_2
+dns_search: ""
+
+# --- SSH ---
+# thor user: vm-bootstrap.yml ile oluşturulur.
+# SSH key: ~/.ssh/albaraka_thor  (TODO: oluştur ve dağıt)
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/albaraka_thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"
+
+# Exporter TLS — tls_enabled=false ile uyumlu.
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+
+# SMP MTA — ilk aşamada aktif değil.
+smp_mta_enabled: false
+
+# GitHub PAT (legacy var adı; bu envde Harbor kullanılıyor)
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+# --- CoreDNS hosts plugin ---
+# Offline ortamda cluster içi DNS, servis FQDN'lerini K8s worker IP'lerine çözmeli.
+# TODO: K8s worker IP'leri + müşteri domain netleşince doldur.
+# Örnek (zurich pattern):
+# coredns_extra_hosts:
+#   "TODO_KUBW_IP_1":
+#     - smp-api.albaraka.local
+#     - smp-app.albaraka.local
+#   "TODO_KUBW_IP_2":
+#     - smp-api.albaraka.local
+#     - smp-app.albaraka.local
+#   "TODO_KUBW_IP_3":
+#     - smp-api.albaraka.local
+#     - smp-app.albaraka.local
+coredns_extra_hosts: {}
+
+# --- K8s (RKE2) ---
+rke2_vip_address: "TODO_K8S_VIP"
+rke2_longhorn_enabled: true
+rke2_longhorn_replica_count: 3
+rke2_longhorn_set_default_sc: true
+rke2_cni: "cilium"
+
+# --- customer-docs ---
+customer_display_name: "Albaraka Katılım Bankası"
+customer_cluster_vip: "TODO_K8S_VIP"
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "http://TODO_DOMAIN/ui/account/login" }
+  - name: "K8s Management"
+    items:
+      - { name: "ArgoCD",              url: "http://TODO_K8S_VIP:31180" }
+      - { name: "Longhorn Storage",    url: "http://TODO_K8S_VIP:32088" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "http://TODO_K8S_VIP:32080" }
+      - { name: "Prometheus",          url: "http://TODO_K8S_VIP:31777" }
+      - { name: "Kibana",              url: "http://TODO_K8S_VIP:30602" }
+      - { name: "Jaeger",              url: "http://TODO_K8S_VIP:31388" }
+      - { name: "APM (Kibana)",        url: "http://TODO_K8S_VIP:30602/app/apm" }
+      - { name: "Logs (Kibana)",       url: "http://TODO_K8S_VIP:30602/app/observability-logs-explorer" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "http://TODO_K8S_VIP:30820" }
+  - name: "Ingress"
+    items:
+      - { name: "HAProxy Stats",       url: "http://TODO_K8S_VIP:30989/stats" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "http://TODO_K8S_VIP:31672" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — Albaraka Katılım Bankası CANLI PROD (offline/airgap)
+  - Internet yok — offline bundle v2.14.5 (Harbor + Yum mirror)
+  - API Gateway: K8s HAProxy Helm chart (VM Nginx/Keepalived yok, apigateway.yml yok)
+  - PostgreSQL yok → etcd yok (MSSQL + Oracle harici sunucuda)
+  - Vault unseal: Shamir (5 share, 3 threshold) — AWS KMS yok
+  - TLS: ilk aşamada devre dışı → Vault PKI sonrası aktif edilecek
+
+  ### Vault Shamir Unseal Prosedürü
+
+  ```bash
+  kubectl -n smp-secret exec -it vault-0 -- vault operator init \
+    -key-shares=5 -key-threshold=3
+  # 5 unseal key + root token çıkar → vault.yml'e yaz → ansible-vault encrypt et
+  # Her restart'ta: 3 farklı key holder koordineli unseal yapmalı
+  ```
+
+  ### Açık Maddeler (kurulum öncesi netleşmeli)
+
+  - [ ] K8s master/worker node IP'leri → k8s.yml'deki TODO'lar
+  - [ ] Data layer VM IP'leri (Mongo/RMQ/Redis) → data.yml'deki TODO'lar
+  - [ ] DNS sunucu IP'leri → dns_servers
+  - [ ] Harbor URL + robot account token → vault.yml
+  - [ ] Yum/OS mirror URL'leri → yum_mirror_base / os_mirror_base
+  - [ ] StorageClass adı → kubectl get storageclass
+  - [ ] Disk mount noktaları → df -h (/mnt/data mı?)
+  - [ ] NIC adı → rke2_vip_interface (k8s.yml)
+  - [ ] ArgoCD Git mirror çözümü (Harbor OCI / Gitea önerilir)

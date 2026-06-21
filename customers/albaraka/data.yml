@@ -1,0 +1,90 @@
+---
+# ============================================================================
+# Albaraka Katılım Bankası — Data Layer Inventory (advanced cluster/HA)
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname standard: ALB-Y-XXXX-NN  (Y = Albaraka DC)
+#
+# Not: Albaraka'da PostgreSQL kullanılmıyor (MSSQL + Oracle harici sunucu).
+# Bu nedenle Patroni DCS için etcd cluster gerekmemekte.
+#
+# Usage:
+#   ansible-playbook -i customers/albaraka/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/albaraka/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/albaraka/data.yml playbooks/sql.yml
+#   ansible-playbook -i customers/albaraka/data.yml playbooks/site.yml
+#   ansible-playbook -i customers/albaraka/data.yml playbooks/exporters.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- MongoDB ReplicaSet ---
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "smp-rs-prod"
+        mongodb_admin_user: "albarakaturk"   # vault-manuel-seed.md: authSource=admin
+        # TODO: Müşteriden disk mount noktasını doğrula (df -h).
+        # Zurich dersi: /data/ yerine /mnt/data/ baştan set edilmeli.
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        alb-y-mong-01: { ansible_host: 10.155.7.211, mongodb_role: primary }
+        alb-y-mong-02: { ansible_host: 10.155.7.212, mongodb_role: secondary }
+        alb-y-mong-03: { ansible_host: 10.155.7.213, mongodb_role: secondary }
+
+    # --- RabbitMQ Cluster ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-prod"
+        # TODO: Müşteriden disk mount noktasını doğrula.
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        alb-y-rbmq-01: { ansible_host: TODO_RMQ_IP_1, rabbitmq_role: disc }
+        alb-y-rbmq-02: { ansible_host: TODO_RMQ_IP_2, rabbitmq_role: disc }
+        alb-y-rbmq-03: { ansible_host: TODO_RMQ_IP_3, rabbitmq_role: disc }
+
+    # --- Redis Sentinel ---
+    redis:
+      vars:
+        # TODO: Müşteriden disk mount noktasını doğrula.
+        redis_data_dir: /mnt/data/redis
+      children:
+        redis_master:
+          hosts:
+            alb-y-rdis-01:
+              ansible_host: 10.107.33.31
+              redis_role: master
+        redis_slave:
+          hosts:
+            alb-y-rdis-02:
+              ansible_host: 10.107.33.32
+              redis_role: slave
+              redis_master_host: 10.107.33.31
+            alb-y-rdis-03:
+              ansible_host: 10.107.33.33
+              redis_role: slave
+              redis_master_host: 10.107.33.31
+        redis_sentinel:
+          hosts:
+            alb-y-rdis-01:
+            alb-y-rdis-02:
+            alb-y-rdis-03:
+
+    # --- MSSQL (harici müşteri sunucusu: dbosmartmessage01) ---
+    # vault-manuel-seed.md: host=rota_prod.albarakaturk.local, user=odcsmusr
+    mssql:
+      hosts:
+        alb-y-msql-01:
+          ansible_host: rota_prod.albarakaturk.local
+          mssql_port: 1433
+          mssql_hostname: "dbosmartmessage01"
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:

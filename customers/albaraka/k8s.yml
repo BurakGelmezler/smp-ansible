@@ -1,0 +1,42 @@
+---
+# ============================================================================
+# Albaraka Katılım Bankası — Kubernetes Cluster Inventory (RKE2)
+# ============================================================================
+# Common config: group_vars/all/main.yml (env, TLS, DNS, SSH, timezone)
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+# Distribution:  RKE2 (Zurich standardı)
+#
+# Hostname: ALB-Y-KUBM/KUBW-NN  (Y = Albaraka DC)
+#
+# Usage:
+#   ansible-playbook -i customers/albaraka/k8s.yml playbooks/kubernetes.yml
+# ============================================================================
+
+all:
+  vars:
+    rke2_token: "{{ vault_rke2_token }}"        # from vault.yml
+
+    # Control plane HA (kube-vip ARP)
+    rke2_vip_address: "TODO_K8S_VIP"            # TODO: müşteri K8s VIP IP
+    rke2_vip_interface: "TODO_NIC"              # TODO: NIC adı (ens33, eth0, vb.)
+    rke2_vip_enabled: true
+
+    # Longhorn block storage
+    rke2_longhorn_enabled: true
+    rke2_longhorn_replica_count: 3
+    rke2_longhorn_set_default_sc: true
+
+    # CNI = Cilium
+    rke2_cni: "cilium"
+
+  children:
+    kube_master:
+      hosts:
+        alb-y-kubm-01: { ansible_host: TODO_KUBM_IP_1 }   # TODO: gerçek IP
+        alb-y-kubm-02: { ansible_host: TODO_KUBM_IP_2 }   # TODO: gerçek IP
+        alb-y-kubm-03: { ansible_host: TODO_KUBM_IP_3 }   # TODO: gerçek IP
+    kube_worker:
+      hosts:
+        alb-y-kubw-01: { ansible_host: TODO_KUBW_IP_1 }   # TODO: gerçek IP
+        alb-y-kubw-02: { ansible_host: TODO_KUBW_IP_2 }   # TODO: gerçek IP
+        alb-y-kubw-03: { ansible_host: TODO_KUBW_IP_3 }   # TODO: gerçek IP

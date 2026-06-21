@@ -1,0 +1,96 @@
+---
+# =============================================================================
+# Albaraka — Sensitive Variables  ⚠️  PLAINTEXT — SHİFRELE SONRA COMMİT ET
+# =============================================================================
+# Bu dosya commit edilmeden ÖNCE ansible-vault ile şifrelenmeli:
+#
+#   ansible-vault encrypt customers/albaraka/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/albaraka-vault-pass
+#
+# Decrypt / view:
+#   ansible-vault view customers/albaraka/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/albaraka-vault-pass
+# =============================================================================
+
+# --- Vault (HashiCorp) root token + unseal keys ---
+# vault-bootstrap.yml ilk run'dan sonra stdout'ta / /tmp/vault-bootstrap-keys.yml'de çıkar.
+# Çıktıyı buraya kopyala → ansible-vault encrypt et → ikinci run (PKI + AppRole).
+vault_root_token: "TODO_VAULT_ROOT_TOKEN"
+
+# Shamir unseal keys (5 adet, 3'ü ile unseal edilir).
+# Her restart'ta 3 farklı key holder koordineli unseal yapmalı.
+vault_unseal_keys:
+  - "TODO_UNSEAL_KEY_1"
+  - "TODO_UNSEAL_KEY_2"
+  - "TODO_UNSEAL_KEY_3"
+  - "TODO_UNSEAL_KEY_4"
+  - "TODO_UNSEAL_KEY_5"
+
+# --- MongoDB ---
+# vault-manuel-seed.md: user=albarakaturk, authSource=admin
+# Seed path'i: smp/data_layer/mongo_{default,history,audience,permission,archive}
+vault_mongodb_admin_password: "afjlQWE5701++p"
+
+# --- RabbitMQ ---
+# vault-manuel-seed.md: HAProxy 10.107.33.40:5672, user=smartmessage
+# rabbit_default → vault_smp_rmq_smartmessage_password (app user)
+# rabbit_admin  → vault_rabbitmq_admin_password (mgmt admin user)
+vault_rabbitmq_admin_password: "VtrQFeidC5wc"
+vault_smp_rmq_smartmessage_password: "VtrQFeidC5wc"
+
+# --- Redis ---
+# vault-manuel-seed.md: sentinel 10.107.33.31/32/33:26379, masterName=mymaster
+vault_redis_password: "mz8oUdh6knFEpNa"
+
+# --- MSSQL ---
+# vault-manuel-seed.md: host=rota_prod.albarakaturk.local, user=odcsmusr, passwd=829zKd8i.Na9
+# sql_default/replica/common_default/common_replica → vault_smp_pg_odc_password (app user)
+vault_smp_pg_odc_password: "829zKd8i.Na9"
+# SA (system administrator) şifresi — smp_helm chart deploy'unda gerekebilir.
+vault_mssql_sa_password: "TODO_MSSQL_SA_PASSWORD"
+
+# --- Harbor registry (offline bundle) ---
+# customer-push-to-harbor.sh ile oluşturulan robot account token.
+vault_artifact_registry_password: "TODO_HARBOR_ROBOT_TOKEN"
+
+# vault-seed-hierarchy.yml → infrastructure/gitlab_deploy_token { token: ... }
+# Albaraka'da GitLab yok; Harbor robot token aynı görevi görür.
+vault_gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+# --- RKE2 (müşteri K8s) ---
+# Müşterinin RKE2 cluster join token'ı.
+# kubectl -n kube-system get secret rke2-join-token -o jsonpath='{.data.token}' | base64 -d
+vault_rke2_token: "TODO_RKE2_TOKEN"
+
+# --- SeaweedFS S3 (Albaraka'da yok) ---
+# vault-seed-hierarchy.yml s3_default entry'si vars_map ile bu iki var'ı okur.
+# SeaweedFS kullanılmadığı için "not-in-use" literal değeri yazılır — seed fail olmaz.
+vault_seaweedfs_admin_access: "not-in-use"
+vault_seaweedfs_admin_secret: "not-in-use"
+
+# --- License signing key (HQ signer) ---
+# smp.common-repo/scripts/generate-license-signing-key.ps1 ile üretilir.
+# DEĞERLERİ HQ'DAN AL — her müşteriye özgü değil, HQ ortak signing key'i.
+vault_license_signing_kid: "TODO_LICENSE_KID"
+vault_license_signing_issuer: "SmartMessage"
+vault_license_signing_private_key_pem: "TODO_LICENSE_PRIVATE_KEY_PEM"
+vault_license_signing_public_key_pem: "TODO_LICENSE_PUBLIC_KEY_PEM"
+vault_license_signing_revoked: "[]"
+vault_identity_license_trusted_issuer_kid: "{{ vault_license_signing_kid }}"
+vault_identity_license_trusted_issuer_public_key_pem: "{{ vault_license_signing_public_key_pem }}"
+vault_identity_license_trusted_issuer_issuer: "{{ vault_license_signing_issuer }}"
+
+# --- Identity (OAuth clients) ---
+# IdentityServer admin UI'den client oluşturulunca doldur.
+vault_identity_api_ext_client_id: "TODO_API_EXT_CLIENT_ID"
+vault_identity_api_ext_client_secret: "TODO_API_EXT_CLIENT_SECRET"
+vault_identity_client_sm_journey_id: "TODO_SM_JOURNEY_CLIENT_ID"
+vault_identity_client_sm_journey_secret: "TODO_SM_JOURNEY_CLIENT_SECRET"
+
+# --- HAProxy stats admin şifresi ---
+# vault-manuel-seed.md: username=admin, password=YKvEISvLduWlYOeOeomJ
+# NOT: vault-seed-hierarchy.yml admin_ui/haproxy_stats entry'si "admin_ui_user" source
+# kullanır (var okumaz, generate eder). Seed'den ÖNCE Vault'a manuel yaz:
+#   vault kv put smp/admin_ui/haproxy_stats username=admin password=YKvEISvLduWlYOeOeomJ
+# Seed bu key'i Vault'ta bulacak ve üzerine yazmayacak (idempotent).
+vault_haproxy_stats_password: "YKvEISvLduWlYOeOeomJ"
