@@ -52,7 +52,7 @@ tls_nossl_fallback: false
 # Vault — Albaraka için Shamir unseal (AWS KMS yok, internet yok).
 # Vault deploy sonrası NodePort URL'i yaz:
 #   kubectl -n smp-secret get svc vault → NodePort al
-vault_pki_addr: "http://TODO_K8S_VIP:30820"   # TODO: Vault deploy sonrası güncelle
+vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
 vault_addr: "{{ vault_pki_addr }}"
 vault_pki_auth_method: "approle"
 
