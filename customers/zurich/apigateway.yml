@@ -32,10 +32,11 @@ all:
         # server-{api,app,cdn}.crt/.key (one template block per cert) and reloads
         # nginx. Each vhost below pins its own ssl_cert; default_server reuses
         # server-api. Old *.aka.sm wildcard mode retired.
-        # PENDING: smp-r.zurich.com.tr cert not yet delivered → smp-r vhost + the
-        # apgw_r host_cert are added when it arrives (Vault path apgw_tls_r).
+        # 2026-06-23: smp-r.zurich.com.tr cert delivered → seeded Vault apgw_tls_r,
+        # added apgw_r host_cert + uncommented the smp-r vhost. All 4 FQDNs now on
+        # their own DigiCert (vault-agent renders server-{api,app,cdn,r}.crt).
         nginx_tls_use_vault_agent: true
-        vault_agent_host_certs: [apgw_api, apgw_app, apgw_cdn]
+        vault_agent_host_certs: [apgw_api, apgw_app, apgw_cdn, apgw_r]
         # default_server (unknown-SNI catch-all) — reuse the api cert.
         nginx_tls_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.crt"
         nginx_tls_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-api.key"
@@ -151,17 +152,16 @@ all:
                 proxy_pass: "https://zrh-https"
                 proxy_ssl: true
 
-          # PENDING — smp-r.zurich.com.tr cert not delivered yet. When it arrives:
-          #   1. write Vault smp/certificates/apgw_tls_r, 2. add apgw_r to
-          #   vault_agent_host_certs above, 3. uncomment this vhost.
-          # - server_name: "smp-r.zurich.com.tr"
-          #     ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.crt"
-          #     ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.key"
-          #     listen_both: true
-          #     locations:
-          #       - path: /
-          #         proxy_pass: "https://zrh-https"
-          #         proxy_ssl: true
+          # smp-r — router / smartlink (short URLs, click tracking). DigiCert
+          # delivered 2026-06-23, Vault apgw_tls_r seeded, server-r.crt rendered.
+          - server_name: "smp-r.zurich.com.tr"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-r.key"
+            listen_both: true
+            locations:
+              - path: /
+                proxy_pass: "https://zrh-https"
+                proxy_ssl: true
 
           # SeaweedFS S3 (CDN) via K8s cdn-ingress, with disk cache
           # nginx_cdn_host = smp-cdn.zurich.com.tr
