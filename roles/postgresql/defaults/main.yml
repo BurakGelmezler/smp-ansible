@@ -1,17 +1,11 @@
 ---
 # PostgreSQL version and paths
-# versions.postgresql exact pin'li olabilir (örn. "18.4"); ama paket adı
-# (postgresql18-server) ve binary yolu (/usr/pgsql-18/bin) MAJOR ister →
-# major'ı al ("18.4" → "18"; yum zaten son 18.x patch'i kurar).
-postgresql_version: "{{ (versions.postgresql | default('18') | string).split('.')[0] }}"
+postgresql_version: "{{ versions.postgresql | default('18') }}"
 postgresql_port: 5432
 postgresql_data_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_conf_dir: "/data/postgresql/{{ postgresql_version }}/data"
 postgresql_log_dir: "/var/log/postgresql"
-# PGDG installs binaries under /usr/pgsql-<MAJOR> (e.g. /usr/pgsql-18), NOT the full
-# version. postgresql_version may carry a minor (versions.postgresql=18.4) → derive
-# major for the bin dir (matches the vendor_rpms_postgresql<major> group in install.yml).
-postgresql_bin_dir: "/usr/pgsql-{{ (postgresql_version | string).split('.')[0] }}/bin"
+postgresql_bin_dir: "/usr/pgsql-{{ postgresql_version }}/bin"
 
 # pgvector extension (PGDG package: pgvector_<major>). dev'de kurulu; env parity.
 postgresql_install_pgvector: true
@@ -52,6 +46,21 @@ postgresql_checkpoint_completion_target: 0.9
 postgresql_random_page_cost: 1.1
 postgresql_effective_io_concurrency: 200
 postgresql_default_statistics_target: 100
+
+# I/O gözlemlenebilirliği — her blok read/write ölçülür (blk_read_time /
+# wal_sync_time → pg_stat_database / pg_stat_wal dolar). Reload-only param.
+# PROD'da saat-çağrısı maliyeti ölçüldü ~26 ns (hızlı tsc clocksource) →
+# overhead ihmal edilebilir (~%0.1 çekirdek). NVMe storage geçişinin
+# before/after disk-latency KPI'larını ölçmek için gerekli.
+postgresql_track_io_timing: "on"
+
+# Leaked "idle in transaction" bağlantılarını otomatik sonlandır. Drain/job
+# worker'ları kill/crash olunca PG backend'leri idle-in-tx kalıp ACCESS SHARE
+# kilidi tutuyor → TRUNCATE/VACUUM/DDL bloklanıyor (2026-06-24 SecretCV cleanup:
+# 29 leaked bağlantı 3 gün asılı kalıp TRUNCATE'i blokladı; daha önce pid 42613
+# aynı sınıf). Reload-only (restart yok), global kapsam. Aktif iş idle-in-tx 1
+# saat kalmaz; sadece sızıntıları temizler.
+postgresql_idle_in_transaction_session_timeout: "1h"
 
 # Parallel queries
 postgresql_max_worker_processes: 8
