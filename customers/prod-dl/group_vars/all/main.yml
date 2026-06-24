@@ -1,0 +1,68 @@
+---
+# =============================================================================
+# PROD Data-Layer BLUE/GREEN — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive değerler (vault_root_token vb.) git'e YAZILMAZ — çalıştırma anında
+# `-e` ile verilir (bkz docs/PROD-DL-BLUEGREEN.md). Bu env, mevcut prod ile
+# AYNI creds namespace'ini (smp-admin/prod/*) kullanır → cutover'da app uyumu.
+# =============================================================================
+
+env: prod
+customer: smartmessage
+customer_code: "PROD"
+customer_display_name: "PROD-DL"
+
+# --- Deployment mode: advanced (HA cluster per service) ---
+deployment_mode: advanced
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+# Mevcut prod redis Sentinel master adı "mymaster" — app uyumu için aynı tut.
+redis_sentinel_master_name: "mymaster"
+
+# --- SMP release / artifact mirror (ONLINE GHCR) ---
+# registries.yml use_internal_mirror=true PİNLER (GHCR online). redis_source +
+# rabbitmq + erlang GHCR'da mevcut. MONGO percona RPM'leri henüz GHCR'da YOK →
+# mongo play'i `-e use_internal_mirror=false` (upstream Percona repo, online)
+# ile çalıştırılır; diğerleri GHCR'dan iner. (mongo vendor'lanınca bu kalkar.)
+smp_version: "2.14.6"
+use_internal_mirror: true
+artifact_registry_username: "x"
+# GH PAT (read:packages) — `-e vault_artifact_registry_password=...` ile verilir.
+artifact_registry_password: "{{ vault_artifact_registry_password | default('') }}"
+
+# --- TLS / PKI (Vault PKI, TOKEN auth — approle gerekmez) ---
+tls_enabled: true
+tls_nossl_fallback: false
+cert_provider: "vault"
+vault_pki_addr: "http://10.51.165.160:30820"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "token"
+# `-e vault_root_token=...` ile verilir (git'e yazılmaz).
+vault_pki_token: "{{ vault_root_token | default('') }}"
+
+# --- password-manager (creds = Vault KV smp-admin/prod/*, single source) ---
+password_manager_vault_addr: "{{ vault_pki_addr }}"
+password_manager_vault_token: "{{ vault_root_token | default('') }}"
+# PROD güvenliği: eksik key için rastgele üretme — LOUD FAIL (operatör seed eder).
+password_manager_allow_generate: false
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 10.51.165.30
+  - 8.8.8.8
+dns_search: smartmessage.com
+upstream_dns: "{{ dns_servers }}"
+firewall_enabled: true
+
+# --- SSH ---
+# vm-bootstrap SONRASI: thor + yeni prod-dl-thor key ile bağlanılır.
+# İLK vm-bootstrap run'ı: `-e ansible_user=root -e ansible_password=<temp>`.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/prod-dl-thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+ansible_become: true
+ansible_become_method: sudo
+# vm-bootstrap bu pubkey'i thor'a yükler (yeni üretilen anahtar).
+vm_bootstrap_thor_pub_key: "~/.ssh/prod-dl-thor.pub"

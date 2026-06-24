@@ -1,0 +1,74 @@
+---
+# =============================================================================
+# SmartMessage PROD — Data-Layer BLUE/GREEN (yeni 9 node, izole paralel cluster)
+# =============================================================================
+# AMAÇ: redis/rabbitmq/mongodb'yi dev sürümlerine taşımak için kesintisiz
+# blue/green geçiş. Bu inventory SADECE yeni 9 VM'i (10.51.165.217-225) hedef
+# alır ve onları HEDEF sürümlerde, izole ve kendi içinde çalışan HA cluster'lar
+# olarak kurar (Faz 0).
+#
+# ⚠️ MEVCUT (Bulutistan-managed) prod data-layer'a (10.51.165.122/174/202)
+#    ASLA DOKUNMAZ. Extend/cutover (yeni cluster'ı canlıya alma) ayrı bir adım
+#    (Faz 1-3), onay + bakım penceresiyle yapılır — bu inventory ile değil.
+#
+# Hostname standardı: prd-y-XXXX-NN (eskiyle çakışmasın diye 04/05/06).
+# Çalıştırma: prod k8s `smp-sre` pod'u control-node (bkz docs/PROD-DL-BLUEGREEN.md).
+# =============================================================================
+
+all:
+  children:
+
+    # --- MongoDB ReplicaSet (yeni, izole; rs adı = prod, app uyumu) ---
+    # Faz 0: kendi içinde 3-node RS olarak initiate edilir + test edilir.
+    # Cutover (Faz 1): tercihen mevcut prod RS'e rs.add ile katılım (zero-downtime).
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "prod"
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        prd-y-mong-04: { ansible_host: 10.51.165.223, mongodb_role: primary }
+        prd-y-mong-05: { ansible_host: 10.51.165.224, mongodb_role: secondary }
+        prd-y-mong-06: { ansible_host: 10.51.165.225, mongodb_role: secondary }
+
+    # --- RabbitMQ Cluster (yeni, izole; 4.3.2 + Khepri) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-prod"
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        prd-y-rbmq-04: { ansible_host: 10.51.165.220, rabbitmq_role: disc }
+        prd-y-rbmq-05: { ansible_host: 10.51.165.221, rabbitmq_role: disc }
+        prd-y-rbmq-06: { ansible_host: 10.51.165.222, rabbitmq_role: disc }
+
+    # --- Redis Sentinel (yeni, izole; 8.8.0 source-build; master adı=mymaster) ---
+    redis:
+      vars:
+        redis_data_dir: /mnt/data/redis
+      children:
+        redis_master:
+          hosts:
+            prd-y-rdis-04:
+              ansible_host: 10.51.165.217
+              redis_role: master
+        redis_slave:
+          hosts:
+            prd-y-rdis-05:
+              ansible_host: 10.51.165.218
+              redis_role: slave
+              redis_master_host: 10.51.165.217
+            prd-y-rdis-06:
+              ansible_host: 10.51.165.219
+              redis_role: slave
+              redis_master_host: 10.51.165.217
+        redis_sentinel:
+          hosts:
+            prd-y-rdis-04:
+            prd-y-rdis-05:
+            prd-y-rdis-06:
+
+    # --- Exporters (tüm yeni data host'ları) ---
+    exporters:
+      children:
+        mongodb:
+        redis:
+        rabbitmq:
