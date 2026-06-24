@@ -19,6 +19,10 @@ redis_sentinel_enabled: true
 mongodb_replicaset_enabled: true
 # Mevcut prod redis Sentinel master adı "mymaster" — app uyumu için aynı tut.
 redis_sentinel_master_name: "mymaster"
+# Eski prod master maxmemory 28gb / ~17GB veri. Rol default'u 2gb → replica
+# failover'da 2gb'a evict edip veri kaybeder. Yeni node'lar 31GB RAM → eski ile
+# eşle (28gb). 2026-06-24 canlıda CONFIG SET ile uygulandı; burada codify.
+redis_maxmemory: "28gb"
 
 # --- SMP release / artifact mirror (ONLINE GHCR) ---
 # registries.yml use_internal_mirror=true PİNLER (GHCR online). redis_source +
