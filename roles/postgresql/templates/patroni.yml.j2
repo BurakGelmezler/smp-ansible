@@ -113,6 +113,8 @@ postgresql:
     checkpoint_completion_target: {{ postgresql_checkpoint_completion_target }}
     random_page_cost: {{ postgresql_random_page_cost }}
     effective_io_concurrency: {{ postgresql_effective_io_concurrency }}
+    track_io_timing: {{ postgresql_track_io_timing }}
+    idle_in_transaction_session_timeout: '{{ postgresql_idle_in_transaction_session_timeout }}'
     default_statistics_target: {{ postgresql_default_statistics_target }}
     max_worker_processes: {{ postgresql_max_worker_processes }}
     max_parallel_workers_per_gather: {{ postgresql_max_parallel_workers_per_gather }}
