@@ -21,7 +21,7 @@ CERT_NAME="{{ _vac.cert_name }}"
 CERT_DIR="{{ _vac.output_dir }}"
 CERT_OWNER="{{ _vac.cert_owner }}:{{ _vac.cert_group }}"
 PEM_BUNDLE="{{ '1' if _vac.pem_bundle | default(false) else '0' }}"
-RELOAD_CMD='{{ _vac.reload_cmd }}'
+RELOAD_CMD="{{ _vac.reload_cmd }}"
 
 BUNDLE="$CERT_DIR/$CERT_NAME.bundle.json"
 LOG_TAG="vault-cert-reload[$CERT_NAME]"
