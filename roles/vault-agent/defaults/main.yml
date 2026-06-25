@@ -71,7 +71,7 @@ vault_agent_certs:
     output_dir: /etc/smartmessage/certs
     cert_owner: rabbitmq
     cert_group: rabbitmq
-    reload_cmd: "systemctl reload rabbitmq-server 2>/dev/null || systemctl restart rabbitmq-server"
+    reload_cmd: "rabbitmqctl eval 'ssl:clear_pem_cache().'"
   mongodb:
     cert_name: mongo
     # MongoDB replica-set members mutually authenticate as both server AND
