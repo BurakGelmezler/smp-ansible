@@ -1,0 +1,40 @@
+#!/bin/sh
+# Mongo TLS cert hot-reload (managed by Ansible vault-agent role).
+#
+# Called as reload_cmd by vault-cert-reload-mongo.sh after the atomic cert/key
+# swap on disk. Issues MongoDB's online `rotateCertificates` admin command so
+# mongod re-reads /etc/smartmessage/certs/mongo.pem WITHOUT a restart.
+#
+# Why: the previous `systemctl restart mongod` bounced the node on every cert
+# renewal → replica-set election → "MongoDB ping timed out (15s)" health-check
+# failures + Slack alerts across all consumers (ZRH incident 2026-06-26 08:08).
+# rotateCertificates is in-place (4.4+) — zero election, existing connections
+# keep their pool. Mirrors the redis-tls-reload.sh CONFIG-SET approach.
+#
+# Auth: reuses the mongodb_exporter connection URI already present on every
+# mongo host (its user holds the rotateCertificates privilege) — no new
+# credential is rendered. Falls back to `systemctl restart mongod` on any
+# failure so a missing exporter / privilege change still rotates the cert.
+set -eu
+LOG_TAG="mongo-tls-reload"
+log() { logger -t "$LOG_TAG" -- "$*" 2>/dev/null || true; echo "$LOG_TAG $*" >&2; }
+
+CA="/etc/smartmessage/certs/ca.crt"
+URI=$(grep -rhoE 'mongodb://[^ "'"'"']+' \
+        /etc/systemd/system/mongodb_exporter* \
+        /etc/default/mongodb_exporter \
+        /etc/mongodb_exporter* 2>/dev/null | head -1 || true)
+
+if [ -n "${URI:-}" ]; then
+  RES=$(mongosh "$URI" --tls --tlsCAFile "$CA" --quiet \
+          --eval 'JSON.stringify(db.adminCommand({rotateCertificates:1}))' 2>/dev/null || true)
+  case "$RES" in
+    *'"ok":1'*) log "rotateCertificates ok (online reload, no restart)"; exit 0 ;;
+  esac
+  log "WARN: rotateCertificates failed (res=$RES); falling back to restart"
+else
+  log "WARN: mongodb_exporter URI not found; falling back to restart"
+fi
+
+systemctl restart mongod
+log "fell back to systemctl restart mongod"
