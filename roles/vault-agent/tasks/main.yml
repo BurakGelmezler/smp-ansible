@@ -227,6 +227,21 @@
     mode: "0750"
   when: _vac_primary.cert_name == 'redis'
 
+# Mongo-specific: ship the in-place TLS reload helper invoked by reload_cmd.
+# Runs MongoDB's online `rotateCertificates` admin command instead of
+# `systemctl restart mongod`, so mongod re-reads mongo.pem without a restart
+# → no replica-set election / "ping timed out" health failures on cert renewal
+# (ZRH 2026-06-26 08:08). Reuses the mongodb_exporter URI for auth; falls back
+# to restart on failure.
+- name: Render Mongo TLS hot-reload helper (Mongo hosts only)
+  ansible.builtin.template:
+    src: mongo-tls-reload.sh.j2
+    dest: /usr/local/bin/mongo-tls-reload.sh
+    owner: root
+    group: root
+    mode: "0750"
+  when: _vac_primary.cert_name == 'mongo'
+
 - name: Render vault-agent config
   ansible.builtin.template:
     src: vault-agent.hcl.j2

@@ -91,7 +91,12 @@ vault_agent_certs:
     # mongod fails on startup with "Cannot read certificate file" / "PEM key
     # file" (root cause of 2026-04-27 outage).
     pem_bundle: true
-    reload_cmd: "systemctl restart mongod"
+    # Online cert reload via `rotateCertificates` (mongo-tls-reload.sh) instead of
+    # `systemctl restart mongod`: a restart bounced the node on every cert renewal
+    # → replica-set election → "MongoDB ping timed out (15s)" health-check failures
+    # + Slack alerts across all consumers (ZRH 2026-06-26 08:08). Mirrors the redis
+    # in-place CONFIG-SET approach. The helper falls back to restart on failure.
+    reload_cmd: "/usr/local/bin/mongo-tls-reload.sh"
   ibmmq:
     cert_name: ibmmq
     vault_role: data-server-only
