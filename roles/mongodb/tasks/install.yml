@@ -154,13 +154,20 @@
     mode: "0644"
 
 # --- Logrotate ---
+# mongod.log için retention + BOYUT sınırı. copytruncate → mongod'a sinyal/restart
+# GEREKMEZ (logrotate kopyalar + yerinde truncate eder; logAppend:true ile birlikte
+# yeniden-adlandırma modu da tetiklenmez).
+# GEÇMİŞ OLAY (2026-06-27): retention'sız/boyutsuz eski config dev mongo root diskini
+# %100 doldurdu (35G rotated log) → mongod crash → identity down. Bu yüzden artık
+# daily + maxsize (gün-içi şişme sınırı) + rotate (jenerasyon sınırı).
 - name: Configure MongoDB logrotate
   ansible.builtin.copy:
     dest: /etc/logrotate.d/mongodb
     content: |
-      {{ mongodb_log_dir }}/*.log {
-          weekly
-          rotate 12
+      {{ mongodb_log_dir }}/mongod.log {
+          daily
+          rotate {{ mongodb_log_rotate_count }}
+          maxsize {{ mongodb_log_maxsize }}
           compress
           delaycompress
           missingok
@@ -168,3 +175,21 @@
           copytruncate
       }
     mode: "0644"
+
+# mongod'un eski logRotate:rename modundan kalan timestamp'li dosyalar
+# (mongod.log.YYYY-..T..) logrotate tarafından YÖNETİLMEZ → birikir, diski doldurur.
+# Mevcut host'lardaki bu artıkları retention süresini aşanlar için buda (idempotent).
+- name: Find stale mongod rename-mode logs
+  ansible.builtin.find:
+    paths: "{{ mongodb_log_dir }}"
+    patterns: "mongod.log.*T*"
+    age: "{{ mongodb_log_rotate_count }}d"
+  register: mongodb_stale_logs
+
+- name: Prune stale mongod rename-mode logs
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ mongodb_stale_logs.files }}"
+  loop_control:
+    label: "{{ item.path }}"

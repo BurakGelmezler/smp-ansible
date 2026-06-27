@@ -21,6 +21,8 @@ mongodb_percona_stream: "psmdb-80"
 mongodb_port: 27017
 mongodb_data_dir: /data/mongodb
 mongodb_log_dir: /var/log/mongodb
+mongodb_log_rotate_count: 14          # logrotate: kaç jenerasyon saklanır
+mongodb_log_maxsize: "200M"           # tek log dosyası bu boyutu aşınca da döndür (gün içi şişmeyi sınırla)
 
 # --- Vendored RPM bundle (airgap mode, used when use_internal_mirror=true) ---
 # Percona Server for MongoDB RPMs. TODO(airgap): the platform-artifacts CI
