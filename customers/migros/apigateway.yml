@@ -1,0 +1,60 @@
+---
+# =============================================================================
+# Migros — API Gateway (Nginx, HA + Keepalived VIP)
+# =============================================================================
+# 2 nginx (DMZ public 31.145.140.185/186), aktif-pasif keepalived VIP.
+# Usage:
+#   ansible-playbook -i customers/migros/apigateway.yml playbooks/apigateway.yml
+#
+# ⚠ SSH (DMZ nginx) Migros açtığında ansible_user/key doldurulacak.
+# =============================================================================
+
+all:
+  vars:
+    env: prod
+    deployment_mode: advanced
+    tls_enabled: true
+    tls_nossl_fallback: true
+    dns_servers:
+      - 10.170.141.51       # Migros internal DNS
+      - 8.8.8.8             # fallback
+
+  children:
+    apigateway:
+      hosts:
+        prd-m-apgw-01:
+          ansible_host: 31.145.140.185
+          ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
+          keepalived_priority: 110          # MASTER (yüksek öncelik)
+        prd-m-apgw-02:
+          ansible_host: 31.145.140.186
+          ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
+          keepalived_priority: 100          # BACKUP
+      vars:
+        # --- HA: keepalived VIP (aktif-pasif) ---
+        nginx_ha_enabled: true
+        # VIP: Migros tahsis edecek — .185/.186 ile AYNI subnet'te boş bir IP
+        # (öneri: eski LB VIP 31.145.140.230 / sme.migrosduyuru.com reuse).
+        nginx_vip: "<TODO: keepalived VIP — Migros tahsis (öneri 31.145.140.230)>"
+        keepalived_virtual_router_id: 51
+        keepalived_interface: "<TODO: VM NIC adı (ör. eth0/ens192)>"
+
+        # --- TLS: Vault-agent cert mode (DMZ nginx → AKS Vault 8200) ---
+        # KV: smp/data/apgw_tls (wildcard *.migrosduyuru.com seed edilir).
+        # Erişim maili madde-2: nginx → AKS Vault 8200 FW açılacak.
+        nginx_tls_use_vault_agent: true
+        # Müşteri wildcard cert teslim edince seed edilecek:
+        nginx_tls_cert_src: "<TODO: certs/migros/wildcard.migrosduyuru.com.crt>"
+        nginx_tls_key_src:  "<TODO: certs/migros/wildcard.migrosduyuru.com.key>"
+
+        # --- Backend: AKS ingress (webapprouting nginx) ---
+        nginx_backend_upstream: "10.33.45.11"     # AKS ingress
+        # DNS: smp-{api,app,r,cdn}.migrosduyuru.com → VIP → bu upstream
+
+        # --- CDN (smp-cdn.migrosduyuru.com → SeaweedFS S3) ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "smp-cdn.migrosduyuru.com"
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_max_size: "10g"

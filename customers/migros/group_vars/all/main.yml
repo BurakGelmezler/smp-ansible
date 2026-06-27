@@ -1,0 +1,145 @@
+---
+# =============================================================================
+# Migros — Azure AKS (managed) prod install, group_vars/all
+# =============================================================================
+# Modeled on customers/zurich/group_vars/all/main.yml (Vault-based), adapted for
+# Migros' Azure AKS + Oracle + CUSTOMER-MANAGED data-layer VMs.
+#
+# ⚠ SCOPE — Migros'ta data-layer (Redis/RabbitMQ/MongoDB/Oracle) MÜŞTERİ-YÖNETİMLİ
+#   mevcut sunucular (sürümler aşağıda). Bu yüzden:
+#     - playbooks/site.yml / sql.yml / nosql.yml / mq.yml ÇALIŞTIRILMAZ
+#       (kurulu servisleri yeniden kurmaya kalkar — TEHLİKELİ).
+#     - SADECE şunlar koşar:  playbooks/vault-certificates.yml (vault-agent cert
+#       injection, data-layer VM'lerine), playbooks/apigateway.yml (nginx+keepalived),
+#       playbooks/docs.yml (customer-docs md üretimi).
+#     - K8s = Azure AKS (managed, RKE2 DEĞİL) → playbooks/kubernetes.yml + k8s.yml YOK.
+#   Sürüm/ayar doğrulaması için inventory VM'leri listeler (data.yml).
+#
+# Sensitive değerler Vault'ta (smp/data_layer/*) — burada YALNIZ referans/non-secret.
+# SSH erişimi Migros'tan AÇILDIĞINDA inventory'deki ansible_user/key doldurulacak
+# (erişim talep maili gönderildi; AKS worker + VPN → data-layer 22).
+# =============================================================================
+
+env: prod
+customer: migros
+customer_code: "MIG"            # 3-letter code (customer[:3]|upper, ZRH/VKF gibi) — hostname + doc dosya adları
+deployment_mode: advanced       # HA: Redis Sentinel + RMQ cluster + Mongo RS
+smp_version: "2.14.6"           # component set: releases/v2.14.6.yml
+
+# --- Registry: ONLINE ghcr (Migros egress açtı; ACR mirror GEREKMİYOR) ---
+use_internal_mirror: false
+product_image_registry:   "ghcr.io/smartmessage"
+component_image_registry: "ghcr.io/smartmessage"
+image_pull_policy: "IfNotPresent"
+# GHCR pull auth (read:packages PAT) → Vault
+gitlab_deploy_token: "{{ vault_gitlab_deploy_token }}"
+
+# --- Secrets: HashiCorp Vault (AKS smp-secret ns, HA Raft 3-node) ---
+secret_provider: vault
+# Vault cluster-içi (AKS) — data-layer VM'leri + nginx vault-agent ile buraya
+# erişip kestrel/data cert'i çeker. Endpoint Migros FW açtıktan sonra netleşir
+# (erişim maili madde-2: VM'ler+nginx → AKS Vault 8200).
+vault_addr: "http://vault.smp-secret.svc.cluster.local:8200"   # cluster-içi; VM'lerden NodePort/LB ile expose edilecek (TODO: dış endpoint)
+vault_pki_auth_method: "approle"
+# Canonical KV paths: smp/data_layer/{sql_default,sql_replica,sql_common_default,
+#   sql_common_replica,mongo_default,redis_default,rabbit_default}
+# PKI: pki + pki_int; roller kestrel-app / identity-signing / smtp-app + data-*.
+password_manager_allow_generate: false   # established creds — generate ETME, fail et
+
+# --- HA cluster flags (data-layer MÜŞTERİDE; bunlar yalnız doc/exporter içindir) ---
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+redis_sentinel_master_name: "mymaster"
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "migroscluster"
+
+# --- Data-layer uygulama kimlikleri (non-secret; parolalar Vault) ---
+rabbitmq_vhost: "smartmessage"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_rabbit_default_password }}"
+
+# --- SQL = ORACLE (PostgreSQL DEĞİL) ---
+# Per-service Oracle user'ları (eski 2.12.4 şemaları, 2.14.6'ya parite edildi).
+# Hepsi sql_default parolasını paylaşır (framework parolayı CONFIG-ADINA göre okur).
+sql_db_type: "oracle"
+oracle_service_name: "SMS"
+oracle_host: "dbosmartmessage01.migros.local"   # → RAC 10.34.85.31/32/33
+oracle_port: 1521
+oracle_service_users:
+  campaign:  "SMPCAMPAIGNMANAGER"
+  common:    "SMPCOMMON"
+  content:   "SMPCONTENTBUILDER"
+  identity:  "SMPIDENTITY"
+  journey:   "SMPJOURNEYMANAGER"
+  # otp/storage: 2.14.6'da kapalı (gerekirse SMPOTPMANAGER/SMPSTORAGE)
+
+# --- Data-layer sürümleri (müşteri VM — doğrulandı 2026-06-26) ---
+datalayer_versions:
+  redis:    "7.2.3"
+  rabbitmq: "4.1.0"        # Erlang 27.3.3
+  mongodb:  "8.0.12-4"
+  oracle:   "19.26.0.0.0"
+
+# --- TLS / PKI (Vault) ---
+tls_enabled: true
+tls_nossl_fallback: true
+# cert_provider: "vault" (global default)
+# Redis MÜŞTERİDE non-TLS → app tarafı sslOption.enabled=false (smp-helm _data-layer)
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 10.170.141.51        # Migros internal DNS (.migros.local çözer)
+dns_search: "migros.local"
+upstream_dns: "{{ dns_servers }}"
+
+# --- SSH (Migros erişim AÇTIĞINDA doldurulacak; şu an PAM-only/GUI) ---
+# Erişim maili: AKS worker + VPN → data-layer VM'leri (10.34.9.x) + nginx 22.
+ansible_user: "<TODO: Migros SSH servis hesabı (ca_svc_ansible) — erişim açılınca>"
+ansible_ssh_private_key_file: "<TODO: ~/.ssh/migros_ansible — key teslim alınınca>"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+firewall_enabled: true
+
+# --- MTA: Migros'ta SMP MTA YOK (ayrı konu, kapsam dışı) ---
+smp_mta_enabled: false
+
+# --- customer-docs render ---
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                  template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
+
+customer_display_name: "Migros"
+# AKS managed → tek ingress (webapprouting nginx) 10.33.45.11; APGW VIP DNS hedefi
+customer_cluster_vip: "10.33.45.11"
+customer_apigw_vip: "<TODO: keepalived VIP — Migros tahsis edecek (nginx 31.145.140.185/186 önünde)>"
+
+# --- Domain + DNS + cert (Migros aksiyonu — erişim mailinde talep edildi) ---
+# DNS A: smp-{api,app,r,cdn}.migrosduyuru.com → APGW VIP
+# Wildcard SSL: *.migrosduyuru.com
+customer_domain: "migrosduyuru.com"
+customer_interim_test_dns_target: "<APGW VIP>"
+customer_interim_test_cert_provider: "Migros wildcard *.migrosduyuru.com (müşteri sağlayacak)"
+
+# --- Env-specific ACCESS.md eki (§99) ---
+customer_extra_sections: |
+  ### Notlar — Migros SMP 2.14.6 (Azure AKS managed, prod)
+  - **K8s = Azure AKS (managed)**, RKE2 DEĞİL → ansible kubernetes.yml KOŞMAZ.
+  - **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 7.2.3 / RabbitMQ 4.1.0 /
+    MongoDB 8.0.12 / Oracle 19.26) → ansible sadece vault-agent + apigateway + docs.
+  - Namespace'ler: smp-api / smp-worker / smp-ui / smp-router / smp-secret (Vault HA) / smp-sre.
+  - Image'lar ghcr.io/smartmessage'dan DOĞRUDAN (egress açık), pull-secret github-imagepull.
+  - Oracle: per-service user (SMPCAMPAIGNMANAGER/COMMON/CONTENTBUILDER/IDENTITY/JOURNEYMANAGER),
+    ortak parola sql_default, INTERVAL-partition'lı campaign tabloları.
+
+  ### Customer Action Items (DNS + TLS + erişim — talep maili gönderildi)
+  - DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → APGW keepalived VIP
+  - Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı)
+  - SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208, SRE 211) + nginx (31.145.140.185/186)
+  - Vault PKI 8200: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24)
+  - Yeni sunucu: SeaweedFS + Spark (biz kuracağız)
+  - Eski tanımları sil: ileti.migros.com.tr, sme.migrosduyuru.com (eski LB VIP .230)
