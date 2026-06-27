@@ -1,0 +1,81 @@
+---
+# =============================================================================
+# Migros — Data-Layer Inventory (CUSTOMER-MANAGED VMs)
+# =============================================================================
+# ⚠ Bu VM'ler MÜŞTERİ-YÖNETİMLİ ve KURULU (Redis 7.2.3 / RabbitMQ 4.1.0 /
+#   MongoDB 8.0.12 / Oracle 19.26). site.yml/sql.yml/nosql.yml/mq.yml ÇALIŞTIRMA
+#   (kurulu servisi yeniden kurar). Bu inventory yalnızca:
+#     - vault-agent cert injection:  ansible-playbook -i customers/migros/data.yml playbooks/vault-certificates.yml
+#     - sürüm/ayar doğrulama (ad-hoc):  ansible -i customers/migros/data.yml all -m ping
+#   içindir. SSH Migros erişimi açtığında all.vars.ansible_user/key doldurulacak.
+#
+# Hostname konvansiyonu: <env>-<dc>-<role>-<nn> (prd-m-{role}-NN); dc=m (Migros).
+# API Gateway: customers/migros/apigateway.yml.  K8s: AKS managed (k8s.yml YOK).
+# =============================================================================
+
+all:
+  vars:
+    env: prod
+    deployment_mode: advanced
+    tls_enabled: true
+    # SSH — erişim açılınca doldurulacak (AKS worker + VPN → 10.34.9.x:22)
+    ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+    ansible_become: true
+    ansible_become_method: sudo
+
+  children:
+    # --- Redis (Sentinel HA, master=mymaster) ---
+    redis:
+      hosts:
+        prd-m-rdis-01: { ansible_host: 10.34.9.203, redis_port: 6379, redis_sentinel_port: 26379 }
+        prd-m-rdis-02: { ansible_host: 10.34.9.204, redis_port: 6379, redis_sentinel_port: 26379 }
+        prd-m-rdis-03: { ansible_host: 10.34.9.205, redis_port: 6379, redis_sentinel_port: 26379 }
+
+    # --- RabbitMQ (cluster, vhost smartmessage) ---
+    rabbitmq:
+      hosts:
+        prd-m-rbmq-01: { ansible_host: 10.34.9.200, rabbitmq_port: 5672, rabbitmq_mgmt_port: 15672 }
+        prd-m-rbmq-02: { ansible_host: 10.34.9.201, rabbitmq_port: 5672, rabbitmq_mgmt_port: 15672 }
+        prd-m-rbmq-03: { ansible_host: 10.34.9.202, rabbitmq_port: 5672, rabbitmq_mgmt_port: 15672 }
+
+    # --- MongoDB (ReplicaSet migroscluster) ---
+    mongodb:
+      hosts:
+        prd-m-mong-01: { ansible_host: 10.34.9.206, mongodb_port: 27017 }
+        prd-m-mong-02: { ansible_host: 10.34.9.207, mongodb_port: 27017 }
+        prd-m-mong-03: { ansible_host: 10.34.9.208, mongodb_port: 27017 }
+
+    # --- Oracle (RAC, SERVICE_NAME=SMS) — SADECE DOKÜMAN; ansible YÖNETMEZ ---
+    # Oracle müşteri DBA-yönetimli; SMP cert/erişimi Oracle native (wallet) ile.
+    # vault-agent KOŞMA (DB ekibi yönetir). Host'lar referans için listelendi.
+    oracle:
+      hosts:
+        prd-m-orcl-01: { ansible_host: 10.34.85.31, oracle_listener_port: 1521 }
+        prd-m-orcl-02: { ansible_host: 10.34.85.32, oracle_listener_port: 1521 }
+        prd-m-orcl-03: { ansible_host: 10.34.85.33, oracle_listener_port: 1521 }
+      vars:
+        oracle_managed_by_ansible: false   # DBA-yönetimli — kurulum/cert YOK
+        oracle_service_name: "SMS"
+        oracle_scan_host: "dbosmartmessage01.migros.local"
+
+    # --- HAProxy (RabbitMQ önü) — referans ---
+    haproxy:
+      hosts:
+        prd-m-hapx-01: { ansible_host: 10.34.9.209 }
+        prd-m-hapx-02: { ansible_host: 10.34.9.210 }
+
+    # --- SRE / data-layer ops VM (vault-agent + bakım) ---
+    sre:
+      hosts:
+        prd-m-sre-01: { ansible_host: 10.34.9.211 }
+
+    # --- vault-agent hedefleri (cert injection açılması gerekenler) ---
+    # Oracle hariç (DBA-yönetimli) tüm data-layer + nginx (apigateway.yml).
+    vault_agent_targets:
+      children:
+        redis:
+        rabbitmq:
+        mongodb:
+        haproxy:
+        sre:
