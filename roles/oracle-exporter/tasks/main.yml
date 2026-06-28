@@ -62,6 +62,17 @@
     mode: "0640"
   notify: restart-oracle-exporter
 
+# Curated default-metrics replaces the exporter's built-in defaults to drop the
+# resource + wait_time collectors that fail on Oracle 23ai (OracleScrapeQueriesFailing).
+- name: Deploy curated default metrics (23ai-compatible)
+  ansible.builtin.copy:
+    src: default-metrics.toml
+    dest: "{{ oracle_exporter_config_dir }}/default-metrics.toml"
+    owner: root
+    group: "{{ oracle_exporter_group }}"
+    mode: "0640"
+  notify: restart-oracle-exporter
+
 - name: Template systemd service
   ansible.builtin.template:
     src: oracledb_exporter.service.j2
