@@ -1,0 +1,60 @@
+---
+# =============================================================================
+# isbank — on-prem OpenShift 2.14.6 install (group_vars/all)
+# =============================================================================
+# Modeled on customers/vakifkatilim/group_vars/all/main.yml, adapted for İşbank's
+# ON-PREM OpenShift, CONJUR-based deployment.
+#
+# ⚠ Secrets: İşbank uses CyberArk CONJUR (job -> k8s Secret -> mount), NOT Vault
+#   and NOT Summon. So this customer has NO vault.yml / zz-vault-runtime.yml.
+# ⚠ Data layer (MSSQL/Oracle/Mongo/Redis/Rabbit) is CUSTOMER-MANAGED — ansible
+#   does NOT provision those VMs here. Fill <TODO> from clients/isbank docs.
+# =============================================================================
+
+env: prod
+customer: isbank
+customer_code: "ISB"            # 3-letter code for hostnames + doc filenames
+deployment_mode: advanced
+smp_version: "2.14.6"           # component versions: platform-artifacts/releases/v2.14.6.yml
+
+# On-prem: images are pushed MANUALLY into the bank registry (icr.isbank/odc) after
+# passing Twistlock Vulnerability + Compliance scans (Compliance rejects embedded
+# private keys / bad file perms), then deployed via Azure DevOps -> ArgoCD GitOps.
+use_internal_mirror: true
+artifact_base_url:        "icr.isbank/odc"
+product_image_registry:   "icr.isbank/odc"
+component_image_registry: "icr.isbank/odc"
+apache_mirror_base:       "icr.isbank/odc"
+# Registry pull account (out-of-band; imagePullSecret `isbank` on each namespace):
+artifact_registry_username: "<TODO: isbank registry robot/user>"
+artifact_registry_password: "{{ conjur_artifact_registry_password | default('') }}"
+yum_mirror_base:          "<TODO: isbank internal yum mirror>"
+os_mirror_base:           "<TODO: isbank internal OS mirror>"
+image_pull_policy: "IfNotPresent"
+
+# --- Secrets: CONJUR job -> k8s Secret (not Vault, not Summon) ---
+# A pre-sync Conjur job authenticates to the bank Conjur, reads the PATH refs
+# (see smp-helm/customers/isbank/values/_data-layer.yaml `secret:`), materialises
+# a K8s Secret, and pods mount it. No vault.yml / zz-vault-runtime.yml.
+secret_provider: conjur
+conjur:
+  appliance_url: "<TODO: isbank conjur appliance url>"
+  account: "<TODO: conjur account>"   # dev: CONJUR_ACI71980_DEV
+  # authn / authn-k8s + policy loaded out-of-band by the bank.
+
+# --- Data-layer admin passwords ---
+# NOTE: İşbank data layer is CUSTOMER-MANAGED — ansible does NOT provision these.
+# Kept for parity; resolve from Conjur lookup only if a play actually needs them.
+postgresql_admin_password: "{{ conjur_postgresql_admin_password | default('') }}"
+redis_password:            "{{ conjur_redis_password | default('') }}"
+mongodb_admin_password:    "{{ conjur_mongodb_admin_password | default('') }}"
+rabbitmq_default_pass:     "{{ conjur_rabbitmq_admin_password | default('') }}"
+
+rabbitmq_cluster_enabled: true   # bank-managed cluster
+
+# --- Access / endpoints (fill from clients/isbank docs) ---
+# Access path: VPN -> terminal (bastion) server -> OpenShift Web Console / oc.
+# Non-dev envs: NO pod exec; only log read + pod restart.
+# api_domain:    "<TODO: prod e.g. smp.isbank.com.tr>"   # dev: smsecure.kube.devisbank
+# router_domain: "<TODO>"
+# app_domain:    "<TODO>"
