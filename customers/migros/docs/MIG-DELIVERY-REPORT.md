@@ -2,7 +2,7 @@
 
 **Customer:** Migros
 **Deployment:** PROD
-**Rendered:** 2026-06-27T15:09:47Z
+**Rendered:** 2026-06-29T08:56:25Z
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -70,7 +70,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 
 | Metric | Value |
 |--------|-------|
-| Total virtual machines | 16 |
+| Total virtual machines | 13 |
 | Kubernetes nodes | 0 |
 | Data-layer VMs | 9 |
 | Operating system | Rocky Linux 9.7 |

@@ -59,23 +59,14 @@ all:
         oracle_service_name: "SMS"
         oracle_scan_host: "dbosmartmessage01.migros.local"
 
-    # --- HAProxy (RabbitMQ önü) — referans ---
-    haproxy:
-      hosts:
-        prd-m-hapx-01: { ansible_host: 10.34.9.209 }
-        prd-m-hapx-02: { ansible_host: 10.34.9.210 }
+    # NOT: HAProxy data-layer VM DEĞİL — in-cluster POD (smp-ingress ns). Migros
+    # app'leri Rabbit/Redis/Mongo'ya DİREKT bağlanır (.200-208), arada HAProxy yok.
+    # smp-sre da POD (VM değil). Bu yüzden haproxy/sre inventory'de YOK.
 
-    # --- SRE / data-layer ops VM (vault-agent + bakım) ---
-    sre:
-      hosts:
-        prd-m-sre-01: { ansible_host: 10.34.9.211 }
-
-    # --- vault-agent hedefleri (cert injection açılması gerekenler) ---
-    # Oracle hariç (DBA-yönetimli) tüm data-layer + nginx (apigateway.yml).
+    # --- vault-agent hedefleri (cert injection — sadece teyitli data-layer VM'leri) ---
+    # Oracle hariç (DBA-yönetimli); nginx ayrı (apigateway.yml).
     vault_agent_targets:
       children:
         redis:
         rabbitmq:
         mongodb:
-        haproxy:
-        sre:

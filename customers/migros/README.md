@@ -13,9 +13,9 @@ Migros'ta data-layer **müşteri-yönetimli mevcut sunucular** (kurulu):
 | RabbitMQ (cluster, vhost smartmessage) | 10.34.9.200–202 | 4.1.0 / Erlang 27.3.3 |
 | MongoDB (RS migroscluster) | 10.34.9.206–208 | 8.0.12-4 |
 | Oracle (RAC, SERVICE_NAME=SMS) | 10.34.85.31–33 (`dbosmartmessage01.migros.local`) | 19.26.0.0.0 |
-| HAProxy (RMQ önü) | 10.34.9.209–210 | — |
-| SRE ops VM | 10.34.9.211 | — |
 | nginx API Gateway (DMZ public) | 31.145.140.185–186 | — |
+
+> Not: HAProxy = in-cluster POD (smp-ingress ns), data-layer VM değil. App'ler Rabbit/Redis/Mongo'ya direkt bağlanır. smp-sre de POD.
 
 Bu yüzden ansible **data-layer'ı KURMAZ**. `site.yml` / `sql.yml` / `nosql.yml` /
 `mq.yml` **ÇALIŞTIRMA** — kurulu servisi yeniden kurar (tehlikeli). K8s = AKS
@@ -36,7 +36,7 @@ ansible -i customers/migros/data.yml all -m ping
 
 ## Açık bağımlılıklar (Migros — erişim talep maili gönderildi)
 
-- **SSH 22**: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208, SRE 211) + nginx (31.145.140.185/186). Açılınca `group_vars/all/main.yml` ve inventory'deki `ansible_user`/key doldurulacak.
+- **SSH 22**: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (31.145.140.185/186). Açılınca `group_vars/all/main.yml` ve inventory'deki `ansible_user`/key doldurulacak.
 - **Vault PKI 8200**: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24).
 - **APGW keepalived VIP**: Migros tahsis edecek (.185/.186 ile aynı subnet; öneri eski LB VIP `31.145.140.230` reuse).
 - **DNS A**: `smp-{api,app,r,cdn}.migrosduyuru.com` → APGW VIP.
