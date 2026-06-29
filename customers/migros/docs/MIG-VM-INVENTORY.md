@@ -1,6 +1,6 @@
 # Migros — VM Inventory
 
-**Rendered:** 2026-06-27T15:09:47Z
+**Rendered:** 2026-06-29T08:56:25Z
 **Inventory:** `customers/migros/`
 **Env:** `prod`
 **OS:** Rocky Linux 9.7 (all nodes)

@@ -1,6 +1,6 @@
 # Migros — Technical Operator Access
 
-**Rendered:** 2026-06-27T15:09:47Z
+**Rendered:** 2026-06-29T08:56:25Z
 **Customer:** `migros`
 **Env:** `prod`
 **Inventory:** `customers/migros/`
@@ -371,7 +371,7 @@ with `-e @vault.yml`. See section header for command.)_
 ### Customer Action Items (DNS + TLS + erişim — talep maili gönderildi)
 - DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → APGW keepalived VIP
 - Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı)
-- SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208, SRE 211) + nginx (31.145.140.185/186)
+- SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (31.145.140.185/186)
 - Vault PKI 8200: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24)
 - Yeni sunucu: SeaweedFS + Spark (biz kuracağız)
 - Eski tanımları sil: ileti.migros.com.tr, sme.migrosduyuru.com (eski LB VIP .230)
