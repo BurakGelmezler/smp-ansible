@@ -1,0 +1,91 @@
+---
+# =============================================================================
+# PROD Data-Layer BLUE/GREEN — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive değerler (vault_root_token vb.) git'e YAZILMAZ — çalıştırma anında
+# `-e` ile verilir (bkz docs/PROD-DL-BLUEGREEN.md). Bu env, mevcut prod ile
+# AYNI creds namespace'ini (smp-admin/prod/*) kullanır → cutover'da app uyumu.
+# =============================================================================
+
+env: prod
+customer: smartmessage
+customer_code: "PROD"
+customer_display_name: "PROD-DL"
+
+# --- Deployment mode: advanced (HA cluster per service) ---
+deployment_mode: advanced
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+# Mevcut prod redis Sentinel master adı "mymaster" — app uyumu için aynı tut.
+redis_sentinel_master_name: "mymaster"
+# Eski prod master maxmemory 28gb / ~17GB veri. Rol default'u 2gb → replica
+# failover'da 2gb'a evict edip veri kaybeder. Yeni node'lar 31GB RAM → eski ile
+# eşle (28gb). 2026-06-24 canlıda CONFIG SET ile uygulandı; burada codify.
+redis_maxmemory: "28gb"
+
+# --- SMP release / artifact mirror (ONLINE GHCR) ---
+# registries.yml use_internal_mirror=true PİNLER (GHCR online). redis_source +
+# rabbitmq + erlang GHCR'da mevcut. MONGO percona RPM'leri henüz GHCR'da YOK →
+# mongo play'i `-e use_internal_mirror=false` (upstream Percona repo, online)
+# ile çalıştırılır; diğerleri GHCR'dan iner. (mongo vendor'lanınca bu kalkar.)
+smp_version: "2.14.6"
+use_internal_mirror: true
+artifact_registry_username: "x"
+# GH PAT (read:packages) — `-e vault_artifact_registry_password=...` ile verilir.
+artifact_registry_password: "{{ vault_artifact_registry_password | default('') }}"
+
+# --- TLS / PKI (Vault PKI, TOKEN auth — approle gerekmez) ---
+tls_enabled: true
+tls_nossl_fallback: false
+cert_provider: "vault"
+vault_pki_addr: "http://10.51.165.160:30820"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "token"
+# `-e vault_root_token=...` ile verilir (git'e yazılmaz).
+vault_pki_token: "{{ vault_root_token | default('') }}"
+
+# --- password-manager (creds = Vault KV smp-admin/prod/*, single source) ---
+password_manager_vault_addr: "{{ vault_pki_addr }}"
+password_manager_vault_token: "{{ vault_root_token | default('') }}"
+# PROD güvenliği: eksik key için rastgele üretme — LOUD FAIL (operatör seed eder).
+password_manager_allow_generate: false
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - 10.51.165.30
+  - 8.8.8.8
+dns_search: smartmessage.com
+upstream_dns: "{{ dns_servers }}"
+firewall_enabled: true
+
+# --- SSH ---
+# vm-bootstrap SONRASI: thor + yeni prod-dl-thor key ile bağlanılır.
+# İLK vm-bootstrap run'ı: `-e ansible_user=root -e ansible_password=<temp>`.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/prod-dl-thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+ansible_become: true
+ansible_become_method: sudo
+# vm-bootstrap bu pubkey'i thor'a yükler (yeni üretilen anahtar).
+vm_bootstrap_thor_pub_key: "~/.ssh/prod-dl-thor.pub"
+
+# --- Data-layer service cred mappings (role-side vars <- zz-vault-runtime) ---
+# Roller `redis_password` / `mongodb_admin_password` / `rabbitmq_default_pass`
+# okur; bunlar tanımlı değilse rol default'u 'changeme'ye düşer ki bu Prometheus
+# exporter'ların DB'ye auth olamamasına yol açtı (redis_up=0 / mongodb_up=0,
+# 2026-06-29 runtime'da bulundu+düzeltildi; burada codify). Vault değerleri
+# zz-vault-runtime.yml'den gelir; `-e vault_<svc>_password=` yine override eder.
+# Pattern = customers/{dev,zurich}/group_vars/all/main.yml.
+redis_password:         "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:  "{{ vault_rabbitmq_default_pass | default('changeme') }}"
+rabbitmq_default_user:  "smartmessage"
+
+# Mongo exporter user: cutover sonrası data_layer/mongo_default = smp_app
+# (clusterMonitor rolü). RS topolojisi + cert SAN'da localhost yok ->
+# directConnection=true + tlsAllowInvalidCertificates (rol default URI RS-discover
+# eder + cert doğrular -> mongodb_up=0 / hang). authSource=admin.
+mongodb_admin_user: smp_app
+mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port | default(27017) }}/admin?tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt&tlsAllowInvalidCertificates=true&authSource=admin&directConnection=true"

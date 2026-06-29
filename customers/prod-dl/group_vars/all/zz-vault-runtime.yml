@@ -1,0 +1,18 @@
+---
+# Runtime Vault lookups for prod-dl data-layer service passwords.
+# Mirrors customers/{dev,zurich,uat}/group_vars/all/zz-vault-runtime.yml.
+#
+# Loaded AFTER main.yml (alphabetical: m < z) so these feed the role-side vars
+# (redis_password / mongodb_admin_password / rabbitmq_default_pass) defined in
+# main.yml. Without this file the exporter roles fell back to the 'changeme'
+# default -> redis_exporter redis_up=0 / mongodb_exporter mongodb_up=0 (found +
+# fixed at runtime 2026-06-29; this codifies it so ansible re-runs stay correct).
+#
+# Requires `-e vault_root_token=<...>` at runtime (same token used for PKI in
+# main.yml). If Vault is unreachable the main.yml `default('changeme')` fallback
+# applies. Passing `-e vault_<svc>_password=...` still overrides these
+# (extra-vars precedence). vault_addr + engine_mount_point come from main.yml.
+
+vault_redis_password:         "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_rabbitmq_default_pass:  "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_mongodb_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
