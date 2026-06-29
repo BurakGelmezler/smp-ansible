@@ -70,3 +70,22 @@ ansible_become: true
 ansible_become_method: sudo
 # vm-bootstrap bu pubkey'i thor'a yükler (yeni üretilen anahtar).
 vm_bootstrap_thor_pub_key: "~/.ssh/prod-dl-thor.pub"
+
+# --- Data-layer service cred mappings (role-side vars <- zz-vault-runtime) ---
+# Roller `redis_password` / `mongodb_admin_password` / `rabbitmq_default_pass`
+# okur; bunlar tanımlı değilse rol default'u 'changeme'ye düşer ki bu Prometheus
+# exporter'ların DB'ye auth olamamasına yol açtı (redis_up=0 / mongodb_up=0,
+# 2026-06-29 runtime'da bulundu+düzeltildi; burada codify). Vault değerleri
+# zz-vault-runtime.yml'den gelir; `-e vault_<svc>_password=` yine override eder.
+# Pattern = customers/{dev,zurich}/group_vars/all/main.yml.
+redis_password:         "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:  "{{ vault_rabbitmq_default_pass | default('changeme') }}"
+rabbitmq_default_user:  "smartmessage"
+
+# Mongo exporter user: cutover sonrası data_layer/mongo_default = smp_app
+# (clusterMonitor rolü). RS topolojisi + cert SAN'da localhost yok ->
+# directConnection=true + tlsAllowInvalidCertificates (rol default URI RS-discover
+# eder + cert doğrular -> mongodb_up=0 / hang). authSource=admin.
+mongodb_admin_user: smp_app
+mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port | default(27017) }}/admin?tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt&tlsAllowInvalidCertificates=true&authSource=admin&directConnection=true"
