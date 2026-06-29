@@ -120,6 +120,19 @@ cdp_jobs_to_deploy:
     per_account: false
     install_timer: true
 
+  # NBO → AU_Contact.predicted bridge. Runs UNSCOPED (discovers accounts from
+  # CDP_NextBestOffer), so it does not need the per-account loop. Surfaces the
+  # next-best-offer category to NBA rules + personalisation (segments already get
+  # it via the hourly seg-flat-incremental SEG_Flat.nbo embed).
+  # NOTE: the upstream compute chain (product_affinity → nbo_job, both per_account)
+  # is NOT yet in this catalog — enable those (operator/ml-all) for live NBO data.
+  - name: nbo-contact-sync
+    script:  submit_nbo_contact_sync.sh
+    timeout: 2h
+    desc:    "CDP NBO → AU_Contact.predicted bridge (daily, after nbo_job)"
+    per_account: false
+    install_timer: true
+
 # --- Timer schedules ---
 # Override per-job in inventory group_vars/spark.yml if needed.
 # All times UTC. Use OnCalendar= systemd format.
@@ -137,6 +150,7 @@ cdp_jobs_timers:
   seg-flat-incremental:     "*-*-* *:00:00"
   semantic-category:        "Sun *-*-* 08:00:00"
   sendingtime-pymongo:      "*-*-* 03:00:00"
+  nbo-contact-sync:         "*-*-* 06:00:00"
 
 # Randomized delay (seconds) appended to each timer to smooth Mongo load
 cdp_jobs_timer_jitter: "5min"
