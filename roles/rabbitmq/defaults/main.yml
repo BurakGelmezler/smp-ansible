@@ -143,5 +143,7 @@ rabbitmq_firewall_ports:
   - "{{ rabbitmq_port }}/tcp"
   - "{{ rabbitmq_ssl_port }}/tcp"
   - "{{ rabbitmq_mgmt_port }}/tcp"
+  - "{{ rabbitmq_mgmt_ssl_port }}/tcp"   # 15671 management over TLS
+  - "15692/tcp"     # prometheus metrics (rabbitmq_prometheus plugin)
   - "4369/tcp"      # epmd
   - "25672/tcp"     # inter-node communication
