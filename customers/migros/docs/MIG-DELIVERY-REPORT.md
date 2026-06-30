@@ -2,7 +2,7 @@
 
 **Customer:** Migros
 **Deployment:** PROD
-**Rendered:** 2026-06-29T08:56:25Z
+**Rendered:** 2026-06-30T18:19:23Z
 **Prepared by:** SmartMessage DevOps Team
 
 ---
@@ -13,8 +13,33 @@ The SmartMessage Platform (SMP) has been deployed in the Customer's data centre.
 
 Public DNS and the wildcard TLS certificate remain as Customer action items — see **§8**.
 
+> **Migros deployment is LIVE.** SMP **2.14.6** runs on **Azure AKS** (managed Kubernetes,
+> cluster `aks-smart-message-prod-001`). Login works; all 19 modules are enabled for the
+> admin account. Public hostnames: `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com.
+> AKS internal ingress LB **10.33.45.11**; pod network `10.244.x`; worker IPs `10.33.45.7/9/10/12`.
+> The data layer (Redis / RabbitMQ / MongoDB / Oracle) is **Customer-managed, on-prem** — SMP
+> does not install it (the apps are wire-compatible).
+>
+> Because the cluster is AKS-managed, the generic table below (modelled on the SmartMessage
+> RKE2 reference build) shows `RKE2`, `0 Kubernetes nodes`, `Rocky Linux 9.7` and
+> `SeaweedFS × 0`; **these are template defaults and do not reflect the Migros AKS reality** —
+> read this banner and §8.8 (Open Items) as authoritative.
+>
+> **Open items — [BEKLEMEDE / TBD]:**
+> 1. **nginx API Gateway** — moving to **Azure** (Migros will provide new Azure VMs; nginx will
+>    be rebuilt). VM IP/host = **Azure'dan sağlanacak — TBD**. ⚠ keepalived/VRRP does **not** work
+>    on Azure (Azure blocks gratuitous-ARP/L2) → nginx HA on Azure uses an **Azure Standard Load
+>    Balancer (L4 passthrough)**, not keepalived.
+> 2. **Object storage / S3 (SeaweedFS)** — **BEKLEMEDE — henüz kurulmadı** (runs inside the
+>    cluster; SMP installs it).
+> 3. **Spark (datapipelines)** — **BEKLEMEDE — sonra gelecek** (runs inside the cluster; SMP installs it).
+
 | Category | Status |
 |----------|--------|
+| Kubernetes cluster (Azure AKS managed) | ✅ LIVE — `aks-smart-message-prod-001` (AKS-managed nodes; table below shows `0` template-default) |
+| nginx API Gateway | ⏳ **[BEKLEMEDE / TBD]** — moving to Azure (VM IPs TBD; HA = Azure Standard LB, not keepalived) |
+| Object storage (SeaweedFS / S3) | ⏳ **[BEKLEMEDE]** — henüz kurulmadı (SMP installs, in-cluster) |
+| Spark (datapipelines) | ⏳ **[BEKLEMEDE]** — sonra gelecek (SMP installs, in-cluster) |
 | Kubernetes cluster (RKE2) | ✅ 0 nodes (0 control-plane + 0 worker) |
 | Cluster networking | ✅ Cilium + Hubble |
 | Cluster storage | ✅ Longhorn (distributed block, 3 replicas) |
@@ -73,7 +98,7 @@ Public DNS and the wildcard TLS certificate remain as Customer action items — 
 | Total virtual machines | 13 |
 | Kubernetes nodes | 0 |
 | Data-layer VMs | 9 |
-| Operating system | Rocky Linux 9.7 |
+| Operating system | SMP-managed VMs: RHEL 9.4 EUS (openssl 3.0.7). Data layer = Customer-managed (OS on Customer side). _("Rocky Linux 9.7" above is a template default — not the Migros reality._) |
 
 ---
 
@@ -322,6 +347,17 @@ The Customer provides management access for the SmartMessage DevOps team:
 - Two-way signed delivery report returned to SmartMessage.
 - Open items (DNS, TLS, NAT, VPN) tracked as "pending" until completed.
 - When all items are green, SmartMessage executes a go-live fit-gap test and opens production traffic.
+
+### 8.8 Open Items — [BEKLEMEDE / TBD] (Migros)
+
+> Manuel ek (generic template bu kalemleri ifade edemiyor). Migros LIVE durumu için
+> bkz. §1 banner. Üç açık kalem:
+
+| # | Item | Durum | Not |
+|---|------|-------|-----|
+| 1 | **nginx API Gateway** | **[BEKLEMEDE / TBD]** | Azure'a taşınıyor — Migros yeni Azure VM'leri sağlayacak, nginx yeniden kurulacak. VM IP/host = **Azure'dan sağlanacak — TBD**. ⚠ keepalived/VRRP **Azure'da çalışmaz** (gratuitous-ARP/L2 bloklu) → HA = **Azure Standard Load Balancer (L4 passthrough)**. DNS smp-{api,app,r,cdn}.migrosduyuru.com bu gateway'in Azure LB VIP'ine işaret edecek; gerçek DNS yokken test AKS CoreDNS-custom + client `/etc/hosts` → `10.33.45.11`. |
+| 2 | **Object storage / S3 (SeaweedFS)** | **[BEKLEMEDE]** | Henüz kurulmadı. Cluster içinde çalışır, SMP kurar. §6.3 CDN/S3 ve §8.1 `smp-cdn` bu kurulumdan sonra aktiftir. |
+| 3 | **Spark (datapipelines)** | **[BEKLEMEDE]** | Sonra gelecek. Cluster içinde çalışır, SMP kurar (archive / CDP / datapipelines batch). |
 
 ---
 

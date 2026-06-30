@@ -1,0 +1,730 @@
+---
+# =============================================================================
+# Preflight — Erişim / Prerequisite Matrisi (INVENTORY-DRIVEN, EK-A tam kapsam)
+# =============================================================================
+# Hardcode IP/port YOK. Her şey envanterden + group_vars'tan türetilir:
+#   - Servis port'ları : her host'un `*_port` host_vars'ından (redis_port,
+#     redis_sentinel_port, rabbitmq_port/_mgmt_port, mongodb_port,
+#     oracle_listener_port, seaweedfs_*_port ...). Inventory değişince otomatik.
+#   - ROL → port haritası: `preflight_role_ports` (group_vars; var ADLARI sabit,
+#     PORT DEĞERLERİ inventory'den). Play A ve Play B AYNI haritayı kullanır.
+#   - Registry egress  : `preflight_registry_hosts` (group_vars; default ghcr).
+#   - Cluster endpoint : `preflight_ingress_ip/_ports`, `preflight_vault_*`,
+#     `preflight_public_hosts`, `preflight_k8s_api`, `preflight_kms_endpoint`,
+#     `preflight_ntp_host`, `preflight_dns_probe_host`, `preflight_bounce_hosts`
+#     (group_vars — ortama göre; boş olan → INFO/BEKLEMEDE, FAIL DEĞİL).
+# Böylece dev/uat/zurich/migros = aynı playbook, farklı inventory.
+#
+# EK-A satır kapsamı (her satır kontrol EDİLİR ya da açıkça BEKLEMEDE/TBD):
+#   #1  worker → ghcr/pkg-containers :443        Play A (VM-side) + Play B (cluster)
+#   #2  worker → Redis :6379,26379(,6380)        Play B (cluster→VM, rol-bazlı)
+#   #3  worker → RabbitMQ :5672,15672            Play B (rol-bazlı)
+#   #4  worker → MongoDB :27017                  Play B (rol-bazlı)
+#   #5  worker → Oracle :1521                    Play B (rol-bazlı)
+#   #6  VM+nginx → Vault NodePort :30820         Play A (VM) + Play B/C (cluster/nginx)
+#   #7  nginx → ingress 10.33.45.11 :80,443      Play B (ingress hedef) + Play C (nginx-TBD)
+#   #8  install src → VM :22 (SSH)               Play C NOT (preflight zaten SSH kullanıyor)
+#   #9  install src → K8s API :6443              Play B (preflight_k8s_api)
+#   #10 pod/node → DNS :53                        Play A (VM getent) + Play B (cluster)
+#   #11 cluster+VM → NTP :123/udp                 Play A (VM) + Play B (cluster) best-effort
+#   #12 worker → bounce IMAP/POP :143/993,110/995 Play C (preflight_bounce_hosts, INFO)
+#   #13 data-VM ↔ data-VM replikasyon            Play A (peer reachability, rol-bazlı)
+#   #14 Vault pod → AWS KMS :443 (auto-unseal)    Play B (preflight_kms_endpoint, INFO)
+#   nginx INBOUND (internet→nginx) :80,443(,25/465/587) Play C (TBD — nginx Azure'a taşınıyor)
+#
+# ÇALIŞTIRMA (SSH'in data-layer VM'lere açık olduğu yerden — ör. smp-sre / jump):
+#   ansible-playbook -i customers/migros/data.yml playbooks/preflight-access.yml
+#   # VM → ghcr egress'i de test et (Seçenek B):
+#   ansible-playbook -i customers/migros/data.yml playbooks/preflight-access.yml -e check_egress=true
+#
+# Çıktı: her host için PORT + EGRESS + Vault + DNS + NTP + peer sonucu; sonra
+# cluster tarafı (cluster→VM / ingress / Vault / K8s API / KMS / DNS) + nginx
+# BEKLEMEDE notları + toplam EKSİK listesi.
+# =============================================================================
+
+# ----------------------------------------------------------------------------
+# PLAY 0 — #8 SSH explicit (ansible kurulum erişimi): her data-layer + nginx
+#   host'a ping → hangi VM'de SSH AÇIK/KAPALI. ignore_unreachable → tek host
+#   SSH'siz olsa bile playbook DEVAM eder + raporlar (ulaşılamaz = ❌ talep et).
+# ----------------------------------------------------------------------------
+- name: "0 · #8 SSH explicit (ansible kurulum erişimi)"
+  hosts: "{{ preflight_data_groups | default('redis:rabbitmq:mongodb:oracle:seaweedfs:nfs:dragonfly:etcd') }}:apigateway"
+  gather_facts: false
+  become: false
+  ignore_unreachable: true
+  tasks:
+    - name: "[{{ inventory_hostname }}] #8 SSH ping"
+      ansible.builtin.ping:
+      register: _ssh
+      ignore_errors: true
+
+    - name: "[{{ inventory_hostname }}] #8 SSH SONUÇ"
+      ansible.builtin.debug:
+        msg: "#8 SSH :22 = {{ 'OK (AÇIK)' if (_ssh.ping is defined and _ssh.ping == 'pong') else 'KAPALI/ULAŞILAMAZ → SSH TALEP ET' }}"
+
+    - name: "[{{ inventory_hostname }}] #8 SSH eksiğini localhost fact'e topla"
+      ansible.builtin.set_fact:
+        _ssh_missing: "{{ (_ssh.ping is defined and _ssh.ping == 'pong') | ternary([], [inventory_hostname ~ ' SSH :22 talep et']) }}"
+      # ulaşılamaz host'ta da çalışsın diye localhost'a değil host'a yazıyoruz;
+      # ulaşılamazsa set_fact da skip olur → C'de hostvars'tan 'undefined' düşer (yine talep listesine alınır).
+      ignore_errors: true
+
+# ----------------------------------------------------------------------------
+# PLAY A — Data-layer host'ları (SSH ile, HOST ÜZERİNDE): VM-side egress/agent
+#   #1 ghcr egress · #6 VM→Vault · #10 VM→DNS · #11 VM→NTP · #13 VM↔peer
+#   + servis port'u LISTENING (local, rol-bazlı — DEĞİŞMEDİ, VALİDE)
+# ----------------------------------------------------------------------------
+- name: "A · Data-layer VM-side erişim (inventory-driven, host üzerinde)"
+  hosts: "{{ preflight_data_groups | default('redis:rabbitmq:mongodb:oracle:seaweedfs:nfs:dragonfly:etcd') }}"
+  gather_facts: false
+  become: false
+  vars:
+    check_egress: "{{ (check_egress | default(false)) | bool }}"
+    registry_hosts: "{{ preflight_registry_hosts | default(['ghcr.io', 'pkg-containers.githubusercontent.com']) }}"
+    # ROL → servis port host-var adları (SMP konvansiyonu; PORT DEĞERLERİ inventory'den gelir).
+    # group_vars'ta preflight_role_ports ile override edilebilir (Play B ile ORTAK).
+    role_ports: "{{ preflight_role_ports | default(_default_role_ports) }}"
+    _default_role_ports:
+      redis:     ['redis_port', 'redis_sentinel_port']
+      rabbitmq:  ['rabbitmq_port', 'rabbitmq_mgmt_port']
+      mongodb:   ['mongodb_port']
+      oracle:    ['oracle_listener_port']
+      dragonfly: ['dragonfly_port']
+      seaweedfs: ['seaweedfs_master_port', 'seaweedfs_volume_port', 'seaweedfs_filer_port', 's3_port']
+      etcd:      ['etcd_client_port']
+      nfs:       ['nfs_port']
+      kafka:     ['kafka_port']
+      clickhouse: ['clickhouse_http_port', 'clickhouse_tcp_port']
+    # #6 — VM → AKS Vault NodePort (vault-agent cert injection)
+    vault_hosts: "{{ preflight_vault_nodeport_hosts | default([]) }}"
+    vault_nodeport: "{{ preflight_vault_nodeport | default(30820) }}"
+    # #10 — VM → DNS çözüm hedefi (public host ya da ayrı probe host)
+    dns_probe_host: "{{ preflight_dns_probe_host | default((preflight_public_hosts | default([]) | first) | default('')) }}"
+    # #11 — VM → NTP (best-effort UDP)
+    ntp_host: "{{ preflight_ntp_host | default('') }}"
+    # #13 — data-layer VM ↔ VM replikasyon portları (rol bazlı)
+    replication_ports: "{{ preflight_replication_ports | default(_default_repl_ports) }}"
+    _default_repl_ports:
+      redis:    [6379, 26379]
+      rabbitmq: [4369, 5672, 25672]
+      mongodb:  [27017]
+  tasks:
+    # --- servis port'u LISTENING (local) — VALİDE rol-bazlı türetme, DEĞİŞMEDİ ---
+    - name: "Inventory'den ROL-bazlı servis port'larını topla (group_names → role_ports → host_vars)"
+      ansible.builtin.set_fact:
+        _svc_ports: >-
+          {{ group_names | map('extract', role_ports) | select('defined') | sum(start=[])
+             | map('extract', hostvars[inventory_hostname]) | select('defined')
+             | map('int') | unique | sort }}
+
+    - name: "[{{ inventory_hostname }}] servis port'ları LISTENING mı (local)"
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ item }}"
+        timeout: 4
+        state: started
+      loop: "{{ _svc_ports }}"
+      register: _ports
+      failed_when: false
+      changed_when: false
+
+    # --- #1 VM → registry egress (ghcr — Seçenek B) ---
+    - name: "[{{ inventory_hostname }}] #1 VM → registry EGRESS (ghcr — Seçenek B)"
+      ansible.builtin.uri:
+        url: "https://{{ item }}/v2/"
+        method: HEAD
+        status_code: [200, 401, 403, 404, 400]
+        timeout: 6
+      loop: "{{ registry_hosts }}"
+      register: _egr
+      failed_when: false
+      changed_when: false
+      when: check_egress
+
+    # --- #6 VM → AKS Vault NodePort (vault-agent cert injection) ---
+    - name: "[{{ inventory_hostname }}] #6 VM → Vault NodePort {{ vault_nodeport }}"
+      ansible.builtin.wait_for:
+        host: "{{ item }}"
+        port: "{{ vault_nodeport }}"
+        timeout: 5
+        state: started
+      loop: "{{ vault_hosts }}"
+      register: _vm_vault
+      failed_when: false
+      changed_when: false
+      when: vault_hosts | length > 0
+
+    # --- #10 VM → DNS çözümü (host üzerinde getent) ---
+    - name: "[{{ inventory_hostname }}] #10 VM → DNS çözümü ({{ dns_probe_host }})"
+      ansible.builtin.command: "getent hosts {{ dns_probe_host }}"
+      register: _vm_dns
+      failed_when: false
+      changed_when: false
+      when: dns_probe_host | length > 0
+
+    # --- #11 VM → NTP :123/udp (best-effort; doğrulanamazsa INFO) ---
+    - name: "[{{ inventory_hostname }}] #11 VM → NTP {{ ntp_host }}:123/udp (best-effort)"
+      ansible.builtin.shell: "timeout 3 bash -c 'cat < /dev/null > /dev/udp/{{ ntp_host }}/123' && echo OPEN || echo INFO"
+      register: _vm_ntp
+      failed_when: false
+      changed_when: false
+      when: ntp_host | length > 0
+
+    # --- #13 VM ↔ peer (replikasyon) — SADECE kendi rolündeki DİĞER VM'lere ---
+    #   _repl_roles = host'un replication_ports'ta tanımlı rolleri (redis/rabbitmq/mongodb).
+    #   Peer port'ları = o rollerin port'ları; peer host'ları = AYNI rol gruplarının
+    #   üyeleri (KENDİ HARİÇ) — başka rolün VM'leri DAHİL EDİLMEZ.
+    - name: "[{{ inventory_hostname }}] #13 peer (replikasyon) hedeflerini kur (rol-bazlı)"
+      ansible.builtin.set_fact:
+        _peer_targets: >-
+          {{ (_repl_roles | map('extract', replication_ports) | select('defined') | sum(start=[]) | unique)
+             | product(
+                 _repl_roles | map('extract', groups) | select('defined') | sum(start=[]) | unique
+                 | difference([inventory_hostname])
+                 | map('extract', hostvars, 'ansible_host') | select('defined') | list
+               )
+             | map('list') | list }}
+      vars:
+        _repl_roles: "{{ group_names | select('in', replication_ports.keys() | list) | list }}"
+
+    - name: "[{{ inventory_hostname }}] #13 VM → peer port reachability"
+      ansible.builtin.wait_for:
+        host: "{{ item.1 }}"
+        port: "{{ item.0 }}"
+        timeout: 4
+        state: started
+      loop: "{{ _peer_targets }}"
+      loop_control: { label: "{{ item.1 }}:{{ item.0 }}" }
+      register: _peer
+      failed_when: false
+      changed_when: false
+      when: _peer_targets | length > 0
+
+    # --- SONUÇ (VM-side) ---
+    - name: "[{{ inventory_hostname }}] SONUÇ (VM-side)"
+      ansible.builtin.debug:
+        msg: >-
+          PORTS: {% for r in _ports.results | default([]) %}{{ r.item }}={{ 'OK' if (r.elapsed is defined and not (r.failed | default(false))) else 'KAPALI/DOWN' }} {% endfor %}
+          {% if check_egress %}|| EGRESS: {% for r in _egr.results | default([]) %}{{ r.item }}={{ 'OK(' ~ r.status ~ ')' if (r.status | default(-1) | int) > 0 else 'KAPALI→TALEP' }} {% endfor %}{% endif %}
+          {% if vault_hosts | length > 0 %}|| VAULT→{{ vault_nodeport }}: {% for r in _vm_vault.results | default([]) %}{{ r.item }}={{ 'OK' if not (r.failed | default(false)) else 'KAPALI' }} {% endfor %}{% endif %}
+          {% if dns_probe_host | length > 0 %}|| DNS({{ dns_probe_host }})={{ 'OK' if (_vm_dns.rc | default(1)) == 0 else 'YOK' }} {% endif %}
+          {% if ntp_host | length > 0 %}|| NTP({{ ntp_host }})={{ (_vm_ntp.stdout | default('INFO')) | trim }} {% endif %}
+          {% if _peer_targets | default([]) | length > 0 %}|| PEER: {% for r in _peer.results | default([]) %}{{ r.item.1 }}:{{ r.item.0 }}={{ 'OK' if not (r.failed | default(false)) else 'KAPALI' }} {% endfor %}{% endif %}
+
+    # --- Eksikleri localhost'ta topla (rapor için) ---
+    - name: "Eksikleri localhost'ta topla (rapor için)"
+      ansible.builtin.set_fact:
+        _host_missing: >-
+          {{ (_ports.results | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^(.*)$', inventory_hostname ~ ' port \\1') | list)
+             + (check_egress | ternary((_egr.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$', inventory_hostname ~ ' egress→\\1') | list), []))
+             + ((vault_hosts | length > 0) | ternary((_vm_vault.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^(.*)$', inventory_hostname ~ ' →Vault \\1:' ~ vault_nodeport) | list), []))
+             + (((dns_probe_host | length > 0) and ((_vm_dns.rc | default(0)) != 0)) | ternary([inventory_hostname ~ ' →DNS ' ~ dns_probe_host], []))
+             + (((_peer_targets | default([]) | length > 0)) | ternary((_peer.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^.*$', inventory_hostname ~ ' →peer') | list), [])) }}
+
+# ----------------------------------------------------------------------------
+# PLAY B — Cluster tarafı (smp-sre/jump = cluster perspektifi)
+#   #2-5 cluster → VM servis portları (rol-bazlı) · #1 cluster → ghcr
+#   #7 ingress hedef · #6 Vault NodePort · #9 K8s API · #14 AWS KMS · #10 DNS
+# ----------------------------------------------------------------------------
+- name: "B · Cluster-side erişim (smp-sre/jump perspektifi)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    registry_hosts: "{{ preflight_registry_hosts | default(['ghcr.io', 'pkg-containers.githubusercontent.com']) }}"
+    # Play A ile ORTAK rol → port haritası (cluster → VM hedeflerini kurmak için).
+    role_ports: "{{ preflight_role_ports | default(_default_role_ports) }}"
+    _default_role_ports:
+      redis:     ['redis_port', 'redis_sentinel_port']
+      rabbitmq:  ['rabbitmq_port', 'rabbitmq_mgmt_port']
+      mongodb:   ['mongodb_port']
+      oracle:    ['oracle_listener_port']
+      dragonfly: ['dragonfly_port']
+      seaweedfs: ['seaweedfs_master_port', 'seaweedfs_volume_port', 'seaweedfs_filer_port', 's3_port']
+      etcd:      ['etcd_client_port']
+      nfs:       ['nfs_port']
+      kafka:     ['kafka_port']
+      clickhouse: ['clickhouse_http_port', 'clickhouse_tcp_port']
+    data_groups_csv: "{{ preflight_data_groups | default('redis:rabbitmq:mongodb:oracle:seaweedfs:nfs:dragonfly:etcd') }}"
+    ingress_ip: "{{ preflight_ingress_ip | default('') }}"
+    ingress_ports: "{{ preflight_ingress_ports | default([80, 443]) }}"
+    vault_hosts: "{{ preflight_vault_nodeport_hosts | default([]) }}"
+    vault_nodeport: "{{ preflight_vault_nodeport | default(30820) }}"
+    public_hosts: "{{ preflight_public_hosts | default([]) }}"
+    k8s_api: "{{ preflight_k8s_api | default('') }}"
+    k8s_api_port: "{{ preflight_k8s_api_port | default(6443) }}"
+    kms_endpoint: "{{ preflight_kms_endpoint | default('') }}"
+    # (3) Captcha egress (reCAPTCHA siteverify) — gated
+    captcha_check: "{{ (preflight_captcha_check | default(false)) | bool }}"
+    captcha_hosts: "{{ preflight_captcha_hosts | default(['www.google.com', 'www.recaptcha.net']) }}"
+    # (5) Gerçek public DNS resolver + beklenen hedef (interim ingress/LB IP)
+    public_resolver: "{{ preflight_public_resolver | default('') }}"
+    interim_target: "{{ customer_interim_test_dns_target | default(preflight_ingress_ip | default('')) }}"
+    # #15 ClamAV freshclam imza mirror'ı (cluster → mirror :443)
+    clamav_hosts: "{{ preflight_clamav_hosts | default(['database.clamav.net']) }}"
+  tasks:
+    # --- #2-5 cluster → data-layer VM servis portları (rol-bazlı, inventory'den) ---
+    # Her data-layer host için: o host'un grup(lar)ından role_ports → host_var port
+    # değerleri → (ansible_host, port) hedefi. redis→6379/26379, oracle→1521 (KENDİ rolü).
+    - name: "#2-5 cluster → VM servis port hedeflerini kur (rol-bazlı, inventory'den)"
+      ansible.builtin.set_fact:
+        _cluster_targets: >-
+          {{ _cluster_targets | default([]) + [
+               {
+                 'host': hostvars[item].ansible_host | default(item),
+                 'name': item,
+                 'ports': (hostvars[item].group_names | map('extract', role_ports) | select('defined') | sum(start=[])
+                           | map('extract', hostvars[item]) | select('defined') | map('int') | unique | sort)
+               }
+             ] }}
+      loop: "{{ groups['all'] | select('in', (data_groups_csv.split(':') | map('extract', groups) | select('defined') | sum(start=[]) | unique)) | list }}"
+      loop_control: { label: "{{ item }}" }
+
+    - name: "#2-5 cluster → VM servis portu wait_for"
+      ansible.builtin.wait_for:
+        host: "{{ item.0.host }}"
+        port: "{{ item.1 }}"
+        timeout: 4
+        state: started
+      loop: "{{ _cluster_targets | default([]) | subelements('ports') }}"
+      loop_control: { label: "{{ item.0.name }}({{ item.0.host }}):{{ item.1 }}" }
+      register: _csvc
+      failed_when: false
+      changed_when: false
+      when: (_cluster_targets | default([])) | length > 0
+
+    # --- #1 cluster → ghcr egress ---
+    - name: "#1 cluster → registry EGRESS (ghcr)"
+      ansible.builtin.uri:
+        url: "https://{{ item }}/v2/"
+        method: HEAD
+        status_code: [200, 401, 403, 404, 400]
+        timeout: 6
+      loop: "{{ registry_hosts }}"
+      register: _cegr
+      failed_when: false
+      changed_when: false
+
+    # --- #7 ingress port'ları (nginx → cluster ingress hedefi) ---
+    - name: "#7 Ingress port'ları ({{ ingress_ip }})"
+      ansible.builtin.wait_for: { host: "{{ ingress_ip }}", port: "{{ item }}", timeout: 4 }
+      loop: "{{ ingress_ports }}"
+      register: _ing
+      failed_when: false
+      changed_when: false
+      when: ingress_ip | length > 0
+
+    # --- #6 Vault NodePort (her worker) ---
+    - name: "#6 Vault NodePort (her worker)"
+      ansible.builtin.uri: { url: "http://{{ item }}:{{ vault_nodeport }}/v1/sys/health", timeout: 5, status_code: [200, 429, 472, 473, 501, 503] }
+      loop: "{{ vault_hosts }}"
+      register: _vault
+      failed_when: false
+      changed_when: false
+      when: vault_hosts | length > 0
+
+    # --- #9 K8s API :6443 (install src → API) ---
+    - name: "#9 K8s API ({{ k8s_api }}:{{ k8s_api_port }})"
+      ansible.builtin.wait_for: { host: "{{ k8s_api }}", port: "{{ k8s_api_port }}", timeout: 5 }
+      register: _k8s
+      failed_when: false
+      changed_when: false
+      when: k8s_api | length > 0
+
+    - name: "#9 K8s API — BEKLEMEDE (endpoint verilmedi)"
+      ansible.builtin.debug:
+        msg: "#9 K8s API :{{ k8s_api_port }} — BEKLEMEDE, preflight_k8s_api verilmedi (INFO). AKS hcp FQDN gelince doldur."
+      when: k8s_api | length == 0
+
+    # --- #14 AWS KMS auto-unseal (Vault pod → KMS :443) ---
+    - name: "#14 cluster → AWS KMS ({{ kms_endpoint }})"
+      ansible.builtin.uri:
+        url: "https://{{ kms_endpoint }}/"
+        method: HEAD
+        status_code: [200, 400, 403, 404, 301, 302]
+        timeout: 6
+      register: _kms
+      failed_when: false
+      changed_when: false
+      when: kms_endpoint | length > 0
+
+    - name: "#14 AWS KMS — BEKLEMEDE (KMS endpoint verilmedi)"
+      ansible.builtin.debug:
+        msg: "#14 AWS KMS auto-unseal — BEKLEMEDE, KMS endpoint verilmedi (INFO). Migros Vault Raft+Shamir → KMS YOK."
+      when: kms_endpoint | length == 0
+
+    # --- #10 Public DNS çözümü (interim — in-cluster getent: CoreDNS/etc-hosts) ---
+    - name: "#10 Public DNS çözümü (INTERIM — in-cluster getent)"
+      ansible.builtin.command: "getent hosts {{ item }}"
+      loop: "{{ public_hosts }}"
+      register: _dns
+      failed_when: false
+      changed_when: false
+      when: public_hosts | length > 0
+
+    # --- (5) GERÇEK public DNS: ayrı resolver'dan çöz + beklenen hedefe eşleşme ---
+    - name: "(5) GERÇEK public DNS ({{ public_resolver }}) — her host"
+      ansible.builtin.command: "dig +short +time=3 +tries=1 @{{ public_resolver }} {{ item }} A"
+      loop: "{{ public_hosts }}"
+      register: _realdns
+      failed_when: false
+      changed_when: false
+      when:
+        - public_hosts | length > 0
+        - public_resolver | length > 0
+
+    - name: "(5) GERÇEK public DNS — BEKLEMEDE (resolver verilmedi)"
+      ansible.builtin.debug:
+        msg: >-
+          (5) GERÇEK public DNS — BEKLEMEDE, preflight_public_resolver boş. INTERIM (in-cluster
+          CoreDNS/etc-hosts → {{ interim_target }}) yukarıda kontrol edildi; gerçek DNS A kayıtları
+          ({{ public_hosts | join(', ') }}) → nginx LB/ingress için müşteriden istenecek (TBD).
+      when: public_resolver | length == 0
+
+    - name: "(5) GERÇEK public DNS SONUÇ + hedef eşleşmesi"
+      ansible.builtin.debug:
+        msg: >-
+          (5) GERÇEK DNS:{% for r in _realdns.results | default([]) %} {{ r.item }}={% set ips = (r.stdout_lines | default([]) | select('match','^[0-9]') | list) %}{% if ips | length == 0 %}YOK(⚠ interim: {{ interim_target }}){% elif interim_target in ips %}OK→{{ ips | join(',') }}{% else %}❌YANLIŞ-HEDEF({{ ips | join(',') }} ≠ {{ interim_target }}){% endif %}{% endfor %}
+      when:
+        - public_hosts | length > 0
+        - public_resolver | length > 0
+
+    # --- (3) Captcha egress: cluster → reCAPTCHA siteverify (gated) ---
+    - name: "(3) Captcha egress → reCAPTCHA siteverify ({{ captcha_hosts | join(', ') }})"
+      ansible.builtin.uri:
+        url: "https://{{ item }}/"
+        method: HEAD
+        status_code: [200, 301, 302, 400, 403, 404, 405]
+        timeout: 6
+      loop: "{{ captcha_hosts }}"
+      register: _captcha
+      failed_when: false
+      changed_when: false
+      when: captcha_check
+
+    - name: "(3) Captcha — INFO (captcha kapalı)"
+      ansible.builtin.debug:
+        msg: >-
+          (3) Captcha egress — INFO, preflight_captcha_check=false (IS LOGIN_CAPTCHA_ENABLED=0/kapalı,
+          reCAPTCHA siteverify egress'i GEREKMEZ). Captcha açılırsa true yap → www.google.com + www.recaptcha.net :443 kontrol edilir.
+      when: not captcha_check
+
+    # --- #15 ClamAV freshclam egress: cluster → imza mirror :443 ---
+    - name: "#15 ClamAV freshclam egress → imza mirror ({{ clamav_hosts | join(', ') }}):443"
+      ansible.builtin.uri:
+        url: "https://{{ item }}/"
+        method: HEAD
+        status_code: [200, 301, 302, 400, 401, 403, 404, 405]   # ulaşılabilir = herhangi HTTP yanıtı
+        timeout: 6
+      loop: "{{ clamav_hosts }}"
+      register: _clamav
+      failed_when: false
+      changed_when: false
+      when: clamav_hosts | length > 0
+
+    # --- SONUÇ (cluster-side) ---
+    - name: "Cluster-side SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          SVC(cluster→VM):{% for r in _csvc.results | default([]) %} {{ r.item.0.name }}:{{ r.item.1 }}={{ 'OK' if not (r.failed | default(false)) else 'KAPALI' }}{% endfor %}
+          || GHCR:{% for r in _cegr.results | default([]) %} {{ r.item }}={{ 'OK(' ~ r.status ~ ')' if (r.status | default(-1) | int) > 0 else 'KAPALI→TALEP' }}{% endfor %}
+          || INGRESS {{ ingress_ip }}:{% for r in _ing.results | default([]) %} {{ r.item }}={{ 'OK' if not (r.failed | default(false)) else 'KAPALI' }}{% endfor %}
+          || VAULT:{% for r in _vault.results | default([]) %} {{ r.item }}={{ 'OK' if (r.status | default(0)) else 'KAPALI' }}{% endfor %}
+          {% if k8s_api | length > 0 %}|| K8S-API {{ k8s_api }}:{{ k8s_api_port }}={{ 'OK' if not (_k8s.failed | default(true)) else 'KAPALI' }}{% endif %}
+          {% if kms_endpoint | length > 0 %}|| KMS({{ kms_endpoint }})={{ 'OK(' ~ _kms.status ~ ')' if (_kms.status | default(-1) | int) > 0 else 'KAPALI→TALEP' }}{% endif %}
+          {% if captcha_check %}|| CAPTCHA:{% for r in _captcha.results | default([]) %} {{ r.item }}={{ 'OK(' ~ r.status ~ ')' if (r.status | default(-1) | int) > 0 else 'KAPALI→TALEP' }}{% endfor %}{% endif %}
+          {% if clamav_hosts | length > 0 %}|| CLAMAV:{% for r in _clamav.results | default([]) %} {{ r.item }}={{ 'OK(' ~ r.status ~ ')' if (r.status | default(-1) | int) > 0 else 'KAPALI→TALEP' }}{% endfor %}{% endif %}
+          || DNS:{% for r in _dns.results | default([]) %} {{ r.item }}={{ 'OK' if r.rc == 0 else 'YOK' }}{% endfor %}
+
+    # --- Cluster-side eksikleri topla (rapor için) ---
+    - name: "Cluster-side eksikleri localhost fact'e topla"
+      ansible.builtin.set_fact:
+        _cluster_missing: >-
+          {{ (_csvc.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^.*$','cluster→VM svc port KAPALI') | list)
+             + (_cegr.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$','cluster→ghcr \\1') | list)
+             + (_ing.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^(.*)$','ingress ' ~ ingress_ip ~ ':\\1') | list)
+             + (_vault.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$','Vault NodePort \\1:' ~ vault_nodeport) | list)
+             + (((k8s_api | length > 0) and (_k8s.failed | default(true))) | ternary(['K8s API ' ~ k8s_api ~ ':' ~ k8s_api_port], []))
+             + (((kms_endpoint | length > 0) and ((_kms.status | default(-1) | int) <= 0)) | ternary(['AWS KMS ' ~ kms_endpoint], []))
+             + (captcha_check | ternary((_captcha.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$','captcha egress→\\1') | list), []))
+             + ((clamav_hosts | length > 0) | ternary((_clamav.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$','ClamAV freshclam egress→\\1:443 (virüs-def güncellenemez)') | list), []))
+             + (_dns.results | default([]) | selectattr('rc','defined') | selectattr('rc','ne',0) | map(attribute='item') | map('regex_replace','^(.*)$','DNS interim \\1') | list)
+             + ((public_resolver | length > 0) | ternary(
+                 (_realdns.results | default([])
+                  | rejectattr('stdout', 'search', interim_target | regex_escape) | map(attribute='item') | list
+                  | map('regex_replace','^(.*)$','GERÇEK DNS \\1 (yok/yanlış hedef ≠ ' ~ interim_target ~ ')') | list), [])) }}
+
+# ----------------------------------------------------------------------------
+# PLAY B2 — (2) DB credential AUTH + yetki kontrolü (provider-aware, gated)
+#   Sadece port DEĞİL: gerçekten BAĞLAN + SELECT 1 çalıştır. Provider inventory'den
+#   (oracle grubu varsa Oracle; pg/mssql benzer). DB-client'lı host'a delegate
+#   (smp-sre pod'unda python oracledb var). Creds/client yoksa INFO (FAIL ETME).
+# ----------------------------------------------------------------------------
+- name: "B2 · (2) DB credential AUTH + yetki kontrolü (provider-aware)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    db_auth_check: "{{ (preflight_db_auth_check | default(false)) | bool }}"
+    db_client_host: "{{ preflight_db_client_host | default('') }}"
+    # Provider inventory'den: oracle grubu doluysa oracle, değilse sql_db_type.
+    db_provider: "{{ (groups['oracle'] | default([]) | length > 0) | ternary('oracle', (sql_db_type | default('postgres'))) }}"
+    db_host: "{{ oracle_host | default(oracle_scan_host | default('')) }}"
+    db_port: "{{ oracle_port | default(1521) }}"
+    db_service: "{{ oracle_service_name | default('SMS') }}"
+    # User: explicit override > oracle_service_users.identity (SMPIDENTITY) > boş
+    db_user: "{{ (preflight_db_user | default('') | length > 0) | ternary(preflight_db_user | default(''), (oracle_service_users.identity | default(''))) }}"
+    # Password: explicit override > Vault lookup (best-effort) > boş → INFO
+    db_password: "{{ preflight_db_password | default('') }}"
+    db_select: "{{ (db_provider == 'oracle') | ternary('SELECT 1 FROM dual', 'SELECT 1') }}"
+  tasks:
+    - name: "(2) DB AUTH — gate/önkoşul değerlendirmesi"
+      ansible.builtin.set_fact:
+        _db_runnable: "{{ db_auth_check and (db_user | length > 0) and (db_password | length > 0) and (db_host | length > 0) }}"
+
+    - name: "(2) DB AUTH — INFO (atlandı: check kapalı ya da cred/client eksik)"
+      ansible.builtin.debug:
+        msg: >-
+          (2) DB AUTH ({{ db_provider }}) — INFO/ATLANDI.
+          {% if not db_auth_check %}preflight_db_auth_check=false (açmak için true yap).{% endif %}
+          {% if db_user | length == 0 %} user boş (preflight_db_user ya da oracle_service_users.identity ver).{% endif %}
+          {% if db_password | length == 0 %} password boş (preflight_db_password ver ya da Vault smp/data_layer/sql_default'tan çek).{% endif %}
+          NASIL ÇALIŞTIRILIR: preflight_db_auth_check=true + preflight_db_client_host=<smp-sre pod>
+          (python oracledb kurulu) + preflight_db_user=SMPIDENTITY + preflight_db_password=<Vault sql_default | Migros not <Vault:_infra/oracle_user_password>>.
+          Hedef {{ db_host }}:{{ db_port }}/{{ db_service }} → '{{ db_select }}'.
+      when: not _db_runnable
+
+    # Oracle: python oracledb ile bağlan + SELECT 1 FROM dual. DB-client'lı host'a delegate.
+    - name: "(2) DB AUTH — Oracle bağlan + {{ db_select }} (delegate: {{ db_client_host | default('localhost') }})"
+      ansible.builtin.command:
+        cmd: >-
+          python3 -c "import oracledb,sys;
+          c=oracledb.connect(user='{{ db_user }}', password='{{ db_password }}',
+          dsn='{{ db_host }}:{{ db_port }}/{{ db_service }}');
+          cur=c.cursor(); cur.execute('{{ db_select }}'); print('AUTH_OK', cur.fetchone()); c.close()"
+      delegate_to: "{{ (db_client_host | length > 0) | ternary(db_client_host, 'localhost') }}"
+      register: _db_oracle
+      failed_when: false
+      changed_when: false
+      when:
+        - _db_runnable
+        - db_provider == 'oracle'
+
+    # PG/MSSQL: psql/sqlcmd benzer (provider-aware) — client'a göre delegate.
+    - name: "(2) DB AUTH — PostgreSQL bağlan + SELECT 1 (delegate)"
+      ansible.builtin.command:
+        cmd: "psql 'host={{ db_host }} port={{ db_port }} user={{ db_user }} password={{ db_password }} dbname={{ db_service }}' -tAc 'SELECT 1'"
+      delegate_to: "{{ (db_client_host | length > 0) | ternary(db_client_host, 'localhost') }}"
+      register: _db_pg
+      failed_when: false
+      changed_when: false
+      when:
+        - _db_runnable
+        - db_provider in ['postgres', 'postgresql']
+
+    - name: "(2) DB AUTH — SONUÇ + eksik tespiti"
+      ansible.builtin.set_fact:
+        _db_result: >-
+          {{ (db_provider == 'oracle') | ternary(_db_oracle, _db_pg) | default({}) }}
+      when: _db_runnable
+
+    - name: "(2) DB AUTH SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          (2) DB AUTH ({{ db_provider }}) {{ db_user }}@{{ db_host }}:{{ db_port }}/{{ db_service }} =
+          {% set rc = (_db_result.rc | default(1)) %}{% set out = (_db_result.stdout | default('')) ~ (_db_result.stderr | default('')) %}
+          {% if rc == 0 and ('AUTH_OK' in out or out is search('^\\s*1')) %}OK (bağlandı + SELECT çalıştı — user/pwd YETKİLİ)
+          {% elif (out is search('ORA-01017')) or (out is search('password authentication failed')) or (out is search('invalid username')) %}❌ AUTH HATASI (user/pwd YANLIŞ ya da YETKİSİZ)
+          {% elif (out is search('ORA-00942')) or (out is search('permission denied')) or (out is search('insufficient priv')) %}⚠ BAĞLANDI ama YETKİ YOK (login OK, SELECT yetkisi eksik)
+          {% else %}❌ BAŞARISIZ ({{ (out | trim)[:120] }}){% endif %}
+      when: _db_runnable
+
+    - name: "(2) DB AUTH eksiğini localhost fact'e topla"
+      ansible.builtin.set_fact:
+        _db_missing: >-
+          {{ [] if (not _db_runnable)
+             else (
+               ((_db_result.rc | default(1)) == 0 and (('AUTH_OK' in ((_db_result.stdout | default('')) ~ (_db_result.stderr | default('')))) or (((_db_result.stdout | default('')) ~ (_db_result.stderr | default(''))) is search('^\\s*1'))))
+               | ternary([], ['DB AUTH ' ~ db_provider ~ ' ' ~ db_user ~ '@' ~ db_host ~ ' — user/pwd yetkisiz/yanlış (talep et)'])
+             ) }}
+
+    # ------------------------------------------------------------------------
+    # (4) Domain TLS sertifikası — *.migrosduyuru.com VAR MI + GEÇERLİ Mİ
+    #   Vault smp/certificates/apgw_tls (certificate/private_key/ca_chain) → openssl ile
+    #   subject/SAN + notAfter doğrula. Vault+openssl smp-sre'de → o host'a delegate.
+    # ------------------------------------------------------------------------
+    - name: "(4) Cert — gate (vault path verildi mi)"
+      ansible.builtin.set_fact:
+        _cert_runnable: "{{ (cert_vault_path | length > 0) }}"
+      vars:
+        cert_vault_path: "{{ preflight_cert_vault_path | default('') }}"
+
+    - name: "(4) Cert — INFO (Vault path boş → atla)"
+      ansible.builtin.debug:
+        msg: >-
+          (4) Domain TLS cert — INFO/ATLANDI, preflight_cert_vault_path boş.
+          Açmak için: preflight_cert_vault_path=smp/certificates/apgw_tls + preflight_db_client_host=<smp-sre>
+          (Vault+openssl kurulu). Beklenen wildcard: *.{{ customer_domain | default('') }} ({{ preflight_public_hosts | default([]) | join(', ') }}).
+      when: not _cert_runnable
+
+    # Vault'tan cert'i çek + openssl ile subject/SAN/notAfter — delegate (smp-sre)
+    - name: "(4) Cert — Vault'tan oku + openssl doğrula (delegate: {{ cert_client_host }})"
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          vault kv get -field=certificate {{ cert_vault_path }} 2>/dev/null
+          | openssl x509 -noout -subject -ext subjectAltName -enddate -checkend {{ (cert_warn_days | int) * 86400 }} 2>&1;
+          echo "RC=$?"
+      args: { executable: /bin/bash }
+      delegate_to: "{{ cert_client_host }}"
+      register: _cert
+      failed_when: false
+      changed_when: false
+      vars:
+        cert_vault_path: "{{ preflight_cert_vault_path | default('') }}"
+        cert_warn_days: "{{ preflight_cert_expiry_warn_days | default(30) }}"
+        cert_client_host: "{{ (preflight_db_client_host | length > 0) | ternary(preflight_db_client_host, 'localhost') }}"
+      when: _cert_runnable
+
+    - name: "(4) Cert SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          (4) TLS cert ({{ preflight_cert_vault_path }}) =
+          {% set out = (_cert.stdout | default('')) ~ (_cert.stderr | default('')) %}
+          {% set wild = '*.' ~ (customer_domain | default('')) %}
+          {% if 'subject=' not in out %}❌ Vault'ta cert YOK ya da okunamadı → wildcard cert yüklenmemiş, müşteriden iste
+          {% elif 'Certificate will expire' in out %}❌ cert SÜRESİ DOLMUŞ/<{{ preflight_cert_expiry_warn_days }}gün → yenile{{ ' (SAN ' ~ wild ~ ' eşleşmiyor)' if (wild not in out) else '' }}
+          {% elif (wild not in out) and ((preflight_public_hosts | default([]) | select('in', out) | list | length) == 0) %}⚠ cert GEÇERLİ ama SAN {{ wild }} / public host'larla EŞLEŞMİYOR → yanlış cert
+          {% else %}OK (cert var, SAN {{ wild }} eşleşti, süresi >{{ preflight_cert_expiry_warn_days }}gün){% endif %}
+      when: _cert_runnable
+
+    - name: "(4) Cert eksiğini localhost fact'e topla"
+      ansible.builtin.set_fact:
+        _cert_missing: >-
+          {{ [] if (not _cert_runnable)
+             else ((('subject=' in ((_cert.stdout | default('')) ~ (_cert.stderr | default('')))) and ('Certificate will expire' not in ((_cert.stdout | default('')) ~ (_cert.stderr | default(''))))
+                    and (('*.' ~ (customer_domain | default(''))) in ((_cert.stdout | default('')) ~ (_cert.stderr | default('')))))
+                   | ternary([], ['TLS cert *.' ~ (customer_domain | default('')) ~ ' yok/süresi-dolmuş/yanlış-SAN (' ~ preflight_cert_vault_path ~ ') → müşteriden iste'])) }}
+
+# ----------------------------------------------------------------------------
+# PLAY C — nginx (Azure-TBD) DOKÜMANTASYON + bounce/SSH/kubectl notları + ÖZET
+#   #7 nginx→ingress · #6 nginx→Vault · nginx INBOUND (TBD) · #12 bounce · #8 SSH · #9 kubectl
+# ----------------------------------------------------------------------------
+- name: "C · nginx (Azure-TBD) dokümantasyon + ÖZET"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ingress_ip: "{{ preflight_ingress_ip | default('') }}"
+    ingress_ports: "{{ preflight_ingress_ports | default([80, 443]) }}"
+    vault_nodeport: "{{ preflight_vault_nodeport | default(30820) }}"
+    nginx_web: "{{ preflight_nginx_inbound_web_ports | default([80, 443]) }}"
+    nginx_smtp: "{{ preflight_nginx_inbound_smtp_ports | default([25, 465, 587]) }}"
+    nginx_mail: "{{ (preflight_nginx_mail_enabled | default(false)) | bool }}"
+    bounce_hosts: "{{ preflight_bounce_hosts | default([]) }}"
+  tasks:
+    # --- nginx INBOUND (internet → nginx) — BEKLEMEDE/TBD ---
+    - name: "nginx INBOUND (internet → nginx) — BEKLEMEDE/TBD"
+      ansible.builtin.debug:
+        msg: >-
+          [BEKLEMEDE/TBD] nginx INBOUND web {{ nginx_web }}
+          {% if nginx_mail %}+ SMTP/bounce {{ nginx_smtp }} (mail AÇIK){% else %}(+ SMTP/bounce {{ nginx_smtp }} — mail KAPALI, smp_mta_enabled=false){% endif %}
+          — nginx Azure'a taşınıyor; kurulunca Azure NSG'de + bu playbook'a nginx grubu eklenince kontrol edilecek.
+
+    # --- nginx → ingress (#7 hedefi) — BEKLEMEDE/TBD ---
+    - name: "nginx → ingress {{ ingress_ip }}:{{ ingress_ports }} (#7) — BEKLEMEDE/TBD"
+      ansible.builtin.debug:
+        msg: >-
+          [BEKLEMEDE/TBD] nginx → cluster ingress {{ ingress_ip }}:{{ ingress_ports }} (#7)
+          — nginx Azure'a taşınıyor; kurulunca Azure NSG'de + nginx grubu eklenince kontrol edilecek.
+          (Play B ingress hedefini cluster'dan zaten test eder; nginx kaynaklı yön ayrıca açılmalı.)
+
+    # --- nginx → Vault NodePort (#6) — BEKLEMEDE/TBD ---
+    - name: "nginx → Vault NodePort {{ vault_nodeport }} (#6) — BEKLEMEDE/TBD"
+      ansible.builtin.debug:
+        msg: >-
+          [BEKLEMEDE/TBD] nginx → AKS Vault NodePort {{ vault_nodeport }} (#6, vault-agent cert)
+          — nginx Azure'a taşınıyor; kurulunca Azure NSG'de + nginx grubu eklenince kontrol edilecek.
+
+    # --- (4b) nginx :443'ten SUNULAN cert (TLS handshake) — BEKLEMEDE/TBD ---
+    - name: "(4b) nginx :443 SUNULAN cert (TLS handshake) — BEKLEMEDE/TBD"
+      ansible.builtin.debug:
+        msg: >-
+          [BEKLEMEDE/TBD] nginx/ingress :443'ten SUNULAN cert (openssl s_client → subject/expiry)
+          — nginx Azure'a kurulunca eklenecek. Vault'taki cert (4) ile sunulan cert'in EŞLEŞTİĞİ
+          o zaman doğrulanacak. (Şu an sadece Vault'taki kaynak cert kontrol ediliyor.)
+
+    # --- #12 bounce mailbox IMAP/POP (worker → mailbox) — INFO/optional ---
+    - name: "#12 bounce mailbox IMAP/POP reachability (worker → mailbox)"
+      ansible.builtin.wait_for:
+        host: "{{ item.0.host }}"
+        port: "{{ item.1 }}"
+        timeout: 5
+        state: started
+      loop: "{{ bounce_hosts | subelements('ports', skip_missing=True) }}"
+      loop_control: { label: "{{ item.0.host }}:{{ item.1 }}" }
+      register: _bounce
+      failed_when: false
+      changed_when: false
+      when: bounce_hosts | length > 0
+
+    - name: "#12 bounce — INFO (bounce host verilmedi)"
+      ansible.builtin.debug:
+        msg: "#12 bounce IMAP/POP (143/993, 110/995) — INFO, preflight_bounce_hosts boş (mail bounce kullanılmıyor)."
+      when: bounce_hosts | length == 0
+
+    - name: "#12 bounce SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          BOUNCE:{% for r in _bounce.results | default([]) %} {{ r.item.0.host }}:{{ r.item.1 }}={{ 'OK' if not (r.failed | default(false)) else 'KAPALI' }}{% endfor %}
+      when: bounce_hosts | length > 0
+
+    # --- #8 SSH + #9 kubectl — preflight zaten kullanıyor ---
+    - name: "#8 SSH :22 + #9 kubectl :6443 — preflight zaten kullanıyor"
+      ansible.builtin.debug:
+        msg: >-
+          #8 SSH :22 (install src → VM) ve #9 kubectl/K8s API :6443 — preflight bunları
+          ZATEN kullanıyor → bu playbook data-layer VM'lere SSH ile bağlandıysa #8 AÇIK;
+          Play B K8s API testi geçtiyse #9 AÇIK (preflight_k8s_api verilmişse).
+
+    # --- #8 SSH eksikleri: Play 0 hedef host'larından _ssh fact'i HİÇ set
+    #     edilmemiş (ulaşılamaz) ya da pong dönmemiş olanlar = SSH talep et. ---
+    - name: "#8 SSH eksiklerini tespit et (ulaşılamaz/pong-suz host'lar)"
+      ansible.builtin.set_fact:
+        _ssh_missing_all: >-
+          {{ (groups['all'] | select('in', _ssh_expected)
+              | reject('in', _ssh_ok_names)
+              | map('regex_replace', '^(.*)$', '\\1 SSH :22 ULAŞILAMAZ/KAPALI → talep et') | list) }}
+      vars:
+        _ssh_expected: >-
+          {{ (groups['redis'] | default([])) + (groups['rabbitmq'] | default([]))
+             + (groups['mongodb'] | default([])) + (groups['oracle'] | default([]))
+             + (groups['seaweedfs'] | default([])) + (groups['nfs'] | default([]))
+             + (groups['dragonfly'] | default([])) + (groups['etcd'] | default([]))
+             + (groups['apigateway'] | default([])) | unique }}
+        _ssh_ok_names: >-
+          {{ hostvars | dict2items
+             | selectattr('value._ssh', 'defined')
+             | selectattr('value._ssh.ping', 'defined')
+             | selectattr('value._ssh.ping', 'equalto', 'pong')
+             | map(attribute='key') | list }}
+
+    # --- ÖZET (tüm host'lardan + cluster-side + SSH + DB-AUTH eksikleri birleştir) ---
+    - name: "Tüm host'lardan + cluster-side + SSH + DB eksikleri birleştir"
+      ansible.builtin.set_fact:
+        _all_missing: >-
+          {{ (groups['all'] | map('extract', hostvars, '_host_missing') | select('defined') | map('list') | sum(start=[]))
+             + (_ssh_missing_all | default([]))
+             + (hostvars['localhost']['_cluster_missing'] | default([]))
+             + (hostvars['localhost']['_db_missing'] | default([]))
+             + (hostvars['localhost']['_cert_missing'] | default([]))
+             + ((bounce_hosts | length > 0) | ternary((_bounce.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^.*$','bounce KAPALI') | list), [])) }}
+
+    - name: "ÖZET"
+      ansible.builtin.debug:
+        msg: >-
+          {{ '✅ Eksik yok — tüm kontrol edilen erişimler OK (BEKLEMEDE/TBD kalemleri hariç: nginx-Azure #6/#7/inbound, ve boş bırakılan KMS/K8s-API/NTP/bounce INFO)'
+             if (_all_missing | length == 0)
+             else ('❌ EKSİK / TALEP EDİLECEK (' ~ (_all_missing | length) ~ '): ' ~ (_all_missing | join('  |  '))) }}

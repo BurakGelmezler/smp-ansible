@@ -2,8 +2,9 @@
 # =============================================================================
 # Migros — Data-Layer Inventory (CUSTOMER-MANAGED VMs)
 # =============================================================================
-# ⚠ Bu VM'ler MÜŞTERİ-YÖNETİMLİ ve KURULU (Redis 7.2.3 / RabbitMQ 4.1.0 /
-#   MongoDB 8.0.12 / Oracle 19.26). site.yml/sql.yml/nosql.yml/mq.yml ÇALIŞTIRMA
+# ⚠ Bu VM'ler MÜŞTERİ-YÖNETİMLİ ve KURULU (Redis 8.8.0 / RabbitMQ 4.3.2+Khepri /
+#   MongoDB 8.0.12 / Oracle 19.26). SMP bunları KURMAZ (app'ler wire-uyumlu).
+#   site.yml/sql.yml/nosql.yml/mq.yml ÇALIŞTIRMA
 #   (kurulu servisi yeniden kurar). Bu inventory yalnızca:
 #     - vault-agent cert injection:  ansible-playbook -i customers/migros/data.yml playbooks/vault-certificates.yml
 #     - sürüm/ayar doğrulama (ad-hoc):  ansible -i customers/migros/data.yml all -m ping
@@ -11,6 +12,15 @@
 #
 # Hostname konvansiyonu: <env>-<dc>-<role>-<nn> (prd-m-{role}-NN); dc=m (Migros).
 # API Gateway: customers/migros/apigateway.yml.  K8s: AKS managed (k8s.yml YOK).
+#
+# ⚠ MANUEL MD EKLERİ (regen'de KAYBOLUR — docs.yml çalıştırınca yeniden uygula):
+#   docs/MIG-VM-INVENTORY.md ve docs/MIG-DELIVERY-REPORT.md generic (RKE2/Rocky)
+#   template'ten üretilir; Migros LIVE durumu (Azure AKS, cluster
+#   aks-smart-message-prod-001, 2.14.6, login OK/19 modül) + 3 BEKLEMEDE kalemi
+#   (nginx→Azure/keepalived-yok, SeaweedFS/S3 BEKLEMEDE, Spark BEKLEMEDE) template
+#   ile ifade edilemediğinden bu iki MD'ye EL İLE banner eklendi (VM-INV §0 /
+#   DELIVERY §1 banner + §8.8). MIG-ACCESS.md ise main.yml customer_extra_sections
+#   (§99) ile data-driven — o regen'de korunur.
 # =============================================================================
 
 all:
@@ -59,9 +69,11 @@ all:
         oracle_service_name: "SMS"
         oracle_scan_host: "dbosmartmessage01.migros.local"
 
-    # NOT: HAProxy data-layer VM DEĞİL — in-cluster POD (smp-ingress ns). Migros
-    # app'leri Rabbit/Redis/Mongo'ya DİREKT bağlanır (.200-208), arada HAProxy yok.
-    # smp-sre da POD (VM değil). Bu yüzden haproxy/sre inventory'de YOK.
+    # NOT: Aux VM'ler bu DATA-LAYER inventory'sinde YOK (vault-agent hedefi değiller):
+    #   - HAProxy .209/.210 (miatshap01/02): BARE + kullanılmıyor → LB = K8S İÇİNDE.
+    #   - SRE jump .211 (miatssre01): nginx/DMZ erişimi için jump host (access katmanı).
+    #   - Utility .138 (miatssmp02): Windows PAM/RDP.
+    #   App'ler data-layer'a DİREKT bağlanır (client-side HA). Bunlar ayrı dokümante edilir.
 
     # --- vault-agent hedefleri (cert injection — sadece teyitli data-layer VM'leri) ---
     # Oracle hariç (DBA-yönetimli); nginx ayrı (apigateway.yml).

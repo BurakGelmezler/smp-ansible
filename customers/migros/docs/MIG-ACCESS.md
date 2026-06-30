@@ -1,6 +1,6 @@
 # Migros — Technical Operator Access
 
-**Rendered:** 2026-06-29T08:56:25Z
+**Rendered:** 2026-06-30T18:19:23Z
 **Customer:** `migros`
 **Env:** `prod`
 **Inventory:** `customers/migros/`
@@ -359,21 +359,38 @@ with `-e @vault.yml`. See section header for command.)_
 > hand-tuned nuances burada. `customers/<env>/group_vars/all/main.yml` içinde
 > `customer_extra_sections` multi-line string olarak override edilir.
 
-### Notlar — Migros SMP 2.14.6 (Azure AKS managed, prod)
+### Durum — CANLI (LIVE) · Migros SMP 2.14.6 (Azure AKS managed, prod)
+- **Deployment CANLI.** Login ÇALIŞIYOR; admin hesabında 19 modülün tümü açık.
 - **K8s = Azure AKS (managed)**, RKE2 DEĞİL → ansible kubernetes.yml KOŞMAZ.
-- **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 7.2.3 / RabbitMQ 4.1.0 /
-  MongoDB 8.0.12 / Oracle 19.26) → ansible sadece vault-agent + apigateway + docs.
+  Cluster pod net 10.244.x; internal ingress LB **10.33.45.11**; worker IP'leri
+  10.33.45.7 / .9 / .10 / .12.
+- **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 8.8.0 / RabbitMQ 4.3.2+Khepri /
+  MongoDB 8.0.12 / Oracle 19.26) → SMP bunları KURMAZ (app'ler wire-uyumlu); ansible
+  sadece vault-agent + apigateway + docs.
 - Namespace'ler: smp-api / smp-worker / smp-ui / smp-router / smp-secret (Vault HA) / smp-sre.
 - Image'lar ghcr.io/smartmessage'dan DOĞRUDAN (egress açık), pull-secret github-imagepull.
 - Oracle: per-service user (SMPCAMPAIGNMANAGER/COMMON/CONTENTBUILDER/IDENTITY/JOURNEYMANAGER),
   ortak parola sql_default, INTERVAL-partition'lı campaign tabloları.
+- Public hostname'ler: `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com.
+
+### BEKLEMEDE / TBD (3 açık kalem)
+- **[BEKLEMEDE / TBD] nginx API Gateway** — on-prem DMZ VM'lerinde (.185/.186)
+  prototiplenmişti, **AZURE'A TAŞINIYOR**: Migros yeni Azure VM'leri sağlayacak,
+  nginx yeniden kurulacak → VM IP/host = **Azure'dan sağlanacak (TBD)**.
+  ⚠ keepalived/VRRP Azure'da ÇALIŞMAZ (Azure gratuitous-ARP/L2 bloklar) → nginx HA
+  Azure'da **Azure Standard Load Balancer (L4 passthrough)** ile, keepalived DEĞİL.
+- **[BEKLEMEDE] Object storage / S3 (SeaweedFS)** — henüz kurulmadı. (Cluster içinde
+  çalışır, SMP kurar.)
+- **[BEKLEMEDE] Spark (datapipelines)** — sonra gelecek. (Cluster içinde çalışır, SMP kurar.)
 
 ### Customer Action Items (DNS + TLS + erişim — talep maili gönderildi)
-- DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → APGW keepalived VIP
-- Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı)
-- SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (31.145.140.185/186)
-- Vault PKI 8200: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24)
-- Yeni sunucu: SeaweedFS + Spark (biz kuracağız)
+- DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → nginx API Gateway
+  (Azure LB VIP — **TBD**). Gerçek DNS yokken test: AKS CoreDNS-custom + client
+  `/etc/hosts` → `10.33.45.11` (geçici).
+- Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı) — nginx API Gateway TLS terminasyonu.
+- SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (Azure VM'leri — TBD).
+- Vault NodePort 30820: data-layer VM'leri + nginx → AKS Vault (8200 DEĞİL — NodePort 30820).
+- Yeni sunucu: SeaweedFS + Spark (biz kuracağız — BEKLEMEDE).
 - Eski tanımları sil: ileti.migros.com.tr, sme.migrosduyuru.com (eski LB VIP .230)
 
 

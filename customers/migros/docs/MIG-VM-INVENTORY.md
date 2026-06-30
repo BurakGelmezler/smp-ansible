@@ -1,13 +1,28 @@
 # Migros — VM Inventory
 
-**Rendered:** 2026-06-29T08:56:25Z
+**Rendered:** 2026-06-30T18:19:23Z
 **Inventory:** `customers/migros/`
 **Env:** `prod`
-**OS:** Rocky Linux 9.7 (all nodes)
+**OS:** SMP-yönetimli VM'ler → RHEL 9.4 EUS (openssl 3.0.7). Data-layer VM'leri müşteri-yönetimli (OS müşteride). _(Üstteki "Rocky Linux 9.7" template default'u Migros için geçerli DEĞİL.)_
 
 > This file is **generated** by ansible role `customer-docs`. Do not edit by hand.
 > Regenerate with: `ansible-playbook -i customers/migros/k8s.yml playbooks/docs.yml`.
 > VM-level root/thor credentials live in the per-host vault-encrypted `host_vars/*.yml` files.
+
+---
+
+## 0. Migros LIVE durumu (Azure AKS) — manuel ek
+
+> ⚠ Aşağıdaki tablolar generic (RKE2/Rocky-Linux) template'ten üretilir ve Migros'a
+> özel gerçeği TAM yansıtmaz. Migros LIVE özeti (data.yml'deki yorumla senkron):
+
+- **Deployment CANLI** — Migros SMP **2.14.6** Azure AKS (managed K8s) üzerinde çalışıyor; login ÇALIŞIYOR, admin hesabında 19 modülün tümü açık.
+- **Cluster:** `aks-smart-message-prod-001` (Azure AKS managed). Pod net `10.244.x`; internal ingress LB **`10.33.45.11`**; worker IP'leri `10.33.45.7 / .9 / .10 / .12`. _(K8s node'ları AKS-managed olduğundan aşağıdaki "Kubernetes nodes = 0" template-default'u beklenendir; SMP K8s'i kurmaz.)_
+- **Data-layer (müşteri-yönetimli, on-prem):** Redis Sentinel 8.8.0 (10.34.9.203-205), RabbitMQ 4.3.2+Khepri (10.34.9.200-202), MongoDB RS 8.0.12 (10.34.9.206-208), Oracle 19.26 RAC (`dbosmartmessage01.migros.local:1521` SERVICE_NAME=SMS, DBA-yönetimli). SMP bunları KURMAZ (app'ler wire-uyumlu).
+- **Public hostname'ler:** `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com.
+- **[BEKLEMEDE / TBD] nginx API Gateway** — **Azure'a taşınıyor**: Migros yeni Azure VM'leri sağlayacak, nginx yeniden kurulacak → VM IP/host = **Azure'dan sağlanacak (TBD)**. ⚠ keepalived/VRRP Azure'da ÇALIŞMAZ → HA = **Azure Standard Load Balancer (L4 passthrough)**.
+- **[BEKLEMEDE] SeaweedFS (object storage / S3)** — henüz kurulmadı (cluster içinde çalışır, SMP kurar). Aşağıdaki "SeaweedFS" exporter satırı kuruluma kadar geçerli değildir.
+- **[BEKLEMEDE] Spark (datapipelines)** — sonra gelecek (cluster içinde çalışır, SMP kurar).
 
 ---
 
