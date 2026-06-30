@@ -12,6 +12,10 @@
 #    manuel + HAProxy backend flip ile yapıldı; bu dosya Faz-0 kurulum + sürekli yönetim
 #    içindir. Eski Bulutistan node'ları (10.51.165.122/174/202) durduruldu, iade bekliyor.
 #
+# ➡️ KALICI: cutover sonrası redis/rabbitmq/mongodb için **otoriter prod inventory**
+#    BURASI (lifecycle + exporters). customers/prod/data.yml'den çıkarıldılar; orada
+#    yalnız PostgreSQL/SeaweedFS/Spark kaldı. (PG ayrı; prod-dl kapsamında değil.)
+#
 # Hostname standardı: prd-y-XXXX-NN (eskiyle çakışmasın diye 04/05/06).
 # Çalıştırma: prod k8s `smp-sre` pod'u control-node (bkz docs/PROD-DL-BLUEGREEN.md).
 # =============================================================================

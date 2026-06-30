@@ -2,14 +2,14 @@
 # =============================================================================
 # SmartMessage PROD — Data Layer Inventory
 # =============================================================================
-# Data layer services (PostgreSQL/MongoDB/Redis/RabbitMQ) are MANAGED outside
-# Ansible — the install + ongoing config of the services themselves is owned
-# elsewhere. **Do NOT run install/configure tasks (sql.yml/nosql.yml/mq.yml)
-# against these hosts.** The host entries below exist ONLY so the matching
-# Prometheus exporters (postgres-exporter, redis-exporter, etc.) can be
-# deployed via `playbooks/exporters.yml --tags <exporter>` — which is a pure
-# side-car install: it lays down a standalone exporter binary + systemd unit,
-# never touches PG/Redis/Mongo/RMQ config or data.
+# 2026-06-30 (blue/green cutover sonrası): Redis/RabbitMQ/MongoDB YENİ node'lara
+# taşındı; lifecycle + exporters artık `customers/prod-dl/data.yml` ile yönetiliyor
+# → bu dosyadan ÇIKARILDILAR. Burada kalan data servisleri:
+#   - PostgreSQL (Patroni HA, yeni .211-213) — EXPORTER ONLY (dış-yönetimli)
+#   - SeaweedFS — bu repo tam sahibi (install + configure + exporter)
+#   - Spark (CDP) — dış-yönetimli (alt-python + exporter)
+# **Do NOT run install/configure (sql.yml) against PG** — sadece postgres-exporter
+# (pure side-car, PG/Patroni config/data'ya dokunmaz).
 #
 # SeaweedFS is the only data service fully owned by this repo (install +
 # configure + exporter all run).
@@ -25,7 +25,7 @@
 #   # Data-layer exporters ONLY (side-car install, --check first):
 #   ansible-playbook -i customers/prod/data.yml playbooks/exporters.yml \
 #     --vault-password-file ~/.config/ansible/prod-vault-pass \
-#     --limit "postgresql:redis" --tags "postgres-exporter,redis-exporter" \
+#     --limit "postgresql" --tags "postgres-exporter" \
 #     --check --diff
 # =============================================================================
 
@@ -54,46 +54,22 @@ all:
         prd-y-swfs-02: { ansible_host: 10.51.165.185 }
         prd-y-swfs-03: { ansible_host: 10.51.165.186 }
 
-    # --- PostgreSQL (Patroni HA, 3-node) — EXPORTER ONLY ---
-    # Cluster name "prod" (server_version=140013 / 14.13 Percona Distribution).
-    # Primary today: BLTPGR-02 (10.51.165.178). Apps connect via HAProxy in
-    # DMZ at 10.135.9.230:5002, replicas at :5003. Patroni REST :8008 already
-    # scraped (patroni-external job in customers/prod/values/kube-prometheus.yaml).
-    # postgres-exporter complements with pg_stat_* (locks/queries/sizes).
+    # --- PostgreSQL (Patroni HA, 3-node, YENİ) — EXPORTER ONLY ---
+    # Blue/green sonrası yeni Patroni node'ları (.211-213). Apps HAProxy DMZ
+    # 10.135.9.230:5002 (primary) / :5003 (replica). Patroni REST :8008 scraped
+    # (patroni-external job). postgres-exporter pg_stat_* ekler.
+    # NOT: vm_root cred güncellemesi (.177-179→.211-213) ayrı session'da.
     postgresql:
       hosts:
-        prd-y-psql-01: { ansible_host: 10.51.165.177 }   # LSAPP-BLTPGR-01
-        prd-y-psql-02: { ansible_host: 10.51.165.178 }   # LSAPP-BLTPGR-02 (primary 2026-05-12)
-        prd-y-psql-03: { ansible_host: 10.51.165.179 }   # LSAPP-BLTPGR-03
+        prd-y-psql-01: { ansible_host: 10.51.165.211 }
+        prd-y-psql-02: { ansible_host: 10.51.165.212 }
+        prd-y-psql-03: { ansible_host: 10.51.165.213 }
 
-    # --- MongoDB ReplicaSet (3-node, replicaSet=prod) — EXPORTER already UP ---
-    # mongodb-exporter:9216 currently 3/3 UP per Prometheus targets — listed
-    # here so the inventory documents the cluster + re-running exporters.yml
-    # is a no-op (idempotent).
-    mongodb:
-      hosts:
-        prd-y-mong-01: { ansible_host: 10.51.165.122 }
-        prd-y-mong-02: { ansible_host: 10.51.165.123 }
-        prd-y-mong-03: { ansible_host: 10.51.165.124 }
-
-    # --- Redis Sentinel cluster (3-node, master=mymaster) — EXPORTER ONLY ---
-    # Sentinel-aware redis-exporter mode (auto-discovers master via Sentinel
-    # on :26379). Current master 10.51.165.176 (Redis 8.6.1).
-    redis:
-      hosts:
-        prd-y-rdis-01: { ansible_host: 10.51.165.174 }
-        prd-y-rdis-02: { ansible_host: 10.51.165.175 }
-        prd-y-rdis-03: { ansible_host: 10.51.165.176 }
-
-    # --- RabbitMQ cluster (3-node) — EXPORTER already UP ---
-    # rabbitmq_prometheus plugin on :15692 currently 3/3 UP. Listed for
-    # idempotent re-run + future role-based config changes (none planned).
-    # Cluster: rabbit@LSAPP-BLTRAB-01/02/03, RMQ 4.2.4 + Erlang 27.3.4.6.
-    rabbitmq:
-      hosts:
-        prd-y-rbmq-01: { ansible_host: 10.51.165.202 }   # LSAPP-BLTRAB-01
-        prd-y-rbmq-02: { ansible_host: 10.51.165.203 }   # LSAPP-BLTRAB-02
-        prd-y-rbmq-03: { ansible_host: 10.51.165.204 }   # LSAPP-BLTRAB-03
+    # --- Redis / RabbitMQ / MongoDB — TAŞINDI → customers/prod-dl/ ---
+    # 2026-06-30 blue/green cutover: yeni node'lar (redis .217-219, rabbit
+    # .220-222, mongo .223-225) lifecycle + exporters customers/prod-dl/data.yml
+    # ile yönetiliyor. Eski Bulutistan node'ları (.174-176/.202-204/.122-124)
+    # decommission edildi (durduruldu, iade bekliyor) → buradan çıkarıldı.
 
     # --- Apache Spark — CDP cluster (3-node, hardened) ---
     # Hardened: root SSH + password disabled cluster-wide on these hosts;
@@ -130,7 +106,4 @@ all:
       children:
         seaweedfs:
         postgresql:
-        mongodb:
-        redis:
-        rabbitmq:
         spark:
