@@ -7,9 +7,10 @@
 # alır ve onları HEDEF sürümlerde, izole ve kendi içinde çalışan HA cluster'lar
 # olarak kurar (Faz 0).
 #
-# ⚠️ MEVCUT (Bulutistan-managed) prod data-layer'a (10.51.165.122/174/202)
-#    ASLA DOKUNMAZ. Extend/cutover (yeni cluster'ı canlıya alma) ayrı bir adım
-#    (Faz 1-3), onay + bakım penceresiyle yapılır — bu inventory ile değil.
+# ✅ DURUM 2026-06-30: redis/rabbitmq/mongodb cutover'ları TAMAMLANDI — trafik artık
+#    bu yeni 9 node'da (bkz docs/PROD-DL-BLUEGREEN.md). Cutover bu inventory ile DEĞİL,
+#    manuel + HAProxy backend flip ile yapıldı; bu dosya Faz-0 kurulum + sürekli yönetim
+#    içindir. Eski Bulutistan node'ları (10.51.165.122/174/202) durduruldu, iade bekliyor.
 #
 # Hostname standardı: prd-y-XXXX-NN (eskiyle çakışmasın diye 04/05/06).
 # Çalıştırma: prod k8s `smp-sre` pod'u control-node (bkz docs/PROD-DL-BLUEGREEN.md).
@@ -20,7 +21,8 @@ all:
 
     # --- MongoDB ReplicaSet (yeni, izole; rs adı = prod, app uyumu) ---
     # Faz 0: kendi içinde 3-node RS olarak initiate edilir + test edilir.
-    # Cutover (Faz 1): tercihen mevcut prod RS'e rs.add ile katılım (zero-downtime).
+    # Cutover (TAMAMLANDI): FCBIS canlı/dolu kaynakta başarısız → durdurulmuş secondary'den
+    # rsync-seed ile yeni RS kuruldu (bkz docs); eski .122/123/124 RS'ten çıkarıldı.
     mongodb:
       vars:
         mongodb_replicaset_name: "prod"
@@ -30,7 +32,7 @@ all:
         prd-y-mong-05: { ansible_host: 10.51.165.224, mongodb_role: secondary }
         prd-y-mong-06: { ansible_host: 10.51.165.225, mongodb_role: secondary }
 
-    # --- RabbitMQ Cluster (yeni, izole; 4.3.2 + Khepri) ---
+    # --- RabbitMQ Cluster (yeni; 4.2.4 + Khepri — 4.3.2 upgrade ERTELENDİ) ---
     rabbitmq:
       vars:
         rabbitmq_cluster_name: "smp-rmq-prod"
