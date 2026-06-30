@@ -17,16 +17,16 @@ Every environment has **three inventory files**: `data.yml` (all data-layer grou
 
 ```bash
 # Data layer — categorized playbooks, each self-contained (imports common + certificates)
-ansible-playbook -i customers/dev/data.yml playbooks/sql.yml        # pg + oracle + mssql
-ansible-playbook -i customers/dev/data.yml playbooks/mq.yml         # rabbitmq + ibmmq + kafka
-ansible-playbook -i customers/dev/data.yml playbooks/nosql.yml      # mongodb + redis + dragonfly
-ansible-playbook -i customers/dev/data.yml playbooks/storage.yml    # seaweedfs + nfs
-ansible-playbook -i customers/dev/data.yml playbooks/bigdata.yml    # spark + clickhouse
-ansible-playbook -i customers/dev/data.yml playbooks/site.yml       # all 5 categories
+ansible-playbook -i inventory/dev/data.yml playbooks/sql.yml        # pg + oracle + mssql
+ansible-playbook -i inventory/dev/data.yml playbooks/mq.yml         # rabbitmq + ibmmq + kafka
+ansible-playbook -i inventory/dev/data.yml playbooks/nosql.yml      # mongodb + redis + dragonfly
+ansible-playbook -i inventory/dev/data.yml playbooks/storage.yml    # seaweedfs + nfs
+ansible-playbook -i inventory/dev/data.yml playbooks/bigdata.yml    # spark + clickhouse
+ansible-playbook -i inventory/dev/data.yml playbooks/site.yml       # all 5 categories
 
 # API Gateway + Kubernetes — separate inventory files
-ansible-playbook -i customers/dev/apigateway.yml playbooks/apigateway.yml
-ansible-playbook -i customers/dev/k8s.yml        playbooks/kubernetes.yml
+ansible-playbook -i inventory/dev/apigateway.yml playbooks/apigateway.yml
+ansible-playbook -i inventory/dev/k8s.yml        playbooks/kubernetes.yml
 
 # Customer environments live under customers/<name>/
 ansible-playbook -i customers/zurich/data.yml       playbooks/site.yml
@@ -49,7 +49,7 @@ scripts/generate-local-certs.sh        # local self-signed certs into certs/
 scripts/vault-pki-setup.sh             # bootstrap two-tier Vault PKI
 ```
 
-Active environments right now: `customers/dev/` (SM internal dev) and `customers/zurich/` (customer prod). UAT and PROD inventories will be added when those envs are provisioned.
+Active environments right now: `inventory/dev/` (SM internal dev) and `customers/zurich/` (customer prod). UAT and PROD inventories will be added when those envs are provisioned.
 
 ## Architecture
 
@@ -94,7 +94,7 @@ Guard: `tls_enabled | default(true)` and `cert_provider | default('static')` —
 
 ## Conventions to preserve
 
-- **PostgreSQL roles 2026-05-10 cleanup:** DEV/UAT/ZRH PG'lerde sadece `postgres` (superuser), `smp_app` (k8s pod app user, data-plane only), ve `replicator` (HA) bırakıldı. `odc` + `smdev_*_usr` + `smpdev_campaign_usr` + `smp_uat` REASSIGN OWNED → DROP USER. PROD'a dokunulmadı; oradaki legacy per-DB owner roles (smpcampaign/smpidentity/smpcontent/smpjourney/smpsecure1/smpstorage) intact, çünkü pre-K8s-tenant data onlara bağlı. **TODO:** `postgresql_users` ansible var'ı her customer group_vars'da güncellenmeli — `odc` çıkar, `smp_app` ekle. Aksi halde `playbooks/sql.yml` re-run odc'yi yeniden oluşturur. Vault canonical path **`smp/data_layer/sql_{default,replica,common_default,common_replica,postgres}` only** — env-specific Sql_* paths deleted 2026-05-10, must not be recreated. Pod connection 4 ortamda `sqlDbUser: smp_app` (Helm chart `smp-{api,worker,router}/values-postgre-*.yaml`).
+- **PostgreSQL roles 2026-05-10 cleanup:** DEV/UAT/ZRH PG'lerde sadece `postgres` (superuser), `smp_app` (k8s pod app user, data-plane only), ve `replicator` (HA) bırakıldı. `odc` + `smdev_*_usr` + `smpdev_campaign_usr` + `smp_uat` REASSIGN OWNED → DROP USER. PROD'a dokunulmadı; oradaki legacy per-DB owner roles (smpcampaign/smpidentity/smpcontent/smpjourney/smpsecure1/smpstorage) intact, çünkü pre-K8s-tenant data onlara bağlı. **TODO:** `postgresql_users` ansible var'ı her customer group_vars'da güncellenmeli — `odc` çıkar, `smp_app` ekle. Aksi halde `playbooks/sql.yml` re-run odc'yi yeniden oluşturur. Vault canonical path **`smp/data_layer/sql_{default,replica,common_default,common_replica,admin}` only** (postgres superuser key = `sql_admin`, NOT `sql_postgres` — ansible `vault_postgresql_admin_password` lookup `data_layer/sql_admin` arar) — env-specific Sql_* paths deleted 2026-05-10, must not be recreated. Pod connection 4 ortamda `sqlDbUser: smp_app` (Helm chart `smp-{api,worker,router}/values-postgre-*.yaml`).
 - Role tasks split by concern: `install.yml`, `configure.yml`, `tls.yml`, `users.yml`, plus mode-specific files (e.g. `patroni.yml` for PG HA). Put new logic in the matching file; don't stuff everything into `main.yml`.
 - Every service role has a matching exporter role wired into its category playbook. New data roles should follow the same pattern.
 - `become: true` at play level, root via sudo ([ansible.cfg](ansible.cfg)). Pipelining + ControlMaster are enabled — fact caching goes to `/tmp/ansible_facts`.

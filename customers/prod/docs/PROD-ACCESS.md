@@ -13,13 +13,10 @@
 
 ## 0. Status
 
-> **2026-06-15:** K8s (kubm/kubw) + apgw Rocky **9.8** / RKE2 **v1.35.5+rke2r2**. Data-layer hâlâ **9.7** — prod-thor key çözülünce yapılacak.
-
-
 | Component | Durum |
 |-----------|-------|
-| K8s cluster (3M + 5W, RKE2 `v1.35.5+rke2r2`) | ✅ Çalışıyor |
-| Kernel hedefi | Rocky Linux 9.8 (5.14.0-687.15.1+) |
+| K8s cluster (3M + 5W, RKE2 `v1.35.4+rke2r1`) | ✅ Çalışıyor |
+| Kernel hedefi | Rocky Linux 9.7 (5.14.0-611.54.1+) |
 | Cilium CNI (1.19.3) | ✅ |
 | kube-vip (v1.1.2) | ✅ `10.51.165.160` |
 | Longhorn (v1.11.1) | ✅ |
@@ -87,7 +84,7 @@ ansible-vault view customers/smartmessage/group_vars/all/vault.yml \
 
 | Group | Hostlar |
 |-------|---------|
-| `postgresql` | `prd-y-psql-01` (10.51.165.177), `prd-y-psql-02` (10.51.165.178), `prd-y-psql-03` (10.51.165.179) |
+| `postgresql` | `prd-y-psql-01` (10.51.165.211), `prd-y-psql-02` (10.51.165.212), `prd-y-psql-03` (10.51.165.213) |
 | `mongodb` | `prd-y-mong-01` (10.51.165.122), `prd-y-mong-02` (10.51.165.123), `prd-y-mong-03` (10.51.165.124) |
 | `redis` | `prd-y-rdis-01` (10.51.165.174), `prd-y-rdis-02` (10.51.165.175), `prd-y-rdis-03` (10.51.165.176) |
 | `rabbitmq` | `prd-y-rbmq-01` (10.51.165.202), `prd-y-rbmq-02` (10.51.165.203), `prd-y-rbmq-03` (10.51.165.204) |
@@ -327,8 +324,8 @@ VM operations (vSphere CLI veya UI üzerinden):
 
 | Bileşen | Pin | Notlar |
 |---------|-----|--------|
-| RKE2 | `v1.35.5+rke2r2` | K8s distribution |
-| Kernel hedefi | 5.14.0-687.15.1+ (Rocky 9.8 latest) | dnf update --refresh ile bump |
+| RKE2 | `v1.35.4+rke2r1` | K8s distribution |
+| Kernel hedefi | 5.14.0-611.54.1+ (Rocky 9.7 latest) | dnf update --refresh ile bump |
 | Cilium | `1.19.3` | CNI + eBPF + Hubble |
 | kube-vip | `v1.1.2` | Control-plane VIP |
 | Longhorn | `v1.11.1` | Block storage |
@@ -368,7 +365,7 @@ Bu altyapı mevcut üretim sistemleri. K8s pod'ları sadece **connection** kurar
 
 | Bileşen | Endpoint | Vhost/DB |
 |---------|----------|----------|
-| PostgreSQL Patroni | LSAPP-BLTPGR-01/02/03 (`10.51.165.177/178/179:5432`) | `smpcampaign`, `smpcommon` |
+| PostgreSQL Patroni | prd-y-psql-01/02/03 (`10.51.165.211/212/213:5432`, PG18) | `smpcampaign`, `smpcommon` |
 | RabbitMQ cluster | LSAPP-BLTRAB-01/02/03 (`10.51.165.202/203/204:5672`) | vhost=smartmessage |
 | Redis Sentinel | `10.51.165.174/175/176:26379` | master=mymaster |
 | MongoDB ReplicaSet | `10.51.165.122/123/124:27017` | replicaset=prod, db=smartmessage |

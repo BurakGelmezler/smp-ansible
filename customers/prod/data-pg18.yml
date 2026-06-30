@@ -1,10 +1,11 @@
 ---
 # ============================================================================
-# PROD — YENİ PostgreSQL 18 cluster (standalone, blue/green migration hedefi)
+# PROD — PostgreSQL 18 cluster (blue/green migration — TAMAMLANDI 2026-06-29)
 # ============================================================================
-# Mevcut Percona 14.13 cluster'ından (10.51.165.177/178/179) BAĞIMSIZ, AYRI
-# makinalarda kurulur. Bu inventory eski prod'a HİÇ dokunmaz — eski cluster
-# customers/prod/data.yml'da (EXPORTER ONLY) durur.
+# PG14→18 blue/green geçişi tamamlandı; eski Percona 14.13 cluster
+# (LSAPP-BLTPGR-01/02/03 = 10.51.165.177/178/179) emekliye ayrıldı + durduruldu.
+# Yeni cluster .211/.212/.213 artık canlı prod PG. data.yml (EXPORTER ONLY) da
+# yeni node'ları gösterir.
 #
 # Akış:  ansible-playbook -i customers/prod/data-pg18.yml playbooks/sql.yml \
 #          --vault-password-file ~/.config/ansible/prod-vault-pass
