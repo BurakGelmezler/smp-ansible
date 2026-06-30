@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Migros — Prerequisite / Erişim Preflight Kontrolü
+# =============================================================================
+# AMAÇ: Prerequisite dokümanındaki erişimlerin (FW/port/DNS/Vault) gerçekten
+#       açık olup olmadığını smp-sre pod'undan tek komutla kontrol eder.
+#       Eksik (❌) satırlar = güvenlik/ağ ekibinden talep edilecek erişimler.
+#
+# ÇALIŞTIRMA (kubectl erişimi olan host'tan):
+#   SRE=$(kubectl get pods -n smp-sre --no-headers | grep '^sre' | awk '{print $1}' | head -1)
+#   kubectl exec -i -n smp-sre $SRE -c sre -- bash < mig-preflight.sh
+#
+# Çıktı: her erişim için ✅/❌ + sonda EKSİK listesi. Hiç ❌ yoksa "TÜM ERİŞİMLER OK".
+# Not: nginx (Azure-TBD) ve AWS-KMS egress bu pod'dan tam doğrulanamaz → INFO satırı.
+# =============================================================================
+set -u
+PASS=0; FAIL=0; declare -a MISS=()
+
+tcp(){ # label host port
+  if python3 -c "import socket,sys; s=socket.socket(); s.settimeout(4); rc=s.connect_ex(('$2',$3)); s.close(); sys.exit(0 if rc==0 else 1)" 2>/dev/null; then
+    printf "  ✅ %-26s %s:%s\n" "$1" "$2" "$3"; PASS=$((PASS+1))
+  else
+    printf "  ❌ %-26s %s:%s\n" "$1" "$2" "$3"; FAIL=$((FAIL+1)); MISS+=("$1  ($2:$3)")
+  fi
+}
+
+echo "############ MIGROS PREFLIGHT — $(date -u +%Y-%m-%dT%H:%MZ) ############"
+
+echo; echo "== DATA-LAYER (smp-sre → müşteri VM) =="
+tcp "Oracle scan-listener" dbosmartmessage01.migros.local 1521
+for ip in 10.34.85.31 10.34.85.32 10.34.85.33; do tcp "Oracle node" "$ip" 1521; done
+for ip in 10.34.9.203 10.34.9.204 10.34.9.205; do tcp "Redis" "$ip" 6379; tcp "Redis-sentinel" "$ip" 26379; done
+for ip in 10.34.9.200 10.34.9.201 10.34.9.202; do tcp "RabbitMQ amqp" "$ip" 5672; done
+tcp "Rabbit mgmt" 10.34.9.200 15672
+for ip in 10.34.9.206 10.34.9.207 10.34.9.208; do tcp "MongoDB" "$ip" 27017; done
+
+echo; echo "== CLUSTER / VAULT / INGRESS (in-cluster) =="
+tcp "AKS ingress LB :80"  10.33.45.11 80
+tcp "AKS ingress LB :443" 10.33.45.11 443
+for w in 10.33.45.7 10.33.45.9 10.33.45.10 10.33.45.12; do tcp "Vault NodePort" "$w" 30820; done
+
+echo; echo "== DNS (smp-*.migrosduyuru.com — CoreDNS/gerçek DNS) =="
+for h in smp-api smp-app smp-r smp-cdn; do
+  ip=$(getent hosts "$h.migrosduyuru.com" 2>/dev/null | awk '{print $1}' | head -1)
+  if [ -n "$ip" ]; then printf "  ✅ %-26s → %s\n" "$h.migrosduyuru.com" "$ip"; PASS=$((PASS+1))
+  else printf "  ❌ %-26s RESOLVE YOK\n" "$h.migrosduyuru.com"; FAIL=$((FAIL+1)); MISS+=("DNS $h.migrosduyuru.com"); fi
+done
+
+echo; echo "== Vault sağlık (NodePort 30820 /sys/health) =="
+VH=$(curl -s -m5 http://10.33.45.7:30820/v1/sys/health 2>/dev/null)
+if [ -n "$VH" ]; then
+  SEAL=$(echo "$VH" | python3 -c "import json,sys;print(json.load(sys.stdin).get('sealed'))" 2>/dev/null)
+  [ "$SEAL" = "False" ] && { echo "  ✅ Vault erişilebilir + UNSEALED"; PASS=$((PASS+1)); } \
+                        || { echo "  ❌ Vault SEALED (sealed=$SEAL) — unseal gerek"; FAIL=$((FAIL+1)); MISS+=("Vault unseal"); }
+else echo "  ❌ Vault 30820 yanıt yok"; FAIL=$((FAIL+1)); MISS+=("Vault 30820 erişim"); fi
+
+echo; echo "== ingress üzerinden uygulama sağlığı (login/identity) =="
+IC=$(curl -s -m6 -o /dev/null -w '%{http_code}' -H 'Host: smp-api.migrosduyuru.com' http://10.33.45.11/identity/.well-known/openid-configuration 2>/dev/null)
+[ "$IC" = "200" ] && { echo "  ✅ identity discovery 200 (uygulama ayakta)"; PASS=$((PASS+1)); } \
+                  || { echo "  ❌ identity discovery HTTP=$IC"; FAIL=$((FAIL+1)); MISS+=("identity discovery (ingress)"); }
+
+echo; echo "== VM OUTBOUND — ghcr/paket egress (ZORUNLU — Seçenek B: VM'ler ghcr'a çıkmalı) =="
+# KARAR (2026-06-30): air-gap KALDIRILACAK — data-layer + nginx VM'leri ghcr'a egress
+#   almalı (RPM/paket direkt pull; pod-stage workaround'a gerek kalmasın).
+#   KAPALI ise ❌ = ağ/güvenlik ekibinden TALEP edilecek erişim.
+#   Gerekli hedefler: ghcr.io:443 (registry) + pkg-containers.githubusercontent.com:443 (blob/layer)
+# Çalıştır: SSH_PASS='<ca_svc_ansible pw>' kubectl exec -i -n smp-sre <sre> -c sre -- env SSH_PASS="$SSH_PASS" bash < mig-preflight.sh
+GHCR_HOSTS="ghcr.io pkg-containers.githubusercontent.com"
+if [ -n "${SSH_PASS:-}" ] && command -v sshpass >/dev/null 2>&1; then
+  for hp in redis:10.34.9.203 rabbit:10.34.9.200 mongo:10.34.9.206; do
+    lbl=${hp%%:*}; ip=${hp##*:}
+    for gh in $GHCR_HOSTS; do
+      code=$(sshpass -p "$SSH_PASS" ssh -n -o StrictHostKeyChecking=no -o ConnectTimeout=6 "ca_svc_ansible@$ip" \
+             "curl -s -m6 -o /dev/null -w '%{http_code}' https://$gh/v2/ 2>/dev/null" 2>/dev/null)
+      if [ -n "$code" ] && [ "$code" != "000" ]; then
+        printf "  ✅ %-20s %-38s AÇIK (HTTP %s)\n" "$lbl ($ip)" "$gh" "$code"; PASS=$((PASS+1))
+      else
+        printf "  ❌ %-20s %-38s KAPALI — TALEP ET\n" "$lbl ($ip)" "$gh"; FAIL=$((FAIL+1)); MISS+=("ghcr egress: $lbl ($ip) -> $gh:443")
+      fi
+    done
+  done
+  echo "  ℹ️  nginx VM'leri (Azure-TBD) kurulunca aynı ghcr egress burada kontrol edilecek."
+else
+  echo "  ⚠️  SSH_PASS verilmedi → VM ghcr egress testi ATLANDI (Seçenek B için zorunlu)."
+  FAIL=$((FAIL+1)); MISS+=("VM ghcr egress testi ATLANDI — SSH_PASS ver, tekrar çalıştır")
+fi
+
+echo; echo "== INFO (bu pod'dan doğrulanamaz — ayrı kontrol) =="
+echo "  ℹ️  nginx API Gateway → Azure'a taşınıyor (TBD). nginx→ingress(80/443) + nginx→Vault(30820) + inbound(80/443/25/465/587) Azure NSG'de kontrol edilecek."
+echo "  ℹ️  AWS KMS egress (Vault auto-unseal) → cluster egress/NSG'de kontrol edilecek (BEKLEMEDE)."
+
+echo; echo "############ ÖZET ############"
+echo "  PASS=$PASS   FAIL=$FAIL"
+if [ "${#MISS[@]}" -gt 0 ]; then
+  echo "  ❌ EKSİK / TALEP EDİLECEK ERİŞİMLER:"
+  for m in "${MISS[@]}"; do echo "     - $m"; done
+else
+  echo "  ✅ TÜM KONTROL EDİLEN ERİŞİMLER OK"
+fi

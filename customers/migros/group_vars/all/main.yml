@@ -73,11 +73,11 @@ oracle_service_users:
   journey:   "SMPJOURNEYMANAGER"
   # otp/storage: 2.14.6'da kapalı (gerekirse SMPOTPMANAGER/SMPSTORAGE)
 
-# --- Data-layer sürümleri (müşteri VM — doğrulandı 2026-06-26) ---
+# --- Data-layer sürümleri (müşteri VM — güncellendi 2026-06-29) ---
 datalayer_versions:
-  redis:    "7.2.3"
-  rabbitmq: "4.1.0"        # Erlang 27.3.3
-  mongodb:  "8.0.12-4"
+  redis:    "8.8.0"        # 2026-06-29 7.2.3'ten upgrade (ghcr source-build, EUS openssl'e link)
+  rabbitmq: "4.3.2"        # 2026-06-29 4.1.0'dan upgrade + Khepri metadata store. Erlang 27.3.3 KALDI (EUS 9.4; erlang 27.3.4.13 el9_8 ister)
+  mongodb:  "8.0.12-4"     # Percona Server MongoDB (değişmedi — community swap yapılmadı)
   oracle:   "19.26.0.0.0"
 
 # --- TLS / PKI (Vault) ---
@@ -114,32 +114,143 @@ customer_docs_render:
   - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
 
 customer_display_name: "Migros"
-# AKS managed → tek ingress (webapprouting nginx) 10.33.45.11; APGW VIP DNS hedefi
+# AKS managed → tek internal ingress (webapprouting nginx) 10.33.45.11 (CANLI).
 customer_cluster_vip: "10.33.45.11"
-customer_apigw_vip: "<TODO: keepalived VIP — Migros tahsis edecek (nginx 31.145.140.185/186 önünde)>"
+# nginx API Gateway AZURE'A taşınıyor → VIP = Azure Standard LB (L4), keepalived DEĞİL
+# (Azure gratuitous-ARP/L2 bloklar). Azure VM IP'leri Migros'tan gelecek.
+customer_apigw_vip: "[BEKLEMEDE / TBD] — nginx Azure'a taşınıyor; Azure Standard LB VIP Migros'tan gelecek (keepalived YOK)"
 
 # --- Domain + DNS + cert (Migros aksiyonu — erişim mailinde talep edildi) ---
-# DNS A: smp-{api,app,r,cdn}.migrosduyuru.com → APGW VIP
+# DNS A: smp-{api,app,r,cdn}.migrosduyuru.com → nginx API Gateway (Azure LB VIP — TBD)
+# Gerçek DNS yokken test: AKS CoreDNS-custom + client /etc/hosts → 10.33.45.11 (geçici)
 # Wildcard SSL: *.migrosduyuru.com
 customer_domain: "migrosduyuru.com"
-customer_interim_test_dns_target: "<APGW VIP>"
+customer_interim_test_dns_target: "10.33.45.11"   # geçici: AKS internal ingress LB (CoreDNS-custom + /etc/hosts)
 customer_interim_test_cert_provider: "Migros wildcard *.migrosduyuru.com (müşteri sağlayacak)"
 
 # --- Env-specific ACCESS.md eki (§99) ---
+# NOT: Generic access.md.j2 template'i RKE2/Rocky-Linux/0-node varsayar (zurich ile
+#   paylaşılıyor — Migros'a özel düzeltmek için template'i bozmamak adına LIVE durum
+#   + 3 BEKLEMEDE kalemi BURADAN (customer_extra_sections → §99) anlatılır. Üst Status
+#   tablosu (§0) template-driven olduğu için ayrıca generated MD'ye LIVE banner eklendi.)
 customer_extra_sections: |
-  ### Notlar — Migros SMP 2.14.6 (Azure AKS managed, prod)
+  ### Durum — CANLI (LIVE) · Migros SMP 2.14.6 (Azure AKS managed, prod)
+  - **Deployment CANLI.** Login ÇALIŞIYOR; admin hesabında 19 modülün tümü açık.
   - **K8s = Azure AKS (managed)**, RKE2 DEĞİL → ansible kubernetes.yml KOŞMAZ.
-  - **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 7.2.3 / RabbitMQ 4.1.0 /
-    MongoDB 8.0.12 / Oracle 19.26) → ansible sadece vault-agent + apigateway + docs.
+    Cluster pod net 10.244.x; internal ingress LB **10.33.45.11**; worker IP'leri
+    10.33.45.7 / .9 / .10 / .12.
+  - **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 8.8.0 / RabbitMQ 4.3.2+Khepri /
+    MongoDB 8.0.12 / Oracle 19.26) → SMP bunları KURMAZ (app'ler wire-uyumlu); ansible
+    sadece vault-agent + apigateway + docs.
   - Namespace'ler: smp-api / smp-worker / smp-ui / smp-router / smp-secret (Vault HA) / smp-sre.
   - Image'lar ghcr.io/smartmessage'dan DOĞRUDAN (egress açık), pull-secret github-imagepull.
   - Oracle: per-service user (SMPCAMPAIGNMANAGER/COMMON/CONTENTBUILDER/IDENTITY/JOURNEYMANAGER),
     ortak parola sql_default, INTERVAL-partition'lı campaign tabloları.
+  - Public hostname'ler: `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com.
+
+  ### BEKLEMEDE / TBD (3 açık kalem)
+  - **[BEKLEMEDE / TBD] nginx API Gateway** — on-prem DMZ VM'lerinde (.185/.186)
+    prototiplenmişti, **AZURE'A TAŞINIYOR**: Migros yeni Azure VM'leri sağlayacak,
+    nginx yeniden kurulacak → VM IP/host = **Azure'dan sağlanacak (TBD)**.
+    ⚠ keepalived/VRRP Azure'da ÇALIŞMAZ (Azure gratuitous-ARP/L2 bloklar) → nginx HA
+    Azure'da **Azure Standard Load Balancer (L4 passthrough)** ile, keepalived DEĞİL.
+  - **[BEKLEMEDE] Object storage / S3 (SeaweedFS)** — henüz kurulmadı. (Cluster içinde
+    çalışır, SMP kurar.)
+  - **[BEKLEMEDE] Spark (datapipelines)** — sonra gelecek. (Cluster içinde çalışır, SMP kurar.)
 
   ### Customer Action Items (DNS + TLS + erişim — talep maili gönderildi)
-  - DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → APGW keepalived VIP
-  - Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı)
-  - SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (31.145.140.185/186)
-  - Vault PKI 8200: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24)
-  - Yeni sunucu: SeaweedFS + Spark (biz kuracağız)
+  - DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → nginx API Gateway
+    (Azure LB VIP — **TBD**). Gerçek DNS yokken test: AKS CoreDNS-custom + client
+    `/etc/hosts` → `10.33.45.11` (geçici).
+  - Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı) — nginx API Gateway TLS terminasyonu.
+  - SSH 22: AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (Azure VM'leri — TBD).
+  - Vault NodePort 30820: data-layer VM'leri + nginx → AKS Vault (8200 DEĞİL — NodePort 30820).
+  - Yeni sunucu: SeaweedFS + Spark (biz kuracağız — BEKLEMEDE).
   - Eski tanımları sil: ileti.migros.com.tr, sme.migrosduyuru.com (eski LB VIP .230)
+
+# --- preflight-access.yml (inventory-driven erişim kontrolü) — ortama göre ---
+preflight_registry_hosts: ["ghcr.io", "pkg-containers.githubusercontent.com"]
+preflight_ingress_ip: "10.33.45.11"
+preflight_ingress_ports: [80, 443]
+preflight_vault_nodeport_hosts: ["10.33.45.7", "10.33.45.9", "10.33.45.10", "10.33.45.12"]
+preflight_vault_nodeport: 30820
+preflight_public_hosts: ["smp-api.migrosduyuru.com", "smp-app.migrosduyuru.com", "smp-r.migrosduyuru.com", "smp-cdn.migrosduyuru.com"]
+
+# --- EK-A erişim matrisi — yeni preflight ayarları (boş → FAIL değil, INFO/BEKLEMEDE) ---
+# ROL → servis port host-var adları (SMP konvansiyonu; var ADLARI sabit, PORT
+#   DEĞERLERİ inventory'den gelir). Play A (VM-side local listening) + Play B
+#   (cluster → VM) AYNI haritayı kullanır → tek kaynak burada.
+preflight_role_ports:
+  redis:      ['redis_port', 'redis_sentinel_port']   # 6379, 26379 (+6380 TLS gerekirse host_var ekle)
+  rabbitmq:   ['rabbitmq_port', 'rabbitmq_mgmt_port']  # 5672, 15672
+  mongodb:    ['mongodb_port']                          # 27017
+  oracle:     ['oracle_listener_port']                  # 1521
+  dragonfly:  ['dragonfly_port']
+  seaweedfs:  ['seaweedfs_master_port', 'seaweedfs_volume_port', 'seaweedfs_filer_port', 's3_port']
+  etcd:       ['etcd_client_port']
+  nfs:        ['nfs_port']
+  kafka:      ['kafka_port']
+  clickhouse: ['clickhouse_http_port', 'clickhouse_tcp_port']
+
+# #14 AWS KMS auto-unseal — Vault KMS auto-unseal kullanmıyorsa BOŞ bırak (INFO).
+#   Örn aktifse: "kms.eu-central-1.amazonaws.com". Migros: Vault Raft+Shamir unseal → KMS YOK.
+preflight_kms_endpoint: ""
+
+# #9 K8s API — install kaynağı (bastion/SRE/VPN) → API :6443. Boş → INFO.
+#   AKS managed FQDN örn: "aks-smart-message-prod-001-xxxx.hcp.<region>.azmk8s.io".
+preflight_k8s_api: ""
+preflight_k8s_api_port: 6443
+
+# #11 NTP — VM + cluster → NTP :123/udp. Boş → INFO. Best-effort UDP probe.
+preflight_ntp_host: ""
+
+# #10 DNS — public host getent yerine ayrı DNS probe host (boş → preflight_public_hosts[0] kullanılır).
+preflight_dns_probe_host: ""
+
+# #12 Bounce mailbox IMAP/POP (worker → mailbox). Mail kullanılmıyorsa BOŞ (INFO).
+#   Örn: [{host: "mail.migros.local", ports: [143, 993, 110, 995]}]
+preflight_bounce_hosts: []
+
+# #13 Data-layer VM'ler arası replikasyon portları (peer reachability) — rol bazlı.
+preflight_replication_ports:
+  redis:    [6379, 26379]
+  rabbitmq: [4369, 5672, 25672]
+  mongodb:  [27017]
+
+# nginx API Gateway (Azure'a taşınıyor — TBD). Grup kurulunca doldurulacak.
+#   inbound (internet → nginx): 80,443 (+25,465,587 mail kullanılırsa)
+#   nginx → ingress (10.33.45.11): 80,443 ; nginx → Vault NodePort: 30820
+preflight_nginx_inbound_web_ports: [80, 443]
+preflight_nginx_inbound_smtp_ports: [25, 465, 587]   # SMTP/bounce — mail kullanılırsa
+preflight_nginx_mail_enabled: false                  # Migros: SMP MTA YOK (smp_mta_enabled=false)
+
+# --- FONKSİYONEL/AUTH preflight kontrolleri (müşteri "gerçekten çalışıyor mu") ---
+# (2) DB credential AUTH + yetki kontrolü — sadece port değil, BAĞLAN + SELECT.
+#   Provider inventory'den (Migros=oracle grubu + oracle_service_name=SMS).
+#   DB-client'lı host (smp-sre pod'unda python oracledb var) → delegate.
+preflight_db_auth_check: false          # true → gerçek bağlan+SELECT; false → INFO (atla, FAIL etme)
+preflight_db_client_host: ""            # DB-client'ın olduğu host (ör. smp-sre pod adı). Boş → localhost dener; client yoksa INFO.
+# Credential kaynağı: Vault smp/data_layer/sql_default (+ sql_common_default) ya da group_vars.
+#   Vault okunamıyorsa preflight_db_user/_password ile elden ver (yoksa INFO).
+preflight_db_cred_path: "smp/data_layer/sql_default"
+preflight_db_user: ""                   # boş → oracle_service_users.identity (SMPIDENTITY) | (Migros not: pwd Vault, fallback <Vault:_infra/oracle_user_password>)
+preflight_db_password: ""               # boş → Vault'tan; o da yoksa INFO
+
+# (3) Captcha egress — cluster → reCAPTCHA siteverify (www.google.com + www.recaptcha.net :443).
+#   IS captcha açıkken (CO_PARAMETER LOGIN_CAPTCHA_ENABLED=1) gerekir. Migros: 0/kapalı.
+preflight_captcha_check: false          # false → INFO "captcha kapalı, egress gerekmez"; true → gerçek egress, kapalıysa ❌
+preflight_captcha_hosts: ["www.google.com", "www.recaptcha.net"]
+
+# (4) Domain TLS sertifikası — *.migrosduyuru.com wildcard cert VAR MI + GEÇERLİ Mİ.
+#   Kaynak: Vault smp/certificates/apgw_tls (certificate/private_key/ca_chain).
+#   Vault+openssl smp-sre'de → o host'a delegate (preflight_db_client_host paylaşılabilir).
+preflight_cert_vault_path: "smp/certificates/apgw_tls"   # boş → INFO (atla)
+preflight_cert_expiry_warn_days: 30                       # notAfter < N gün → ⚠️
+
+# (5) Gerçek public DNS resolver (interim vs gerçek ayrımı). Boş → sadece interim
+#   (in-cluster getent) kontrol edilir, gerçek DNS = BEKLEMEDE.
+preflight_public_resolver: ""                             # ör. "8.8.8.8" ya da Migros public DNS
+
+# #15 ClamAV freshclam — günlük virüs imza güncellemesi egress (cluster → mirror).
+#   database.clamav.net :443 (+ özel mirror). Kapalıysa virüs-def güncellenemez.
+preflight_clamav_hosts: ["database.clamav.net"]          # özel mirror varsa override et
