@@ -10,7 +10,13 @@
 # Requires every node up and on a Khepri-capable version (>=3.13, default 4.x).
 
 - name: Enable khepri_db feature flag (idempotent; one-way Mnesia -> Khepri)
-  ansible.builtin.command: rabbitmqctl enable_feature_flag khepri_db
+  # 4.0-4.2: khepri_db is an OPT-IN stability flag → `--opt-in` is REQUIRED
+  # (without it rabbitmqctl prints usage and exits non-zero). 4.3+: graduated /
+  # default-on → no flag needed. Gate on version so 4.3+ envs (dev/uat/zrh) stay
+  # untouched while 4.2 bootstraps (e.g. PROD blue/green) work.
+  ansible.builtin.command: >-
+    rabbitmqctl enable_feature_flag
+    {{ '--opt-in ' if (rabbitmq_version is version('4.3', '<')) else '' }}khepri_db
   register: _khepri_enable
   changed_when: "'already enabled' not in (_khepri_enable.stdout | default(''))"
   when: >-
