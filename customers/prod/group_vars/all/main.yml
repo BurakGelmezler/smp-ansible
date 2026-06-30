@@ -65,10 +65,10 @@ customer_service_groups:
 # Component versions resolved from releases/v2.14.2.yml via common role.
 smp_version: "2.14.3"
 
-# Pull from internal mirror, ghcr.io/smartmessage.
-# Auth is the `vault_artifact_registry_password` var (a GitHub PAT with
-# `read:packages` scope) stored in vault.yml — there is NO env var to export.
-# playbooks/group_vars/all/registries.yml reads it from vault.yml.
+# Airgap pull from internal mirror (gitlab platform-artifacts repo).
+# Deploy token must be exported as env var at runtime:
+#   export GITLAB_DEPLOY_TOKEN="gldt-..."
+# (group_vars/registries.yml reads the env var into ansible vars)
 use_internal_mirror: true
 
 # Safety: PROD is live. Do not auto-generate random passwords for keys
@@ -156,7 +156,7 @@ customer_extra_sections: |
 
   | Bileşen | Endpoint | Vhost/DB |
   |---------|----------|----------|
-  | PostgreSQL Patroni | LSAPP-BLTPGR-01/02/03 (`10.51.165.177/178/179:5432`) | `smpcampaign`, `smpcommon` |
+  | PostgreSQL Patroni | prd-y-psql-01/02/03 (`10.51.165.211/212/213:5432`, PG18) | `smpcampaign`, `smpcommon` |
   | RabbitMQ cluster | LSAPP-BLTRAB-01/02/03 (`10.51.165.202/203/204:5672`) | vhost=smartmessage |
   | Redis Sentinel | `10.51.165.174/175/176:26379` | master=mymaster |
   | MongoDB ReplicaSet | `10.51.165.122/123/124:27017` | replicaset=prod, db=smartmessage |
