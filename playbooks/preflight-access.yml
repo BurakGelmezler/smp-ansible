@@ -13,6 +13,10 @@
 #     `preflight_public_hosts`, `preflight_k8s_api`, `preflight_kms_endpoint`,
 #     `preflight_ntp_host`, `preflight_dns_probe_host`, `preflight_bounce_hosts`
 #     (group_vars — ortama göre; boş olan → INFO/BEKLEMEDE, FAIL DEĞİL).
+#   - OS/crypto hedefi: `preflight_expected_distributions`,
+#     `preflight_expected_os_version`, `preflight_expected_openssl_version`.
+#   - nginx hedefi: `preflight_expected_nginx_version`,
+#     `preflight_require_nginx_brotli`.
 # Böylece dev/uat/zurich/migros = aynı playbook, farklı inventory.
 #
 # EK-A satır kapsamı (her satır kontrol EDİLİR ya da açıkça BEKLEMEDE/TBD):
@@ -30,6 +34,7 @@
 #   #12 worker → bounce IMAP/POP :143/993,110/995 Play C (preflight_bounce_hosts, INFO)
 #   #13 data-VM ↔ data-VM replikasyon            Play A (peer reachability, rol-bazlı)
 #   #14 Vault pod → AWS KMS :443 (auto-unseal)    Play B (preflight_kms_endpoint, INFO)
+#   #16 VM OS/OpenSSL/nginx-brotli hazırlığı       Play A/A2 (gated hedefler)
 #   nginx INBOUND (internet→nginx) :80,443(,25/465/587) Play C (TBD — nginx Azure'a taşınıyor)
 #
 # ÇALIŞTIRMA (SSH'in data-layer VM'lere açık olduğu yerden — ör. smp-sre / jump):
@@ -104,11 +109,47 @@
     ntp_host: "{{ preflight_ntp_host | default('') }}"
     # #13 — data-layer VM ↔ VM replikasyon portları (rol bazlı)
     replication_ports: "{{ preflight_replication_ports | default(_default_repl_ports) }}"
+    expected_distributions: "{{ preflight_expected_distributions | default([]) }}"
+    expected_os_version: "{{ preflight_expected_os_version | default('') }}"
+    expected_openssl_version: "{{ preflight_expected_openssl_version | default('') }}"
     _default_repl_ports:
       redis:    [6379, 26379]
       rabbitmq: [4369, 5672, 25672]
       mongodb:  [27017]
   tasks:
+    # --- #16 OS/OpenSSL readiness (formdaki OS minor/EUS hedefinin otomatik karşılığı) ---
+    - name: "[{{ inventory_hostname }}] #16 OS facts topla"
+      ansible.builtin.setup:
+        gather_subset: min
+        filter:
+          - ansible_distribution*
+          - ansible_os_family
+
+    - name: "[{{ inventory_hostname }}] #16 OpenSSL sürümü"
+      ansible.builtin.command: openssl version
+      register: _openssl
+      failed_when: false
+      changed_when: false
+      when: expected_openssl_version | length > 0
+
+    - name: "[{{ inventory_hostname }}] #16 OS/OpenSSL hedef uyumu"
+      ansible.builtin.set_fact:
+        _os_crypto_missing: >-
+          {{ (((expected_distributions | length > 0) and (ansible_distribution not in expected_distributions))
+               | ternary([inventory_hostname ~ ' OS distribution ' ~ ansible_distribution ~ ' beklenen=' ~ (expected_distributions | join('/'))], []))
+             + (((expected_os_version | length > 0) and ((ansible_distribution_version | string) != (expected_os_version | string)))
+               | ternary([inventory_hostname ~ ' OS version ' ~ ansible_distribution_version ~ ' beklenen=' ~ expected_os_version], []))
+             + (((expected_openssl_version | length > 0) and (expected_openssl_version not in (_openssl.stdout | default(''))))
+               | ternary([inventory_hostname ~ ' OpenSSL ' ~ (_openssl.stdout | default('YOK')) ~ ' beklenen=' ~ expected_openssl_version], [])) }}
+
+    - name: "[{{ inventory_hostname }}] #16 OS/OpenSSL SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          OS={{ ansible_distribution }} {{ ansible_distribution_version }}
+          {% if expected_os_version | length > 0 %}(beklenen {{ expected_distributions | default([]) | join('/') }} {{ expected_os_version }}){% endif %}
+          {% if expected_openssl_version | length > 0 %}|| OpenSSL={{ _openssl.stdout | default('YOK') }} (beklenen {{ expected_openssl_version }}){% endif %}
+          || {{ 'OK' if (_os_crypto_missing | default([]) | length == 0) else ('EKSİK: ' ~ (_os_crypto_missing | join(' | '))) }}
+
     # --- servis port'u LISTENING (local) — VALİDE rol-bazlı türetme, DEĞİŞMEDİ ---
     - name: "Inventory'den ROL-bazlı servis port'larını topla (group_names → role_ports → host_vars)"
       ansible.builtin.set_fact:
@@ -219,7 +260,76 @@
              + (check_egress | ternary((_egr.results | default([]) | selectattr('status','undefined') | map(attribute='item') | map('regex_replace','^(.*)$', inventory_hostname ~ ' egress→\\1') | list), []))
              + ((vault_hosts | length > 0) | ternary((_vm_vault.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^(.*)$', inventory_hostname ~ ' →Vault \\1:' ~ vault_nodeport) | list), []))
              + (((dns_probe_host | length > 0) and ((_vm_dns.rc | default(0)) != 0)) | ternary([inventory_hostname ~ ' →DNS ' ~ dns_probe_host], []))
-             + (((_peer_targets | default([]) | length > 0)) | ternary((_peer.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^.*$', inventory_hostname ~ ' →peer') | list), [])) }}
+             + (((_peer_targets | default([]) | length > 0)) | ternary((_peer.results | default([]) | selectattr('failed','defined') | selectattr('failed','equalto',true) | map(attribute='item') | map('regex_replace','^.*$', inventory_hostname ~ ' →peer') | list), []))
+             + (_os_crypto_missing | default([])) }}
+
+# ----------------------------------------------------------------------------
+# PLAY A2 — API Gateway nginx hazırlığı (Azure VM'ler geldiğinde)
+#   OS/OpenSSL + nginx 1.31.x + brotli dynamic module kontrolü. nginx host'ları
+#   henüz gelmediyse Play 0 SSH eksik listesi ve Play C TBD notları yeterli.
+# ----------------------------------------------------------------------------
+- name: "A2 · API Gateway OS/nginx readiness"
+  hosts: apigateway
+  gather_facts: false
+  become: false
+  ignore_unreachable: true
+  vars:
+    expected_distributions: "{{ preflight_expected_distributions | default([]) }}"
+    expected_os_version: "{{ preflight_expected_os_version | default('') }}"
+    expected_openssl_version: "{{ preflight_expected_openssl_version | default('') }}"
+    expected_nginx_version: "{{ preflight_expected_nginx_version | default('') }}"
+    require_nginx_brotli: "{{ (preflight_require_nginx_brotli | default(false)) | bool }}"
+  tasks:
+    - name: "[{{ inventory_hostname }}] #16 OS facts topla"
+      ansible.builtin.setup:
+        gather_subset: min
+        filter:
+          - ansible_distribution*
+          - ansible_os_family
+
+    - name: "[{{ inventory_hostname }}] #16 OpenSSL sürümü"
+      ansible.builtin.command: openssl version
+      register: _openssl
+      failed_when: false
+      changed_when: false
+      when: expected_openssl_version | length > 0
+
+    - name: "[{{ inventory_hostname }}] #16 nginx sürümü"
+      ansible.builtin.command: nginx -v
+      register: _nginx_v
+      failed_when: false
+      changed_when: false
+      when: expected_nginx_version | length > 0
+
+    - name: "[{{ inventory_hostname }}] #16 nginx build/module bilgisi"
+      ansible.builtin.command: nginx -V
+      register: _nginx_build
+      failed_when: false
+      changed_when: false
+      when: require_nginx_brotli
+
+    - name: "[{{ inventory_hostname }}] #16 API Gateway hedef uyumu"
+      ansible.builtin.set_fact:
+        _apigw_missing: >-
+          {{ (((expected_distributions | length > 0) and (ansible_distribution not in expected_distributions))
+               | ternary([inventory_hostname ~ ' OS distribution ' ~ ansible_distribution ~ ' beklenen=' ~ (expected_distributions | join('/'))], []))
+             + (((expected_os_version | length > 0) and ((ansible_distribution_version | string) != (expected_os_version | string)))
+               | ternary([inventory_hostname ~ ' OS version ' ~ ansible_distribution_version ~ ' beklenen=' ~ expected_os_version], []))
+             + (((expected_openssl_version | length > 0) and (expected_openssl_version not in (_openssl.stdout | default(''))))
+               | ternary([inventory_hostname ~ ' OpenSSL ' ~ (_openssl.stdout | default('YOK')) ~ ' beklenen=' ~ expected_openssl_version], []))
+             + (((expected_nginx_version | length > 0) and (expected_nginx_version not in ((_nginx_v.stderr | default('')) ~ (_nginx_v.stdout | default('')))))
+               | ternary([inventory_hostname ~ ' nginx ' ~ (((_nginx_v.stderr | default('')) ~ (_nginx_v.stdout | default(''))) | trim | default('YOK')) ~ ' beklenen=' ~ expected_nginx_version], []))
+             + ((require_nginx_brotli and ('brotli' not in (((_nginx_build.stderr | default('')) ~ (_nginx_build.stdout | default(''))) | lower)))
+               | ternary([inventory_hostname ~ ' nginx brotli dynamic module yok/aktif değil'], [])) }}
+
+    - name: "[{{ inventory_hostname }}] #16 API Gateway SONUÇ"
+      ansible.builtin.debug:
+        msg: >-
+          OS={{ ansible_distribution }} {{ ansible_distribution_version }}
+          || OpenSSL={{ _openssl.stdout | default('ATLANDI') }}
+          || nginx={{ ((_nginx_v.stderr | default('')) ~ (_nginx_v.stdout | default('ATLANDI'))) | trim }}
+          || brotli={{ 'kontrol edildi' if require_nginx_brotli else 'aranmadı' }}
+          || {{ 'OK' if (_apigw_missing | default([]) | length == 0) else ('EKSİK: ' ~ (_apigw_missing | join(' | '))) }}
 
 # ----------------------------------------------------------------------------
 # PLAY B — Cluster tarafı (smp-sre/jump = cluster perspektifi)
@@ -506,6 +616,7 @@
           cur=c.cursor(); cur.execute('{{ db_select }}'); print('AUTH_OK', cur.fetchone()); c.close()"
       delegate_to: "{{ (db_client_host | length > 0) | ternary(db_client_host, 'localhost') }}"
       register: _db_oracle
+      no_log: "{{ db_password | length > 0 }}"
       failed_when: false
       changed_when: false
       when:
@@ -518,6 +629,7 @@
         cmd: "psql 'host={{ db_host }} port={{ db_port }} user={{ db_user }} password={{ db_password }} dbname={{ db_service }}' -tAc 'SELECT 1'"
       delegate_to: "{{ (db_client_host | length > 0) | ternary(db_client_host, 'localhost') }}"
       register: _db_pg
+      no_log: "{{ db_password | length > 0 }}"
       failed_when: false
       changed_when: false
       when:
@@ -716,6 +828,7 @@
       ansible.builtin.set_fact:
         _all_missing: >-
           {{ (groups['all'] | map('extract', hostvars, '_host_missing') | select('defined') | map('list') | sum(start=[]))
+             + (groups['all'] | map('extract', hostvars, '_apigw_missing') | select('defined') | map('list') | sum(start=[]))
              + (_ssh_missing_all | default([]))
              + (hostvars['localhost']['_cluster_missing'] | default([]))
              + (hostvars['localhost']['_db_missing'] | default([]))
