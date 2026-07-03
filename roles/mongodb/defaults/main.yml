@@ -108,6 +108,11 @@ mongodb_app_indexes:
   - collection: AU_ContactSegmentHistory
     keys: { segmentId: 1, accountId: 1, occurredAtUtc: -1 }
     name: "segmentId_1_accountId_1_occurredAtUtc_-1"
+  # Account-wide transition matrix (SegmentHistoryService.GetTransitionAnalyticsAsync
+  # aggregation: $match accountId + occurredAtUtc range across all segments)
+  - collection: AU_ContactSegmentHistory
+    keys: { accountId: 1, occurredAtUtc: -1 }
+    name: "accountId_1_occurredAtUtc_-1"
   - collection: AU_ContactHistory
     keys: { contactId: 1, accountId: 1, _id: -1 }
     name: "contactId_1_accountId_1_id_-1"
