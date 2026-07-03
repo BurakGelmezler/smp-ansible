@@ -18,6 +18,14 @@
   ansible.builtin.include_tasks: replicaset.yml
   when: mongodb_replicaset_enabled | bool
 
+- name: Include application index tasks
+  ansible.builtin.include_tasks: app-indexes.yml
+  when:
+    - mongodb_replicaset_enabled | bool
+    - mongodb_app_indexes | default([]) | length > 0
+  tags:
+    - mongo_app_indexes
+
 - name: Include firewall tasks
   ansible.builtin.include_tasks: firewall.yml
   when: mongodb_firewall_enabled | bool
