@@ -8,20 +8,8 @@ data-dir: "{{ rke2_data_dir }}"
 
 # kubelet root-dir — pod state + ConfigMap/Secret subpath + CSI mount points.
 # RKE2 default /var/lib/kubelet; override ile /mnt/data/kubelet'e alınır.
-#
-# image-gc-*-threshold-percent — containerd image cache (data-dir yukarıda,
-# ayni /mnt/data disk) ile Longhorn replica storage ayni fiziksel diski
-# paylaşıyor. Longhorn kendi disk'ini %75 kullanımda (25% minimal-available)
-# "not schedulable" işaretliyor; kubelet'in DEFAULT image-GC eşiği (%85) bu
-# noktanin ÇOK gerisinde kalıyor, yani Longhorn kilitlenene kadar kubelet
-# hiç prune tetiklemiyor (DEV 2026-07-03 incident: 2/3 worker DiskPressure,
-# containerd content+overlayfs 154G — hiç GC edilmemiş, elle crictl rmi
-# --prune ile ~260G geri kazanıldı). Longhorn'un eşiğinden ÖNCE tetiklensin
-# diye 70/60 (resmi kubelet flag'leri, ekstra tooling gerekmez).
 kubelet-arg:
   - "root-dir={{ rke2_kubelet_root_dir }}"
-  - "image-gc-high-threshold-percent=70"
-  - "image-gc-low-threshold-percent=60"
 
 # Node labels
 # - Built-in `smartmessage.com/role=worker` for the worker pool selector.
