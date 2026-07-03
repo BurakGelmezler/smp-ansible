@@ -67,6 +67,13 @@
       tags: [vault-bootstrap, ldap]
   tags: [vault-bootstrap, ldap]
 
+- name: Include raft snapshot backup token tasks (vault-backup policy + periodic token + renewer)
+  ansible.builtin.include_tasks:
+    file: snapshot-token.yml
+    apply:
+      tags: [vault-bootstrap, snapshot-token]
+  tags: [vault-bootstrap, snapshot-token]
+
 - name: Final summary
   ansible.builtin.debug:
     msg:

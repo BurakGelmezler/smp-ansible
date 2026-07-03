@@ -226,6 +226,30 @@ vault_bootstrap_ad_policies:
       path "auth/ldap/users/*"  { capabilities = ["create", "read", "update", "delete", "list"] }
       path "sys/internal/ui/*" { capabilities = ["read"] }
 
+# --- Raft snapshot backup token (snapshot-token.yml) ---
+# The ArgoCD-managed `vault-raft-snapshot` CronJob (smp-helm vault chart) reads
+# its Vault token from the `vault-snapshot-token` Secret, which the chart does
+# NOT generate. This role provisions it as a PERIODIC token (no max_ttl cliff)
+# plus a weekly renewer CronJob to keep it alive indefinitely.
+vault_bootstrap_snapshot_secret: "vault-snapshot-token"
+vault_bootstrap_snapshot_policy_name: "vault-backup"
+vault_bootstrap_snapshot_policy: |
+  # Raft snapshot save endpoint — read is sufficient (no sudo required; the
+  # long-lived working token used exactly this before it expired).
+  path "sys/storage/raft/snapshot" {
+    capabilities = ["read"]
+  }
+# Periodic token: TTL capped at the period, renewable forever (no max_ttl).
+# 720h (30d) matches the smp-app token convention; the weekly renewer keeps it
+# alive with a wide margin.
+vault_bootstrap_snapshot_token_period: "720h"
+vault_bootstrap_snapshot_token_display_name: "vault-snapshot-scoped"
+# Weekly renewer CronJob (mirrors the smp-api `vault-app-token-renewer`, which
+# only covers `vault-token-secret`).
+vault_bootstrap_snapshot_renewer_name: "vault-snapshot-token-renewer"
+vault_bootstrap_snapshot_renewer_schedule: "15 3 * * 1"   # Mon 03:15 UTC
+vault_bootstrap_snapshot_renewer_image: "ghcr.io/smartmessage/vault:v1.21.4"
+
 # 5 AD-group → policy bindings. AD group names are env-agnostic — same group
 # works across DEV/UAT/PROD (each cluster's vault is independent, so group
 # membership grants per-env access scoped to that vault's data).
