@@ -37,7 +37,7 @@ const matrix = new Table({ width:{size:LW,type:WidthType.DXA}, columnWidths:MX, 
   mrow(["2","Cluster worker node'lar","Redis VM'leri (host'lar müşteriden)","6379, 6380, 26379","App → Redis (+TLS +sentinel)"],1),
   mrow(["3","Cluster worker node'lar","RabbitMQ VM'leri (host'lar müşteriden)","5672, 15672","App → RabbitMQ (AMQP+mgmt)"],2),
   mrow(["4","Cluster worker node'lar","MongoDB VM'leri (host'lar müşteriden)","27017","App → MongoDB"],3),
-  mrow(["5","Cluster worker node'lar","SQL (Oracle / MSSQL host'ları)","1521 / 1433","App → veritabanı"],4),
+  mrow(["5","Cluster worker node'lar","SQL (PostgreSQL / Oracle / MSSQL host'ları)","5432 / 1521 / 1433","App → veritabanı (PostgreSQL = ürün ana DB'si; Oracle/MSSQL müşteriye göre)"],4),
   mrow(["6","Data-layer VM'leri + nginx/APIGW","Secret store (Vault: K8s worker node'ları / Conjur: appliance)","30820 (Vault NodePort) / 443 (Conjur)","vault-agent / secret-agent → secret store (TLS cert injection). Vault NodePort her worker'da; FW VM→worker-node:30820"],5),
   mrow(["7","nginx API Gateway VM'leri (Migros: MIAZRSMP01/02 = 10.33.44.10/11)","AKS ingress LB (10.33.45.11)","443 (re-encrypt)","nginx → cluster ingress (Host-routing; re-encrypt, verify off). Azure'da HA = Azure Standard LB (L4), keepalived DEĞİL"],6),
   mrow(["8","SMP kurulum kaynağı (bastion / SRE pod / VPN)","Data-layer + nginx VM'leri","22","Otomasyon SSH (ansible/Claude — kurulum/bakım)"],7),
@@ -50,6 +50,9 @@ const matrix = new Table({ width:{size:LW,type:WidthType.DXA}, columnWidths:MX, 
   mrow(["15","Cluster (ClamAV pod / freshclam)","ClamAV imza mirror (database.clamav.net + CDN)","443","Günlük virüs imza güncellemesi (freshclam egress) — yoksa antivirüs güncellenmez"],14),
   mrow(["16","AKS worker node'lar (Migros: 10.33.45.0/25)","github.com, codeload.github.com","443","ArgoCD (GitOps) → smp-helm git deposu clone. Sadece ghcr YETMEZ (imaj ≠ git repo). Yoksa GitOps çalışmaz (manuel helm ile kurulur)"],15),
   mrow(["17","Internet (son kullanıcı)","Azure Standard LB → nginx VM'leri (10.33.44.10/11)","80, 443","Public giriş: Azure Std LB (L4) + public static frontend IP; DNS smp-*.migrosduyuru.com → LB. Health-probe kaynağı 168.63.129.16 backend'e izinli olmalı"],16),
+  mrow(["18","Cluster worker node'lar + nginx","SeaweedFS VM'leri (YENİ — müşteri sağlar, SMP ansible storage.yml ile kurar)","8333, 8888, 8080, 9333","App/CDN → SeaweedFS (S3 / filer / volume / master). Object storage + content-CDN. K8s DIŞI dedicated VM (redis/rabbit/mongo gibi)"],17),
+  mrow(["19","Cluster worker node'lar (datapipelines)","Spark VM'leri (YENİ — müşteri sağlar, SMP ansible bigdata.yml ile kurar)","7077, 7078","App → Spark (master / worker). Archive/CDP/datapipelines batch. K8s DIŞI dedicated VM"],18),
+  mrow(["20","SMP kurulum kaynağı (bastion / SRE / VPN)","SeaweedFS + Spark VM'leri","22","Otomasyon SSH (ansible — storage.yml / bigdata.yml kurulum + bakım)"],19),
 ]});
 
 const doc = new Document({
@@ -99,7 +102,7 @@ const doc = new Document({
          ["Cluster'a tanımlı DNS search domain (DB host FQDN çözümü)", ""],
          ["NOT: Müşteri-yönetimli mevcut data-layer (kurulu Redis/Rabbit/Mongo) SMP tarafından YENİDEN KURULMAZ — SMP mevcut ürün/sürüme uyum sağlar (ör. Percona Server MongoDB vs community mongodb-org). Tam ÜRÜN + sürüm bildirimi şart (uyumluluk + cert/agent için).", "", INFO]]), sp(),
 
-       section("6. Veritabanı (Oracle / MSSQL) — DBA Tarafından Hazırlanacak", [
+       section("6. Veritabanı (PostgreSQL / Oracle / MSSQL) — DBA Tarafından Hazırlanacak", [
          ["DB sunucu host/IP'leri + bağlantı (SID/SERVICE_NAME veya DB adı) + sürüm", ""],
          ["DBA OLUŞTURACAK — per-servis DB kullanıcıları/şemaları (her SMP SQL servisi için 1): campaign · common · content · identity · journey (+ kullanılırsa otp, storage)", "☐ Oluşturulacak", INFO],
          ["YETKİ SEVİYESİ (her kullanıcı KENDİ şemasında):  Oracle → CREATE SESSION, CREATE TABLE, CREATE INDEX, CREATE SEQUENCE, CREATE VIEW, CREATE PROCEDURE, CREATE TRIGGER, CREATE TYPE + tablespace UNLIMITED quota.  MSSQL → kendi DB'sinde db_owner (veya db_ddladmin + db_datareader + db_datawriter).", "☐ Verilecek", INFO],
@@ -120,7 +123,7 @@ const doc = new Document({
 
        section("9. Storage + Cluster Kapasite + GPU", [
          ["Kullanılabilir StorageClass (managed-csi / azurefile / longhorn)", ""],
-         ["SMP cluster İÇİNE kurar (kaynak gerekir): SeaweedFS (object storage — content/CDN, BOL DİSK/PVC) + Spark (archive/CDP/datapipelines batch — ek CPU/RAM). Yeterli StorageClass kapasitesi + node ayrılmalı. Migros: SeaweedFS = BEKLEMEDE (henüz kurulmadı), Spark = BEKLEMEDE (sonra gelecek).", "[BEKLEMEDE / TBD] SeaweedFS + Spark", INFO],
+         ["SMP, SeaweedFS (object storage — content/CDN, BOL DİSK) + Spark (archive/CDP/datapipelines batch — ek CPU/RAM) servislerini K8s DIŞI ayrı dedicated VM'lere ansible ile kurar (redis/rabbit/mongo gibi; playbooks/storage.yml + playbooks/bigdata.yml). Müşteri bu 2 servis için AYRI VM sağlamalı (bkz EK A #18-20). Migros: BEKLEMEDE (VM'ler henüz yok).", "[BEKLEMEDE] SeaweedFS + Spark VM'leri talep edilecek", INFO],
          ["GPU node-pool VAR MI? (yoksa AI/LLM modülleri CPU'da çalışır)", "☐ Var   ☐ Yok (CPU)"],
          ["AI/LLM için büyük node hazır mı? (ollama ~24 GB RAM; ≥48-64 GB önerilir)", "☐ Evet   ☐ Yok"],
          ["KEDA + Prometheus Operator CRD'leri kurulu mu / kurma izni var mı?", "☐ Kurulu   ☐ İzin var"]]), sp(),
@@ -137,7 +140,7 @@ const doc = new Document({
      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "SmartMessage — Gizli · EK A: Ağ Erişim Matrisi", size: 16, color: "808080" }) ] })] }) },
      children: [
        titleP("EK A — Ağ Erişim Matrisi"),
-       new Paragraph({ spacing:{after:140}, children:[new TextRun({text:"Aşağıdaki kaynak→hedef→port kuralları kurulum (uzaktan otomasyon) için gereklidir; güvenlik/ağ ekibinden tek seferde talep/onay alınabilir. #8 ve #9 otomasyon (ansible/kubectl) erişimini sağlar — sadece GUI/PAM yetersizdir. Data-layer VM host/IP'leri müşteri tarafından doldurulur (Bölüm 5). SeaweedFS + Spark cluster İÇİNDE çalışır (SMP kurar). Secret store satırı (#6) seçilen çözüme göre değişir (Vault 8200 / Conjur 443).",size:18})] }),
+       new Paragraph({ spacing:{after:140}, children:[new TextRun({text:"Aşağıdaki kaynak→hedef→port kuralları kurulum (uzaktan otomasyon) için gereklidir; güvenlik/ağ ekibinden tek seferde talep/onay alınabilir. #8 ve #9 otomasyon (ansible/kubectl) erişimini sağlar — sadece GUI/PAM yetersizdir. Data-layer VM host/IP'leri müşteri tarafından doldurulur (Bölüm 5). SeaweedFS + Spark, K8s DIŞI ayrı dedicated VM'lere ansible ile kurulur (redis/rabbit/mongo gibi — EK A #18-20; müşteri VM sağlar). Secret store satırı (#6) seçilen çözüme göre değişir (Vault 8200 / Conjur 443).",size:18})] }),
        matrix,
      ] },
   ],
