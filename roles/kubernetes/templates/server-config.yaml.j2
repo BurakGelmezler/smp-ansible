@@ -13,8 +13,15 @@ data-dir: "{{ rke2_data_dir }}"
 # kubelet root-dir — pod state + ConfigMap/Secret subpath + CSI mount points.
 # RKE2 default /var/lib/kubelet; override ile /mnt/data/kubelet'e alınır
 # (install folder konsolidasyonu — /var/lib OS-only kalır).
+#
+# image-gc-*-threshold-percent — bkz. agent-config.yaml.j2 (aynı gerekçe:
+# containerd image cache + Longhorn replica storage aynı /mnt/data diskini
+# paylaşıyor; kubelet default eşiği (%85) Longhorn'un %75 kilit noktasının
+# gerisinde kalıyor). Masters da tutarlılık için aynı eşiklerle.
 kubelet-arg:
   - "root-dir={{ rke2_kubelet_root_dir }}"
+  - "image-gc-high-threshold-percent=70"
+  - "image-gc-low-threshold-percent=60"
 
 # Networking
 cluster-cidr: "{{ rke2_cluster_cidr }}"
