@@ -1,0 +1,177 @@
+---
+# =============================================================================
+# Raft snapshot backup token — vault-backup policy + PERIODIC token
+# =============================================================================
+# Reproducible provisioning of the token consumed by the ArgoCD-managed
+# `vault-raft-snapshot` CronJob (smp-helm vault chart — "chart does NOT
+# generate this secret"). Replaces the hand-`kubectl create secret` static
+# token that hit its max_ttl cliff on 2026-07-01 (403 permission denied,
+# backups silently failing for ~3 days).
+#
+# What it guarantees:
+#   1. `vault-backup` policy exists (read on sys/storage/raft/snapshot).
+#   2. The `vault-snapshot-token` Secret holds a *periodic* token — no max_ttl,
+#      so it renews indefinitely (unlike the previous static token).
+#   3. A weekly `vault-snapshot-token-renewer` CronJob keeps that periodic
+#      token alive (the app-token renewer only covers `vault-token-secret`).
+#
+# Idempotent: if the current secret already holds a token that Vault can look
+# up, minting is skipped — re-runs are safe and do NOT churn the token.
+#
+#   ansible-playbook -i customers/<env>/k8s.yml playbooks/vault-bootstrap.yml \
+#     --vault-password-file=~/.config/ansible/<env>-vault-pass \
+#     --tags snapshot-token
+# =============================================================================
+
+- name: Include kubectl helper
+  ansible.builtin.include_tasks: _kubectl.yml
+
+- name: Assert root token available (needed to mint a scoped token)
+  ansible.builtin.assert:
+    that:
+      - vault_bootstrap_root_token | length > 0
+    fail_msg: >-
+      vault_root_token must be set (customers/<env>/group_vars/all/vault.yml,
+      ansible-vault encrypted) to mint the snapshot token.
+
+# 1) vault-backup policy — read on the raft snapshot endpoint only.
+- name: Write vault-backup policy
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    sh -c 'echo {{ vault_bootstrap_snapshot_policy | b64encode }} | base64 -d > /tmp/vault-backup.hcl;
+    VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    vault policy write {{ vault_bootstrap_snapshot_policy_name }} /tmp/vault-backup.hcl'
+  register: _snap_policy
+  changed_when: "'Success' in _snap_policy.stdout"
+  no_log: true
+
+# 2) Is the token currently in the Secret still valid? (idempotency guard)
+- name: Read current snapshot token from Secret (if any)
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} get secret {{ vault_bootstrap_snapshot_secret }}
+    -o jsonpath='{.data.token}' 2>/dev/null | base64 -d
+  register: _cur_snap_token
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Look up current snapshot token in Vault
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ _cur_snap_token.stdout }}
+    vault token lookup -format=json
+  register: _cur_snap_lookup
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: _cur_snap_token.stdout | default('') | length > 0
+
+- name: Decide whether a fresh token is needed
+  ansible.builtin.set_fact:
+    _snap_mint_needed: >-
+      {{ (_cur_snap_token.stdout | default('') | length == 0)
+         or (_cur_snap_lookup.rc | default(1) != 0) }}
+
+- name: Report snapshot token state
+  ansible.builtin.debug:
+    msg: >-
+      snapshot token: {{ 'MINT (missing/expired)' if _snap_mint_needed | bool
+                         else 'valid — skipping mint' }}
+
+# 3) Mint a periodic token (only when needed).
+- name: Mint periodic snapshot token
+  ansible.builtin.shell: >
+    {{ _kubectl_base }} exec {{ vault_bootstrap_leader_pod }} --
+    env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN={{ vault_bootstrap_root_token }}
+    vault token create
+    -policy={{ vault_bootstrap_snapshot_policy_name }}
+    -period={{ vault_bootstrap_snapshot_token_period }}
+    -display-name={{ vault_bootstrap_snapshot_token_display_name }}
+    -field=token
+  register: _snap_new_token
+  changed_when: true
+  no_log: true
+  when: _snap_mint_needed | bool
+
+- name: Render vault-snapshot-token Secret manifest
+  ansible.builtin.set_fact:
+    _snap_secret_yaml: |
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: {{ vault_bootstrap_snapshot_secret }}
+        namespace: {{ vault_bootstrap_namespace }}
+        labels:
+          managed-by: smp-ansible
+          app.kubernetes.io/name: vault
+          app.kubernetes.io/component: snapshot-backup
+      type: Opaque
+      stringData:
+        token: {{ _snap_new_token.stdout }}
+  no_log: true
+  when: _snap_mint_needed | bool
+
+- name: Apply vault-snapshot-token Secret
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _snap_secret_yaml }}' | {{ _kubectl_base }} apply -f -
+  register: _snap_secret_apply
+  changed_when: "'created' in _snap_secret_apply.stdout or 'configured' in _snap_secret_apply.stdout"
+  no_log: true
+  when: _snap_mint_needed | bool
+
+# 4) Weekly renewer CronJob — keeps the periodic token alive indefinitely.
+#    (Mirrors the kubectl-managed `vault-app-token-renewer` in smp-api, which
+#    only renews `vault-token-secret` — the snapshot token had no renewer.)
+- name: Render vault-snapshot-token-renewer CronJob manifest
+  ansible.builtin.set_fact:
+    _snap_renewer_yaml: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: {{ vault_bootstrap_snapshot_renewer_name }}
+        namespace: {{ vault_bootstrap_namespace }}
+        labels:
+          managed-by: smp-ansible
+          app.kubernetes.io/name: vault
+          app.kubernetes.io/component: snapshot-backup
+      spec:
+        schedule: {{ vault_bootstrap_snapshot_renewer_schedule | to_json }}
+        concurrencyPolicy: Forbid
+        successfulJobsHistoryLimit: 3
+        failedJobsHistoryLimit: 3
+        jobTemplate:
+          spec:
+            backoffLimit: 2
+            template:
+              spec:
+                restartPolicy: OnFailure
+                imagePullSecrets:
+                  - name: github-imagepull
+                containers:
+                  - name: renew
+                    image: {{ vault_bootstrap_snapshot_renewer_image }}
+                    command: ["vault", "token", "renew"]
+                    env:
+                      - name: VAULT_ADDR
+                        value: "http://vault.{{ vault_bootstrap_namespace }}.svc.cluster.local:8200"
+                      - name: VAULT_TOKEN
+                        valueFrom:
+                          secretKeyRef:
+                            name: {{ vault_bootstrap_snapshot_secret }}
+                            key: token
+
+- name: Apply vault-snapshot-token-renewer CronJob
+  ansible.builtin.shell:
+    cmd: >-
+      echo '{{ _snap_renewer_yaml }}' | {{ _kubectl_base }} apply -f -
+  register: _snap_renewer_apply
+  changed_when: "'created' in _snap_renewer_apply.stdout or 'configured' in _snap_renewer_apply.stdout"
+
+- name: Snapshot token summary
+  ansible.builtin.debug:
+    msg:
+      - "Policy:   {{ vault_bootstrap_snapshot_policy_name }} (read sys/storage/raft/snapshot)"
+      - "Token:    {{ 'newly minted (periodic ' + vault_bootstrap_snapshot_token_period + ')' if _snap_mint_needed | bool else 'unchanged — still valid' }}"
+      - "Secret:   {{ vault_bootstrap_snapshot_secret }} (ns {{ vault_bootstrap_namespace }})"
+      - "Renewer:  {{ vault_bootstrap_snapshot_renewer_name }} ({{ vault_bootstrap_snapshot_renewer_schedule }})"
