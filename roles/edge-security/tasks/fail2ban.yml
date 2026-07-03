@@ -21,10 +21,20 @@
   vars:
     _f2b_dir: /tmp/vendor_rpms_fail2ban
   block:
+    # Pre-staged path: airgap/egress-kisitli host'larda (ör. VM→ghcr bloklu)
+    # RPM'ler operatör tarafından {{ _f2b_dir }}'e önceden konabilir (pod-proxy).
+    # Varsa oras adımları atlanır, doğrudan offline install yapılır.
+    - name: fail2ban | check for pre-staged vendor RPMs
+      ansible.builtin.find:
+        paths: "{{ _f2b_dir }}"
+        patterns: "*.rpm"
+      register: _f2b_prestaged
+
     - name: fail2ban | ensure oras CLI is present
       ansible.builtin.include_role:
         name: ghcr-pull
         tasks_from: ensure-oras
+      when: _f2b_prestaged.matched | int == 0
 
     - name: fail2ban | log in to GHCR for oras
       ansible.builtin.command:
@@ -32,11 +42,13 @@
         stdin: "{{ artifact_registry_password }}"
       no_log: true
       changed_when: false
+      when: _f2b_prestaged.matched | int == 0
 
     - name: fail2ban | ensure clean RPM pull dir
       ansible.builtin.file:
         path: "{{ _f2b_dir }}"
         state: absent
+      when: _f2b_prestaged.matched | int == 0
 
     - name: "fail2ban | pull vendor_rpms_fail2ban:{{ smp_version }} group artifact"
       ansible.builtin.command:
@@ -44,11 +56,32 @@
           /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_rpms_fail2ban:{{ smp_version }}
           -o {{ _f2b_dir }}
       changed_when: true
+      when: _f2b_prestaged.matched | int == 0
 
-    - name: fail2ban | install RPMs offline (from pulled artifact)
+    # Rocky/CentOS host: full grup dnf ile kurulur (vendor closure eşleşir).
+    - name: fail2ban | install RPMs offline (Rocky/CentOS — full group via dnf)
       ansible.builtin.shell: "dnf install -y {{ _f2b_dir }}/*.rpm"
       register: _f2b_offline_install
       changed_when: "'Complete!' in _f2b_offline_install.stdout or 'Installed:' in _f2b_offline_install.stdout"
+      when: ansible_distribution != "RedHat"
+
+    # RHEL host: vendor closure Rocky (el9_8.rocky) → base paketlerde (systemd/
+    # selinux-policy) vendor-conflict + fail2ban-selinux kurulamaz. Sadece fail2ban
+    # noarch paketlerini kur; runtime deps (python3-systemd, ipset) RHEL base'de var,
+    # SELinux permissive olduğu için fail2ban-selinux gereksiz.
+    - name: fail2ban | install fail2ban RPMs (RHEL — targeted, vendor-safe)
+      ansible.builtin.shell: >-
+        rpm -Uvh --replacepkgs --nodeps
+        {{ _f2b_dir }}/fail2ban-1*.el9.noarch.rpm
+        {{ _f2b_dir }}/fail2ban-server-*.noarch.rpm
+        {{ _f2b_dir }}/fail2ban-firewalld-*.noarch.rpm
+        {{ _f2b_dir }}/fail2ban-sendmail-*.noarch.rpm
+      register: _f2b_rpm_install
+      changed_when: "'ompleting' in _f2b_rpm_install.stdout or 'installing' in (_f2b_rpm_install.stdout | lower)"
+      failed_when:
+        - _f2b_rpm_install.rc != 0
+        - "'already installed' not in _f2b_rpm_install.stderr"
+      when: ansible_distribution == "RedHat"
 
 # --- Online mode (EPEL reachable) ---
 - name: fail2ban | install (online, from EPEL)

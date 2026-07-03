@@ -110,6 +110,12 @@ firewall_enabled: true
 # --- MTA: Migros'ta SMP MTA YOK (ayrı konu, kapsam dışı) ---
 smp_mta_enabled: false
 
+# --- Edge security (apigateway): fail2ban 12 jail + threat-intel + firewalld ---
+# Master switch (default false). fail2ban vendor RPM = ghcr; VM→ghcr bloklu olduğu
+# için RPM'ler pod'dan /tmp/vendor_rpms_fail2ban'e stage edilir (role skip-if-staged).
+edge_security_enabled: true
+edge_threatintel_enabled: false   # feed indirimi VM egress ister → şimdilik kapalı
+
 # --- customer-docs render ---
 customer_docs_render:
   - { name: "open-bookmarks.ps1",                  template: "open-bookmarks.ps1.j2", enabled: true }
