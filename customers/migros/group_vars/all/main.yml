@@ -89,6 +89,9 @@ tls_nossl_fallback: true
 
 # --- OS ---
 timezone: "Europe/Istanbul"
+# Azure VM'lerde UDP/123 egress bloklu (pool.ntp.org erişilemez) → Hyper-V PTP host
+# clock kullan (/dev/ptp0). chrony refclock PHC ile stratum-1 sync, ağsız. 2026-07-03.
+chrony_refclock_phc: "/dev/ptp0"
 dns_servers:
   - 10.170.141.51        # Migros internal DNS (.migros.local çözer)
 dns_search: "migros.local"

@@ -3,6 +3,11 @@
 # per environment via `chrony_ntp_servers` in
 # customers/<env>/group_vars/all/main.yml.
 
+{% if chrony_refclock_phc | default('') %}
+# Hyper-V/Azure PTP host clock (donanim saati) — agsiz, UDP/123 egress gerekmez.
+# Azure VM'lerde tercih edilen kaynak; customers/<env>/group_vars'ta chrony_refclock_phc set edilir.
+refclock PHC {{ chrony_refclock_phc }} poll 3 dpoll -2 offset 0
+{% endif %}
 {% for srv in chrony_ntp_servers %}
 server {{ srv }} iburst
 {% endfor %}
