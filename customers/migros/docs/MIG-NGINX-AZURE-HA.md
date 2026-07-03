@@ -1,7 +1,7 @@
 # Migros — Azure'da nginx API Gateway HA (keepalived YERİNE)
 
 > **Özet:** Azure'da 2 nginx VM için keepalived/VRRP **çalışmaz**. HA = **Azure Standard Load Balancer (L4 passthrough)**. nginx katmanı (TLS + brotli + fail2ban) aynen kalır; LB sadece VIP + sağlık-bazlı failover yapar.
-> Durum: **BEKLEMEDE** — nginx VM'leri Azure'dan gelecek (Migros sağlayacak, yeniden kurulacak).
+> Durum: **nginx VM'leri Azure'da KURULDU (2026-07-03)** — MIAZRSMP01 `10.33.44.10` · MIAZRSMP02 `10.33.44.11` (Azure private 10.33.44.x). Sıradaki: Azure Std LB (frontend public IP + backend pool) + SSH açılışı + wildcard cert seed.
 
 ---
 
@@ -28,7 +28,7 @@ nginx **değişmez**: TLS terminasyonu, brotli, fail2ban, `proxy_pass → AKS in
 |---|---|
 | **SKU** | **Standard** (Basic DEĞİL — Basic Load Balancer 30 Eylül 2025'te emekli oldu; zone-redundancy, HTTPS probe, Azure Monitor metrikleri ve SLA Standard'da) |
 | **Frontend IP** | Public **static** IP (internet → nginx). DNS `smp-*.migrosduyuru.com` bu IP'ye A kaydı |
-| **Backend pool** | 2 nginx VM NIC'i (`nginx-1`, `nginx-2`) — ileride 2 farklı **Availability Zone**'a koy |
+| **Backend pool** | 2 nginx VM NIC'i — **MIAZRSMP01 `10.33.44.10` + MIAZRSMP02 `10.33.44.11`** — ileride 2 farklı **Availability Zone**'a koy |
 | **Health probe** | Tercihen nginx üzerinde lokal cevap veren HTTP/HTTPS `GET /healthz` (örn. `:80` veya `:443`); minimum seçenek TCP **443**. interval 5s, unhealthy threshold 2 |
 | **LB kuralları** | `80→80`, `443→443` (+ `25/465/587` SMTP/bounce kullanılıyorsa). Floating IP: kapalı (default) |
 | **Session persistence** | **Client IP (2-tuple)** önerilir (OIDC/login akışı tutarlılığı için); gerekmezse None |
