@@ -1,12 +1,14 @@
 ---
 # =============================================================================
-# Migros — API Gateway (Nginx, HA + Keepalived VIP)
+# Migros — API Gateway (Nginx, HA = Azure Standard LB)
 # =============================================================================
-# 2 nginx (DMZ public 31.145.140.185/186), aktif-pasif keepalived VIP.
+# 2 nginx (Azure private 10.33.44.10/11 — MIAZRSMP01/02), Azure Standard LB (L4)
+# önünde. KEEPALIVED YOK: Azure L2'de VRRP/gratuitous-ARP bloklu → VIP float etmez
+# (bkz. docs/MIG-NGINX-AZURE-HA.md).
 # Usage:
 #   ansible-playbook -i customers/migros/apigateway.yml playbooks/apigateway.yml
 #
-# ⚠ SSH (DMZ nginx) Migros açtığında ansible_user/key doldurulacak.
+# ⚠ SSH (Azure nginx) Migros açtığında ansible_user/key doldurulacak (03-07: VM'ler kuruldu).
 # =============================================================================
 
 all:
@@ -22,22 +24,19 @@ all:
   children:
     apigateway:
       hosts:
-        prd-m-apgw-01:
-          ansible_host: 31.145.140.185
+        prd-m-apgw-01:                        # MIAZRSMP01 (Azure)
+          ansible_host: 10.33.44.10
           ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
-          keepalived_priority: 110          # MASTER (yüksek öncelik)
-        prd-m-apgw-02:
-          ansible_host: 31.145.140.186
+        prd-m-apgw-02:                        # MIAZRSMP02 (Azure)
+          ansible_host: 10.33.44.11
           ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
-          keepalived_priority: 100          # BACKUP
       vars:
-        # --- HA: keepalived VIP (aktif-pasif) ---
-        nginx_ha_enabled: true
-        # VIP: Migros tahsis edecek — .185/.186 ile AYNI subnet'te boş bir IP
-        # (öneri: eski LB VIP 31.145.140.230 / sme.migrosduyuru.com reuse).
-        nginx_vip: "<TODO: keepalived VIP — Migros tahsis (öneri 31.145.140.230)>"
-        keepalived_virtual_router_id: 51
-        keepalived_interface: "<TODO: VM NIC adı (ör. eth0/ens192)>"
+        # --- HA = Azure Standard LB (L4 passthrough) — KEEPALIVED DEĞİL ---
+        # Azure L2'de VRRP/gratuitous-ARP bloklu → keepalived VIP çalışmaz.
+        # HA, 2 nginx (10.33.44.10/11) önündeki Azure Std LB ile sağlanır:
+        #   frontend = public IP (DNS hedefi) · backend pool = :443 · health probe 168.63.129.16.
+        # LB Azure tarafında tanımlanır (ANSIBLE-YÖNETİMLİ DEĞİL). Bkz. docs/MIG-NGINX-AZURE-HA.md.
+        nginx_ha_enabled: false           # VM'de keepalived KURMA (HA = Azure LB)
 
         # --- TLS: Vault-agent cert mode (DMZ nginx → AKS Vault 8200) ---
         # KV: smp/data/apgw_tls (wildcard *.migrosduyuru.com seed edilir).
@@ -48,8 +47,8 @@ all:
         nginx_tls_key_src:  "<TODO: certs/migros/wildcard.migrosduyuru.com.key>"
 
         # --- Backend: AKS ingress (webapprouting nginx) ---
-        nginx_backend_upstream: "10.33.45.11"     # AKS ingress
-        # DNS: smp-{api,app,r,cdn}.migrosduyuru.com → VIP → bu upstream
+        nginx_backend_upstream: "10.33.45.11"     # AKS ingress (aynı Azure vnet)
+        # DNS: smp-{api,app,r,cdn}.migrosduyuru.com → Azure LB (public) → nginx → bu upstream
 
         # --- CDN (smp-cdn.migrosduyuru.com → SeaweedFS S3) ---
         nginx_cdn_enabled: true
