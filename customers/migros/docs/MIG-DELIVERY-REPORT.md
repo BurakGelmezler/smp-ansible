@@ -55,7 +55,7 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | RabbitMQ (cluster) | `10.34.9.200 / .201 / .202` | vhost smartmessage, 5672/15672 |
 | MongoDB (RS) | `10.34.9.206 / .207 / .208` | migroscluster, 27017 |
 | SRE / utility VM | `10.34.9.211` (SRE) · `10.34.9.138` (utility) | ansible/yönetim |
-| SeaweedFS + Spark | **BEKLEMEDE** — VM (10.34.9.x) | SMP kuracak; SeaweedFS 8333, Spark 7077 |
+| SeaweedFS + Spark | **BEKLEMEDE** — ayrı dedicated VM (10.34.9.x) | SMP ansible kurar; SeaweedFS 8333/8888/8080/9333, Spark 7077/7078 |
 
 ---
 
@@ -85,7 +85,7 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | Observability (Prometheus + Grafana + Elastic + Jaeger + OTel) | ✅ |
 | ArgoCD (GitOps) | ✅ kurulu — Application'lar github egress sonrası (§8.5) |
 | **nginx API Gateway** (2 VM, Azure Std LB) | ✅ kuruldu (fail2ban + exporter dahil) |
-| SeaweedFS (object storage) · Apache Spark (batch) | ⏳ **BEKLEMEDE** — VM gelince SMP kurar |
+| SeaweedFS (object storage) · Apache Spark (batch) | ⏳ **BEKLEMEDE** — K8s DIŞI dedicated VM'ye SMP ansible kurar (storage.yml / bigdata.yml); müşteri VM sağlar |
 
 **Aktif SMP modülleri (2.14.6):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, **Conversation, Funnel, FlexAPI** (+ ilgili worker'lar).
 **Kapalı:** OTP (DBA unlock bekliyor — §8.6), SMPP, Archive (SeaweedFS bekliyor), Datapipelines (Spark bekliyor).
@@ -166,7 +166,7 @@ Eski DNS kayıtları silinsin: `ileti.migros.com.tr`, `migrasrv.migros.com.tr` (
 - Gateway'i tarayıcıdan test için SmartMessage VPN → `10.33.44.x` routing (veya iç ağdaki miatssmp02 jump).
 
 ### 8.9 Yeni sunucular (opsiyonel, ihtiyaç halinde)
-**SeaweedFS** (object storage/CDN) + **Apache Spark** (batch/CDP) VM'leri — 10.34.9.x data-layer subnet'inde. SMP kuracak; AKS→SeaweedFS 8333, AKS→Spark 7077.
+**SeaweedFS** (object storage/CDN) + **Apache Spark** (batch/CDP) — K8s **DIŞI ayrı dedicated VM'lere** SMP ansible ile kurar (`playbooks/storage.yml` + `playbooks/bigdata.yml`; redis/rabbit/mongo ile aynı yöntem). Müşteri bu 2 servis için **AYRI VM** sağlamalı (10.34.9.x). Portlar: **SeaweedFS 8333/8888/8080/9333** (S3/filer/volume/master), **Spark 7077/7078** (master/worker) + SSH 22 (ansible kurulum).
 
 ### 8.10 Sign-off & go-live
 DNS + TLS + LB doğrulandıktan sonra `https://smp-app.migrosduyuru.com`'dan login testi → sign-off.
