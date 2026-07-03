@@ -18,8 +18,9 @@ all:
     tls_enabled: true
     tls_nossl_fallback: true
     dns_servers:
-      - 10.170.141.51       # Migros internal DNS
-      - 8.8.8.8             # fallback
+      - 168.63.129.16       # Azure platform DNS — RHUI/paket repo çözümü için ZORUNLU (Azure VM)
+      - 10.170.141.51       # Migros internal DNS (.migros.local)
+      - 8.8.8.8             # public fallback (UDP/53 egress açıksa)
 
   children:
     apigateway:
@@ -41,8 +42,13 @@ all:
         # --- TLS: Vault-agent cert mode (DMZ nginx → AKS Vault 8200) ---
         # KV: smp/data/apgw_tls (wildcard *.migrosduyuru.com seed edilir).
         # Erişim maili madde-2: nginx → AKS Vault 8200 FW açılacak.
+        # NOT (2026-07-03 ilk kurulum): VM→AKS Vault 8200 FW HENÜZ AÇIK DEĞİL →
+        # vault-agent VM'den cluster-içi Vault'a erişemez. İlk kurulum STATIC cert ile
+        # yapıldı: wildcard cert Vault'tan (smp/certificates/apgw_tls) smp-sre pod'unda
+        # çekilip `-e nginx_tls_use_vault_agent=false -e nginx_tls_cert_src=<file>` override
+        # ile. FW açılınca aşağıdaki true geçerli olur (agent otomatik yeniler).
         nginx_tls_use_vault_agent: true
-        # Müşteri wildcard cert teslim edince seed edilecek:
+        # Müşteri wildcard cert teslim edince seed edilecek (KV: smp/certificates/apgw_tls MEVCUT):
         nginx_tls_cert_src: "<TODO: certs/migros/wildcard.migrosduyuru.com.crt>"
         nginx_tls_key_src:  "<TODO: certs/migros/wildcard.migrosduyuru.com.key>"
 
@@ -57,3 +63,39 @@ all:
         nginx_proxy_cache_path: "/var/cache/nginx/cdn"
         nginx_proxy_cache_zone: "cdn_cache"
         nginx_proxy_cache_max_size: "10g"
+
+        # --- Virtual hosts: 4 public host → AKS ingress (Host-routing) ---
+        # proxy_ssl:true ZORUNLU: vhost template Host/X-Forwarded-Proto header'larını
+        # SADECE proxy_ssl bloğunda emit eder → ingress Host-routing + OIDC issuer için
+        # şart. nginx→ingress re-encrypt (10.33.45.11:443, verify off — ingress fake cert).
+        # Tümü wildcard cert kullanır (ssl_cert default nginx_tls_cert = server.crt).
+        # smp-cdn şimdilik ingress'e; SeaweedFS VM gelince oraya çevrilecek.
+        nginx_vhosts:
+          - server_name: "smp-api.migrosduyuru.com"     # /identity dahil
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "4096m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://10.33.45.11:443", proxy_ssl: true }
+          - server_name: "smp-app.migrosduyuru.com"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://10.33.45.11:443", proxy_ssl: true }
+          - server_name: "smp-r.migrosduyuru.com"
+            listen_both: true
+            locations:
+              - { path: /, proxy_pass: "https://10.33.45.11:443", proxy_ssl: true }
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - { path: /, proxy_pass: "https://10.33.45.11:443", proxy_ssl: true, cdn_cache: true, cdn_cache_ttl: "365d" }
