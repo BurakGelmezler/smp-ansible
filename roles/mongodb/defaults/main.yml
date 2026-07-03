@@ -89,3 +89,33 @@ mongodb_keyfile_content: "{{ vault_mongodb_keyfile_content | default('') }}"
 mongodb_firewall_enabled: true
 mongodb_firewall_ports:
   - "{{ mongodb_port }}/tcp"
+
+# --- Application indexes (Contact360 / audience history) ---------------------
+# Ensured idempotently after the replica set is up (tasks/app-indexes.yml).
+# These back the Customer-360 activity timeline and segment-audit queries.
+# Without them the audience history collections (hundreds of millions of rows)
+# are full-collection-scanned per contact/segment — 4-5s+ per open, or timeout.
+# createIndex is a no-op when the index already exists; the FIRST run on a large
+# populated collection triggers a real (hybrid) build, so run it off-peak.
+# Target or skip just this step with: --tags mongo_app_indexes
+mongodb_app_index_database: smartmessage
+mongodb_app_indexes:
+  # Per-contact timeline (Contact360Service.GetTimelineAsync / GetContact360Async)
+  - collection: AU_ContactSegmentHistory
+    keys: { contactId: 1, accountId: 1, occurredAtUtc: -1 }
+    name: "contactId_1_accountId_1_occurredAtUtc_-1"
+  # Per-segment audit (SegmentController history/transitions)
+  - collection: AU_ContactSegmentHistory
+    keys: { segmentId: 1, accountId: 1, occurredAtUtc: -1 }
+    name: "segmentId_1_accountId_1_occurredAtUtc_-1"
+  # Account-wide transition matrix (SegmentHistoryService.GetTransitionAnalyticsAsync
+  # aggregation: $match accountId + occurredAtUtc range across all segments)
+  - collection: AU_ContactSegmentHistory
+    keys: { accountId: 1, occurredAtUtc: -1 }
+    name: "accountId_1_occurredAtUtc_-1"
+  - collection: AU_ContactHistory
+    keys: { contactId: 1, accountId: 1, _id: -1 }
+    name: "contactId_1_accountId_1_id_-1"
+  - collection: AU_SubscriptionHistory
+    keys: { contactId: 1, accountId: 1, _id: -1 }
+    name: "contactId_1_accountId_1_id_-1"

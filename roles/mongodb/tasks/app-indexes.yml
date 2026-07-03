@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# MongoDB Role - Application index ensure (idempotent)
+# =============================================================================
+# Creates the Contact360 / audience-history indexes declared in
+# `mongodb_app_indexes`. Runs on every mongo host but the --eval guards on
+# rs.hello().isWritablePrimary, so only the primary actually builds — secondaries
+# skip. createIndex is a no-op when the index already exists (same keys + name),
+# so re-runs are safe; only the first run on a large populated collection does a
+# real (hybrid) build. Password is passed on the CLI, so no_log the task.
+
+- name: Ensure application MongoDB indexes (Contact360 / audience history)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      try {
+        if (!db.hello().isWritablePrimary) { print('IDX_SKIP_SECONDARY'); quit(0); }
+        var c = db.getSiblingDB('{{ mongodb_app_index_database }}').getCollection('{{ item.collection }}');
+        var r = c.createIndex({{ item.keys | to_json }}, { name: '{{ item.name }}', background: true });
+        print(r.numIndexesAfter > r.numIndexesBefore ? 'IDX_CREATED' : 'IDX_EXISTS');
+      } catch (e) {
+        print('IDX_ERROR: ' + e.message);
+        quit(1);
+      }
+    "
+  loop: "{{ mongodb_app_indexes }}"
+  loop_control:
+    label: "{{ item.collection }} / {{ item.name }}"
+  register: _mongo_app_index
+  changed_when: "'IDX_CREATED' in _mongo_app_index.stdout"
+  failed_when: _mongo_app_index.rc != 0
+  no_log: true
+  tags:
+    - mongo_app_indexes
