@@ -6,11 +6,15 @@
 # Eksik olduğunda Longhorn RWX PVC'leri "MountVolume.MountDevice failed:
 # bad option; you might need a /sbin/mount.<type> helper" ile kalır
 # (UAT 2026-05-01 root cause).
-- name: Install required system packages (NFS client + iSCSI initiator for Longhorn)
+- name: Install required system packages (NFS client + iSCSI initiator + cryptsetup for Longhorn)
   ansible.builtin.dnf:
     name:
       - nfs-utils
       - iscsi-initiator-utils
+      # cryptsetup + dm_crypt: Longhorn şifreli-volume desteği (RequiredPackages /
+      # KernelModulesLoaded node koşulları); yoksa node RequiredPackages=False →
+      # allowScheduling düşer (PROD kubw-04 root cause 2026-07-04).
+      - cryptsetup
     state: present
   when: ansible_os_family == "RedHat"
 
@@ -140,6 +144,7 @@
   loop:
     - overlay
     - br_netfilter
+    - dm_crypt      # Longhorn şifreli-volume (KernelModulesLoaded node koşulu)
 
 - name: Persist kernel modules
   ansible.builtin.copy:
@@ -148,6 +153,7 @@
     content: |
       overlay
       br_netfilter
+      dm_crypt
 
 - name: Sysctl for Kubernetes networking
   ansible.posix.sysctl:
