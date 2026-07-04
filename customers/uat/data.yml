@@ -28,6 +28,11 @@ all:
         postgresql_ha_enabled: true
         postgresql_ha_external_etcd: true
         patroni_etcd_hosts: "10.111.109.18:2379,10.111.109.19:2379,10.111.109.20:2379"
+        # Memory tuning — ~94GB RAM node (role default 1GB/3GB dev/kucuk-node icindi).
+        # 2026-07-04 canliya rolling-restart ile uygulandi; live ile birebir.
+        postgresql_shared_buffers: "24GB"
+        postgresql_effective_cache_size: "64GB"
+        postgresql_maintenance_work_mem: "1GB"
       hosts:
         uat-x-psql-01: { ansible_host: 10.111.109.24, patroni_role: primary }
         uat-x-psql-02: { ansible_host: 10.111.109.25, patroni_role: replica }

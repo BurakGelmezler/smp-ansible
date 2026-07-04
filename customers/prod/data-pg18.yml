@@ -36,6 +36,12 @@ all:
         postgresql_data_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
         postgresql_install_pgvector: true
         postgresql_shared_preload_libraries: "pg_stat_statements"   # eski prod parity
+        # Memory tuning — 93.9GB RAM node (role default 1GB/3GB dev/kucuk-node icindi).
+        # 2026-07-04 canliya rolling-restart ile uygulandi; buradaki degerler live ile birebir
+        # (yoksa sql.yml re-run 1GB/3GB'ye geri dondurur).
+        postgresql_shared_buffers: "24GB"          # ~%25 RAM
+        postgresql_effective_cache_size: "64GB"    # ~%68 RAM
+        postgresql_maintenance_work_mem: "1GB"
       hosts:
         prd-y-psql-01: { ansible_host: 10.51.165.211, patroni_role: primary }
         prd-y-psql-02: { ansible_host: 10.51.165.212, patroni_role: replica }

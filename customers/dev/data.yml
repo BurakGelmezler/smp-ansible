@@ -50,6 +50,11 @@ all:
           ansible_user: thor
           ansible_ssh_private_key_file: "~/.ssh/dev-thor"
           postgresql_port: 5432
+          # Memory tuning — 7.5GB RAM node (zaten canlida boyleydi; role default 1GB/3GB'ye
+          # regresyonu onlemek icin pinlendi).
+          postgresql_shared_buffers: "2GB"
+          postgresql_effective_cache_size: "6GB"
+          postgresql_maintenance_work_mem: "512MB"
 
     mongodb:
       hosts:

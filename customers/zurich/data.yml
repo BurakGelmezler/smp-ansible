@@ -37,6 +37,11 @@ all:
         # 2026-06-16: PGDATA root 37G -> 983G /mnt/data (data-dir migration). #257 pattern.
         postgresql_data_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
         postgresql_conf_dir: "/mnt/data/postgresql/{{ postgresql_version }}/data"
+        # Memory tuning — ~62GB RAM node (role default 1GB/3GB dev/kucuk-node icindi).
+        # 2026-07-04 canliya rolling-restart ile uygulandi; live ile birebir.
+        postgresql_shared_buffers: "16GB"
+        postgresql_effective_cache_size: "44GB"
+        postgresql_maintenance_work_mem: "1GB"
       hosts:
         zrh-y-psql-01: { ansible_host: 192.168.74.20, patroni_role: primary }
         zrh-y-psql-02: { ansible_host: 192.168.74.21, patroni_role: replica }
