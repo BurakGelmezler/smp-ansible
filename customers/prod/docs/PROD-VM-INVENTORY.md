@@ -135,7 +135,7 @@ Host-side Prometheus exporters installed by sm.ansible. In-cluster Prometheus sc
 |---|---|---|---|
 | All VMs | node_exporter | 9100 | `node-exporter` |
 | Etcd | etcd built-in `/metrics` | 2379 | `etcd` |
-| PostgreSQL | postgres_exporter | 9187 | `postgres-exporter` |
+| PostgreSQL | postgres_exporter | 9110 | `postgres-exporter` |
 | PostgreSQL (Patroni) | Patroni built-in `/metrics` | 8008 | `postgresql` |
 | MongoDB | mongodb_exporter | 9216 | `mongodb-exporter` |
 | Redis | redis_exporter | 9121 | `redis-exporter` |

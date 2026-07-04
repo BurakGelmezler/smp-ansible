@@ -122,6 +122,33 @@ vm_bootstrap_thor_pub_key: "~/.ssh/prod-thor.pub"
 # --- Firewall ---
 firewall_enabled: true
 
+# --- postgres_exporter (PROD fleet standard :9110, NOT role default :9187) ---
+# PROD PG exporters listen on :9110 — the fleet standard set when the exporters
+# were originally Bulutistan-deployed (prd-y-psql-01/02/03, .211/.212/.213). The
+# K8s Prometheus scrape job `postgres-exporter-external` (smp-helm
+# customers/prod/values/kube-prometheus.yaml) targets <ip>:9110, and the live
+# units on .211/.213 run :9110. The postgres-exporter role default is :9187
+# (correct for DEV/UAT/ZRH/PROD-MTA); prod MUST override or a rebuild reverts to
+# :9187 and breaks the Prometheus target. This exact regression bit prd-y-psql-02
+# on 2026-07-04: its node was rebuilt during the PG14→18 cutover (2026-06-29),
+# the ansible exporter came up on the default :9187 (unit + firewalld), the
+# Prometheus target went DOWN, and it was fixed live to :9110. Codifying here so
+# any future rebuild of a prod PG node stays on :9110.
+# NOTE: postgres_exporter_firewall_ports derives from this var → {{ port }}/tcp,
+# so setting the port also opens 9110/tcp (and stops opening 9187/tcp).
+# Consumed only by the postgres-exporter role (postgresql-group hosts); inert on
+# every other prod host, so group_vars/all is the DRY home covering both
+# data.yml (old .177-179 exporter-only) and data-pg18.yml (new .211-213).
+# RESIDUAL DRIFT (separate follow-up, NOT fixed here): the .211/.213 Bulutistan
+# units also carry `--extend.query-path=/opt/query.yml` (61-line custom queries),
+# IP-bound listen-address, User=postgres, and binary 0.11.0 — none of which the
+# ansible role reproduces (role unit = bare `:{{ port }}`, User=postgres_exporter,
+# binary 0.19.1). The .212 rebuild already replaced its richer unit with the thin
+# ansible one, silently losing the custom queries. Deciding whether to port
+# query.yml into the role (or keep prod PG exporters Bulutistan-owned / out of
+# exporters.yml) is a larger change tracked outside this PR.
+postgres_exporter_port: 9110
+
 # --- customer-docs ---
 # PROD'da ACCESS / VM-INVENTORY hand-maintained (per-VM creds, change log,
 # ops detail). DELIVERY-REPORT ve open-bookmarks.ps1 customer-docs role
