@@ -44,6 +44,12 @@ all:
   children:
     # --- Data Layer ---
     postgresql:
+      vars:
+        # pg_stat_statements: preload → enables the postgres_exporter
+        # stat_statements collector + CREATE EXTENSION in the postgres db
+        # (postgresql role users.yml). Already live on dev-x-psql-01; codified
+        # here so a rebuild keeps it. Prod parity.
+        postgresql_shared_preload_libraries: "pg_stat_statements"
       hosts:
         dev-x-psql-01:
           ansible_host: 10.111.46.105

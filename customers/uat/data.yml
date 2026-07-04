@@ -33,6 +33,10 @@ all:
         postgresql_shared_buffers: "24GB"
         postgresql_effective_cache_size: "64GB"
         postgresql_maintenance_work_mem: "1GB"
+        # pg_stat_statements: preload (needs Patroni rolling-restart) → enables the
+        # postgres_exporter stat_statements collector + CREATE EXTENSION in the
+        # postgres db (postgresql role users.yml). Prod parity.
+        postgresql_shared_preload_libraries: "pg_stat_statements"
       hosts:
         uat-x-psql-01: { ansible_host: 10.111.109.24, patroni_role: primary }
         uat-x-psql-02: { ansible_host: 10.111.109.25, patroni_role: replica }

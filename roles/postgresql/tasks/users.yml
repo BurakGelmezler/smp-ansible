@@ -64,6 +64,24 @@
     - item.pgvector | default(false) | bool
     - is_patroni_primary | bool
 
+- name: Enable pg_stat_statements extension in the postgres database
+  # The postgres_exporter stat_statements collector connects to the 'postgres'
+  # db and reads the pg_stat_statements view, so the extension must exist THERE
+  # (not just in an app db). Requires 'pg_stat_statements' in
+  # shared_preload_libraries (set via postgresql_shared_preload_libraries →
+  # patroni.yml.j2) + a server restart before this becomes queryable. Idempotent;
+  # only runs when preload is configured for it. Superuser DDL → run as postgres.
+  community.postgresql.postgresql_ext:
+    name: pg_stat_statements
+    db: postgres
+    port: "{{ postgresql_port }}"
+    login_user: "{{ postgresql_admin_user }}"
+  become: true
+  become_user: postgres
+  when:
+    - "'pg_stat_statements' in (postgresql_shared_preload_libraries | default(''))"
+    - is_patroni_primary | bool
+
 - name: Grant database privileges
   community.postgresql.postgresql_privs:
     database: "{{ item.name }}"
