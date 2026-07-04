@@ -9,7 +9,10 @@ User={{ postgres_exporter_user }}
 Group={{ postgres_exporter_group }}
 EnvironmentFile=/etc/default/postgres_exporter
 ExecStart={{ postgres_exporter_install_dir }}/postgres_exporter \
-    --web.listen-address=:{{ postgres_exporter_port }}
+    --web.listen-address=:{{ postgres_exporter_port }}{% if postgres_exporter_stat_statements | default(false) | bool %} \
+    --collector.stat_statements{% if postgres_exporter_stat_statements_include_query | default(false) | bool %} \
+    --collector.stat_statements.include_query{% endif %}{% endif %}
+
 Restart=always
 RestartSec=5
 

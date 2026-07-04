@@ -22,3 +22,19 @@ postgres_exporter_dsn: "postgresql://{{ postgres_exporter_db_user }}@/postgres?h
 
 postgres_exporter_firewall_ports:
   - "{{ postgres_exporter_port }}/tcp"
+
+# --- pg_stat_statements collector -------------------------------------------
+# Modern postgres_exporter (0.15+) ships a built-in stat_statements collector.
+# It replaces the legacy --extend.query-path/queries.yaml custom-query mechanism
+# that older units (e.g. pre-rebuild prod .211/.213 on 0.11.0) used and that was
+# removed upstream in 0.15. Emits per-(user,db,queryid) series:
+#   pg_stat_statements_{calls,rows,seconds,block_read_seconds,block_write_seconds}_total
+# REQUIRES pg_stat_statements in shared_preload_libraries + CREATE EXTENSION in
+# the 'postgres' db the exporter connects to — both handled by the postgresql
+# role when postgresql_shared_preload_libraries includes 'pg_stat_statements'.
+# The collector defaults OFF upstream, so enable it explicitly here.
+postgres_exporter_stat_statements: true
+# Attach the normalized query text as a `query` label (matches the legacy
+# /opt/query.yml behaviour). Higher cardinality; text is truncated to
+# --collector.stat_statements.query_length (upstream default 120).
+postgres_exporter_stat_statements_include_query: true
