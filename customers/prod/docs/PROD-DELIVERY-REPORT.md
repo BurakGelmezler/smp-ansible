@@ -162,7 +162,7 @@ Host-side Prometheus exporters are installed by sm.ansible on every data-layer V
 |---|---|---|---|
 | All VMs | node_exporter | 9100 | CPU, mem, disk, network, filesystem |
 | Etcd | etcd built-in `/metrics` | 2379 | leader elections, raft proposals, DB size, fsync duration |
-| PSQL | postgres_exporter | 9187 | `pg_up`, replication lag, connections, query stats |
+| PSQL | postgres_exporter | 9110 | `pg_up`, replication lag, connections, query stats |
 | PSQL (Patroni) | Patroni built-in | 8008 | `patroni_primary`, `patroni_xlog_location` |
 | MongoDB | mongodb_exporter | 9216 | `mongodb_up`, oplog lag, connections |
 | Redis | redis_exporter | 9121 | `redis_up`, memory, keyspace, replication |
