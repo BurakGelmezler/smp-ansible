@@ -30,6 +30,9 @@
 #   #12 worker → bounce IMAP/POP :143/993,110/995 Play C (preflight_bounce_hosts, INFO)
 #   #13 data-VM ↔ data-VM replikasyon            Play A (peer reachability, rol-bazlı)
 #   #14 Vault pod → AWS KMS :443 (auto-unseal)    Play B (preflight_kms_endpoint, INFO)
+#   #21 cluster(Prometheus) → VM exporter        Play A (VM-side LISTENING: node 9100 /
+#       :9100/9113/9121/15692/9216                nginx 9113 / redis 9121 / rabbit 15692 /
+#                                                 mongo 9216) — kapalıysa Grafana'da VM metrikleri boş
 #   nginx INBOUND (internet→nginx) :80,443(,25/465/587) Play C (TBD — nginx Azure'a taşınıyor)
 #
 # ÇALIŞTIRMA (SSH'in data-layer VM'lere açık olduğu yerden — ör. smp-sre / jump):
