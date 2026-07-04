@@ -33,7 +33,7 @@ const mrow = (c,i) => new TableRow({ tableHeader:i<0, children:c.map((t,j)=>mc(t
 const matrix = new Table({ width:{size:LW,type:WidthType.DXA}, columnWidths:MX, rows:[
   new TableRow({children:[new TableCell({borders,width:{size:LW,type:WidthType.DXA},columnSpan:5,shading:{fill:HEAD,type:ShadingType.CLEAR},margins:{top:80,bottom:80,left:110,right:110},children:[new Paragraph({children:[new TextRun({text:"EK A — Ağ Erişim Matrisi (Source → Destination → Port) · Tek Seferde Talep/Onay",bold:true,color:"FFFFFF",size:20})]})]})]}),
   mrow(["#","Kaynak (Source)","Hedef (Destination)","Port (TCP)","Amaç"],-1),
-  mrow(["1","Cluster worker node'lar","ghcr.io, pkg-containers.githubusercontent.com","443","Online kurulum — image çekme (egress)"],0),
+  mrow(["1","Cluster worker node'lar + data-layer/nginx VM'leri","ghcr.io, pkg-containers.githubusercontent.com","443","Online kurulum — image/artefakt çekme (egress). VM'ler de oras ile artefakt çeker; sadece cluster YETMEZ"],0),
   mrow(["2","Cluster worker node'lar","Redis VM'leri (host'lar müşteriden)","6379, 6380, 26379","App → Redis (+TLS +sentinel)"],1),
   mrow(["3","Cluster worker node'lar","RabbitMQ VM'leri (host'lar müşteriden)","5672, 15672","App → RabbitMQ (AMQP+mgmt)"],2),
   mrow(["4","Cluster worker node'lar","MongoDB VM'leri (host'lar müşteriden)","27017","App → MongoDB"],3),
@@ -53,6 +53,8 @@ const matrix = new Table({ width:{size:LW,type:WidthType.DXA}, columnWidths:MX, 
   mrow(["18","Cluster worker node'lar + nginx","SeaweedFS VM'leri (YENİ — müşteri sağlar, SMP ansible storage.yml ile kurar)","8333, 8888, 8080, 9333","App/CDN → SeaweedFS (S3 / filer / volume / master). Object storage + content-CDN. K8s DIŞI dedicated VM (redis/rabbit/mongo gibi)"],17),
   mrow(["19","Cluster worker node'lar (datapipelines)","Spark VM'leri (YENİ — müşteri sağlar, SMP ansible bigdata.yml ile kurar)","7077, 7078","App → Spark (master / worker). Archive/CDP/datapipelines batch. K8s DIŞI dedicated VM"],18),
   mrow(["20","SMP kurulum kaynağı (bastion / SRE / VPN)","SeaweedFS + Spark VM'leri","22","Otomasyon SSH (ansible — storage.yml / bigdata.yml kurulum + bakım)"],19),
+  mrow(["21","AKS (Prometheus / smp-observability)","Tüm VM'ler (node_exporter) · nginx VM (nginx_exporter) · data-layer VM'leri (redis/rabbit/mongo exporter)","9100 · 9113 · 9121 / 15692 / 9216","Küme-içi Prometheus → VM exporter scrape (metrik). Kapalıysa VM metrikleri Grafana'da görünmez"],20),
+  mrow(["22","AKS worker node'lar (CDP / datapipelines)","data.gdeltproject.org","80","GDELT olay verisi indirme (http://data.gdeltproject.org/events/YYYYMMDD.export.CSV.zip) — CDP feed. Datapipelines aktifleşince gerekir"],21),
 ]});
 
 const doc = new Document({

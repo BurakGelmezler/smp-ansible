@@ -92,68 +92,64 @@
   <text x="954" y="305" text-anchor="middle" fill="#2C2C2A" font-size="13" font-weight="600">AKS ingress-nginx (webapprouting)</text>
   <text x="954" y="321" text-anchor="middle" fill="#5F5E5A" font-size="10.5">10.33.45.11 · 443 (re-encrypt)</text>
 
-  <text x="822"  y="352" text-anchor="middle" fill="#A32229" font-size="12" font-weight="600" letter-spacing="0.8">API LAYER</text>
-  <text x="1086" y="352" text-anchor="middle" fill="#0F6E56" font-size="12" font-weight="600" letter-spacing="0.8">WORKER LAYER</text>
+  <!-- ===== Uygulama katmanı (özet) ===== -->
+  <text x="954" y="362" text-anchor="middle" fill="#5F5E5A" font-size="11" font-weight="600" letter-spacing="0.8">UYGULAMA KATMANI</text>
 
-  <!-- API services -->
-  <g>
-    <rect x="708" y="364" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="431" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="498" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="565" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="632" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="699" width="228" height="60" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-    <rect x="708" y="766" width="228" height="54" rx="7" fill="#FBEFEF" stroke="#D8262F"/>
-  </g>
-  <text x="822" y="389" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Identity API</text>
-  <text x="822" y="407" text-anchor="middle" fill="#993C1D" font-size="10.5">Auth · tokens · OTP</text>
-  <text x="822" y="456" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Common API</text>
-  <text x="822" y="474" text-anchor="middle" fill="#993C1D" font-size="10.5">Accounts · settings</text>
-  <text x="822" y="523" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Campaign API</text>
-  <text x="822" y="541" text-anchor="middle" fill="#993C1D" font-size="10.5">Email · SMS · push</text>
-  <text x="822" y="590" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Audience API</text>
-  <text x="822" y="608" text-anchor="middle" fill="#993C1D" font-size="10.5">Segments · contacts</text>
-  <text x="822" y="657" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Journey API</text>
-  <text x="822" y="675" text-anchor="middle" fill="#993C1D" font-size="10.5">Flow orchestration</text>
-  <text x="822" y="724" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Permission API</text>
-  <text x="822" y="742" text-anchor="middle" fill="#993C1D" font-size="10.5">Consent · IYS</text>
-  <text x="822" y="799" text-anchor="middle" fill="#A32229" font-size="13" font-weight="600">Event &amp; Action API</text>
+  <!-- API layer (özet kart · çoklu-pod motifi) -->
+  <rect x="720" y="392" width="216" height="210" rx="9" fill="#FBEFEF" stroke="#D8262F" opacity="0.4"/>
+  <rect x="714" y="386" width="216" height="210" rx="9" fill="#FBEFEF" stroke="#D8262F" opacity="0.7"/>
+  <rect x="708" y="380" width="216" height="210" rx="9" fill="#FBEFEF" stroke="#D8262F"/>
+  <text x="816" y="422" text-anchor="middle" fill="#A32229" font-size="14.5" font-weight="600">API katmanı</text>
+  <text x="816" y="478" text-anchor="middle" fill="#A32229" font-size="34" font-weight="700">13</text>
+  <text x="816" y="500" text-anchor="middle" fill="#993C1D" font-size="11">servis · REST / gRPC</text>
+  <line x1="742" y1="518" x2="890" y2="518" stroke="#E3B7B9" stroke-width="1"/>
+  <text x="816" y="542" text-anchor="middle" fill="#993C1D" font-size="10.5">kimlik · kampanya · kitle</text>
+  <text x="816" y="560" text-anchor="middle" fill="#993C1D" font-size="10.5">journey · OTP · funnel …</text>
 
-  <!-- Worker services -->
-  <g>
-    <rect x="972" y="364" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="431" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="498" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="565" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="632" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="699" width="228" height="60" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-    <rect x="972" y="766" width="228" height="54" rx="7" fill="#E1F5EE" stroke="#1D9E75"/>
-  </g>
-  <text x="1086" y="389" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Identity worker</text>
-  <text x="1086" y="407" text-anchor="middle" fill="#0F6E56" font-size="10.5">Session · sync</text>
-  <text x="1086" y="456" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Common worker</text>
-  <text x="1086" y="474" text-anchor="middle" fill="#0F6E56" font-size="10.5">Shared jobs</text>
-  <text x="1086" y="523" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Campaign worker</text>
-  <text x="1086" y="541" text-anchor="middle" fill="#0F6E56" font-size="10.5">Send / delivery</text>
-  <text x="1086" y="590" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Audience worker</text>
-  <text x="1086" y="608" text-anchor="middle" fill="#0F6E56" font-size="10.5">Segment build</text>
-  <text x="1086" y="657" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Journey worker</text>
-  <text x="1086" y="675" text-anchor="middle" fill="#0F6E56" font-size="10.5">Flow engine</text>
-  <text x="1086" y="724" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Permission worker</text>
-  <text x="1086" y="742" text-anchor="middle" fill="#0F6E56" font-size="10.5">Consent sync</text>
-  <text x="1086" y="799" text-anchor="middle" fill="#085041" font-size="13" font-weight="600">Event &amp; Action worker</text>
+  <!-- Worker layer (özet kart · çoklu-pod motifi) -->
+  <rect x="984" y="392" width="216" height="210" rx="9" fill="#E1F5EE" stroke="#1D9E75" opacity="0.4"/>
+  <rect x="978" y="386" width="216" height="210" rx="9" fill="#E1F5EE" stroke="#1D9E75" opacity="0.7"/>
+  <rect x="972" y="380" width="216" height="210" rx="9" fill="#E1F5EE" stroke="#1D9E75"/>
+  <text x="1080" y="422" text-anchor="middle" fill="#085041" font-size="14.5" font-weight="600">Worker katmanı</text>
+  <text x="1080" y="478" text-anchor="middle" fill="#085041" font-size="34" font-weight="700">18</text>
+  <text x="1080" y="500" text-anchor="middle" fill="#0F6E56" font-size="11">arka-plan işleme · async</text>
+  <line x1="1006" y1="518" x2="1154" y2="518" stroke="#B4E0D2" stroke-width="1"/>
+  <text x="1080" y="542" text-anchor="middle" fill="#0F6E56" font-size="10.5">gönderim · segment · tag</text>
+  <text x="1080" y="560" text-anchor="middle" fill="#0F6E56" font-size="10.5">funnel · gsm-rapor …</text>
 
-  <!-- In-cluster platform services -->
-  <text x="954" y="846" text-anchor="middle" fill="#5F5E5A" font-size="11" font-weight="600" letter-spacing="0.8">IN-CLUSTER PLATFORM SERVICES</text>
+  <!-- ===== In-cluster platform & AI services ===== -->
+  <text x="954" y="642" text-anchor="middle" fill="#5F5E5A" font-size="11" font-weight="600" letter-spacing="0.8">IN-CLUSTER PLATFORM &amp; AI SERVICES</text>
   <g>
-    <rect x="744" y="856" width="200" height="84" rx="8" fill="#E6F1FB" stroke="#185FA5"/>
-    <rect x="976" y="856" width="200" height="84" rx="8" fill="#FAEEDA" stroke="#BA7617"/>
+    <rect x="708"  y="658" width="152" height="84" rx="8" fill="#EEEDFE" stroke="#534AB7"/>
+    <rect x="874"  y="658" width="152" height="84" rx="8" fill="#E0F3F2" stroke="#0E8A86"/>
+    <rect x="1040" y="658" width="152" height="84" rx="8" fill="#FCEEDB" stroke="#C2691A"/>
+    <rect x="708"  y="756" width="152" height="84" rx="8" fill="#E6F1FB" stroke="#185FA5"/>
+    <rect x="874"  y="756" width="152" height="84" rx="8" fill="#FBEEEF" stroke="#C0392B"/>
+    <rect x="1040" y="756" width="152" height="84" rx="8" fill="#FAEEDA" stroke="#BA7617"/>
   </g>
-  <text x="844"  y="888" text-anchor="middle" fill="#042C53" font-size="13" font-weight="600">ClamAV</text>
-  <text x="844"  y="908" text-anchor="middle" fill="#185FA5" font-size="10.5">Antivirus scan · freshclam</text>
-  <text x="1076" y="884" text-anchor="middle" fill="#412402" font-size="13" font-weight="600">HashiCorp Vault</text>
-  <text x="1076" y="903" text-anchor="middle" fill="#854F0B" font-size="10.5">Secrets · PKI</text>
-  <text x="1076" y="921" text-anchor="middle" fill="#854F0B" font-size="10.5" font-weight="600">NodePort 30820</text>
+  <!-- Row 1 -->
+  <text x="784"  y="684" text-anchor="middle" fill="#2A2380" font-size="14.5" font-weight="600">LLM</text>
+  <text x="784"  y="706" text-anchor="middle" fill="#534AB7" font-size="10.5">Ollama · NLU</text>
+  <text x="784"  y="724" text-anchor="middle" fill="#534AB7" font-size="10.5">Reranker · Langfuse</text>
+  <text x="950"  y="684" text-anchor="middle" fill="#0A5C59" font-size="14.5" font-weight="600">STT</text>
+  <text x="950"  y="706" text-anchor="middle" fill="#0E8A86" font-size="10.5" font-weight="600">Whisper</text>
+  <text x="950"  y="724" text-anchor="middle" fill="#0E8A86" font-size="10.5">konuşma → metin</text>
+  <text x="1116" y="684" text-anchor="middle" fill="#8A3D06" font-size="14.5" font-weight="600">TTS</text>
+  <text x="1116" y="706" text-anchor="middle" fill="#C2691A" font-size="10.5" font-weight="600">Piper</text>
+  <text x="1116" y="724" text-anchor="middle" fill="#C2691A" font-size="10.5">metin → konuşma</text>
+  <!-- Row 2 -->
+  <text x="784"  y="782" text-anchor="middle" fill="#063A6B" font-size="12.5" font-weight="600">Ses (Voice · SIP)</text>
+  <text x="784"  y="804" text-anchor="middle" fill="#185FA5" font-size="10">FreeSWITCH · Kamailio</text>
+  <text x="784"  y="822" text-anchor="middle" fill="#185FA5" font-size="10">rtpengine · media</text>
+  <text x="950"  y="782" text-anchor="middle" fill="#8A2A22" font-size="12.5" font-weight="600">İçerik güvenliği</text>
+  <text x="950"  y="804" text-anchor="middle" fill="#C0392B" font-size="10">ClamAV · spamd</text>
+  <text x="950"  y="822" text-anchor="middle" fill="#C0392B" font-size="10">URBL · Presidio (PII)</text>
+  <text x="1116" y="782" text-anchor="middle" fill="#412402" font-size="13" font-weight="600">Vault</text>
+  <text x="1116" y="804" text-anchor="middle" fill="#854F0B" font-size="10">Secrets · PKI · 3-node</text>
+  <text x="1116" y="822" text-anchor="middle" fill="#854F0B" font-size="10" font-weight="600">NodePort 30820</text>
+
+  <!-- diğer in-cluster platform bileşenleri (özet not) -->
+  <text x="954" y="892" text-anchor="middle" fill="#9A9994" font-size="10.5">GitOps: ArgoCD · Vault-Secrets-Operator · Observability (Prometheus / Grafana · Elastic / Jaeger) · SRE</text>
 
   <!-- ============ CORE / VM DATA TIER ============ -->
   <g filter="url(#sh)">
@@ -230,8 +226,8 @@
   <path d="M1228 640 L1288 736" fill="none" stroke="#5F5E5A" stroke-width="2" marker-end="url(#ar)"/>
 
   <!-- data VMs / nginx -> in-cluster Vault (NodePort 30820) -->
-  <path d="M1256 802 C 1226 842, 1200 892, 1178 900" fill="none" stroke="#854F0B" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#ar)"/>
-  <text x="1150" y="826" text-anchor="middle" fill="#854F0B" font-size="10.5" font-weight="600">VMs / nginx → Vault 30820</text>
+  <path d="M1256 832 C 1232 822, 1214 808, 1196 800" fill="none" stroke="#854F0B" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#ar)"/>
+  <text x="1116" y="862" text-anchor="middle" fill="#854F0B" font-size="10.5" font-weight="600">VMs / nginx → Vault 30820</text>
 
   <!-- ============ LEGEND ============ -->
   <rect x="40" y="982" width="1600" height="44" rx="8" fill="#F5F6F7" stroke="#D3D1C7"/>
