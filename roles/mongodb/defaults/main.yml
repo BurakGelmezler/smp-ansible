@@ -119,3 +119,11 @@ mongodb_app_indexes:
   - collection: AU_SubscriptionHistory
     keys: { contactId: 1, accountId: 1, _id: -1 }
     name: "contactId_1_accountId_1_id_-1"
+  # Contact360 timeline custom-event lookup (Contact360Service reads HW_EventHistory
+  # by accountId + uniqueId, sorted requestDate). Without this the query walks the
+  # global requestDate index for contacts with few/no events → full 10^7-row scan
+  # (~18s per Events-tab open). Note: in envs where HW_* live on a separate mongo
+  # cluster/db, this index must be created there.
+  - collection: HW_EventHistory
+    keys: { accountId: 1, uniqueId: 1, requestDate: -1 }
+    name: "accountId_1_uniqueId_1_requestDate_-1"
