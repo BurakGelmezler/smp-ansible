@@ -64,7 +64,7 @@ jobs:
           make modules
           install -m 0755 objs/ngx_http_brotli_filter_module.so "${workdir}/roles/nginx/files/brotli/"
           install -m 0755 objs/ngx_http_brotli_static_module.so "${workdir}/roles/nginx/files/brotli/"
-          file "${workdir}"/roles/nginx/files/brotli/*.so
+          ls -l "${workdir}"/roles/nginx/files/brotli/*.so
 
       - name: Upload .so as artifact
         uses: actions/upload-artifact@v4
