@@ -58,6 +58,10 @@ redis_sentinel_down_after: 5000
 redis_sentinel_failover_timeout: 60000
 redis_sentinel_parallel_syncs: 1
 redis_sentinel_password: "{{ redis_password }}"
+# Sentinel'in KENDİ requirepass'i. Default KAPALI — SMP framework Sentinel'e auth etmez;
+# açıksa advanced/HA env'lerde worker'lar Redis'e bağlanamaz (NOAUTH). Master requirepass +
+# sentinel auth-pass her hâlükârda aktif (veri korunur). Framework sentinel-auth desteklerse aç.
+redis_sentinel_requirepass_enabled: false
 
 # Persistence
 redis_save_rules:
