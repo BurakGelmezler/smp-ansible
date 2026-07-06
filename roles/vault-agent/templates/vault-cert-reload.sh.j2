@@ -63,6 +63,34 @@ if [ -z "$M1" ] || [ "$M1" != "$M2" ]; then
 fi
 log "modulus match $M1 — swapping cert/key/ca"
 
+# -----------------------------------------------------------------------------
+# Validity gate — do NOT swap/reload with a cert that is not yet in force.
+# Vault PKI can return a cert whose notBefore is a few seconds (or more) in the
+# FUTURE — issuer clock skew or early renewal. Services that restart on reload,
+# or whose in-place reload falls back to restart (mongod
+# rotateCertificates → `systemctl restart mongod` fallback), then fail to come
+# up because the cert "exists but is not valid yet" → the daemon shuts down and,
+# for a replica-set member, quorum is lost. Root cause of the 2026-07-06 ZRH
+# mongo outage (~1h, mongo02+mongo03 down, quorum lost — mongod logs showed a
+# straight "shutting down"). Wait (bounded) until notBefore has passed BEFORE
+# swapping; if it never becomes valid, keep the old on-disk cert and leave the
+# service untouched rather than take it down.
+now=$(date -u +%s)
+nb=$(openssl x509 -in "$TMP_CRT" -noout -startdate 2>/dev/null | cut -d= -f2-)
+nb_epoch=$(date -u -d "$nb" +%s 2>/dev/null || echo 0)
+skew=5   # tolerate 5s of clock skew on the lower bound
+waited=0
+while [ "$nb_epoch" -gt "$((now + skew))" ]; do
+    if [ "$waited" -ge 120 ]; then
+        log "FATAL: new cert notBefore ($nb) still >120s in the future — refusing swap/reload; old cert kept, service left running"
+        exit 4
+    fi
+    log "new cert not valid yet (notBefore=$nb) — waiting 5s [${waited}s/120s]"
+    sleep 5
+    waited=$((waited + 5))
+    now=$(date -u +%s)
+done
+
 # Atomic rename + ownership/permission set.
 # Key file MUST be 0600 (not 0640) when owned by the service user — PostgreSQL
 # rejects 0640+postgres:postgres with "private key file has group or world
