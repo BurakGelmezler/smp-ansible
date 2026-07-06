@@ -34,7 +34,7 @@ jobs:
     steps:
       - name: Install build toolchain (Rocky 9)
         run: |
-          dnf -y install gcc gcc-c++ make git wget tar \
+          dnf -y install gcc gcc-c++ make git wget tar cmake \
             pcre2-devel zlib-devel openssl-devel
 
       - uses: actions/checkout@v6
@@ -47,10 +47,19 @@ jobs:
           cd /tmp
           wget -q "https://nginx.org/download/nginx-${NGINX_VER}.tar.gz"
           tar -xzf "nginx-${NGINX_VER}.tar.gz"
-          # ngx_brotli bundles libbrotli via its deps/brotli submodule (--recurse-submodules).
           git clone --depth 1 --recurse-submodules https://github.com/google/ngx_brotli
+          # Modern ngx_brotli links -lbrotli{enc,dec,common}; Rocky base has no
+          # brotli-devel. Build the bundled brotli submodule STATICALLY (.a) so the
+          # resulting .so is self-contained (no runtime libbrotli on the gateways).
+          cd /tmp/ngx_brotli/deps/brotli
+          mkdir -p out && cd out
+          cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_C_FLAGS="-fPIC" -DCMAKE_CXX_FLAGS="-fPIC" ..
+          cmake --build . -j"$(nproc)" --target brotlienc brotlidec brotlicommon
           cd "/tmp/nginx-${NGINX_VER}"
-          # --with-compat → version-portable dynamic module ABI.
+          # Point the linker at the static brotli .a; --with-compat → portable ABI.
+          export CFLAGS="-I/tmp/ngx_brotli/deps/brotli/c/include"
+          export LDFLAGS="-L/tmp/ngx_brotli/deps/brotli/out"
           ./configure --with-compat --add-dynamic-module=/tmp/ngx_brotli
           make modules
           install -m 0755 objs/ngx_http_brotli_filter_module.so "${workdir}/roles/nginx/files/brotli/"
