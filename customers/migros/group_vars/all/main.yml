@@ -94,9 +94,14 @@ tls_nossl_fallback: true
 
 # --- OS ---
 timezone: "Europe/Istanbul"
-# Azure VM'lerde UDP/123 egress bloklu (pool.ntp.org erişilemez) → Hyper-V PTP host
-# clock kullan (/dev/ptp0). chrony refclock PHC ile stratum-1 sync, ağsız. 2026-07-03.
-chrony_refclock_phc: "/dev/ptp0"
+# NTP: data-layer VM'leri VMware (on-prem, 10.34.9.x) → Migros iç NTP sunucuları.
+# (2026-07-06 SeaweedFS/Spark VM kurulumunda tespit: redis VM bunlara sync.)
+chrony_ntp_servers:
+  - "10.34.2.192"      # miatsntp01
+  - "10.170.145.130"   # midrcntp01
+# PTP refclock SADECE Azure nginx VM'lerinde (Hyper-V /dev/ptp0) → group_vars/apigateway.yml.
+# VMware data-layer VM'lerinde /dev/ptp0 YOK → burada boş (chronyd NTP ile sync olur).
+chrony_refclock_phc: ""
 dns_servers:
   - 10.170.141.51        # Migros internal DNS (.migros.local çözer)
 dns_search: "migros.local"

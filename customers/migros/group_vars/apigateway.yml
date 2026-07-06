@@ -1,0 +1,8 @@
+---
+# Migros API Gateway (nginx) — Azure VM'leri (MIAZRSMP01/02, 10.33.44.10/11).
+# Azure'da UDP/123 egress bloklu (pool.ntp.org/iç NTP erişilemez) → Hyper-V PTP
+# host clock (/dev/ptp0) ile chrony stratum-1 sync (ağsız). 2026-07-03.
+# NOT: bu SADECE apigateway grubu içindir; VMware data-layer VM'leri (10.34.9.x)
+# PTP kullanmaz (group_vars/all: chrony_refclock_phc: "" + iç NTP). group_vars/<grup>
+# precedence'ı group_vars/all'dan yüksek olduğu için bu override tutar.
+chrony_refclock_phc: "/dev/ptp0"
