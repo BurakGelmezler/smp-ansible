@@ -39,8 +39,10 @@ jobs:
           NGINX_VER="${{ github.event.inputs.nginx_version }}"
           docker run --rm -v "$PWD:/work" -w /work -e NGINX_VER="$NGINX_VER" \
             rockylinux:9 bash -eux -c '
+              # NOT: libbrotli-devel Rocky 9 base'de yok — GEREKMIYOR; ngx_brotli
+              # --recurse-submodules ile brotli'yi kendi deps/brotli submodule'unden derler.
               dnf -y install gcc gcc-c++ make git wget tar \
-                pcre2-devel zlib-devel openssl-devel libbrotli-devel >/dev/null
+                pcre2-devel zlib-devel openssl-devel >/dev/null
               cd /tmp
               wget -q "https://nginx.org/download/nginx-${NGINX_VER}.tar.gz"
               tar -xzf "nginx-${NGINX_VER}.tar.gz"
