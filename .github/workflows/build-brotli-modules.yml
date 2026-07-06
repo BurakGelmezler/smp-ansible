@@ -7,9 +7,8 @@
 # source — bumping versions.nginx REQUIRES rebuilding them or nginx fails to load
 # the module (prod has nginx_brotli_enabled: true → gateway would not start).
 #
-# This workflow rebuilds the two .so against the requested nginx source on a
-# Rocky Linux 9 base (MUST match the RHEL/Rocky 9 gateway glibc/ABI — do NOT
-# build on Debian), then pushes them to a branch for review.
+# Runs INSIDE a Rocky Linux 9 container (job-level `container:`) so the .so match
+# the RHEL/Rocky 9 gateway glibc/ABI — no docker-in-docker, no nested quoting.
 #
 # Run: Actions → build-brotli-modules → Run workflow → nginx_version=1.31.2
 # Then open/merge the PR from ci/brotli-nginx-<version>.
@@ -30,31 +29,33 @@ permissions:
 jobs:
   build:
     runs-on: smp-devsecops
+    container:
+      image: rockylinux:9
     steps:
+      - name: Install build toolchain (Rocky 9)
+        run: |
+          dnf -y install gcc gcc-c++ make git wget tar \
+            pcre2-devel zlib-devel openssl-devel
+
       - uses: actions/checkout@v6
 
-      - name: Build Brotli .so on Rocky Linux 9 (match gateway glibc/ABI)
+      - name: Compile Brotli modules against nginx ${{ github.event.inputs.nginx_version }}
         run: |
           set -eux
           NGINX_VER="${{ github.event.inputs.nginx_version }}"
-          docker run --rm -v "$PWD:/work" -w /work -e NGINX_VER="$NGINX_VER" \
-            rockylinux:9 bash -eux -c '
-              # NOT: libbrotli-devel Rocky 9 base'de yok — GEREKMIYOR; ngx_brotli
-              # --recurse-submodules ile brotli'yi kendi deps/brotli submodule'unden derler.
-              dnf -y install gcc gcc-c++ make git wget tar \
-                pcre2-devel zlib-devel openssl-devel >/dev/null
-              cd /tmp
-              wget -q "https://nginx.org/download/nginx-${NGINX_VER}.tar.gz"
-              tar -xzf "nginx-${NGINX_VER}.tar.gz"
-              git clone --depth 1 --recurse-submodules https://github.com/google/ngx_brotli
-              cd "nginx-${NGINX_VER}"
-              # --with-compat: build as a version-portable dynamic module set.
-              ./configure --with-compat --add-dynamic-module=/tmp/ngx_brotli
-              make modules
-              install -m 0755 objs/ngx_http_brotli_filter_module.so /work/roles/nginx/files/brotli/
-              install -m 0755 objs/ngx_http_brotli_static_module.so /work/roles/nginx/files/brotli/
-            '
-          file roles/nginx/files/brotli/*.so
+          workdir="$(pwd)"
+          cd /tmp
+          wget -q "https://nginx.org/download/nginx-${NGINX_VER}.tar.gz"
+          tar -xzf "nginx-${NGINX_VER}.tar.gz"
+          # ngx_brotli bundles libbrotli via its deps/brotli submodule (--recurse-submodules).
+          git clone --depth 1 --recurse-submodules https://github.com/google/ngx_brotli
+          cd "/tmp/nginx-${NGINX_VER}"
+          # --with-compat → version-portable dynamic module ABI.
+          ./configure --with-compat --add-dynamic-module=/tmp/ngx_brotli
+          make modules
+          install -m 0755 objs/ngx_http_brotli_filter_module.so "${workdir}/roles/nginx/files/brotli/"
+          install -m 0755 objs/ngx_http_brotli_static_module.so "${workdir}/roles/nginx/files/brotli/"
+          file "${workdir}"/roles/nginx/files/brotli/*.so
 
       - name: Upload .so as artifact
         uses: actions/upload-artifact@v4
@@ -67,6 +68,7 @@ jobs:
           set -eux
           NGINX_VER="${{ github.event.inputs.nginx_version }}"
           BRANCH="ci/brotli-nginx-${NGINX_VER}"
+          git config --global --add safe.directory "$(pwd)"
           git config user.name  "smp-ci"
           git config user.email "ci@smartmessage.com"
           git checkout -b "$BRANCH"
