@@ -25,7 +25,7 @@ env: prod
 customer: migros
 customer_code: "MIG"            # 3-letter code (customer[:3]|upper, ZRH/VKF gibi) — hostname + doc dosya adları
 deployment_mode: advanced       # HA: Redis Sentinel + RMQ cluster + Mongo RS
-smp_version: "2.14.6"           # component set: releases/v2.14.6.yml
+smp_version: "2.14.7"           # component set: releases/v2.14.7.yml
 
 # --- Registry: ONLINE ghcr (Migros egress açtı; ACR mirror GEREKMİYOR) ---
 use_internal_mirror: false
@@ -60,7 +60,7 @@ rabbitmq_app_user: "smartmessage"
 rabbitmq_app_password: "{{ vault_rabbit_default_password }}"
 
 # --- SQL = ORACLE (PostgreSQL DEĞİL) ---
-# Per-service Oracle user'ları (eski 2.12.4 şemaları, 2.14.6'ya parite edildi).
+# Per-service Oracle user'ları (eski 2.12.4 şemaları, 2.14.7'ya parite edildi).
 # Hepsi sql_default parolasını paylaşır (framework parolayı CONFIG-ADINA göre okur).
 sql_db_type: "oracle"
 oracle_service_name: "SMS"
@@ -72,7 +72,7 @@ oracle_service_users:
   content:   "SMPCONTENTBUILDER"
   identity:  "SMPIDENTITY"
   journey:   "SMPJOURNEYMANAGER"
-  # otp/storage: 2.14.6'da kapalı (gerekirse SMPOTPMANAGER/SMPSTORAGE)
+  # otp/storage: 2.14.7'da kapalı (gerekirse SMPOTPMANAGER/SMPSTORAGE)
 
 # --- Data-layer sürümleri (müşteri VM — doğrulandı 2026-06-26) ---
 datalayer_versions:
@@ -139,7 +139,7 @@ customer_interim_test_cert_provider: "Migros wildcard *.migrosduyuru.com (müşt
 
 # --- Env-specific ACCESS.md eki (§99) ---
 customer_extra_sections: |
-  ### Notlar — Migros SMP 2.14.6 (Azure AKS managed, prod)
+  ### Notlar — Migros SMP 2.14.7 (Azure AKS managed, prod)
   - **K8s = Azure AKS (managed)**, RKE2 DEĞİL → ansible kubernetes.yml KOŞMAZ.
   - **Data-layer MÜŞTERİ-YÖNETİMLİ mevcut VM'ler** (Redis 7.2.3 / RabbitMQ 4.1.0 /
     MongoDB 8.0.12 / Oracle 19.26) → ansible sadece vault-agent + apigateway + docs.
