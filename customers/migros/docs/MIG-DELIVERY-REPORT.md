@@ -162,6 +162,7 @@ Internet → Azure LB → nginx: TCP **80, 443, 25, 465, 587** (80/443 web; **25
 - **AKS → database.clamav.net + *.clamav.net : 443/80** — ClamAV antivirüs (freshclam) imza güncellemesi. **Bloklu.**
 - **AKS (CDP / datapipelines) → data.gdeltproject.org : 80** — GDELT olay verisi (`http://data.gdeltproject.org/events/YYYYMMDD.export.CSV.zip`) periyodik indirme (CDP feed). Datapipelines aktifleşince gerekir. **Bloklu.**
 - **AKS (Prometheus / smp-observability) → VM'ler : node_exporter 9100 (tüm VM'ler) · nginx_exporter 9113 (nginx) · 9121 / 15692 / 9216 (redis / rabbit / mongo)** — küme-içi Prometheus scrape için; **kapalıysa açılmalı**.
+- **AKS (Vault pod) → AWS KMS (`kms.<bölge>.amazonaws.com`) : 443** — Vault **auto-unseal** (awskms seal). KMS erişimi olmadığından şu an geçici **Shamir** (manuel/init-key unseal) kullanılıyor; bu erişim açılınca KMS auto-unseal'e geçilir (pod restart'ta Vault otomatik açılır, manuel unseal gerekmez). Bölge/kesin FQDN SmartMessage tarafından iletilecektir. **Bloklu.**
 - nginx VM → AKS Vault NodePort **30820** — vault-agent cert yenilemesi (opsiyonel; şu an static cert).
 
 ### 8.6 Oracle DBA aksiyonları  *(YENİ)*

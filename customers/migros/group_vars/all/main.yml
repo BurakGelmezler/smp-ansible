@@ -46,6 +46,11 @@ vault_pki_auth_method: "approle"
 #   sql_common_replica,mongo_default,redis_default,rabbit_default}
 # PKI: pki + pki_int; roller kestrel-app / identity-signing / smtp-app + data-*.
 password_manager_allow_generate: false   # established creds — generate ETME, fail et
+# Vault seal: şu an SHAMIR (init.json key'leri ile manuel/script unseal) — KMS
+# erişimi olmadığı için geçici. KMS FW açılınca awskms auto-unseal'e geçilecek
+# (pod restart'ta Vault otomatik açılır, manuel unseal gerekmez).
+# preflight #14 bu endpoint'i test eder (şu an KAPALI → erişim talep listesinde).
+preflight_kms_endpoint: "kms.eu-central-1.amazonaws.com"   # <SmartMessage AWS bölgesi teyit edilecek>
 
 # --- HA cluster flags (data-layer MÜŞTERİDE; bunlar yalnız doc/exporter içindir) ---
 rabbitmq_cluster_enabled: true
