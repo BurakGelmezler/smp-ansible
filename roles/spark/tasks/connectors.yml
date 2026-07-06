@@ -30,10 +30,8 @@
   loop_control:
     label: "{{ item.name }}"
   when: use_internal_mirror | default(false) | bool
-  notify:
-    - restart-spark-master
-    - restart-spark-worker
-    - restart-spark-history
+  # NOT: 'notify' include_role'de geçersiz (ansible) → kaldırıldı. Servisler sonraki
+  # install/start task'larında başlar; JAR güncellemesinde re-run restart eder. 2026-07-06.
 
 - name: Download connector JARs from upstream Maven Central (use_internal_mirror=false)
   ansible.builtin.get_url:
