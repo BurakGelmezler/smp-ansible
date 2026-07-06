@@ -71,8 +71,9 @@ nginx_send_timeout: 30
 nginx_reset_timedout_connection: "on"
 
 # --- Brotli (dinamik moduller roles/nginx/files/brotli/ icinde) ---
-# nginx 1.31.1 icin onceden derlendi (--with-compat). gzip yaninda
-# Content-Encoding: br sunmak icin env bazinda (prod) acilir.
+# nginx 1.31.2 icin onceden derlendi (--with-compat; build-brotli-modules.yml).
+# gzip yaninda Content-Encoding: br sunmak icin env bazinda (prod) acilir.
+# .so SURUMU versions.nginx ile ESLESMELI — uyusmazlikta nginx modulu yuklemez.
 nginx_brotli_enabled: false
 
 # --- Logging ---
