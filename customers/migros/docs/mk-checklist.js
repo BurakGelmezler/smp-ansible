@@ -55,6 +55,7 @@ const matrix = new Table({ width:{size:LW,type:WidthType.DXA}, columnWidths:MX, 
   mrow(["20","SMP kurulum kaynağı (bastion / SRE / VPN)","SeaweedFS + Spark VM'leri","22","Otomasyon SSH (ansible — storage.yml / bigdata.yml kurulum + bakım)"],19),
   mrow(["21","AKS (Prometheus / smp-observability)","Tüm VM'ler (node_exporter) · nginx VM (nginx_exporter) · data-layer VM'leri (redis/rabbit/mongo exporter)","9100 · 9113 · 9121 / 15692 / 9216","Küme-içi Prometheus → VM exporter scrape (metrik). Kapalıysa VM metrikleri Grafana'da görünmez"],20),
   mrow(["22","AKS worker node'lar (CDP / datapipelines)","data.gdeltproject.org","80","GDELT olay verisi indirme (http://data.gdeltproject.org/events/YYYYMMDD.export.CSV.zip) — CDP feed. Datapipelines aktifleşince gerekir"],21),
+  mrow(["23","AKS worker node'lar (Vault pod)","AWS KMS (kms.<bölge>.amazonaws.com)","443","Vault auto-unseal (awskms seal). Şu an KMS yok → geçici Shamir (manuel unseal, her restart'ta müdahale); açılınca KMS'e geçilir. Bölge SmartMessage iletir"],22),
 ]});
 
 const doc = new Document({
