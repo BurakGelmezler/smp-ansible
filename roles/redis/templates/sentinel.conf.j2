@@ -26,7 +26,13 @@ logfile {{ redis_sentinel_logfile }}
 dir {{ redis_data_dir }}
 
 # Authentication
+# Sentinel'in KENDİ client-auth'u. SMP framework Sentinel'e auth ETMEZ (sadece master'a,
+# redis_password ile) → sentinel requirepass client'larda NOAUTH'a yol açar (advanced/HA
+# env'lerde tüm worker'lar Redis'e bağlanamaz). Default KAPALI = framework-uyumlu. Master
+# requirepass (redis.conf) + sentinel→master auth-pass (aşağıda) korunur → veri güvende.
+{% if redis_sentinel_requirepass_enabled | default(false) %}
 requirepass {{ redis_sentinel_password }}
+{% endif %}
 
 # Master monitoring
 sentinel monitor {{ redis_sentinel_master_name }} {{ _redis_master_ip | trim }} {{ _node_port }} {{ redis_sentinel_quorum }}
