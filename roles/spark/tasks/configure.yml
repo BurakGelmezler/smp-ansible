@@ -68,6 +68,7 @@
 
 - name: Wait for master port
   ansible.builtin.wait_for:
+    host: "{{ spark_master_host }}"   # master SPARK_MASTER_HOST'a bind olur (127.0.0.1 değil); basic-mode fix 2026-07-06
     port: "{{ spark_master_port }}"
     timeout: 60
 
