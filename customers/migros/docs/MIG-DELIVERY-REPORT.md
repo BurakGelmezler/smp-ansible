@@ -55,8 +55,8 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | RabbitMQ (cluster) | `10.34.9.200 / .201 / .202` | vhost smartmessage, 5672/15672 |
 | MongoDB (RS) | `10.34.9.206 / .207 / .208` | migroscluster, 27017 |
 | SRE / utility VM | `10.34.9.211` (SRE) · `10.34.9.138` (utility) | ansible/yönetim |
-| **SeaweedFS** | **BEKLENİYOR** — 3 düğümlü VM cluster (10.34.9.x) | SMP ansible kurar; 8333/8888/8080/9333 |
-| **Apache Spark** | **BEKLENİYOR** — 3 düğümlü VM cluster (10.34.9.x) | SMP ansible kurar; 7077/7078 |
+| **SeaweedFS** | ✅ **kuruldu** — tek düğüm `10.34.9.119` (miatssmc01); 3-düğüm cluster ileri faz | SMP ansible; 8333/8888/8080/9333 |
+| **Apache Spark** | ✅ **kuruldu** — tek düğüm `10.34.9.120` (miatssmc02), master+worker+history; 3-düğüm cluster ileri faz | SMP ansible; 7077/7078 |
 
 ---
 
@@ -83,14 +83,14 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | SQL = **Oracle RAC** (SERVICE_NAME=SMS) | ✅ müşteri VM (PostgreSQL/MSSQL **değil**) |
 | Redis Sentinel · RabbitMQ cluster · MongoDB RS | ✅ müşteri VM |
 | HashiCorp Vault (HA Raft, secrets + PKI) | ✅ küme-içi, NodePort 30820 |
-| Observability (Prometheus + Grafana + Elastic + Jaeger + OTel) | ✅ |
-| **AI / NLP** — Ollama (LLM) · NLU · Reranker · Langfuse · Whisper (STT) · Piper (TTS) · Presidio (PII) | ✅ küme-içi (`smp-api`) |
-| **Ses / SIP** — FreeSWITCH · Kamailio · rtpengine · voice-media | ✅ küme-içi (`smp-voice`) |
-| **İçerik güvenliği** — ClamAV · spamd (URBL / spam) | ✅ küme-içi (`smp-content-safety`) — freshclam egress §8.5 |
+| Observability — Elasticsearch (3-node, **green**) + Kibana + OTel + Jaeger + heartbeat/synthetics + ES-exporter | ✅ küme-içi (`smp-observability`) — 14/14 pod sağlıklı; ILM retention uygulandı. **Prometheus = Azure Managed** (ama-metrics); self-hosted kube-prometheus/Grafana Azure-managed CRD çakışması nedeniyle **kurulmadı** (Azure managed yeterli) |
+| **AI / NLP** — Ollama (LLM) · NLU (Rasa) · Piper (TTS) · Presidio analyzer+anonymizer (PII) | ✅ küme-içi (`smp-api`). **Reranker · Langfuse · Whisper (STT) kurulmadı** — smp-helm chart ağacında yok, ayrı faz |
+| **Ses / SIP** — FreeSWITCH · Kamailio · rtpengine · voice-media | ⏳ **BEKLENİYOR** — küme-içi chart var ama çalışır teslim **3 Migros/Meta girdisine bağlı**: (1) Meta WhatsApp Business Calling SIP secret'ları (`freeswitch-tls`/`-directory`/`-gateway`), (2) FortiGate SIP 5061 + RTP UDP → mediaNode & public VIP DNS, (3) chart'ın per-müşteri templatize'i. Bkz. §8.10 |
+| **İçerik güvenliği** — ClamAV | ✅ küme-içi (`smp-content-safety`) — freshclam egress §8.5. spamd/URBL kurulmadı (ayrı faz) |
 | ArgoCD (GitOps) | ✅ kurulu — Application'lar github egress sonrası (§8.5) |
 | **nginx API Gateway** (2 VM, Azure Std LB) | ✅ kuruldu (fail2ban + exporter dahil) |
-| **SeaweedFS** (object storage / CDN) | ⏳ **BEKLENİYOR** — K8s DIŞI 3 düğümlü VM cluster; SMP ansible kurar (`storage.yml`); müşteri 3 VM sağlar |
-| **Apache Spark** (batch / CDP) | ⏳ **BEKLENİYOR** — K8s DIŞI 3 düğümlü VM cluster; SMP ansible kurar (`bigdata.yml`); müşteri 3 VM sağlar |
+| **SeaweedFS** (object storage / CDN) | ✅ **kuruldu** — K8s DIŞI VM `10.34.9.119`, tek düğüm (`storage.yml`); 3-düğüm cluster müşteri 2 ek VM sağlayınca |
+| **Apache Spark** (batch / CDP) | ✅ **kuruldu** — K8s DIŞI VM `10.34.9.120`, tek düğüm master+worker+history (`bigdata.yml`); 3-düğüm cluster müşteri 2 ek VM sağlayınca |
 
 **Aktif SMP modülleri (2.14.7):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, **Conversation, Funnel, FlexAPI** (+ ilgili worker'lar).
 **Kapalı:** OTP (DBA unlock bekliyor — §8.6), SMPP, Archive (SeaweedFS bekliyor), Datapipelines (Spark bekliyor).
@@ -176,14 +176,22 @@ Eski DNS kayıtları silinsin: `ileti.migros.com.tr`, `migrasrv.migros.com.tr` (
 - SSH 22: SRE (10.34.9.211) + AKS worker + SmartMessage VPN → data-layer VM'leri + nginx (10.33.44.10/11). ✅ açıldı.
 - Gateway'i tarayıcıdan test için SmartMessage VPN → `10.33.44.x` routing (veya iç ağdaki miatssmp02 jump).
 
-### 8.9 Yeni sunucular — SeaweedFS + Spark  *(BEKLENİYOR)*
-**SeaweedFS** (object storage/CDN) + **Apache Spark** (batch/CDP) — her biri **3 düğümlü cluster (HA)** olarak, K8s **DIŞI yeni dedicated VM'lere** SMP ansible ile kurulur (`playbooks/storage.yml` + `playbooks/bigdata.yml`; redis/rabbit/mongo ile aynı yöntem). Müşteri her servis için **3'er yeni VM sağlamalı** (10.34.9.x). Portlar: **SeaweedFS 8333/8888/8080/9333** (S3/filer/volume/master), **Spark 7077/7078** (master/worker) + SSH 22 (ansible kurulum). Bunlar gelene kadar Archive + Datapipelines modülleri kapalı kalır.
+### 8.9 Yeni sunucular — SeaweedFS + Spark  *(tek düğüm kuruldu)*
+**SeaweedFS** (object storage/CDN) `10.34.9.119` + **Apache Spark** (batch/CDP) `10.34.9.120` — K8s **DIŞI dedicated VM'lere** SMP ansible ile **tek düğüm** olarak kuruldu ve çalışıyor (`playbooks/storage.yml` + `playbooks/bigdata.yml`; ghcr air-gap pod-proxy ile artefakt aktarımı). **3 düğümlü HA cluster**'a geçiş, müşteri her servis için **2'şer ek VM** sağlayınca yapılır. Portlar: **SeaweedFS 8333/8888/8080/9333** (S3/filer/volume/master), **Spark 7077/7078** (master/worker) + SSH 22. Archive + Datapipelines modülleri tek düğümle çalışır; HA için ek VM'ler beklenir.
 
-### 8.10 Birlikte planlanacak
+### 8.10 Ses / SIP — WhatsApp Business Calling voice  *(BEKLENİYOR)*
+`smp-voice` namespace'i (FreeSWITCH media + Kamailio SIP proxy + rtpengine SBC + voice-media WebDAV) küme-içi mevcuttur ancak **çalışır teslim 3 girdiye bağlıdır**:
+1. **Meta WhatsApp Business Calling SIP secret'ları** (Vault/VSO ile; **asla commit edilmez**): `freeswitch-tls` (`agent.pem` = `*.migrosduyuru.com`/`*.aka.sm` cert+key), `freeswitch-directory` (WA numarası XML'i + **Meta üretimi SIP parolası**), `freeswitch-gateway` (`meta.xml` → `wa.meta.vc:5061` + Meta SIP parolası). Bu değerler **Meta WA Business hesabından** alınır.
+2. **Ağ (Migros network / FortiGate)**: harici **5061/TCP** + **RTP UDP port aralığı** doğrudan `mediaNode`'a; `network.sipHostname` **A kaydı → public VIP**.
+3. **Chart per-müşteri templatize**: `smp-voice/templates/resources.yaml` şu an dev'den "captured-from-live" (node + imaj hardcoded); migros'a AKS node + ghcr-mirror imaj + `github-imagepull` için values-driven hâle getirilmeli. SBC config Meta'ya karşı **prod öncesi yeniden test** edilmeli.
+
+Bu üçü tamamlanana kadar voice pod'ları başlatılmaz; sesli OTP/kampanya kapalı kalır.
+
+### 8.11 Birlikte planlanacak
 - **Bounce / NDR analizi** — bounce e-postaları doğrudan **SMTP ile karşılanır** (§8.4 inbound 25/465/587 açılınca; ayrı mailbox gerekmez). Deliverability akışı birlikte doğrulanır.
 - **Engage → SMP 2.14.7 geçişi** — mevcut sistemden (Engage) veri (kişi / kampanya / şablon) geçişi + cutover planı birlikte çıkarılır.
 
-### 8.11 Sign-off & go-live
+### 8.12 Sign-off & go-live
 DNS + TLS + LB doğrulandıktan sonra `https://smp-app.migrosduyuru.com`'dan login testi → sign-off.
 
 ---
@@ -194,4 +202,4 @@ DNS + TLS + LB doğrulandıktan sonra `https://smp-app.migrosduyuru.com`'dan log
 - `MIG-Topology.svg` / `.png` — ağ topolojisi (Migros, Azure AKS)
 - `upload-apgw-cert.sh` + `OKUBENI.md` — wildcard TLS sertifikasını Vault'a yükleme aracı (§8.2)
 
-> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (2026-07-03). Sonraki değişikliklerde güncellenir.
+> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (güncelleme 2026-07-06: Observability + AI/NLP + ClamAV küme-içi kuruldu; SeaweedFS + Spark tek düğüm kuruldu; Ses/SIP §8.10 girdilerine bağlı). Sonraki değişikliklerde güncellenir.
