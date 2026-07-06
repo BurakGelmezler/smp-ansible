@@ -244,8 +244,9 @@
     name: ghcr-pull
   vars:
     ghcr_pkg: "spark"
-    ghcr_repo: "spark/{{ spark_version }}"
-    ghcr_version: "{{ spark_tarball_name }}"
+    # Yayınlanan artifact: ghcr.io/smartmessage/spark:<version> (layer = spark-<ver>-bin-hadoop<h>.tgz).
+    # ÖNCE: ghcr_repo=spark/<ver> + ghcr_version=<dosya-adı> → 404 (o path yayınlanmıyor). 2026-07-06.
+    ghcr_version: "{{ spark_version }}"
     ghcr_dest: "/tmp/{{ spark_tarball_name }}"
   when:
     - not spark_installed.stat.exists
