@@ -101,3 +101,34 @@
   register: _app_users
   changed_when: "'CREATED' in (_app_users.stdout | default(''))"
   when: mongodb_users | length > 0
+
+# certRotator: vault-agent'in mongo-tls-reload.sh'i exporter/app kullanicisiyla
+# online `rotateCertificates` calistirir; yetki yoksa "not authorized" ile
+# systemctl restart mongod fallback'ine duser (2026-07-07 prod-dl: RS uyeleri
+# her cert re-issue'da quiesce/restart oldu). Minimal custom role + grant.
+- name: Grant rotateCertificates to application users (online TLS reload)
+  ansible.builtin.command: >
+    mongosh --quiet --port {{ mongodb_port }}
+    -u {{ mongodb_admin_user }} -p '{{ mongodb_admin_password }}'
+    --authenticationDatabase admin
+    {% if mongodb_tls_enabled | bool %}--tls --tlsCAFile {{ mongodb_tls_ca }} --tlsAllowInvalidHostnames{% endif %}
+    --eval "
+      var adminDb = db.getSiblingDB('admin');
+      var created = false;
+      try {
+        adminDb.createRole({role: 'certRotator', privileges: [{resource: {cluster: true}, actions: ['rotateCertificates']}], roles: []});
+        created = true;
+      } catch (e) { if (e.codeName !== 'Location51002' && e.codeName !== 'DuplicateKey' && !/already exists/.test(e.message)) throw e; }
+      adminDb.grantRolesToUser('{{ item.user }}', [{role: 'certRotator', db: 'admin'}]);
+      print(created ? 'ROLE_CREATED_GRANTED' : 'GRANTED');
+    "
+  loop: "{{ mongodb_users }}"
+  loop_control:
+    label: "{{ item.user }}@admin(certRotator)"
+  no_log: true
+  register: _cert_rotator
+  changed_when: "'ROLE_CREATED_GRANTED' in (_cert_rotator.stdout | default(''))"
+  when:
+    - mongodb_users | length > 0
+    - mongodb_tls_enabled | bool
+    - mongodb_role | default('') != 'secondary'
