@@ -124,3 +124,10 @@ kafka_ui_version: "v0.7.2"
 kafka_ui_image: "{{ image_registry | default('ghcr.io/smartmessage') }}/kafka-ui:{{ kafka_ui_version }}"
 kafka_ui_port: 8080
 kafka_ui_cluster_name: "{{ env | default('dev') }}-kafka"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+kafka_required_secret_vars:
+  - kafka_keystore_password
+  - kafka_truststore_password
+  - kafka_key_password

@@ -27,3 +27,8 @@ redis_exporter_tls_ca: "{{ cert_remote_dir | default('/etc/smartmessage/certs') 
 
 redis_exporter_firewall_ports:
   - "{{ redis_exporter_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+redis_exporter_required_secret_vars:
+  - redis_exporter_password

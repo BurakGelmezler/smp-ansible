@@ -114,3 +114,8 @@ redis_sentinel_service_name: "redis-sentinel"
 # System user
 redis_user: redis
 redis_group: redis
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+redis_required_secret_vars:
+  - redis_password

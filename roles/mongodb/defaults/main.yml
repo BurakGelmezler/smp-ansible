@@ -127,3 +127,8 @@ mongodb_app_indexes:
   - collection: HW_EventHistory
     keys: { accountId: 1, uniqueId: 1, requestDate: -1 }
     name: "accountId_1_uniqueId_1_requestDate_-1"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+mongodb_required_secret_vars:
+  - mongodb_admin_password

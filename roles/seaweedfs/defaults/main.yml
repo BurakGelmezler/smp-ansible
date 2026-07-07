@@ -114,3 +114,9 @@ seaweedfs_firewall_ports:
   - "{{ seaweedfs_metrics_volume_port }}/tcp"
   - "{{ seaweedfs_metrics_filer_port }}/tcp"
   - "{{ seaweedfs_metrics_s3_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+seaweedfs_required_secret_vars:
+  - seaweedfs_s3_admin_secret_key
+  - seaweedfs_s3_app_secret_key

@@ -3,6 +3,11 @@
 # SeaweedFS Role - Main Tasks
 # =============================================================================
 
+- name: "Sır guard — 'changeme' placeholder kullanımını engelle"
+  ansible.builtin.include_tasks: "{{ role_path }}/../common/tasks/assert-secrets.yml"
+  vars:
+    assert_secrets_vars: "{{ seaweedfs_required_secret_vars }}"
+
 - name: Install SeaweedFS
   ansible.builtin.include_tasks: install.yml
 

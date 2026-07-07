@@ -34,3 +34,8 @@ oracle_exporter_dsn: "oracle://{{ oracle_exporter_username }}:{{ oracle_exporter
 
 oracle_exporter_firewall_ports:
   - "{{ oracle_exporter_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+oracle_exporter_required_secret_vars:
+  - oracle_exporter_password

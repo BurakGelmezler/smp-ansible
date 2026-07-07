@@ -38,3 +38,8 @@ dragonfly_dbfilename: dump
 # Firewall
 dragonfly_firewall_ports:
   - "{{ dragonfly_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+dragonfly_required_secret_vars:
+  - dragonfly_password

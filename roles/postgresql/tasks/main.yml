@@ -1,4 +1,9 @@
 ---
+- name: "Sır guard — 'changeme' placeholder kullanımını engelle"
+  ansible.builtin.include_tasks: "{{ role_path }}/../common/tasks/assert-secrets.yml"
+  vars:
+    assert_secrets_vars: "{{ postgresql_required_secret_vars }}"
+
 - name: Include OS-specific variables
   ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
   ignore_errors: true

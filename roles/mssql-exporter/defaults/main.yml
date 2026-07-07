@@ -29,3 +29,8 @@ mssql_exporter_dsn: "sqlserver://{{ mssql_exporter_user_db }}:{{ mssql_exporter_
 
 mssql_exporter_firewall_ports:
   - "{{ mssql_exporter_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+mssql_exporter_required_secret_vars:
+  - mssql_exporter_password

@@ -568,3 +568,11 @@ spark_jobs:
       description: "Fire smp-archive-campaign nightly at 01:00 (host local)"
       calendar: "*-*-* 01:00:00"
       randomized_delay: 10min
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+spark_required_secret_vars:
+  - spark_keystore_password
+  - spark_truststore_password
+  - spark_key_password
+  - spark_auth_secret

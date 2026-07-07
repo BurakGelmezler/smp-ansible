@@ -92,3 +92,9 @@ oracle_pdbs: []
 #     default_tablespace: USERS
 #     grants: ["CONNECT", "RESOURCE"]
 oracle_users: []
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+oracle_required_secret_vars:
+  - oracle_sys_password
+  - oracle_wallet_password
