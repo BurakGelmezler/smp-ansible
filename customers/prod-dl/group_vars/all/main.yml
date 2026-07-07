@@ -83,9 +83,13 @@ mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }
 rabbitmq_default_pass:  "{{ vault_rabbitmq_default_pass | default('changeme') }}"
 rabbitmq_default_user:  "smartmessage"
 
-# Mongo exporter user: cutover sonrası data_layer/mongo_default = smp_app
-# (clusterMonitor rolü). RS topolojisi + cert SAN'da localhost yok ->
-# directConnection=true + tlsAllowInvalidCertificates (rol default URI RS-discover
-# eder + cert doğrular -> mongodb_up=0 / hang). authSource=admin.
-mongodb_admin_user: smp_app
-mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port | default(27017) }}/admin?tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt&tlsAllowInvalidCertificates=true&authSource=admin&directConnection=true"
+# admin_user = admin/root (mongo_admin): privileged ops — createRole/grant
+# (certRotator), user/rs mgmt. Cert-reload + exporter AYRI dusuk-yetki smp_app
+# kullanir (asagida) — root exporter olmasin diye.
+mongodb_admin_user: admin
+# Mongo exporter + mongo-tls-reload user = smp_app (clusterMonitor + certRotator
+# rolu grant'li). RS topolojisi + cert SAN'da localhost yok -> directConnection +
+# tlsAllowInvalidCertificates (rol default URI RS-discover eder -> mongodb_up=0/hang).
+mongodb_exporter_db_user: smp_app
+mongodb_exporter_db_password: "{{ vault_mongodb_exporter_db_password | default('changeme') }}"
+mongodb_exporter_uri: "mongodb://{{ mongodb_exporter_db_user }}:{{ mongodb_exporter_db_password }}@localhost:{{ mongodb_port | default(27017) }}/admin?tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt&tlsAllowInvalidCertificates=true&authSource=admin&directConnection=true"
