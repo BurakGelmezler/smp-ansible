@@ -1,0 +1,41 @@
+---
+# ============================================================================
+# yamllint konfigurasyonu — CI lint kapisi (.github/workflows/lint.yml)
+# ============================================================================
+# Repo tarihinde hic lint edilmedi; asagidaki gevsetmeler mevcut kod tabanini
+# yesile cekmek icin. "TODO: temizle" isaretli kurallar teknik borctur —
+# zamanla dosya dosya duzeltilip kurallar tekrar aktif edilmeli.
+# ============================================================================
+
+extends: default
+
+ignore: |
+  customers/*/docs/backups/
+  .git/
+
+rules:
+  # 47k+ ihlal — repo genelinde uzun satir serbest. TODO: temizle
+  line-length: disable
+  # 5.5k+ ihlal — mevcut girinti stili karisik. TODO: temizle
+  indentation: disable
+  # 28 ihlal. TODO: temizle
+  comments-indentation: disable
+  # `--- ` document start bircok dosyada yok; zorunlu tutmuyoruz.
+  document-start: disable
+  # `{ key: val }` tek-satir dict stili repo genelinde yaygin (1 bosluk OK).
+  braces:
+    max-spaces-inside: 1
+  # Hizalanmis degerler (`key:    "value"`) bilincli stil — sinir yok.
+  colons:
+    max-spaces-after: -1
+  commas:
+    max-spaces-after: -1
+  # GitHub workflow `on:` anahtari truthy degil — key kontrolu kapali.
+  truthy:
+    check-keys: false
+  # ansible-lint uyumlulugu (https://ansible.readthedocs.io/projects/lint/rules/yaml/)
+  comments:
+    min-spaces-from-content: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

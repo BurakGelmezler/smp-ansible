@@ -1,0 +1,38 @@
+---
+# ============================================================================
+# ansible-lint konfigurasyonu — CI lint kapisi (.github/workflows/lint.yml)
+# ============================================================================
+# Repo tarihinde hic lint edilmedi; skip_list mevcut kod tabanini yesile
+# cekmek icin teknik borc listesidir. Yeni kod bu kurallara UYMALI —
+# skip'ler zamanla dosya dosya temizlenip listeden cikarilmali.
+#
+# NOT: ansible-lint'in dahili syntax-check'i templated `hosts:` hedeflerini
+# (orn. vault-bootstrap.yml) cozebilmek icin tum gruplari taniyan dummy
+# inventory'ye ihtiyac duyar:
+#   ANSIBLE_INVENTORY=.github/ci-inventory.yml ansible-lint
+# (lint.yml workflow'u boyle calistirir.)
+# ============================================================================
+
+exclude_paths:
+  - .git/
+  - .github/ci-inventory.yml        # dummy CI inventory, playbook degil
+  - customers/prod-mta/docs/backups/  # canli sistemden alinan YAML snapshot'lar
+  - customers/prod/docs/backups/
+  - docs/reference/                   # tarihsel arsiv (CLAUDE.md: historical)
+
+skip_list:
+  - var-naming            # 203 ihlal. TODO: temizle
+  - name                  # 247 ihlal (name[missing]/name[casing]). TODO: temizle
+  - role-name             # 22 rol adinda tire var (orn. node-exporter) — rename riski buyuk. TODO: temizle
+  - schema[meta]          # meta/main.yml platform versiyonu '9' + tireli role_name. TODO: temizle
+  - jinja                 # 26 ihlal (jinja[spacing]). TODO: temizle
+  - risky-shell-pipe      # 29 ihlal — pipefail eklemek davranis degistirir, tek tek test edilmeli. TODO: temizle
+  - no-changed-when       # 22 ihlal. TODO: temizle
+  - ignore-errors         # 10 ihlal — failed_when'e cevrilmeli. TODO: temizle
+  - command-instead-of-shell   # 4 ihlal. TODO: temizle
+  - command-instead-of-module  # 3 ihlal. TODO: temizle
+  - no-handler            # 3 ihlal. TODO: temizle
+  - risky-file-permissions     # 2 ihlal. TODO: temizle
+  - key-order             # 1 ihlal. TODO: temizle
+  - no-tabs               # 1 ihlal. TODO: temizle
+  - run-once              # 1 ihlal (strategy ile etkilesim bilincli). TODO: temizle
