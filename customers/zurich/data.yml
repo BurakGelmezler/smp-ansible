@@ -119,7 +119,7 @@ all:
     # 2026-04-29 Bulutistan tarafindan teslim edildi (plan 8/64 idi, 22/64 ile
     # geldi). Onceki "spare" tanimindan promote edildi — devreye alinma sirasi
     # mecburen: 1) `vm-bootstrap.yml` ile thor user + ed25519 key + sudoers
-    # provision (root password `Odc123456!` ile `--user root --ask-pass`),
+    # provision (root password `<REDACTED — rotate>` ile `--user root --ask-pass`),
     # 2) `playbooks/preflight.yml` health-check, 3) `playbooks/spark.yml` alt
     # Python + opsiyonel cluster.
     # SSH: thor + ~/.ssh/zurich_thor (group_vars/all/main.yml default'undan

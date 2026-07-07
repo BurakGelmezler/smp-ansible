@@ -9,14 +9,14 @@
 |-------|-------|
 | Service (cluster içi) | `dragonfly.smp-mta.svc.cluster.local:6379` |
 | Service (NodePort) | `10.111.73.71:31379` |
-| Password | `cozavAwEjicDreeezH0D` |
+| Password | `<REDACTED — rotate>` |
 | Persistence | hostPath `/data/dragonfly-persistent` on `prd-x-kubw-02` (local PV, 20Gi) |
 | Snapshot | Dragonfly otomatik snapshot (default config) |
 
 Bağlantı (debug):
 ```bash
 kubectl -n smp-mta exec -it deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D
+  redis-cli -a <REDACTED — rotate>
 ```
 
 ## Live key inventory (2026-05-11)
@@ -198,14 +198,14 @@ Mgmt console warmup progress chart'ı bunu kullanır.
 ```bash
 # 1. Her source için (örnek 21 IP, src-200-200..220)
 for i in $(seq 200 220); do
-  redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:sources:src-200-$i" \
+  redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:sources:src-200-$i" \
     "{\"Name\":\"src-200-$i\",\"SourceAddress\":\"212.2.200.$i\",\"EhloDomain\":\"mta$i.aka.sm\"}"
 done
 
 # 2. 212.2.203.x bloku için (21 IP, EHLO = mta(N+55).aka.sm)
 for i in $(seq 200 220); do
   EHLO=$((i+55))
-  redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:sources:src-203-$i" \
+  redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:sources:src-203-$i" \
     "{\"Name\":\"src-203-$i\",\"SourceAddress\":\"212.2.203.$i\",\"EhloDomain\":\"mta$EHLO.aka.sm\"}"
 done
 
@@ -215,7 +215,7 @@ SRC_JSON=$(
   for i in $(seq 200 220); do echo "\"src-203-$i\""; done
   | jq -sc .
 )
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:source_list" "$SRC_JSON"
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:source_list" "$SRC_JSON"
 
 # 4. Warmup pool (tüm 42 source ile)
 POOL_JSON=$(
@@ -230,21 +230,21 @@ POOL_JSON=$(
   done
   echo "]}"
 )
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:pools:warmup" "$POOL_JSON"
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:pools:warmup" "$POOL_JSON"
 
 # 5. Pool list
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:pool_list" '["warmup"]'
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:pool_list" '["warmup"]'
 
 # 6. Default tenant → warmup
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:account:pool:default" "warmup"
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:account:pool:default" "warmup"
 
 # 7. DKIM aka.sm
 # (Önce openssl ile keypair oluştur, public key'i base64 ye çevir,
 # JSON metadata'yı doldur)
 DKIM_JSON='{"Domain":"aka.sm","Selector":"default","PublicKey":"...","DnsRecord":"v=DKIM1; k=rsa; p=...","CreatedAt":"2026-05-11T00:00:00Z","RotatedAt":null}'
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:dkim:aka.sm" "$DKIM_JSON"
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:dkim:aka.sm:privkey" "$(cat aka.sm.private.pem)"
-redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:dkim_list" '["aka.sm"]'
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:dkim:aka.sm" "$DKIM_JSON"
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:dkim:aka.sm:privkey" "$(cat aka.sm.private.pem)"
+redis-cli -h dragonfly -a <REDACTED — rotate> SET "mta:dkim_list" '["aka.sm"]'
 ```
 
 > ⚠️ Mgmt console API'si bu seed işlemini yapan endpoint'lere sahip olmalı —
@@ -256,7 +256,7 @@ redis-cli -h dragonfly -a cozavAwEjicDreeezH0D SET "mta:dkim_list" '["aka.sm"]'
 Dragonfly Save (RDB-uyumlu):
 ```bash
 kubectl -n smp-mta exec deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D BGSAVE
+  redis-cli -a <REDACTED — rotate> BGSAVE
 
 # Snapshot dosyası: /data/dump.rdb (hostPath /data/dragonfly-persistent içinde)
 ```

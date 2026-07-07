@@ -93,7 +93,7 @@ end
 ```
 
 `REDIS_PASSWORD` env var DaemonSet pod spec'inde Secret'tan injektion.
-Şu an: `cozavAwEjicDreeezH0D`.
+Şu an: `<REDACTED — rotate>`.
 
 ### 5. `init` hook — listener başlangıcı
 

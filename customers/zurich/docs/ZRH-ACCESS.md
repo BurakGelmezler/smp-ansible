@@ -395,18 +395,18 @@ Customer'ın yapması gerekenler:
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.pwbnVphXxUUeg3olTAQoIZtR` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIJR21ojLpSPF8CeIUeEDRYsiOsOreMVl5u7qBGqLQJWNGh4KHGh2cy5Nc1ZPa1F6eGxGQmFJSGwwZFNoV1ZyZ1Y` |
+| Root Token (no expiry) | `hvs.<REDACTED — rotate>` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.<REDACTED — rotate>` |
 
 ### Unseal Keys (5/3 Shamir)
 
 | # | Key |
 |---|-----|
-| 1 | `o/1vno5hrmzLElm90dgiWfgkCnvSeDDJCvoGWtHFJEXR` |
-| 2 | `DysU41ey5I4H9edyH0Pyzu9lek/HTmp+L4NCbi22kx1p` |
-| 3 | `2Vff8EbPwkODrVuC+nGG4T0ySuclE4pI8lTw8p4hngtH` |
-| 4 | `UzvjrpFVYuLiedNJ6rone6yEGKGipz3E9ohy2fxGj35h` |
-| 5 | `ruzhVHH6/13YphV1Ss1Q3y4V5wYIgnTAhM7VaMEjZHFT` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 Unseal flow (pod restart sonrası, herhangi 3 key yeter):
 ```bash

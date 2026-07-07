@@ -404,18 +404,18 @@ K8s pod'lar doğrudan cluster IP'lerine gider.
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.tcxizwM0A9KG9eWF7D7PlM43` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIMsYXVfve42HzjkguKy6CpAF4AN4rAxeraar7KPPX5ltGh4KHGh2cy5Wa3RlcWJCdUUwN3R1NHpPUGNPRmNNZTk` |
+| Root Token (no expiry) | `hvs.<REDACTED — rotate>` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.<REDACTED — rotate>` |
 
 ### Unseal Keys (5/3 Shamir)
 
 | # | Key |
 |---|-----|
-| 1 | `xpDdVvLqBANbLr04VTiuTkSMM/rPCNs9w0FD1vgto2Ea` |
-| 2 | `6QFzFlXf+MizZHkgVDWgHxgsE7kRSx8pMORE9NGaXscb` |
-| 3 | `KOlQa383LckDb01yDQP5bW5XFzqkBhGJUxW2Cx4o3tVi` |
-| 4 | `94nZBWlhA02MCG1LPzMAzLv4JNPfENcPbcMFRr48Mffu` |
-| 5 | `I6c5DD5ki/jvq0Jl5DOtNpy+oDv1m33CleeFypogFv1O` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 Unseal flow (pod restart sonrası, herhangi 3 key yeter):
 ```bash

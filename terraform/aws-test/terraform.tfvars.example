@@ -14,7 +14,7 @@ env_name        = "awstest"
 deployment_mode = "basic"   # or "advanced"
 use_spot        = true      # false = on-demand (no spot interruptions)
 
-# root_password = "Odc123456!"   # throwaway; set in vault for real envs
+# root_password = "<SET-A-THROWAWAY-VALUE>"   # zorunlu; TF_VAR_root_password env veya tfvars ile ver, gerçek parolayı commit'leme
 
 # --- Sizing overrides (optional) ---
 # k8s_master_type = "t3.large"

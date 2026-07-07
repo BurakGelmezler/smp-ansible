@@ -248,7 +248,7 @@ adoption planı: `smp-helm/customers/prod-mta/README.md` (manuel sync only).
 ## etcd snapshot policy
 
 RKE2 server otomatik etcd snapshot alır:
-- Konum: `/var/lib/rancher/rke2/server/db/snapshots/`
+- Konum: `<REDACTED — rotate>`
 - Default: günde 1 kez, son 5 snapshot saklanır
 - Restore: `rke2 server --cluster-reset-restore-path=<snapshot-path>`
 

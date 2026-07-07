@@ -45,7 +45,7 @@
 {{ vault_rke2_token — encrypted in customers/uat/group_vars/all/vault.yml }}
 ```
 
-> Plaintext: `52c976ba48c3de80cb7549ceb7272e93a117bc85286a534ae1b6da8352d15cf9`
+> Plaintext: `<REDACTED — rotate>`
 > Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 ---
@@ -120,8 +120,8 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.109.10:31843`) | `rancher.cattle-system:443` | `admin` | `tv0Hzc8zJLMOOPLumpmndTZ8` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
-| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31443`) | `argocd-server.smp-delivery:80` | `admin` | `anwKk8SeeJ5G3BSA` (vault: `smp/admin_ui/argocd`; rotated post-wipe) |
+| Rancher | `https://10.111.109.10:31843`) | `rancher.cattle-system:443` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/rancher`; chart bootstrap Job rotated; **TLS self-signed → Advanced/Continue**) |
+| ArgoCD | `http://10.111.109.14:31080` (HTTPS `:31443`) | `argocd-server.smp-delivery:80` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/argocd`; rotated post-wipe) |
 | Hubble UI | `http://10.111.109.10:31235` | `hubble-ui.kube-system:80` | - | noauth |
 | Longhorn UI | NodePort yok (service.type=ClusterIP) | `longhorn-frontend.longhorn-system:80` | - | noauth |
 
@@ -129,7 +129,7 @@
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault API/UI | `http://10.111.109.10:30820` (NodePort her node) | `vault.vault:8200` | token (smp-app, scoped) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (smp-app policy, KV-RO, 30d period, expires 2026-06-04). Root: `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi). Eski rotated: ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~. |
+| Vault API/UI | `http://10.111.109.10:30820` (NodePort her node) | `vault.vault:8200` | token (smp-app, scoped) | `hvs.<REDACTED — rotate>` (smp-app policy, KV-RO, 30d period, expires 2026-06-04). Root: `hvs.<REDACTED — rotate>` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi). Eski rotated: ~~`hvs.<REDACTED — rotate>`~~. |
 
 > Shamir 5/3 unseal keys + AppRole role_id/secret_id `customers/uat/group_vars/all/vault.yml::vault_unseal_keys / vault_pki_approle_*` (ayrıca `smp/system/ansible_pki_approle`).
 > PKI: pki/ (Root CA 10y) + pki_int/ (Intermediate signed by Root) + 5 role (data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, kestrel-app).
@@ -157,11 +157,11 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `GCd!9o2E0KMaiG19Q2QH` (vault: `smp/admin_ui/grafana`) |
+| Grafana | `http://10.111.109.14:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/grafana`) |
 | Prometheus | `http://10.111.109.14:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
-| Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `zGV8445P8TLW4K0Vxp9dNXjb` (ECK auto-rotated 2026-05-05 wipe+reinstall) |
-| Kibana | `http://10.111.109.14:30602` | `kibana-nodeport.smp-observability:5601` (ECK) | `elastic` | `zGV8445P8TLW4K0Vxp9dNXjb` (ECK auto-rotated 2026-05-05) |
+| Elasticsearch | `http://10.111.109.14:30909` | `elasticsearch-nodeport.smp-observability:9200` (ECK) | `elastic` | `<REDACTED — rotate>` (ECK auto-rotated 2026-05-05 wipe+reinstall) |
+| Kibana | `http://10.111.109.14:30602` | `kibana-nodeport.smp-observability:5601` (ECK) | `elastic` | `<REDACTED — rotate>` (ECK auto-rotated 2026-05-05) |
 | Jaeger UI | `http://10.111.109.14:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
 | APM Server | `http://10.111.109.14:31200` | `apm-server.smp-observability:8200` | - | noauth (agent ingestion) |
 | OTel Collector gRPC | `10.111.109.14:32417` | `otel-collector.smp-observability:4317` | - | - |
@@ -208,9 +208,9 @@ Mirror — UAT-ACCESS plaintext'ler kaynak; Vault rotation + ileride ansible run
 |-----|-------|
 | URL | `http://10.111.109.10:30820` |
 | K8s URL | `http://vault.vault.svc.cluster.local:8200` |
-| Root Token | `hvs.Q1FE8zmlxrrarGwJwptonpEg` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi; mirror at `smp/system/root_token`) |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/uat/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-04; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — UAT uses sandbox PFX baked-in so PKI path unused, kept for parity) |
-| Eski tokens (geçersiz) | ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~ |
+| Root Token | `hvs.<REDACTED — rotate>` (vault.yml::vault_root_token, no expiry — AKTİF, 2026-05-10 dogrulandi; mirror at `smp/system/root_token`) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.<REDACTED — rotate>` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/uat/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; expires 2026-06-04; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — UAT uses sandbox PFX baked-in so PKI path unused, kept for parity) |
+| Eski tokens (geçersiz) | ~~`hvs.<REDACTED — rotate>`~~ |
 | Version | 1.21.4 |
 | Storage | Raft (3 pod HA, vault-0/1/2) |
 | KV v2 mounts | `smp/` (apgw_tls + app secrets, `smp/uat/Uat_*`) |
@@ -234,19 +234,19 @@ Eski (gecersiz) keys ~~`3RKKmzZjYsFvJ53...`~~ ~~`f2gMAag0R/WT...`~~ ~~`0aonRTaot
 ### Root Token
 
 ```
-hvs.Q1FE8zmlxrrarGwJwptonpEg
+hvs.<REDACTED — rotate>
 ```
 
-Eski (gecersiz): ~~`hvs.59hN3RnNOK2W4rpPxye7aFZT`~~
+Eski (gecersiz): ~~`hvs.<REDACTED — rotate>`~~
 
 ### AppRole (ansible-pki)
 
 | Field | Value |
 |-------|-------|
-| `role_id` | `aece3af5-1155-5791-b6e6-b587afc7b800` |
-| `secret_id` | `d9904a11-35c6-4341-758f-207fe390ea29` |
+| `role_id` | `<REDACTED — rotate>` |
+| `secret_id` | `<REDACTED — rotate>` |
 
-Eski role_id (gecersiz): ~~`69b8854a-1f42-61e2-ab4a-70591b817c8d`~~
+Eski role_id (gecersiz): ~~`<REDACTED — rotate>`~~
 
 > Tüm bilgiler `customers/uat/group_vars/all/vault.yml` (ansible-vault encrypted) içinde de mevcut.
 
@@ -355,5 +355,5 @@ sudo -u thor kubectl --kubeconfig=/etc/rancher/rke2/rke2.yaml get nodes
 | 2026-04-29 | v0.x | Tier 0 VM bootstrap (29 VM thor + per-host pwd + odcinfra cleanup + dnf+reboot). Tier 1 RKE2 install (6/6 nodes Ready, kube-vip ARP, Cilium+Hubble, Longhorn vendored). |
 | 2026-04-30 | v1.0 | Tier 2 Vault HA + bootstrap (3-pod Raft, Shamir 5/3, PKI Root+Intermediate, 5 role, AppRole). Tier 3 Data Layer (etcd, Patroni HA, MongoDB RS, Redis Sentinel, RBMQ Khepri 4.2.5, SeaweedFS, Spark). Tier 4 APGW (vault-agent KV-mode cert) + ArgoCD bootstrap (chart 9.4.0) + smp-delivery parent-app + child apps (rancher, longhorn-system, elastic-operator, keda, kube-prometheus, smp-api/worker/ui/mta/mockup/observability/sre, haproxy, vault, smp-data-layer-rules). nfs-csi → longhorn cleanup global (94 dosya smp-helm). RBMQ + MongoDB + Nginx vendored RPM pattern (yum_repository PRIVATE-TOKEN bug fix). |
 | 2026-05-01 | v1.1 | UAT pod recovery — 4 critical fix: (1) `nfs-utils` 6/6 node'a install (Longhorn ShareManager RWX zorunlu, ansible `roles/kubernetes/tasks/prereqs.yml` eklendi); (2) master taint `node-role.kubernetes.io/control-plane=:NoSchedule` (workload pod'lar master'lara düşmesin — ansible template'da zaten vardı, live cluster'a uygulandı); (3) chart values registry switch: `platform-artifacts` mirror → `development-team` CI registry (mirror sync tutmuyor, sparse tags, 404 fail; tek satır root fix `common/values-data-layer-uat.yaml`); (4) image.tag senkronizasyonu DEV → UAT (registry rotation, ~90 tag bumped, smp-api/worker/mockup); xSMTPListener Service NodePort revert (SMPMTA hostNetwork :25 ile çakışma, ingress-nginx tcp-services pattern uygulanamaz — `30806/30816/30815` NodePort katmanı geri geldi). |
-| 2026-05-05 | v1.2 | ECK rolling upgrade ES + Kibana 8.19.14 → **9.3.3** (chart-managed). ECK auto-rotated `elastic` user password (`zGV8445P8TLW4K0Vxp9dNXjb`). Heartbeat pod restart picked up new pwd. UAT cluster wipe + reinstall completed. Rancher v2.13 → **v2.14.0**. Longhorn worker disks 200→300GB (`/mnt/data` 187→285GB) for ES storage. |
+| 2026-05-05 | v1.2 | ECK rolling upgrade ES + Kibana 8.19.14 → **9.3.3** (chart-managed). ECK auto-rotated `elastic` user password (`<REDACTED — rotate>`). Heartbeat pod restart picked up new pwd. UAT cluster wipe + reinstall completed. Rancher v2.13 → **v2.14.0**. Longhorn worker disks 200→300GB (`/mnt/data` 187→285GB) for ES storage. |
 | 2026-05-06 | v1.3 | Doc refresh vs live cluster — passwords (Elastic + ArgoCD post-wipe rotation), versions (Rancher v2.14, ECK 3.3.2, ArgoCD chart 9.4.16, ES/Kibana 9.3.3, Jaeger v2.16.0). VSO chart bootstrap key fix (smp-helm !292): `namespaces:` → `vaultBootstrapNamespaces:` parity. UAT Vault `smp/admin_ui/{argocd,grafana,rancher}` live K8s Secret degerleri ile yeniden seed edildi (drift fix — eskiden bootstrap random degerler kalmisti, doc + Vault + live K8s Secret artik tek noktada). |

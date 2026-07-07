@@ -116,7 +116,7 @@ upstream_dns: "{{ dns_servers }}"
 # --- SSH ---
 # thor is the admin user (SSH key + passwordless sudo). Root SSH kept as fallback
 # until vm-bootstrap.yml provisions thor. Initial root password (Excel inventory):
-# `Odc123456!` — used ONCE by vm-bootstrap, then rotated to vault-stored value.
+# `<REDACTED — rotate>` — used ONCE by vm-bootstrap, then rotated to vault-stored value.
 ansible_user: thor
 ansible_ssh_private_key_file: "~/.ssh/uat-thor"
 # vm-bootstrap.yml reads this to deploy authorized_keys for thor user.

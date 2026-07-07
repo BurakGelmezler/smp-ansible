@@ -382,18 +382,18 @@ UAT internal cluster — production-like test ortam:
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.Q1FE8zmlxrrarGwJwptonpEg` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESILfHi0Rykncnu21QTDb0TDT_A9TYKBGYYNj5enw1kY2BGh4KHGh2cy5ldk1WaFJSMjgxSElhSjJyNjNUQnRzY0o` |
+| Root Token (no expiry) | `hvs.<REDACTED — rotate>` |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.<REDACTED — rotate>` |
 
 ### Unseal Keys (5/3 Shamir)
 
 | # | Key |
 |---|-----|
-| 1 | `q+5m18s+M/nTwNl1saHL11+7ahhDQyd/VfegajxYpoQI` |
-| 2 | `7edC2V/DdA0tMm+PqPB5yQ892QQeokqTNOmAKacTnk8g` |
-| 3 | `akBcd2RiWGJqlGnizvfnolAQ0tmPwMxhMUkow6Ibzgf0` |
-| 4 | `1wJ8yhtbn57dNnct8NdW24bs97Nkynd6Abafh2LAyptv` |
-| 5 | `+7tCtLD4nAkPg9QhkdsO8xb/XHFCa3qVCDiIh2TMoUTE` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 Unseal flow (pod restart sonrası, herhangi 3 key yeter):
 ```bash

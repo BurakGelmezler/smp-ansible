@@ -202,13 +202,13 @@ items:
       - name: Mta__TsaUrl
         value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
       - name: Mta__DragonflyUrl
-        value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+        value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
       - name: Mta__ElasticUrl
         value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
       - name: Mta__ElasticUser
         value: elastic
       - name: Mta__ElasticPassword
-        value: EoJhPgUpRLeDItNenk80tWOD
+        value: <REDACTED — rotate>
       - name: Mta__ElasticIndex
         value: smpmta-*,kumomta-*
       image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-8bbca5e4
@@ -2869,13 +2869,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-8bbca5e4
@@ -3624,13 +3624,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f7326684
@@ -3730,13 +3730,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly.smp-mta.svc.cluster.local:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly.smp-mta.svc.cluster.local:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-3006e331
           imagePullPolicy: IfNotPresent
           livenessProbe:
@@ -3834,7 +3834,7 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
@@ -3940,13 +3940,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ab9da843
@@ -4046,13 +4046,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly.smp-mta.svc.cluster.local:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly.smp-mta.svc.cluster.local:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-f7326684
@@ -4152,13 +4152,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly.smp-mta.svc.cluster.local:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly.smp-mta.svc.cluster.local:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-e1875d44
@@ -4258,13 +4258,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly.smp-mta.svc.cluster.local:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly.smp-mta.svc.cluster.local:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-900c64ab
@@ -4364,13 +4364,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-0f679789
@@ -4470,13 +4470,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-8bbca5e4
@@ -4579,13 +4579,13 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser
             value: elastic
           - name: Mta__ElasticPassword
-            value: EoJhPgUpRLeDItNenk80tWOD
+            value: <REDACTED — rotate>
           - name: Mta__ElasticIndex
             value: smpmta-*,kumomta-*
           image: registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-82b60778
@@ -4686,7 +4686,7 @@ items:
           - name: Mta__TsaUrl
             value: http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008
           - name: Mta__DragonflyUrl
-            value: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
+            value: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
           - name: Mta__ElasticUrl
             value: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
           - name: Mta__ElasticUser

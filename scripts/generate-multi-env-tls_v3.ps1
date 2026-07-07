@@ -165,8 +165,8 @@ if (!(Test-Path $caKey) -or !(Test-Path $caCrt)) {
 # Environments + passwords
 # ------------------------------
 $matrix = @(
-    @{ Env="sandbox"; Days=3650; Password="mvoK1e8klh34t9biSfDp" },
-    @{ Env="prod";    Days=3650; Password="AQD6hOTjF20jM4QUfTTT" }
+    @{ Env="sandbox"; Days=3650; Password="<REDACTED — rotate>" },
+    @{ Env="prod";    Days=3650; Password="<REDACTED — rotate>" }
 )
 
 # Services that need serverAuth+clientAuth (cluster/replication TLS)

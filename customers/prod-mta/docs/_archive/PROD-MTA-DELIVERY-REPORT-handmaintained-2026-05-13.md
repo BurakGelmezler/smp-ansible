@@ -338,7 +338,7 @@ kubectl -n smp-mta exec daemonset/smpmta -- curl -s localhost:8000/api/admin/sha
 
 # Dragonfly key sayısı
 kubectl -n smp-mta exec deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D DBSIZE
+  redis-cli -a <REDACTED — rotate> DBSIZE
 ```
 
 ### 10.2 Source ekle / çıkar
@@ -351,7 +351,7 @@ sudo ip addr add 212.2.200.225/32 dev dummy0
 sudo ip rule add from 212.2.200.225 table 100
 
 # 2) Dragonfly'a source kaydet
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:sources:src-200-225 \
   '{"Name":"src-200-225","SourceAddress":"212.2.200.225","EhloDomain":"mta225.aka.sm"}'
 
@@ -371,11 +371,11 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 **IP'yi acil çıkar (kötü reputation):**
 ```bash
 # Pool'dan çıkar (entries listesinden sil)
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   GET mta:pools:warmup     # JSON'u kopyala, entries'ten "src-200-X" sil, geri yaz
 
 # VEYA tüm source'u kaldır (sonsuza dek)
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   DEL mta:sources:src-200-X
 ```
 
@@ -383,15 +383,15 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 
 ```bash
 # Email adresi suppression ekle (Lua otomatik drop eder, restart gerekmez)
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SADD mta:suppression_list 'user@example.com'
 
 # Suppression list boyutu
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SCARD mta:suppression_list
 
 # Bir adres suppress edilmiş mi
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SISMEMBER mta:suppression_list 'user@example.com'
 
 # Mgmt console UI: http://10.111.73.71:30880/suppression (admin / SmMta2027!Admin)
@@ -401,11 +401,11 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 
 ```bash
 # Sender block (Lua smtp_server_mail_from hook'unda kumo.reject(550, ...))
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:blocked:from:spam@bad.com 1
 
 # Recipient block (Lua smtp_server_rcpt_to)
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:blocked:recipient:test@example.com 1
 
 # Mgmt console UI: http://10.111.73.71:30880/blocking
@@ -415,11 +415,11 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 
 ```bash
 # Yeni tenant'ı transactional pool'una bağla
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:account:pool:acme-corp transactional
 
 # Default tenant pool (X-Tenant header yoksa)
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:account:pool:default warmup
 ```
 
@@ -427,7 +427,7 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 
 ```bash
 # Gmail'e gönderilen tüm mail VIP pool'undan
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:isolated:domain:gmail.com vip
 ```
 
@@ -435,7 +435,7 @@ kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' 
 
 ```bash
 # Outlook'a max 50/s, connection_limit 5, TLS required
-kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SET mta:shaping:outlook.com \
   '{"maxConnectionRate":"50/s","connectionLimit":5,"maxMessageRate":"500/s","tlsPolicy":"Required"}'
 ```

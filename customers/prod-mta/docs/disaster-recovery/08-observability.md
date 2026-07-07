@@ -25,8 +25,8 @@
 | Grafana | http://10.111.73.71:32080 | admin / (kube-prometheus-grafana secret) |
 | Prometheus | http://10.111.73.71:31777 | noauth |
 | Alertmanager | (ClusterIP only) | — |
-| Elasticsearch | http://10.111.73.71:30909 | elastic / `EoJhPgUpRLeDItNenk80tWOD` |
-| Kibana | http://10.111.73.71:30602 | elastic / `EoJhPgUpRLeDItNenk80tWOD` |
+| Elasticsearch | http://10.111.73.71:30909 | elastic / `<REDACTED — rotate>` |
+| Kibana | http://10.111.73.71:30602 | elastic / `<REDACTED — rotate>` |
 | Jaeger UI | http://10.111.73.71:31388 | noauth |
 | OTel gRPC | 10.111.73.71:31600 | — |
 | OTel HTTP | 10.111.73.71:30525 | — |
@@ -210,12 +210,12 @@ MTA için eklenmesi gereken alert'ler:
 
 ```bash
 # Cluster health
-curl -u elastic:EoJhPgUpRLeDItNenk80tWOD \
+curl -u elastic:<REDACTED — rotate> \
   http://10.111.73.71:30909/_cluster/health?pretty
 # yellow expected (single-node, no replicas)
 
 # Index listesi
-curl -u elastic:EoJhPgUpRLeDItNenk80tWOD \
+curl -u elastic:<REDACTED — rotate> \
   http://10.111.73.71:30909/_cat/indices?v
 ```
 

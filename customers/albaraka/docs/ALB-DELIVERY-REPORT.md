@@ -76,7 +76,7 @@ ansible-playbook -i customers/albaraka/k8s.yml playbooks/vault-bootstrap.yml \
 # 3a. HAProxy stats şifresini ÖNCE elle yaz (seed playbook generate eder, var okumaz):
 kubectl -n smp-secret exec -it vault-0 -- \
   vault kv put smp/admin_ui/haproxy_stats \
-    username=admin password=YKvEISvLduWlYOeOeomJ
+    username=admin password=<REDACTED — rotate>
 
 # 3b. Hierarchy seed (tüm data_layer + admin_ui + system + infrastructure + identity):
 ansible-playbook -i customers/albaraka/k8s.yml playbooks/vault-seed-hierarchy.yml \
@@ -214,7 +214,7 @@ bash customer-push-to-harbor.sh
 | 12 | RabbitMQ admin user şifresi → vault.yml vault_rabbitmq_admin_password | ⏳ Müşteriden bekleniyor |
 | 13 | License signing key → vault.yml (HQ key) | ⏳ HQ'dan alınacak |
 | 14 | sql_admin path → manuel seed (Ansible seed yok) | ⏳ SA şifresi gelince elle: vault kv put smp/data_layer/sql_admin password=<SA_PASS> |
-| 15 | admin_ui/haproxy_stats → seed öncesi manuel (⚠️) | ⏳ vault kv put smp/admin_ui/haproxy_stats username=admin password=YKvEISvLduWlYOeOeomJ |
+| 15 | admin_ui/haproxy_stats → seed öncesi manuel (⚠️) | ⏳ vault kv put smp/admin_ui/haproxy_stats username=admin password=<REDACTED — rotate> |
 | 16 | ArgoCD Git mirror çözümü | ⏳ Harbor OCI / Gitea |
 | 17 | vault.yml şifreleme → ansible-vault encrypt | ⏳ Kalan TODO'lar doldurulunca |
 

@@ -55,7 +55,7 @@ The first `vm-bootstrap.yml` pass uses root + the password from `terraform.tfvar
 
 ```bash
 ansible-playbook -i inventory/awstest/hosts.yml -i inventory/awstest/k8s.yml \
-  playbooks/vm-bootstrap.yml -e ansible_user=root -e 'ansible_password=Odc123456!'
+  playbooks/vm-bootstrap.yml -e ansible_user=root -e "ansible_password=${TF_VAR_root_password}"
 ```
 
 ### Tear down

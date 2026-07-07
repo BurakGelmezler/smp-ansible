@@ -49,11 +49,11 @@ for NODE in $NODE1 $NODE2 $NODE3; do
 done
 
 # Check replication status from primary
-PG_AUTH="PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h ${NODE1} -U postgres -p 5432 -t"
+PG_AUTH="PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h ${NODE1} -U postgres -p 5432 -t"
 
 # Write on primary
 ssh -o StrictHostKeyChecking=no root@${NODE1} "
-  PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -c \"
+  PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -c \"
     CREATE TABLE IF NOT EXISTS _validation_cluster (id serial PRIMARY KEY, val text, ts timestamp DEFAULT now());
     INSERT INTO _validation_cluster (val) VALUES ('cluster-test-\$(date +%s)');
   \"
@@ -63,7 +63,7 @@ ssh -o StrictHostKeyChecking=no root@${NODE1} "
 for REPLICA in $NODE2 $NODE3; do
     sleep 1  # brief replication lag
     COUNT=$(ssh -o StrictHostKeyChecking=no root@${REPLICA} "
-      PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -t -c 'SELECT count(*) FROM _validation_cluster;' 2>/dev/null
+      PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -t -c 'SELECT count(*) FROM _validation_cluster;' 2>/dev/null
     " 2>/dev/null | tr -d ' ' || echo "0")
     if [[ "$COUNT" -ge 1 ]] 2>/dev/null; then
         pass "PostgreSQL replica $REPLICA READ successful ($COUNT rows, replication OK)"
@@ -74,7 +74,7 @@ done
 
 # Cleanup
 ssh -o StrictHostKeyChecking=no root@${NODE1} "
-  PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -c 'DROP TABLE IF EXISTS _validation_cluster;'
+  PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h 127.0.0.1 -U postgres -p 5432 -c 'DROP TABLE IF EXISTS _validation_cluster;'
 " 2>/dev/null
 
 # ----- MongoDB ReplicaSet -----

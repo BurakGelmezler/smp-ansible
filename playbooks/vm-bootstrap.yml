@@ -10,7 +10,7 @@
 #
 # Önkoşul (ilk çalıştırmadan önce):
 #   - Müşteri kurulumcusu VM'i clone etti, geçici root password seti verdi
-#     (örn: "Odc123456!"). Biz bu playbook'u bu geçici parola ile ilk kez
+#     (örn: "<geçici-root-parola>"). Biz bu playbook'u bu geçici parola ile ilk kez
 #     çalıştırırız:
 #       ansible-playbook -i customers/zurich/new-vm.yml \
 #         playbooks/vm-bootstrap.yml \
