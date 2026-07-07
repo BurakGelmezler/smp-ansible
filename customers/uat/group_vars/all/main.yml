@@ -97,7 +97,7 @@ vault_pki_addr: "http://10.111.109.10:30820"
 vault_addr: "{{ vault_pki_addr }}"   # apigateway.yml Phase 2.4/2.5 reads vault_addr
 vault_pki_auth_method: "approle"
 vault_pki_approle_role_id: "{{ vault_pki_approle_role_id }}"     # from vault.yml
-vault_pki_approle_secret_id: "{{ vault_pki_approle_secret_id }}" # from vault.yml
+vault_pki_approle_secret_id: "{{ vault_pki_approle_secret_id }}"  # from vault.yml
 
 # password-manager role kubectl exec'i operator Mac'ten yapar — KUBECONFIG
 # fetched from KUBM-01 (server URL VIP'e patch edildi).
