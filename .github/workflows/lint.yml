@@ -63,3 +63,26 @@ jobs:
             ansible-playbook --syntax-check -i .github/ci-inventory.yml "${pb}" || rc=1
           done
           exit "${rc}"
+
+  # ===========================================================================
+  # gitleaks — plaintext secret taramasi (tum agac, pull_request)
+  # ===========================================================================
+  # Kurallar/allowlist: .gitleaks.toml (varsayilan kural seti + repo allowlist:
+  # certs/, ansible-vault sifreli dosyalar, <REDACTED>/<TOKEN> placeholder'lar).
+  # Yeni gercek secret bulunursa: vault'a tasi / redakte et — allowlist'i genisletme.
+  # Lokal: gitleaks dir . --config .gitleaks.toml --no-banner
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: gitleaks kur
+        run: |
+          set -euo pipefail
+          VER=8.24.3
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: gitleaks tarama (tum agac)
+        run: gitleaks dir . --config .gitleaks.toml --no-banner --redact
