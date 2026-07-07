@@ -58,7 +58,14 @@
     # binary'sini içeriyor. Image rebuild olana kadar 3 path'e de yazıyoruz.
     # vault_seed_compat_env: customer group_vars/all/main.yml'da set edilir
     # (uat, prod, zrh vb.). Sadece data_layer kategorisi için yazılır.
-    vault_seed_compat_paths_enabled: true
+    #
+    # 2026-07-07: Default FALSE'a çekildi — legacy env-prefixed `Sql_*` path'leri
+    # 2026-05-10'da silindi ve YENİDEN YARATILMAMALI (CLAUDE.md konvansiyonu).
+    # Default true iken her seed run'ı bu path'leri geri yazıyordu. Eski
+    # framework image'ı çalıştıran bir env'de bilinçli olarak gerekiyorsa
+    # `-e vault_seed_compat_paths_enabled=true` ile aç (Step 6b drift guard'ın
+    # da sildiğini unutma — kalıcı çözüm image rebuild).
+    vault_seed_compat_paths_enabled: false
     vault_seed_compat_env: "{{ env | default('') }}"
 
     # ------------------------------------------------------------------
@@ -139,6 +146,12 @@
           source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
       - { category: "data_layer", key: "sql_common_replica",
           source: "generate_or_var", var_name: "vault_smp_pg_odc_password" }
+      # PG superuser (postgres) parolası — canonical key `sql_admin` (2026-05-10).
+      # Ansible lookup'ları (dev/uat/zurich zz-vault-runtime.yml →
+      # vault_postgresql_admin_password) data_layer/sql_admin okur ama seed
+      # listesinde yoktu; fresh install'da path hiç yaratılmıyordu (2026-07-07).
+      - { category: "data_layer", key: "sql_admin",
+          source: "generate_or_var", var_name: "vault_postgresql_admin_password" }
       - { category: "data_layer", key: "mongo_default",
           source: "generate_or_var", var_name: "vault_mongodb_admin_password" }
       - { category: "data_layer", key: "mongo_history",
@@ -399,6 +412,26 @@
       loop_control:
         label: "smp/{{ item }}"
 
+    # 2026-07-07: Legacy env-prefixed Sql_* path'leri (smp/<env>/<Env>_Sql_*) —
+    #   2026-05-10'da silindi, yeniden yaratılmamalı (CLAUDE.md: canonical path
+    #   sadece data_layer/sql_*). Step 4c compat writer'ı (default artık false)
+    #   geçmişte her seed run'ında bunları geri yazıyordu; eski run'lardan kalan
+    #   drift burada temizlenir. vault_seed_compat_env set değilse atlanır.
+    - name: "Drift guard — delete legacy env-prefixed Sql_* paths"
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/{{ smp_kv_mount }}/metadata/{{ vault_seed_compat_env }}/{{ vault_seed_compat_env | capitalize }}_{{ item.split('_') | map('capitalize') | join('_') }}"
+        method: DELETE
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [204, 404]
+      loop:
+        - "sql_default"
+        - "sql_replica"
+        - "sql_common_default"
+        - "sql_common_replica"
+      loop_control:
+        label: "smp/{{ vault_seed_compat_env }}/{{ vault_seed_compat_env | capitalize }}_{{ item.split('_') | map('capitalize') | join('_') }}"
+      when: vault_seed_compat_env | length > 0
+
     # ----------------------------------------------------------------------
     # Step 7: Özet rapor
     # ----------------------------------------------------------------------
@@ -410,4 +443,4 @@
           Already present:  {{ _resolved_entries | selectattr('present') | list | length }}
           Newly written:    {{ _resolved_entries | rejectattr('present') | list | length }}
           Categories:       {{ _resolved_entries | map(attribute='category') | unique | list | join(', ') }}
-          Drift guard:      4 deprecated paths enforced removed (Step 6)
+          Drift guard:      4 deprecated paths + legacy env-prefixed Sql_* enforced removed (Step 6)
