@@ -245,6 +245,20 @@
   when: inventory_hostname == groups['rabbitmq'][0]
   failed_when: false
 
+- name: Cap consumer-less funnel alert-sink queues
+  # See defaults/main.yml — funnel.anomaly.detected / funnel.target.missed are
+  # published by sm-funnel-worker but have no consumer yet; bound them so they
+  # can't grow without limit. Priority 10 outranks ha-all on 3.x.
+  community.rabbitmq.rabbitmq_policy:
+    name: "{{ rabbitmq_sink_policy_name }}"
+    pattern: "{{ rabbitmq_sink_policy_pattern }}"
+    tags: "{{ rabbitmq_sink_policy_definition }}"
+    apply_to: queues
+    priority: "{{ rabbitmq_sink_policy_priority }}"
+    vhost: "{{ rabbitmq_vhost }}"
+    state: present
+  when: inventory_hostname == groups['rabbitmq'][0]
+
 # --- Verify cluster status ---
 
 - name: Verify cluster status

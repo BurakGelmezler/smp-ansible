@@ -93,6 +93,18 @@ rabbitmq_erlang_cookie: "{{ hostvars['localhost'].pm_rabbitmq_erlang_cookie | de
 rabbitmq_ha_policy_pattern: ".*"
 rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
 
+# Alert-sink queue cap — funnel.anomaly.detected / funnel.target.missed have no
+# consumer anywhere in the org yet (smp.funnel-repo publishes them as future
+# fan-out hooks; anomalies are also persisted in Postgres FNL_ANOMALY_HISTORY).
+# Without a cap they grow unbounded wherever sm-funnel-worker runs. 3-day TTL +
+# 1000-message cap, oldest dropped first. Priority 10 so it outranks ha-all on
+# RabbitMQ 3.x (sink queues losing mirroring is acceptable). Remove this policy
+# when a real consumer ships.
+rabbitmq_sink_policy_name: "funnel-alert-sink-cap"
+rabbitmq_sink_policy_pattern: '^funnel\.(anomaly\.detected|target\.missed)$'
+rabbitmq_sink_policy_definition: '{"max-length": 1000, "message-ttl": 259200000, "overflow": "drop-head"}'
+rabbitmq_sink_policy_priority: 10
+
 # Plugins
 # Implicit (auto-enabled): management_agent, web_dispatch, peer_discovery_common
 rabbitmq_plugins:

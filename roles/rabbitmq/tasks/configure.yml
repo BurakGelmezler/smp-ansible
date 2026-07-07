@@ -132,3 +132,16 @@
     - rabbitmq_app_user | length > 0
   run_once: true
   delegate_to: "{{ ansible_play_hosts[0] }}"
+
+- name: Cap consumer-less funnel alert-sink queues
+  # See defaults/main.yml — funnel.anomaly.detected / funnel.target.missed are
+  # published by sm-funnel-worker but have no consumer yet; bound them so they
+  # can't grow without limit.
+  community.rabbitmq.rabbitmq_policy:
+    name: "{{ rabbitmq_sink_policy_name }}"
+    pattern: "{{ rabbitmq_sink_policy_pattern }}"
+    tags: "{{ rabbitmq_sink_policy_definition }}"
+    apply_to: queues
+    priority: "{{ rabbitmq_sink_policy_priority }}"
+    vhost: "{{ rabbitmq_vhost }}"
+    state: present
