@@ -135,13 +135,6 @@ SM.Ansible/
 │   │   └── versions.yml     # Pinned component versions (single source of truth)
 │   ├── basic.yml            # Single instance per service defaults
 │   └── advanced.yml         # HA cluster per service defaults
-├── inventory/
-│   └── dev/                 # Dev ortami (basic — SM internal)
-│       ├── data.yml         # Data layer (+ opsiyonel Oracle/MSSQL/...)
-│       ├── apigateway.yml   # Nginx gateway (tek node)
-│       └── k8s.yml          # K8s 1M + 3W
-│       # UAT ve PROD inventory'leri hazir olunca buraya eklenir (inventory/uat/, inventory/prod/)
-│       # Musteri ortamlari customers/<name>/ altinda
 ├── certs/
 │   ├── wildcard.aka.sm.*             # GoDaddy *.aka.sm
 │   ├── wildcard.smartmessage.com.*   # GoDaddy *.smartmessage.com
@@ -149,7 +142,7 @@ SM.Ansible/
 │   ├── ca.crt / ca.key              # Internal Root CA
 │   └── {service}.{env}.smp.*        # Servis bazli sertifikalar
 ├── scripts/
-│   ├── inject-inventory.sh   # server_ips.json → inventory/ jeneratoru
+│   ├── inject-inventory.sh   # LEGACY — eski inventory/ layout'unu hedefler, migration gerekli (script header'ina bak)
 │   ├── vault-pki-setup.sh    # Vault PKI two-tier CA kurulum
 │   ├── validate-basic.sh     # Basic mode servis dogrulama
 │   ├── validate-advanced.sh  # Advanced (cluster) mode dogrulama
@@ -160,7 +153,7 @@ SM.Ansible/
 │   ├── sql.yml              # PostgreSQL + Oracle + MSSQL (+ exporters)
 │   ├── mq.yml               # RabbitMQ + IBM MQ + Kafka (+ exporters)
 │   ├── nosql.yml            # MongoDB + Redis + Dragonfly (+ exporters)
-│   ├── storage.yml          # SeaweedFS + NFS
+│   ├── storage.yml          # SeaweedFS (NFS 2026-04-20'de kaldirildi)
 │   ├── bigdata.yml          # Spark + ClickHouse (+ exporters)
 │   ├── site.yml             # Hepsi (sql+mq+nosql+storage+bigdata import)
 │   ├── apigateway.yml       # Nginx API Gateway (+ Keepalived)
@@ -173,21 +166,25 @@ SM.Ansible/
 ├── docs/
 │   └── reference/
 │       └── apigateway/      # Eski/arsiv Nginx snapshot'lari
-├── customers/
-│   └── zurich/              # Musteri ortami
-│       ├── data.yml         # inventory
+├── customers/               # TUM ortamlar (SM internal + musteri) bu agacta
+│   ├── dev/                 # SM internal dev (basic)
+│   ├── uat/                 # SM internal UAT
+│   ├── prod/                # SM PROD
+│   ├── prod-dl/             # SM PROD data layer
+│   ├── prod-mta/            # SM PROD MTA
+│   └── <customer>/          # zurich, albaraka, isbank, migros, vakifkatilim
+│       ├── data.yml         # inventory (data layer)
 │       ├── apigateway.yml
 │       ├── k8s.yml
 │       ├── group_vars/
 │       ├── host_vars/
-│       └── docs/            # Musteri dokumantasyonu (ZRH-*.md)
+│       └── docs/            # Ortam dokumantasyonu (orn. ZRH-*.md)
 └── roles/
     ├── common/              # OS tuning, firewall, NTP, DNS
     ├── certificates/        # Static TLS sertifika dagitimi
     ├── vault-certificates/  # Vault PKI sertifika issue
     ├── vault-bootstrap/     # Vault init + PKI setup
-    ├── kubernetes/          # kubeadm cluster
-    ├── # (kubeadm role deleted — RKE2 only)
+    ├── kubernetes/          # RKE2 cluster
     ├── nginx/               # API Gateway + CDN + Stream proxy + HA
     ├── postgresql/          # Single + Patroni HA
     ├── mongodb/             # Single + ReplicaSet
@@ -202,7 +199,6 @@ SM.Ansible/
     ├── spark/               # Apache Spark
     ├── clickhouse/          # ClickHouse
     ├── etcd/                # Dedicated etcd (Patroni DCS)
-    ├── nfs/                 # NFS server
     ├── node-exporter/       # OS metrikleri
     ├── postgres-exporter/   # PG metrikleri
     ├── mongodb-exporter/    # Mongo metrikleri
@@ -283,12 +279,16 @@ SM.Ansible/
 
 ## Ortam Envanteri
 
+Tum ortamlar `customers/<name>/` altindadir (eski `inventory/<env>/` agaci kaldirildi).
+
 | Ortam | Inventory | Icerik | Durum |
 |-------|-----------|--------|-------|
 | Dev | `customers/dev/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
-| UAT | `inventory/uat/` | — | Henuz yok, kurulunca eklenir |
-| Prod | `inventory/prod/` | — | Henuz yok, kurulunca eklenir |
+| UAT | `customers/uat/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM internal) |
+| Prod | `customers/prod/` | `data.yml` + `apigateway.yml` + `k8s.yml` | Aktif (SM PROD) |
+| Prod-DL / Prod-MTA | `customers/prod-dl/`, `customers/prod-mta/` | `data.yml` (+ `k8s.yml`) | Aktif (SM PROD) |
 | Zurich | `customers/zurich/` | `data.yml` + `apigateway.yml` + `k8s.yml` + `docs/` | Aktif (musteri prod) |
+| Diger musteriler | `customers/albaraka/`, `customers/isbank/`, `customers/migros/`, `customers/vakifkatilim/` | ortama gore degisir | Musteri teslimatlari |
 
 ## Gereksinimler
 

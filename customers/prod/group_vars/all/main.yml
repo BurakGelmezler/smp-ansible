@@ -60,7 +60,6 @@ customer_service_groups:
       - { name: "vCenter (internal-only, VPN gerekli)", url: "https://10.51.165.150" }
 
 
-
 # SMP release pinning — current dev/uat/zrh in v2.14.2.
 # Component versions resolved from releases/v2.14.2.yml via common role.
 smp_version: "2.14.3"

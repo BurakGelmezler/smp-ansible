@@ -1,0 +1,65 @@
+---
+# =============================================================================
+# Lint kapisi — yamllint + ansible-lint + playbook syntax-check
+# =============================================================================
+# Repo genelinde YAML/Ansible kalite kontrolu. Kurallar/gevsetmeler:
+#   - .yamllint       — yamllint konfigurasyonu
+#   - .ansible-lint   — ansible-lint konfigurasyonu (skip_list = teknik borc)
+#
+# syntax-check, templated `hosts:` hedeflerini (orn. vault-bootstrap.yml
+# `groups['kube_master'][0]`) cozebilmek icin tum servis gruplarini taniyan
+# dummy inventory (.github/ci-inventory.yml) kullanir. Yeni bir servis grubu
+# eklerken o dosyayi da guncelle.
+#
+# Lokal calistirma (CI ile birebir ayni komutlar):
+#   pip install ansible ansible-lint yamllint
+#   ansible-galaxy collection install -r requirements.yml
+#   yamllint .
+#   ANSIBLE_INVENTORY=.github/ci-inventory.yml ansible-lint
+#   for pb in playbooks/*.yml; do \
+#     ansible-playbook --syntax-check -i .github/ci-inventory.yml "$pb"; done
+# =============================================================================
+
+name: Lint
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lint araclarini kur
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          # `ansible` (community paketi) collection'larin cogunu icerir;
+          # requirements.yml kalan eksikleri (cyberark.conjur) tamamlar.
+          pip install "ansible>=11" ansible-lint yamllint
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: yamllint
+        run: yamllint .
+
+      - name: ansible-lint
+        env:
+          # Dahili syntax-check dummy inventory ile grup adlarini cozer.
+          ANSIBLE_INVENTORY: .github/ci-inventory.yml
+        run: ansible-lint
+
+      - name: ansible-playbook --syntax-check (playbooks/*.yml)
+        run: |
+          set -euo pipefail
+          rc=0
+          for pb in playbooks/*.yml; do
+            echo "== ${pb}"
+            ansible-playbook --syntax-check -i .github/ci-inventory.yml "${pb}" || rc=1
+          done
+          exit "${rc}"

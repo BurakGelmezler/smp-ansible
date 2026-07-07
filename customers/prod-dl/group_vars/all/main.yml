@@ -82,6 +82,12 @@ redis_password:         "{{ vault_redis_password | default('changeme') }}"
 mongodb_admin_password: "{{ vault_mongodb_admin_password | default('changeme') }}"
 rabbitmq_default_pass:  "{{ vault_rabbitmq_default_pass | default('changeme') }}"
 rabbitmq_default_user:  "smartmessage"
+# PROD'un gerçek uygulama vhost'u — role default'u 'smp', ama Helm prod
+# vhost olarak 'smartmessage' bekler (smp-helm
+# customers/prod/values/_data-layer.yaml:141-142). Pin olmadan bir `mq.yml`
+# re-run'ı policy/permission'ları yanlış ('smp') vhost'a yazardı.
+# Pattern = customers/dev/group_vars/all/main.yml rabbitmq_vhost pini.
+rabbitmq_vhost: "smartmessage"
 
 # admin_user = admin/root (mongo_admin): privileged ops — createRole/grant
 # (certRotator), user/rs mgmt. Cert-reload + exporter AYRI dusuk-yetki smp_app

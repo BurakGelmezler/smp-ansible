@@ -1,0 +1,57 @@
+---
+# ============================================================================
+# CI dummy inventory — SADECE `ansible-playbook --syntax-check` icin.
+# ============================================================================
+# Gercek bir ortami temsil etmez; hicbir playbook bu inventory ile RUN edilmez.
+# Syntax-check, `hosts: "{{ groups['kube_master'][0] }}"` gibi templated
+# hedefleri cozebilmek icin tum servis gruplarinin tanimli olmasina ihtiyac
+# duyar — bu dosya her gruba tek bir dummy host koyar.
+# Yeni bir servis grubu eklenirse buraya da eklenmeli (lint workflow'u kirar).
+# ============================================================================
+
+all:
+  vars:
+    env: ci
+    deployment_mode: basic
+    ansible_connection: local
+  children:
+    postgresql:
+      hosts: {ci-dummy-psql: {ansible_host: 127.0.0.1}}
+    mongodb:
+      hosts: {ci-dummy-mong: {ansible_host: 127.0.0.1}}
+    rabbitmq:
+      hosts: {ci-dummy-rbmq: {ansible_host: 127.0.0.1}}
+    redis:
+      hosts: {ci-dummy-rdis: {ansible_host: 127.0.0.1}}
+    dragonfly:
+      hosts: {ci-dummy-drgf: {ansible_host: 127.0.0.1}}
+    seaweedfs:
+      hosts: {ci-dummy-swfs: {ansible_host: 127.0.0.1}}
+    nfs:
+      hosts: {ci-dummy-nfss: {ansible_host: 127.0.0.1}}
+    oracle:
+      hosts: {ci-dummy-orcl: {ansible_host: 127.0.0.1}}
+    mssql:
+      hosts: {ci-dummy-msql: {ansible_host: 127.0.0.1}}
+    ibmmq:
+      hosts: {ci-dummy-ibmq: {ansible_host: 127.0.0.1}}
+    kafka:
+      hosts: {ci-dummy-kfka: {ansible_host: 127.0.0.1}}
+    spark:
+      hosts: {ci-dummy-sprk: {ansible_host: 127.0.0.1}}
+    clickhouse:
+      hosts: {ci-dummy-clch: {ansible_host: 127.0.0.1}}
+    etcd:
+      hosts: {ci-dummy-etcd: {ansible_host: 127.0.0.1}}
+    apigateway:
+      hosts: {ci-dummy-apgw: {ansible_host: 127.0.0.1}}
+    kube_master:
+      hosts: {ci-dummy-kubm: {ansible_host: 127.0.0.1}}
+    kube_worker:
+      hosts: {ci-dummy-kubw: {ansible_host: 127.0.0.1}}
+    exporters:
+      children:
+        postgresql:
+        mongodb:
+        rabbitmq:
+        redis:

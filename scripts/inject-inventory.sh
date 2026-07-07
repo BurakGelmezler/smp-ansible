@@ -2,6 +2,16 @@
 # =============================================================================
 # SmartMessage Ansible — Inventory Injector
 # =============================================================================
+# ⚠️  UYARI — LEGACY SCRIPT (2026-07-07):
+#   Bu script ESKİ `inventory/<env>/` layout'una yazar. O ağaç kaldırıldı —
+#   tüm ortamlar artık `customers/<env>/{data,k8s,apigateway}.yml` altında ve
+#   elle bakımlı (pin'ler, group_vars referansları, host_vars içerirler).
+#   Script'i bu haliyle ÇALIŞTIRMA: repo köküne yeniden `inventory/` dizini
+#   yaratır ve ürettiği dosyalar (hosts.yml formatı, gömülü parolalar) güncel
+#   customers/ konvansiyonuyla uyumlu değildir. customers/ layout'una migrate
+#   edilene kadar inventory değişikliklerini doğrudan customers/<env>/*.yml
+#   dosyalarında yap; server_ips.json'u IP referansı olarak güncel tut.
+# =============================================================================
 # server_ips.json'daki sunucu bilgilerini okuyarak Ansible inventory
 # dosyalarını (hosts.yml) otomatik olarak oluşturur/günceller.
 #
@@ -40,6 +50,7 @@ DRY_RUN=false
 python3 -c "import json,sys; json.load(open('$JSON_FILE'))" 2>/dev/null \
   || error "server_ips.json geçersiz JSON: $JSON_FILE"
 
+warn "LEGACY: bu script eski inventory/<env>/ layout'una yazar — customers/<env>/ migration'i yapilmadan kullanma (header'a bak)."
 info "Kaynak: $JSON_FILE"
 info "Hedef : $ANSIBLE_ROOT/inventory/"
 $DRY_RUN && warn "DRY-RUN modu — dosyalara yazılmıyor"

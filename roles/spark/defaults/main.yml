@@ -497,7 +497,7 @@ spark_jobs:
     description: "CDP GDELT events ingest (geo-events for trend insight)"
     service_description: "CDP GDELT 2.0 daily TR events fetcher"
     exec: "{{ cdp_repo_path }}/scripts/submit_gdelt_events.sh"
-    env: 
+    env:
       ENV: "{{ env_name }}"
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk
