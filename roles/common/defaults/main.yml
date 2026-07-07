@@ -76,7 +76,11 @@ chrony_ntp_servers:
 # for the first <limit> updates. Critical — without it chrony slews slowly
 # and can never close a large gap (the 26-min PROD-MTA skew).
 chrony_makestep_threshold: 1.0
-chrony_makestep_limit: 3
+# -1 = SINIRSIZ: ilk N update'le sınırlama yok, her büyük sıçramada step et.
+# VMware guest'lerde saat, VM pause/vMotion sonrası ÇALIŞMA SIRASINDA sıçrar;
+# limit=3 ile chrony ilk 3 update'ten sonra step edemez, saatlerce slew eder ve
+# NodeClockNotSynchronising alarmı flapping yapar (zrh-y-kubw-02, 2026-07-06).
+chrony_makestep_limit: -1
 # Subnets allowed to use this node as an NTP server. Empty by default.
 # Airgapped sites with no external NTP can designate one node as the source
 # (set chrony_ntp_servers to its own loopback there + list peer subnets here).

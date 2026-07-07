@@ -156,6 +156,15 @@ vault_bootstrap_approle_role_name: "ansible-pki"
 vault_bootstrap_approle_policy_name: "pki-issue"
 vault_bootstrap_approle_token_ttl: "1h"
 vault_bootstrap_approle_token_max_ttl: "4h"
+# PERIODIC token (2026-07-07 prod-dl mongo olayı): token_period'suz agent, token
+# max_ttl'e (4h) çarpınca RE-AUTH olur; vault-agent yeni token alınca TÜM
+# template'leri yeniden render eder ve PKI template'i her render'da YENİ cert
+# issue eder (idempotent değil) → reload script → mongod restart. Prod mongo RS
+# üyeleri bu yüzden 4 saatte bir quiesce/restart döngüsündeydi (CDP job
+# failure'ları + MongoConnectionPoolPaused blip'leri). Periodic token süresiz
+# renew edilir, re-auth hiç olmaz; cert'ler yalnızca gerçek renewal eşiğinde
+# (TTL'in ~%15 kalanında, 90g cert'te ~gün 77) yeniden issue edilir.
+vault_bootstrap_approle_token_period: "24h"
 vault_bootstrap_approle_policy: |
   # PKI issue (data-layer cert auto-renewal — Postgres, Mongo, RabbitMQ, etc.)
   path "pki_int/issue/*" { capabilities = ["create", "update"] }

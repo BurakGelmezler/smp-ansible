@@ -40,7 +40,8 @@
     auth/approle/role/{{ vault_bootstrap_approle_role_name }}
     token_policies={{ vault_bootstrap_approle_policy_name }}
     token_ttl={{ vault_bootstrap_approle_token_ttl }}
-    token_max_ttl={{ vault_bootstrap_approle_token_max_ttl }}'
+    token_max_ttl={{ vault_bootstrap_approle_token_max_ttl }}
+    token_period={{ vault_bootstrap_approle_token_period }}'
   changed_when: false
   no_log: true
 
