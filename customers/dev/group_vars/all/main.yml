@@ -125,6 +125,11 @@ postgresql_users:
     password: "{{ vault_smp_app_password }}"
     role_attr_flags: "LOGIN"
 rabbitmq_default_user: "smartmessage"
+# DEV'in gerçek uygulama vhost'u — role default'u 'smp' ile boş vhost'a policy
+# yazılmasın diye pinlendi (vhost/permission task'ları idempotent, mevcut
+# vhost'a dokunmaz). funnel-alert-sink-cap policy'si bu vhost'a uygulanır;
+# 2026-07-07'de rabbitmqctl ile canlıya da basıldı, playbook re-run no-op.
+rabbitmq_vhost: "smp_dev_pgsql"
 
 # Oracle service (23ai Free): SID=FREE, PDB=FREEPDB1 (DEV-ACCESS-v1.0.md).
 oracle_service_name: "FREEPDB1"
