@@ -19,7 +19,12 @@ mongodb_port: 27017
 # mongodb_exporter_tls_enabled (inventory override) > tls_enabled (genel) > true.
 # Server'in TLS dinleyip dinlemedigi degil, exporter'in TLS connect edip etmedigi.
 # DEV'de cert SAN'da localhost yok → exporter TLS-off ile plain port'a baglanir.
-mongodb_exporter_uri: "mongodb://{{ mongodb_admin_user }}:{{ mongodb_admin_password }}@localhost:{{ mongodb_port }}/admin?{{ 'tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt' if (mongodb_exporter_tls_enabled | default(tls_enabled | default(true))) else 'tls=false' }}"
+# Exporter'in mongo AUTH kullanicisi — privileged admin_user'dan AYRI tutulur
+# (prod-dl: exporter=smp_app dusuk-yetki; admin ops=admin/root). Default=admin_user
+# → dev/uat/zrh davranisi degismez. mongo-tls-reload.sh de bu URI'yi kullanir.
+mongodb_exporter_db_user: "{{ mongodb_admin_user }}"
+mongodb_exporter_db_password: "{{ mongodb_admin_password }}"
+mongodb_exporter_uri: "mongodb://{{ mongodb_exporter_db_user }}:{{ mongodb_exporter_db_password }}@localhost:{{ mongodb_port }}/admin?{{ 'tls=true&tlsCAFile=/etc/smartmessage/certs/ca.crt' if (mongodb_exporter_tls_enabled | default(tls_enabled | default(true))) else 'tls=false' }}"
 
 mongodb_exporter_firewall_ports:
   - "{{ mongodb_exporter_port }}/tcp"

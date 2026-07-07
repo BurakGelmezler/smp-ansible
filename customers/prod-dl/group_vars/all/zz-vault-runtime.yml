@@ -15,4 +15,5 @@
 
 vault_redis_password:         "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
 vault_rabbitmq_default_pass:  "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
-vault_mongodb_admin_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_mongodb_admin_password:       "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_admin',   url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+vault_mongodb_exporter_db_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"

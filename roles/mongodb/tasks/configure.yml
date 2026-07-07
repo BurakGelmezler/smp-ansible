@@ -119,16 +119,17 @@
         adminDb.createRole({role: 'certRotator', privileges: [{resource: {cluster: true}, actions: ['rotateCertificates']}], roles: []});
         created = true;
       } catch (e) { if (e.codeName !== 'Location51002' && e.codeName !== 'DuplicateKey' && !/already exists/.test(e.message)) throw e; }
-      adminDb.grantRolesToUser('{{ item.user }}', [{role: 'certRotator', db: 'admin'}]);
+      adminDb.grantRolesToUser('{{ item }}', [{role: 'certRotator', db: 'admin'}]);
       print(created ? 'ROLE_CREATED_GRANTED' : 'GRANTED');
     "
-  loop: "{{ mongodb_users }}"
+  # Reload (mongo-tls-reload.sh) exporter URI user'iyla rotateCertificates cagirir
+  # → o kullaniciya (mongodb_exporter_db_user) + tanimli app user'lara certRotator ver.
+  loop: "{{ ((mongodb_users | map(attribute='user') | list) + [mongodb_exporter_db_user | default(mongodb_admin_user)]) | unique }}"
   loop_control:
-    label: "{{ item.user }}@admin(certRotator)"
+    label: "{{ item }}@admin(certRotator)"
   no_log: true
   register: _cert_rotator
   changed_when: "'ROLE_CREATED_GRANTED' in (_cert_rotator.stdout | default(''))"
   when:
-    - mongodb_users | length > 0
     - mongodb_tls_enabled | bool
     - mongodb_role | default('') != 'secondary'
