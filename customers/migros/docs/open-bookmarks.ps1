@@ -12,6 +12,29 @@ $NodeIP  = "10.33.45.11"
 
 # Env-specific bookmark groups — Chrome subfolder under SmartMessage/$EnvName/<group>
 $groups = @(
+    @{
+        name = "Platform & API"
+        items = @(
+            @{ name = "Platform UI"; url = "http://smp-app.migrosduyuru.com/ui/account/login" }
+            @{ name = "Common Swagger"; url = "http://smp-api.migrosduyuru.com/common/swagger/index.html" }
+            @{ name = "Router / Smartlink"; url = "http://smp-r.migrosduyuru.com" }
+        )
+    }
+    @{
+        name = "K8s Management"
+        items = @(
+            @{ name = "ArgoCD"; url = "http://10.33.45.6" }
+        )
+    }
+    @{
+        name = "Observability"
+        items = @(
+            @{ name = "Kibana"; url = "http://10.33.45.9:30602" }
+            @{ name = "Jaeger"; url = "http://10.33.45.9:31388" }
+            @{ name = "APM (Kibana)"; url = "http://10.33.45.9:30602/app/apm" }
+            @{ name = "Logs (Kibana)"; url = "http://10.33.45.9:30602/app/observability-logs-explorer" }
+        )
+    }
 )
 
 # Shared bookmark groups — rendered at SmartMessage/<group> root level

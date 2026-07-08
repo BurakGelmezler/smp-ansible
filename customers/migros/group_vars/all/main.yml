@@ -140,6 +140,28 @@ customer_cluster_vip: "10.33.45.11"
 # Keepalived YOK (Azure VRRP bloklu). Frontend public IP = DNS hedefi. Bkz. docs/MIG-NGINX-AZURE-HA.md.
 customer_apigw_vip: "<TODO: Azure LB frontend public IP — tahsis edilecek>"
 
+# --- Bookmark grupları (open-bookmarks.ps1 → $groups) ---
+# Migros iç ağından (utility server / VPN) erişilebilen UI'lar. Platform host'ları
+# smp-*.migrosduyuru.com utility server /etc/hosts ile ingress'e (10.33.45.11) çözülür.
+# ArgoCD internal LoadBalancer IP'si var (10.33.45.6). Kibana/Jaeger NodePort — bir node
+# IP'si üzerinden (node IP'leri AKS scale/upgrade'de değişebilir; gerekirse güncelle).
+# Grafana/Prometheus YOK (kube-prometheus bu ortamda kurulu değil). Vault = ClusterIP → port-forward.
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",       url: "http://smp-app.migrosduyuru.com/ui/account/login" }
+      - { name: "Common Swagger",    url: "http://smp-api.migrosduyuru.com/common/swagger/index.html" }
+      - { name: "Router / Smartlink", url: "http://smp-r.migrosduyuru.com" }
+  - name: "K8s Management"
+    items:
+      - { name: "ArgoCD",            url: "http://10.33.45.6" }
+  - name: "Observability"
+    items:
+      - { name: "Kibana",            url: "http://10.33.45.9:30602" }
+      - { name: "Jaeger",            url: "http://10.33.45.9:31388" }
+      - { name: "APM (Kibana)",      url: "http://10.33.45.9:30602/app/apm" }
+      - { name: "Logs (Kibana)",     url: "http://10.33.45.9:30602/app/observability-logs-explorer" }
+
 # --- Domain + DNS + cert (Migros aksiyonu — erişim mailinde talep edildi) ---
 # DNS A: smp-{api,app,r,cdn}.migrosduyuru.com → Azure LB frontend (public IP)
 # Wildcard SSL: *.migrosduyuru.com
@@ -158,12 +180,26 @@ customer_extra_sections: |
   - Oracle: per-service user (SMPCAMPAIGNMANAGER/COMMON/CONTENTBUILDER/IDENTITY/JOURNEYMANAGER),
     ortak parola sql_default, INTERVAL-partition'lı campaign tabloları.
 
-  ### Customer Action Items (DNS + TLS + erişim — talep maili; 03-07 nginx VM'leri kuruldu)
+  ### Platform durumu (2026-07-08 itibarıyla)
+  - **Tümüyle GitOps/ArgoCD ile yönetiliyor** (18 Application, dev paritesi) — app + AI/ML + observability + secret.
+  - Uygulama modülleri **OTP dahil** canlı; Oracle/Redis/RabbitMQ/MongoDB bağlı, ES green.
+  - Observability sağlıklı (Prometheus/Grafana chart YOK bu ortamda; Elasticsearch + Kibana + Jaeger + OTel var).
+  - Vault: app'ler periodic smp-app token'la; **VSO k8s-auth bootstrap edildi** (VaultStaticSecret'ler çalışıyor).
+
+  ### Customer Action Items (DNS + TLS + erişim)
   - nginx **Azure'da kuruldu**: MIAZRSMP01 `10.33.44.10` / MIAZRSMP02 `10.33.44.11` (Azure private 10.33.44.x).
     Keepalived YOK → **Azure Standard LB** önde; frontend public IP = DNS hedefi (bkz. docs/MIG-NGINX-AZURE-HA.md).
   - DNS A: `smp-api`/`smp-app`/`smp-r`/`smp-cdn`.migrosduyuru.com → Azure LB frontend (public IP)
   - Wildcard SSL: `*.migrosduyuru.com` (müşteri kendi CA'sı)
+  - **VNet DNS TCP/53 (AKTİF açık konu):** AKS subnet'inden (10.33.45.0/24) 10.33.5.4/5.5'e UDP/53 sağlıklı,
+    ama **DNS-over-TCP yanıtsız** (handshake açık, sorgu time-out). DNS sunucu-local'de TCP çalışıyor →
+    sorun AKS↔DNS yolundaki firewall/NVA (DNS inspection/ALG). VnetDNSUnreachable uyarısının kaynağı.
+  - **Gönderim domain'i — bounce (MX) geçişi (eski sistemden geçiş):** kampanya gönderim domain'inin
+    bounce/return-path'i SmartMessage'a taşınmalı → MX SmartMessage inbound MTA'ya (bounce'ları
+    `smp-campaign-wrk-xsmtplistener` toplar), inbound 25/587 açık, SPF/DKIM/DMARC yeni altyapıya göre.
   - SSH 22: SRE (10.34.9.211) + AKS worker + VPN → data-layer VM'leri (10.34.9.200-208) + nginx (10.33.44.10/11)
   - Vault PKI 8200: data-layer VM'leri + nginx → AKS Vault (10.33.45.0/24)
-  - Yeni sunucu: SeaweedFS + Spark (10.34.9.x data-layer subnet, biz kuracağız; AKS→8333/7077)
-  - Eski tanımları sil: ileti.migros.com.tr, migrasrv.migros.com.tr (+ eski smp-*/CDN kayıtları)
+  - **Kalıcı erişim:** SmartMessage operatörü için ayrı VPN kullanıcısı + Azure tenant guest + AKS RBAC
+    (şu an erişim müşteri tarafındaki bir kullanıcının SMS-OTP'sine bağımlı).
+  - Yeni sunucu (opsiyonel): SeaweedFS + Spark (10.34.9.x data-layer subnet, biz kuracağız; AKS→8333/7077)
+  - Eski tanımları sil: ileti.migros.com.tr, migrasrv.migros.com.tr (+ eski smp-*/CDN kayıtları) — bounce/MX geçişiyle koordineli

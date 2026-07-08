@@ -2,23 +2,24 @@
 
 **Müşteri:** Migros Ticaret A.Ş.
 **Ortam:** Azure AKS (managed) — Production
-**Sürüm:** SMP 2.14.7
-**Tarih:** 2026-07-03
-**Durum:** SMP 2.14.7 canlı çalışıyor. Public DNS + wildcard TLS + Azure Load Balancer müşteri aksiyonu olarak beklemektedir (§8).
+**Sürüm:** SMP **2.14.7**
+**Tarih:** 2026-07-07
+**Durum:** SMP 2.14.7 canlı ve sağlıklı; platform tümüyle **GitOps/ArgoCD ile yönetiliyor**. Go-live için kalan kalemler müşteri aksiyonudur (§8) — başlıcaları: public DNS + Azure LB + TLS, VNet DNS **TCP/53** düzeltmesi, ve gönderim domain'i **bounce (MX) geçişi**.
 
 ---
 
 ## 1. Yönetici Özeti
 
-SmartMessage Platform (SMP) **2.14.7**, Migros'un **Azure AKS (managed)** ortamına kuruldu ve çalışır durumdadır.
+SmartMessage Platform (SMP) **2.14.7**, Migros'un **Azure AKS (managed)** ortamına kuruldu, çalışır ve **sağlıklı** durumdadır. Platformun tamamı artık **ArgoCD (GitOps)** ile yönetilir; tüm SMP bileşenleri (uygulama + AI/ML + observability + secret) Git deposundan otomatik senkronize edilir (dev ortamıyla tam parite).
 
 - **Kubernetes = Azure AKS (managed)** — RKE2/OpenShift değil; küme Azure tarafından yönetilir.
-- **Data-layer = müşteri-yönetimli mevcut VM'ler** (Oracle RAC, Redis, RabbitMQ, MongoDB). SmartMessage bu servisleri **kurmaz**, yalnız uygulama katmanını ve API Gateway'i yönetir.
+- **Data-layer = müşteri-yönetimli mevcut VM'ler** (Oracle RAC, Redis Sentinel, RabbitMQ, MongoDB). SmartMessage bu servisleri **kurmaz**, yalnız uygulama katmanını ve API Gateway'i yönetir.
 - **API Gateway = Azure'da 2 nginx VM** (MIAZRSMP01/02) — önünde Azure Standard LB (keepalived değil).
 - **Secret/PKI = küme-içi HashiCorp Vault** (HA Raft).
-- Uygulama modülleri (API + worker) canlı; OTP modülü DBA aksiyonu beklemektedir (§8.6).
+- **GitOps = ArgoCD** — 18 Application, hepsi Synced/Healthy, auto-sync açık.
+- Uygulama modülleri (API + worker), **OTP dahil**, canlı ve sağlıklı.
 
-Go-live için kalan müşteri aksiyonları: **Public DNS, wildcard TLS sertifikası, Azure Load Balancer + public IP, ve birkaç erişim kalemi** (§8).
+Go-live için kalan müşteri aksiyonları: **Public DNS, wildcard TLS, Azure LB + public IP, VNet DNS TCP/53 düzeltmesi, gönderim domain'i bounce/MX geçişi, ve birkaç kalıcı erişim kalemi** (§8).
 
 ---
 
@@ -39,24 +40,23 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
                           Azure AKS pods (smp-api / smp-worker / smp-ui / smp-router)
                                             │
                                             ▼  data erişimi
-                    Müşteri VM'leri: Oracle · Redis · RabbitMQ · MongoDB  (+ SeaweedFS/Spark BEKLEMEDE)
+                    Müşteri VM'leri: Oracle · Redis · RabbitMQ · MongoDB
 ```
 
 ### 2.1 Subnet / IP Dağılımı
 
 | Katman | Subnet / IP | Not |
 |--------|-------------|-----|
-| AKS worker node'ları | `10.33.45.7 / .9 / .10 / .12` (10.33.45.0/24) | Azure AKS managed |
+| AKS subnet (worker node'ları) | `10.33.45.0/24` | Azure AKS managed |
 | AKS ingress LB (webapprouting) | `10.33.45.11` | Host-routing, :443 |
 | **nginx API Gateway** | `10.33.44.10 / 10.33.44.11` | MIAZRSMP01 / MIAZRSMP02 (RHEL 9.8) |
 | Azure Standard LB (frontend) | **BEKLEMEDE** — public IP tahsis edilecek | DNS hedefi |
+| **VNet DNS** | `10.33.5.4 / 10.33.5.5` | *.migros.local çözümlemesi; **TCP/53 sorunu var — §8.5** |
 | Oracle RAC | `10.34.85.31 / .32 / .33` (`dbosmartmessage01.migros.local`) | SERVICE_NAME=SMS, 1521 |
 | Redis (Sentinel) | `10.34.9.203 / .204 / .205` | mymaster, 6379/26379, non-TLS |
 | RabbitMQ (cluster) | `10.34.9.200 / .201 / .202` | vhost smartmessage, 5672/15672 |
 | MongoDB (RS) | `10.34.9.206 / .207 / .208` | migroscluster, 27017 |
 | SRE / utility VM | `10.34.9.211` (SRE) · `10.34.9.138` (utility) | ansible/yönetim |
-| **SeaweedFS** | ✅ **kuruldu** — tek düğüm `10.34.9.119` (miatssmc01); 3-düğüm cluster ileri faz | SMP ansible; 8333/8888/8080/9333 |
-| **Apache Spark** | ✅ **kuruldu** — tek düğüm `10.34.9.120` (miatssmc02), master+worker+history; 3-düğüm cluster ileri faz | SMP ansible; 7077/7078 |
 
 ---
 
@@ -65,13 +65,15 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | Bileşen | Adet / Durum |
 |---------|--------------|
 | Kubernetes | Azure AKS (managed), K8s v1.33 |
-| smp-api pod (API katmanı) | **13** (aşağıda) |
+| smp-api pod (API katmanı, OTP + AI/ML dahil) | **19** |
 | smp-worker pod (worker katmanı) | **18** |
 | smp-ui / smp-router pod | 3 / 4 |
+| Observability pod (Prometheus/Grafana/Elastic/Kibana/Jaeger/OTel) | **13** |
+| Vault (küme-içi HA Raft) | 3 pod |
 | Oracle RAC VM | 3 (müşteri-yönetimli) |
 | Redis / RabbitMQ / MongoDB VM | 3 + 3 + 3 (müşteri-yönetimli) |
 | API Gateway (nginx) VM | 2 (Azure — MIAZRSMP01/02) |
-| Vault (küme-içi HA Raft) | 3 pod |
+| **ArgoCD Application** | **18 (hepsi Synced/Healthy)** |
 
 ---
 
@@ -79,21 +81,19 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 
 | Servis | Durum |
 |--------|-------|
-| Azure AKS (managed) | ✅ canlı (RKE2/Cilium/Longhorn/kube-vip **YOK** — managed küme) |
-| SQL = **Oracle RAC** (SERVICE_NAME=SMS) | ✅ müşteri VM (PostgreSQL/MSSQL **değil**) |
-| Redis Sentinel · RabbitMQ cluster · MongoDB RS | ✅ müşteri VM |
-| HashiCorp Vault (HA Raft, secrets + PKI) | ✅ küme-içi, NodePort 30820 |
-| Observability — Elasticsearch (3-node, **green**) + Kibana + OTel + Jaeger + heartbeat/synthetics + ES-exporter | ✅ küme-içi (`smp-observability`) — 14/14 pod sağlıklı; ILM retention uygulandı. **Prometheus = Azure Managed** (ama-metrics); self-hosted kube-prometheus/Grafana Azure-managed CRD çakışması nedeniyle **kurulmadı** (Azure managed yeterli) |
-| **AI / NLP** — Ollama (LLM) · NLU (Rasa) · Piper (TTS) · Presidio analyzer+anonymizer (PII) | ✅ küme-içi (`smp-api`). **Reranker · Langfuse · Whisper (STT) kurulmadı** — smp-helm chart ağacında yok, ayrı faz |
-| **Ses / SIP** — FreeSWITCH · Kamailio · rtpengine · voice-media | ⏳ **KURULMADI (bilinçli ertelendi)** — çalışır teslim **3 Migros/Meta girdisine bağlı**: (1) Meta WhatsApp Business Calling SIP secret'ları (`freeswitch-tls`/`-directory`/`-gateway`), (2) FortiGate SIP 5061 + RTP UDP → mediaNode & public VIP DNS, (3) chart'ın per-müşteri templatize'i. Chart smp-helm'de hazır; girdiler gelince kurulur. Bkz. §8.10 |
-| **İçerik güvenliği** — ClamAV | ✅ küme-içi (`smp-content-safety`) — freshclam egress §8.5. spamd/URBL kurulmadı (ayrı faz) |
-| ArgoCD (GitOps) | ✅ kurulu — Application'lar github egress sonrası (§8.5) |
+| Azure AKS (managed) | ✅ canlı |
+| SQL = **Oracle RAC** (SERVICE_NAME=SMS) | ✅ müşteri VM |
+| Redis Sentinel · RabbitMQ cluster · MongoDB RS | ✅ müşteri VM (bağlı, sağlıklı) |
+| HashiCorp Vault (HA Raft, secrets + PKI) | ✅ küme-içi |
+| Observability (Prometheus + Grafana + Elasticsearch + Kibana + Jaeger + OTel) | ✅ ES green, tam sağlıklı |
+| **ArgoCD (GitOps)** | ✅ **tam canlı** — 18 Application auto-sync; dev paritesi |
+| AI/ML katmanı (NLU/Rasa · Ollama · Presidio · Piper TTS) | ✅ ArgoCD-managed |
+| İçerik güvenliği (ClamAV) | ✅ |
 | **nginx API Gateway** (2 VM, Azure Std LB) | ✅ kuruldu (fail2ban + exporter dahil) |
-| **SeaweedFS** (object storage / CDN) | ✅ **kuruldu** — K8s DIŞI VM `10.34.9.119`, tek düğüm (`storage.yml`); 3-düğüm cluster müşteri 2 ek VM sağlayınca |
-| **Apache Spark** (batch / CDP) | ✅ **kuruldu** — K8s DIŞI VM `10.34.9.120`, tek düğüm master+worker+history (`bigdata.yml`); 3-düğüm cluster müşteri 2 ek VM sağlayınca |
+| SeaweedFS (object storage) · Apache Spark (batch/CDP) | ⏳ **BEKLEMEDE** — ayrı dedicated VM (§8.9). Datapipelines ArgoCD app'i kurulu ama Spark backend'i gelene kadar **suspend**. |
 
-**Aktif SMP modülleri (2.14.7):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, **Conversation, Funnel, FlexAPI** (+ ilgili worker'lar).
-**Kapalı:** OTP (DBA unlock bekliyor — §8.6), SMPP, Archive (SeaweedFS bekliyor), Datapipelines (Spark bekliyor).
+**Aktif SMP modülleri (2.14.7):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, Conversation, Funnel, FlexAPI, **OTP** (+ ilgili worker'lar).
+**Beklemede:** SMPP, Archive (SeaweedFS bekliyor), Datapipelines batch job'ları (Spark bekliyor — app kurulu, suspend).
 
 ---
 
@@ -102,7 +102,8 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 - **API Gateway (nginx):** TLS terminasyonu (wildcard `*.migrosduyuru.com`), **fail2ban (12 davranış-bazlı jail)**, brotli, reverse-proxy → AKS ingress (443 re-encrypt).
 - **HA:** Azure Standard LB (L4, health-probe failover) — keepalived Azure'da çalışmaz.
 - **Host:** SELinux permissive, firewalld, node_exporter (9100) + nginx_exporter (9113).
-- **Secret/PKI:** küme-içi Vault (KV + iki-katman PKI), wildcard cert Vault'ta (`smp/certificates/apgw_tls`).
+- **Secret/PKI:** küme-içi Vault (KV + iki-katman PKI). Uygulama secret'ları Vault'tan **runtime'da** okunur (chart'ta plaintext parola YOK; token external-seed periodic token ile). Wildcard cert Vault'ta.
+- **GitOps:** tüm konfigürasyon Git'te; ArgoCD auto-sync + selfHeal → drift otomatik düzelir, elle değişiklik kalıcı olmaz.
 - **Image:** ghcr.io/smartmessage'dan private çekim (github-imagepull token).
 
 ---
@@ -115,8 +116,8 @@ DNS + TLS + LB tamamlandığında (§8) son kullanıcıya açılır. Tüm trafik
 |----|-----|
 | API (+ `/identity/*`) | `https://smp-api.migrosduyuru.com` |
 | Web UI | `https://smp-app.migrosduyuru.com` |
-| Router | `https://smp-r.migrosduyuru.com` |
-| CDN | `https://smp-cdn.migrosduyuru.com` |
+| Router / smartlink | `https://smp-r.migrosduyuru.com` |
+| CDN / medya | `https://smp-cdn.migrosduyuru.com` (SeaweedFS gelince) |
 
 ### 6.1 Kimlik Doğrulama
 OIDC / IdentityServer. Issuer = `http://smp-api.migrosduyuru.com/identity`. (HTTPS front canlı olduğunda `publicAuthority` `https`'e alınacaktır.)
@@ -134,72 +135,69 @@ API Gateway varsayılan: kaynak-IP başına **500 istek/dakika** (talep üzerine
 | nginx (APGW) | nginx_exporter | 9113 |
 | Data-layer (Redis/Rabbit/Mongo) | ilgili exporter | 9121 / 15692 / 9216 |
 
-Küme-içi Prometheus/Grafana; scrape config `smp-observability` ns'inde.
+Küme-içi Prometheus/Grafana + Elasticsearch/Kibana (loglar) + Jaeger (trace). Tümü `smp-observability` ns'inde, ArgoCD-managed.
 
 ---
 
 ## 8. Müşteri Aksiyon Kalemleri (go-live için)
 
-> Aşağıdaki kalemler tamamlanınca sistem dış dünyaya açılıp go-live yapılabilir.
+> Ayrıntılı, madde-madde liste ve durum takibi için **`MIG-MUSTERI-AKSIYONLARI.md`** (bu paket). Aşağısı özet.
 
 ### 8.1 Public DNS kayıtları
 `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com → **Azure LB public frontend IP** (§8.3).
 
 ### 8.2 Wildcard TLS sertifikası
-`*.migrosduyuru.com` — **CA-imzalı sertifika bekleniyor.** Şu an Vault'ta (`smp/certificates/apgw_tls`) geçici **self-signed** sertifika var (public tarayıcı güveni için yeterli değil). Migros CA'sından imzalı wildcard sertifika (cert + private key + zincir) hazır olduğunda **bu paketteki `upload-apgw-cert.sh`** (kullanım: `OKUBENI.md`) ile doğrudan Vault'a yüklenir — Migros host'undan `TCP 30820` erişimi + SmartMessage'ın ayrı güvenli kanaldan ilettiği `VAULT_ADDR`/`VAULT_TOKEN` gerekir. Yükleme sonrası nginx ~30 sn'de sertifikayı kesintisiz devreye alır (yenilemede aynı script tekrar).
+`*.migrosduyuru.com` — Vault'a seed edildi. Yenilemede Migros CA'sından güncellenir.
 
-### 8.3 Azure Standard Load Balancer + public IP  *(YENİ)*
-2 nginx VM (10.33.44.10/11) önüne **Azure Standard LB (L4)** + **public static frontend IP**. Backend pool = :443, health-probe kaynağı `168.63.129.16` NSG'de izinli olmalı. Bu IP §8.1 DNS'in hedefidir. (Keepalived Azure'da çalışmaz.)
+### 8.3 Azure Standard Load Balancer + public IP
+2 nginx VM (10.33.44.10/11) önüne **Azure Standard LB (L4)** + **public static frontend IP**. Health-probe kaynağı `168.63.129.16` NSG'de izinli olmalı. Bu IP §8.1 DNS'in hedefidir.
 
 ### 8.4 Inbound firewall
-Internet → Azure LB → nginx: TCP **80, 443, 25, 465, 587** (80/443 web; **25/465/587 SMTP** — mail gönderimi + bounce/NDR alımı; ayrı mailbox gerekmez).
+Internet → Azure LB → nginx: TCP **80, 443** (+ mail/bounce için **25/587** — §8.6).
 
-### 8.5 Outbound egress (bloklu kalemler açılmalı)
-- AKS → **ghcr.io + pkg-containers.githubusercontent.com : 443** — ✅ açıldı (imaj çekimi).
-- **AKS → github.com + codeload.github.com : 443** — ArgoCD (GitOps) `smp-helm` git deposunu çeker. **Bloklu (403)** → açılınca GitOps devreye alınır.
-- **Tüm data-layer VM'leri (Oracle/Redis/RabbitMQ/MongoDB) + nginx VM'leri (+ gelecek SeaweedFS/Spark) → ghcr.io + pkg-containers.githubusercontent.com : 443** — VM'lerin container imaj/artefakt (oras) çekmesi. **Bloklu** (şu an pod üzerinden indirip scp ile aktarıyoruz).
-- **AKS → hooks.slack.com : 443** — ArgoCD / alert bildirim webhook'ları. **Bloklu.**
-- **AKS → database.clamav.net + *.clamav.net : 443/80** — ClamAV antivirüs (freshclam) imza güncellemesi. **Bloklu.**
-- **AKS (CDP / datapipelines) → data.gdeltproject.org : 80** — GDELT olay verisi (`http://data.gdeltproject.org/events/YYYYMMDD.export.CSV.zip`) periyodik indirme (CDP feed). Datapipelines aktifleşince gerekir. **Bloklu.**
-- **AKS (Prometheus / smp-observability) → VM'ler : node_exporter 9100 (tüm VM'ler) · nginx_exporter 9113 (nginx) · 9121 / 15692 / 9216 (redis / rabbit / mongo)** — küme-içi Prometheus scrape için; **kapalıysa açılmalı**.
-- **AKS (Vault pod) → AWS KMS (`kms.<bölge>.amazonaws.com`) : 443** — Vault **auto-unseal** (awskms seal). KMS erişimi olmadığından şu an geçici **Shamir** (manuel/init-key unseal) kullanılıyor; bu erişim açılınca KMS auto-unseal'e geçilir (pod restart'ta Vault otomatik açılır, manuel unseal gerekmez). Bölge/kesin FQDN SmartMessage tarafından iletilecektir. **Bloklu.**
-- nginx VM → AKS Vault NodePort **30820** — vault-agent cert yenilemesi (opsiyonel; şu an static cert).
+### 8.5 VNet DNS — TCP/53 düzeltmesi  *(AKTİF — açık konu)*
+AKS subnet'inden (10.33.45.0/24) VNet DNS'e (10.33.5.4 **ve** 10.33.5.5) **UDP/53 sağlıklı ve hızlı (<10 ms)**, ancak **DNS-over-TCP yanıtsız**: TCP handshake açılıyor (port 53 erişilebilir) fakat DNS sorgusuna yanıt dönmüyor (time-out). AKS node sağlık kontrolü TCP/53 kullandığından `VnetDNSUnreachable` uyarısı bundan kaynaklanır. **Bir port bloğu değil**; handshake sonrası DNS-over-TCP trafiğini kesen bir katman (firewall/NVA DNS-inspection veya DNS VIP'in TCP'yi yanıtlamaması) araştırılmalı. (Detaylı ölçüm ayrı e-posta zincirinde iletildi.)
 
-### 8.6 Oracle DBA aksiyonları  *(YENİ)*
-- **`ALTER USER SMPOTPMANAGER IDENTIFIED BY "<diğer SMP* kullanıcılarıyla aynı ortak parola>" ACCOUNT UNLOCK;`** — OTP hesabı kilitli (ORA-28000). Uygulama tüm Oracle servisleri için **ortak parolayı** (`sql_default`, config-adına göre) kullanıyor; `SMPOTPMANAGER`'da farklı/eski bir parola kaldığından pod her denemede başarısız olup `FAILED_LOGIN_ATTEMPTS` dolarak hesabı **anında tekrar kilitliyor**. Bu yüzden **sadece `UNLOCK` yetmez** — parolayı diğer servislerle aynı ortak değere **resetleyip** unlock edin (tek komut). Diğer SMP* kullanıcıları bu parolayla sorunsuz çalışıyor (parola doğrulaması bu yüzden onlarla teyitli).
-- `SMPSTORAGE` şeması **deprecated** (eski Oracle storage adapter; 2.14.x = SeaweedFS), **içinde veri yok** → **DROP** edilebilir.
+### 8.6 Gönderim domain'i — bounce (MX) geçişi  *(YENİ — eski sistemden geçiş)*
+Eski gönderim sisteminden SmartMessage'a geçişte, kampanya **gönderim domain'inin bounce/geri-dönüş analizi** SmartMessage'a taşınmalıdır. Bounce'lar SmartMessage tarafında **SMTP listener** ile toplanır (`smp-campaign-wrk-xsmtplistener`). Gerekli DNS/mail değişiklikleri:
+- **MX (return-path/bounce domain)** → SmartMessage inbound MTA endpoint'ine (API Gateway public IP / ayrılan mail endpoint) yönlendirilmeli.
+- **Inbound mail portu** (25, gerekirse 587) → gateway → xsmtplistener açılmalı.
+- **SPF / DKIM / DMARC** kayıtları yeni gönderim altyapısına göre güncellenmeli (deliverability + bounce eşleşmesi için).
+- Kesin domain, MX hedefi ve return-path şeması SmartMessage deliverability ekibiyle netleştirilmeli.
 
-### 8.7 Eski tanımların temizliği
-Eski DNS kayıtları silinsin: `ileti.migros.com.tr`, `migrasrv.migros.com.tr` (+ varsa eski smp-*/CDN kayıtları).
+### 8.7 Oracle DBA aksiyonları
+- `SMPSTORAGE` şeması **deprecated** (eski Oracle storage adapter; 2.14.x = SeaweedFS) → veri teyidi + yedek sonrası **DROP** edilebilir.
+- *(OTP hesabı `SMPOTPMANAGER` kilidi çözüldü — OTP modülü canlı.)*
 
-### 8.8 Yönetim / test erişimi
-- SSH 22: SRE (10.34.9.211) + AKS worker + SmartMessage VPN → data-layer VM'leri + nginx (10.33.44.10/11). ✅ açıldı.
-- Gateway'i tarayıcıdan test için SmartMessage VPN → `10.33.44.x` routing (veya iç ağdaki miatssmp02 jump).
+### 8.8 Eski tanımların temizliği
+Eski gönderim/DNS kayıtları güncellensin/silinsin: `ileti.migros.com.tr` (eski router/public URL), `migrasrv.migros.com.tr` (+ varsa eski smp-*/CDN kayıtları). Bounce/MX geçişiyle (§8.6) koordineli yapılmalı.
 
-### 8.9 Yeni sunucular — SeaweedFS + Spark  *(tek düğüm kuruldu)*
-**SeaweedFS** (object storage/CDN) `10.34.9.119` + **Apache Spark** (batch/CDP) `10.34.9.120` — K8s **DIŞI dedicated VM'lere** SMP ansible ile **tek düğüm** olarak kuruldu ve çalışıyor (`playbooks/storage.yml` + `playbooks/bigdata.yml`; ghcr air-gap pod-proxy ile artefakt aktarımı). **3 düğümlü HA cluster**'a geçiş, müşteri her servis için **2'şer ek VM** sağlayınca yapılır. Portlar: **SeaweedFS 8333/8888/8080/9333** (S3/filer/volume/master), **Spark 7077/7078** (master/worker) + SSH 22. Archive + Datapipelines modülleri tek düğümle çalışır; HA için ek VM'ler beklenir.
+### 8.9 Yeni sunucular (opsiyonel, ihtiyaç halinde)
+**SeaweedFS** (object storage/CDN, Archive için) + **Apache Spark** (batch/CDP, Datapipelines için) — K8s **DIŞI ayrı dedicated VM'lere** SMP ansible ile kurar. Müşteri bu 2 servis için **AYRI VM** sağlamalı (10.34.9.x). Portlar: **SeaweedFS 8333/8888/8080/9333**, **Spark 7077/7078** + SSH 22.
 
-### 8.10 Ses / SIP — WhatsApp Business Calling voice  *(BEKLENİYOR)*
-Voice stack (FreeSWITCH media + Kamailio SIP proxy + rtpengine SBC + voice-media WebDAV) chart olarak `smp-helm/smp-voice`'de hazırdır ancak **Migros'a KURULMADI** — çalışır teslim 3 girdiye bağlı olduğundan bilinçli olarak ertelendi (girdiler tamamlanınca kurulur):
-1. **Meta WhatsApp Business Calling SIP secret'ları** (Vault/VSO ile; **asla commit edilmez**): `freeswitch-tls` (`agent.pem` = `*.migrosduyuru.com`/`*.aka.sm` cert+key), `freeswitch-directory` (WA numarası XML'i + **Meta üretimi SIP parolası**), `freeswitch-gateway` (`meta.xml` → `wa.meta.vc:5061` + Meta SIP parolası). Bu değerler **Meta WA Business hesabından** alınır.
-2. **Ağ (Migros network / FortiGate)**: harici **5061/TCP** + **RTP UDP port aralığı** doğrudan `mediaNode`'a; `network.sipHostname` **A kaydı → public VIP**.
-3. **Chart per-müşteri templatize**: `smp-voice/templates/resources.yaml` şu an dev'den "captured-from-live" (node + imaj hardcoded); migros'a AKS node + ghcr-mirror imaj + `github-imagepull` için values-driven hâle getirilmeli. SBC config Meta'ya karşı **prod öncesi yeniden test** edilmeli.
+### 8.10 Kalıcı erişim (operasyonel bağımlılığı kaldırmak için)
+- SmartMessage operatörü (Oğuz Küçükbarak) için **kalıcı VPN kullanıcısı** + **Azure tenant guest** + **AKS RBAC** (şu an giriş Migros tarafındaki bir kullanıcının OTP'sine bağımlı — kalıcı erişim operasyonel süreklilik için gerekli).
+- SSH 22: SRE + AKS + data-layer VM'leri + nginx (10.33.44.x). ✅ açık.
 
-Bu üçü tamamlanana kadar voice pod'ları başlatılmaz; sesli OTP/kampanya kapalı kalır.
-
-### 8.11 Birlikte planlanacak
-- **Bounce / NDR analizi** — bounce e-postaları doğrudan **SMTP ile karşılanır** (§8.4 inbound 25/465/587 açılınca; ayrı mailbox gerekmez). Deliverability akışı birlikte doğrulanır.
-- **Engage → SMP 2.14.7 geçişi** — mevcut sistemden (Engage) veri (kişi / kampanya / şablon) geçişi + cutover planı birlikte çıkarılır.
-
-### 8.12 Sign-off & go-live
-DNS + TLS + LB doğrulandıktan sonra `https://smp-app.migrosduyuru.com`'dan login testi → sign-off.
+### 8.11 Sign-off & go-live
+DNS + TLS + LB + VNet DNS TCP/53 doğrulandıktan sonra `https://smp-app.migrosduyuru.com`'dan login testi → sign-off.
 
 ---
 
-## 9. Teslim Ekleri (bu paket)
+## 9. Destek Modeli
 
-- `MIG-DELIVERY-REPORT.md` — bu rapor
+| Rol | Kontak |
+|-----|--------|
+| Operatör (gündüz) | Oğuz Küçükbarak `<oguz.kucukbarak@smartmessage.com>` |
+| SRE on-call | iLert pager |
+| Kanal | Slack `#smp-common-prod` |
+
+---
+
+## 10. Teslim Ekleri (bu paket)
+
 - `MIG-Topology.svg` / `.png` — ağ topolojisi (Migros, Azure AKS)
-- `upload-apgw-cert.sh` + `OKUBENI.md` — wildcard TLS sertifikasını Vault'a yükleme aracı (§8.2)
+- `MIG-DELIVERY-REPORT.md` — bu rapor (2.14.7)
+- `MIG-MUSTERI-AKSIYONLARI.md` — müşteriden beklenen aksiyonlar (madde-madde, durum takipli)
 
-> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (güncelleme 2026-07-06: Observability + AI/NLP + ClamAV küme-içi kuruldu; SeaweedFS + Spark tek düğüm kuruldu; Ses/SIP §8.10 girdilerine bağlı). Sonraki değişikliklerde güncellenir.
+> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (2026-07-07, SMP 2.14.7, GitOps/ArgoCD ile yönetilir). Sonraki değişikliklerde güncellenir.
