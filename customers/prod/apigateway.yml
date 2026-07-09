@@ -85,25 +85,38 @@ all:
         # --- Stream proxy (SMTP via K8s xSMTPListener NodePort) ---
         # Public LB :25/:465/:587 → APGW :30806/:30816/:30815
         # → K8s NodePort xSMTPListener Service
-        # NOT: K8s VIP (10.51.165.160) Tier 1'de kube-vip ile alınır.
-        # Şimdilik upstream IP'si yer tutucu (TBD), Tier 1 sonrası set edilir.
+        # NOT: kube-vip (10.51.165.160) control-plane mode — SADECE :6443 taşır
+        # (PROD-ACCESS.md §3). NodePort'lar worker node'larda dinler; upstream'ler
+        # 5 worker'a gider (xSMTPListener henüz deploy değil, edilince çalışır).
         nginx_stream_enabled: true
         nginx_stream_proxies:
           - name: smtp-25
             listen_port: 30806
             tls: false
             servers:
-              - { host: "10.51.165.160", port: 30806 }   # TBD: kube-vip
+              - { host: "10.51.165.163", port: 30806 }
+              - { host: "10.51.165.164", port: 30806 }
+              - { host: "10.51.165.165", port: 30806 }
+              - { host: "10.51.165.166", port: 30806 }
+              - { host: "10.51.165.169", port: 30806 }
           - name: smtps-465
             listen_port: 30816
             tls: true
             servers:
-              - { host: "10.51.165.160", port: 30816 }
+              - { host: "10.51.165.163", port: 30816 }
+              - { host: "10.51.165.164", port: 30816 }
+              - { host: "10.51.165.165", port: 30816 }
+              - { host: "10.51.165.166", port: 30816 }
+              - { host: "10.51.165.169", port: 30816 }
           - name: smtp-587
             listen_port: 30815
             tls: false
             servers:
-              - { host: "10.51.165.160", port: 30815 }
+              - { host: "10.51.165.163", port: 30815 }
+              - { host: "10.51.165.164", port: 30815 }
+              - { host: "10.51.165.165", port: 30815 }
+              - { host: "10.51.165.166", port: 30815 }
+              - { host: "10.51.165.169", port: 30815 }
           # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
           # TLS passthrough (FreeSWITCH terminates). SIP SIGNALLING only; RTP UDP range needs a
           # direct FortiGate UDP NAT to the media node + ext-rtp-ip (separate net task).
@@ -111,19 +124,33 @@ all:
             listen_port: 5061
             tls: false
             servers:
-              - { host: "10.51.165.160", port: 30561 }   # TBD: kube-vip; FreeSWITCH NodePort
+              - { host: "10.51.165.163", port: 30561 }   # FreeSWITCH NodePort (smp-voice deploy edilince)
+              - { host: "10.51.165.164", port: 30561 }
+              - { host: "10.51.165.165", port: 30561 }
+              - { host: "10.51.165.166", port: 30561 }
+              - { host: "10.51.165.169", port: 30561 }
 
         # --- Upstream backends (K8s ingress) ---
-        # Şimdilik kube-vip 10.51.165.160 yer tutucu, Tier 1 sonrası canlı.
+        # rke2-ingress-nginx worker node'larda :443/:80 dinler (prd-y-kubw-01..05).
+        # kube-vip VIP'e (10.51.165.160) YÖNLENDİRME — control-plane-only, 443'te
+        # dinlemez → 504 (2026-07-10 olayı).
         nginx_upstreams:
           - name: prod-https
             servers:
-              - { host: "10.51.165.160", port: 443 }
+              - { host: "10.51.165.163", port: 443 }
+              - { host: "10.51.165.164", port: 443 }
+              - { host: "10.51.165.165", port: 443 }
+              - { host: "10.51.165.166", port: 443 }
+              - { host: "10.51.165.169", port: 443 }
             keepalive: 32
             tls: true
           - name: prod-http
             servers:
-              - { host: "10.51.165.160", port: 80 }
+              - { host: "10.51.165.163", port: 80 }
+              - { host: "10.51.165.164", port: 80 }
+              - { host: "10.51.165.165", port: 80 }
+              - { host: "10.51.165.166", port: 80 }
+              - { host: "10.51.165.169", port: 80 }
             keepalive: 32
             tls: false
 
