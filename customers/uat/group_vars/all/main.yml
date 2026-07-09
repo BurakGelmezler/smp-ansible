@@ -87,6 +87,12 @@ postgresql_databases:
   - { name: smp_uat_otp,          owner: postgres }
   - { name: smp_uat_eventaction,  owner: postgres }
 
+# Partition bakimi — pod'larin gercekte kullandigi campaign DB'si (yukaridaki
+# legacy smp_uat_* fallback listesinden FARKLI; role default'u o listeden
+# tureteceginden acik override sart).
+postgresql_partition_maintenance_databases:
+  - smp_k8s_pgs_uat_lts_campaign
+
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true

@@ -115,6 +115,25 @@ postgresql_replication_password: "{{ hostvars['localhost'].pm_postgresql_replica
 postgresql_databases: []
 postgresql_users: []
 
+# --- Aylik partition bakimi ---------------------------------------------------
+# 2026-07-09: campaign DB'lerindeki range-partition pencereleri y2027m01'de
+# bitiyordu ve otomatik uzatma yoktu (pg_partman yok). Manuel kurulan mekanizma
+# codify edildi: SQL fonksiyonlari + postgres cron (ayin 1'i ve 15'i) +
+# node_exporter textfile metrigi. Detay: tasks/partition_maintenance.yml.
+# Hedef DB listesi — bos degilse bakim kurulur. Default postgresql_databases'ten
+# turetilir; canli DB adlari inventory'dekilerden farkli olan ortamlar
+# (dev/uat/prod) group_vars'ta acikca override eder. Fonksiyonlar range-
+# partitioned parent'i olmayan DB'de no-op — fazla DB listelemek zararsizdir.
+postgresql_partition_maintenance_databases: "{{ postgresql_databases | map(attribute='name') | list }}"
+# Kac ay ileriye partition acilacagi (ensure_monthly_partitions parametresi).
+postgresql_partition_months_ahead: 6
+# postgres kullanicisinin home'u (PGDG standard) — script/SQL/log buraya konur.
+postgresql_home_dir: "/var/lib/pgsql"
+# node-exporter rolunun textfile collector dizini (sql.yml PG hostlarina
+# node-exporter da kurar). postgres yazabilsin diye dizin 0775 + postgres
+# node_exporter grubuna eklenir (tasks/partition_maintenance.yml).
+postgresql_partition_metrics_textfile_dir: "/var/lib/node_exporter/textfile_collector"
+
 # HA - Patroni
 postgresql_ha_enabled: false
 patroni_cluster_name: "smp-pg"

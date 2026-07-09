@@ -42,13 +42,17 @@
     system: true
     create_home: false
 
+# Mode 0775: grup uyeleri de .prom yazabilsin — postgresql rolu partition
+# metriklerini (smp_pg_partitions.prom) postgres kullanicisiyla buraya birakir
+# (postgres node_exporter grubuna eklenir; bkz. postgresql rolu
+# tasks/partition_maintenance.yml). Iki rol ayni group+mode'u assert eder.
 - name: Create textfile collector directory
   ansible.builtin.file:
     path: "{{ node_exporter_textfile_dir }}"
     state: directory
     owner: "{{ node_exporter_user }}"
     group: "{{ node_exporter_group }}"
-    mode: "0755"
+    mode: "0775"
 
 - name: Pull node_exporter from GHCR (internal mirror)
   ansible.builtin.include_role:

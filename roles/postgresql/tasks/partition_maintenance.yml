@@ -1,0 +1,94 @@
+---
+# =============================================================================
+# Aylik partition bakimi — 2026-07-09 manuel kurulumun codify'i.
+# Kok baglam: campaign DB'lerindeki range-partition pencereleri y2027m01'de
+# bitiyordu ve otomatik uzatma yoktu (pg_partman kurulu degil:
+# partman.part_config bos, BGW yok). Mekanizma:
+#   - partition_maintenance.sql → ensure_monthly_partitions() +
+#     ensure_default_partitions() (script her calismada psql -f ile uygular,
+#     CREATE OR REPLACE → restore/yeni DB sonrasi kendini onarir)
+#   - partition_maintenance.sh  → postgres crontab, ayin 1'i ve 15'i 04:30.
+#     pg_is_in_recovery() guard'li: tum node'lara kurulur, yalniz primary
+#     calistirir; failover'da yeni primary otomatik devralir.
+#   - gunluk --metrics-only cron → smp_pg_default_partition_rows metrigi
+#     (node_exporter textfile collector). Alert onerisi:
+#     smp_pg_default_partition_rows > 0  for: 1h
+# Hedef DB listesi postgresql_partition_maintenance_databases'ten gelir
+# (bkz. defaults/main.yml); bos ise main.yml bu dosyayi hic cagirmaz.
+# =============================================================================
+
+- name: Install partition maintenance SQL functions
+  ansible.builtin.copy:
+    src: partition_maintenance.sql
+    dest: "{{ postgresql_home_dir }}/partition_maintenance.sql"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+
+- name: Install partition maintenance script
+  ansible.builtin.template:
+    src: partition_maintenance.sh.j2
+    dest: "{{ postgresql_home_dir }}/partition_maintenance.sh"
+    owner: postgres
+    group: postgres
+    mode: "0750"
+
+# node-exporter rolu textfile dizinini node_exporter:node_exporter 0775 kurar
+# ama sql.yml'de PG'den SONRA calisir. Ilk kurulumda dizin var olsun ve postgres
+# grup uyeligiyle yazabilsin diye group+mode'u burada da assert ediyoruz
+# (owner'a dokunmuyoruz — node-exporter rolu chown'lar; iki rol ayni state'i
+# yazar, flip-flop olmaz).
+- name: Create node_exporter group (textfile metric icin)
+  ansible.builtin.group:
+    name: node_exporter
+    system: true
+
+- name: Add postgres to node_exporter group (textfile dizinine yazim)
+  ansible.builtin.user:
+    name: postgres
+    groups: node_exporter
+    append: true
+
+- name: Ensure textfile collector directory is group-writable
+  ansible.builtin.file:
+    path: "{{ postgresql_partition_metrics_textfile_dir }}"
+    state: directory
+    group: node_exporter
+    mode: "0775"
+
+- name: Cron — partition maintenance (ayin 1'i ve 15'i 04:30)
+  ansible.builtin.cron:
+    name: "SMP partition maintenance"
+    user: postgres
+    minute: "30"
+    hour: "4"
+    day: "1,15"
+    job: "{{ postgresql_home_dir }}/partition_maintenance.sh >/dev/null 2>&1"
+
+- name: Cron — default partition metrigi (gunluk 04:50)
+  ansible.builtin.cron:
+    name: "SMP partition metrics"
+    user: postgres
+    minute: "50"
+    hour: "4"
+    job: "{{ postgresql_home_dir }}/partition_maintenance.sh --metrics-only >/dev/null 2>&1"
+
+# 2026-07-09 manuel kurulumdan kalan (Ansible marker'siz) crontab satirini
+# temizle — yoksa ayni is iki kez calisirdi. Ansible-managed satirlar
+# '>/dev/null 2>&1' ile bittigi icin bu regex onlara uymaz; manuel satir
+# '...partition_maintenance.sh' ile biter.
+- name: Remove hand-installed crontab entry (pre-codify)
+  ansible.builtin.lineinfile:
+    path: /var/spool/cron/postgres
+    regexp: '^[^#].*partition_maintenance\.sh\s*$'
+    state: absent
+  failed_when: false
+
+# Ilk kurulumda / re-run'da hemen bir tur calistir: fonksiyonlar kurulur,
+# eksik _default + aylik partition'lar acilir, metrik dosyasi olusur.
+# Replica'da script guard'i sayesinde no-op.
+- name: Run partition maintenance now (replica'da no-op)
+  ansible.builtin.command: "{{ postgresql_home_dir }}/partition_maintenance.sh"
+  become: true
+  become_user: postgres
+  changed_when: false

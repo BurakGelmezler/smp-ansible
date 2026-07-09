@@ -64,6 +64,13 @@ postgresql_databases:
   - { name: smp_zurich_prod_otp,          owner: postgres }
   - { name: smp_zurich_prod_eventaction,  owner: postgres }
 
+# Partition bakimi — 2026-07-09 manuel kurulumla birebir: yalniz campaign
+# (range-partitioned tablolar orada). Role default'u tum postgresql_databases'i
+# hedeflerdi; canli duruma sadik kalmak icin daraltiyoruz. Baska DB'de
+# partitioned tablo olusursa listeye eklemek yeterli.
+postgresql_partition_maintenance_databases:
+  - smp_zurich_prod_campaign
+
 # --- TLS / PKI ---
 tls_enabled: true
 tls_nossl_fallback: true

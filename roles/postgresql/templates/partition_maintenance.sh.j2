@@ -1,0 +1,83 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# =============================================================================
+# SMP PostgreSQL aylik partition bakimi — postgres kullanicisiyla cron'dan
+# calisir (ayin 1'i ve 15'i). pg_is_in_recovery() guard'li: tum Patroni
+# node'larina kurulur, yalniz primary is yapar; failover'da yeni primary
+# otomatik devralir.
+#
+# Adimlar (primary'de):
+#   1. partition_maintenance.sql'i her hedef DB'ye uygular (CREATE OR REPLACE —
+#      restore / yeni DB sonrasi kendini onarir)
+#   2. ensure_default_partitions()  — her range-partitioned parent'a _default
+#   3. ensure_monthly_partitions()  — onumuzdeki N ayin _yYYYYmMM partition'lari
+#   4. node_exporter textfile collector'a metrik yazar:
+#        smp_pg_default_partition_rows{datname,relname}
+#      Alert onerisi (Prometheus): smp_pg_default_partition_rows > 0  for: 1h
+#      (>0 = aylik pencere kacmis, veri default partition'a dusuyor)
+#
+# --metrics-only: yalniz 4. adim (gunluk cron — alarm verisi taze kalsin)
+#
+# Kok baglam: pencereler y2027m01'de bitiyordu, otomatik uzatma yoktu
+# (partman.part_config bos, BGW yok). 2026-07-09 manuel kurulumun codify'i.
+# =============================================================================
+set -u
+export PATH="{{ postgresql_bin_dir }}:$PATH"
+
+LOG="{{ postgresql_home_dir }}/partition_maintenance.log"
+SQL_FILE="{{ postgresql_home_dir }}/partition_maintenance.sql"
+MONTHS_AHEAD="{{ postgresql_partition_months_ahead }}"
+DATABASES="{{ postgresql_partition_maintenance_databases | join(' ') }}"
+TEXTFILE_DIR="{{ postgresql_partition_metrics_textfile_dir }}"
+PROM_FILE="$TEXTFILE_DIR/smp_pg_partitions.prom"
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$LOG"; }
+
+# --- primary guard: replica'da (veya PG kapaliyken) is yapma ------------------
+if [ "$(psql -d postgres -tAqc 'SELECT pg_is_in_recovery()' 2>/dev/null)" != "f" ]; then
+  # Failover sonrasi eski primary bayat metrik yaymasin
+  rm -f "$PROM_FILE" 2>/dev/null
+  exit 0
+fi
+
+emit_metrics() {
+  [ -d "$TEXTFILE_DIR" ] && [ -w "$TEXTFILE_DIR" ] || return 0
+  local tmp db
+  tmp=$(mktemp "$TEXTFILE_DIR/.smp_pg_partitions.XXXXXX") || return 0
+  {
+    echo "# HELP smp_pg_default_partition_rows Default partition'daki tahmini satir sayisi (n_live_tup). >0 = aylik pencere kacmis."
+    echo "# TYPE smp_pg_default_partition_rows gauge"
+    for db in $DATABASES; do
+      psql -d "$db" -tAq -c "
+        SELECT format('smp_pg_default_partition_rows{datname=\"%s\",relname=\"%s\"} %s',
+                      current_database(), s.relname, s.n_live_tup)
+        FROM pg_stat_user_tables s
+        JOIN pg_class c ON c.oid = s.relid
+        WHERE c.relispartition AND pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT'" 2>>"$LOG"
+    done
+  } >"$tmp"
+  chmod 644 "$tmp" && mv "$tmp" "$PROM_FILE"
+}
+
+if [ "${1:-}" = "--metrics-only" ]; then
+  emit_metrics
+  exit 0
+fi
+
+log "partition bakimi basladi (months_ahead=$MONTHS_AHEAD, dbs: $DATABASES)"
+for db in $DATABASES; do
+  if ! psql -d "$db" -v ON_ERROR_STOP=1 -q -f "$SQL_FILE" >>"$LOG" 2>&1; then
+    log "$db: fonksiyon kurulumu BASARISIZ - atlandi"
+    continue
+  fi
+  psql -d "$db" -tAq -c "SELECT '$db default+ ' || created FROM public.ensure_default_partitions()" >>"$LOG" 2>&1
+  psql -d "$db" -tAq -c "SELECT '$db monthly+ ' || created FROM public.ensure_monthly_partitions($MONTHS_AHEAD)" >>"$LOG" 2>&1
+done
+emit_metrics
+log "partition bakimi bitti"
+
+# Log buyumesin: 1 MB ustunde son 1000 satiri tut
+if [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 1048576 ]; then
+  tail -n 1000 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+exit 0
