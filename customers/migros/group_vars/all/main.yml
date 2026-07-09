@@ -203,3 +203,21 @@ customer_extra_sections: |
     (şu an erişim müşteri tarafındaki bir kullanıcının SMS-OTP'sine bağımlı).
   - Yeni sunucu (opsiyonel): SeaweedFS + Spark (10.34.9.x data-layer subnet, biz kuracağız; AKS→8333/7077)
   - Eski tanımları sil: ileti.migros.com.tr, migrasrv.migros.com.tr (+ eski smp-*/CDN kayıtları) — bounce/MX geçişiyle koordineli
+
+  ### Kalıcı egress allowlist (dış erişim — açık kalmalı)
+  Tüm container image'lar `ghcr.io/smartmessage`'a mirror'lı → **image için tek registry: ghcr**.
+  presidio + clamav dahil; **mcr.microsoft.com / docker.io'ya DOĞRUDAN egress GEREKMEZ**
+  (presidio smp-helm `customers/migros/values/smp-presidio.yaml`'da ghcr mirror'ına override edildi;
+  clamav chart'ı zaten ghcr default'lu). Aşağıdaki hedefler **image dışı** ve açık kalmalı:
+
+  | Hedef | Port | Ne için | Sıklık |
+  |---|---|---|---|
+  | `ghcr.io`, `pkg-containers.githubusercontent.com` | 443 | TÜM container image pull (smp-*, presidio, clamav, nlu, ollama, jaeger, ES-operator…) | deploy/pull |
+  | `github.com`, `codeload.github.com` | 443 | ArgoCD manifest sync + vendor RPM/bundle (oras artifact) | sürekli |
+  | `database.clamav.net`, `current.cvd.clamav.net` | 443 | **ClamAV freshclam — GÜNLÜK virüs imza DB indirimi.** Açık olmazsa imzalar eskir → içerik/attachment taraması zayıflar. | **GÜNLÜK, sürekli** |
+  | `data.gdeltproject.org` | 80 | CDP GDELT makro-context (best-time modeli) — CDP/spark devreye alınırsa | günlük (opsiyonel) |
+  | `slack.com`, `hooks.slack.com` | 443 | Operasyonel alert/log webhook (Serilog Slack sink) | sürekli (opsiyonel) |
+
+  > **freshclam alternatifi** (dış egress hiç istenmezse): iç freshclam/cvdupdate mirror kurulup
+  > clamav `DatabaseMirror` ona çevrilir → `database.clamav.net` egress'i düşer (air-gap deseni).
+  > Migros şu an ghcr egress'i açık olduğundan doğrudan yol en basiti; imza-tazeliği için açık kalmalı.
