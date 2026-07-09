@@ -81,18 +81,22 @@ all:
     # is a no-op (idempotent).
     mongodb:
       hosts:
-        prd-y-mong-01: { ansible_host: 10.51.165.122 }
-        prd-y-mong-02: { ansible_host: 10.51.165.123 }
-        prd-y-mong-03: { ansible_host: 10.51.165.124 }
+        # 2026-06 blue/green cutover: eski -01/-02/-03 (.122-124) emekli,
+        # yeni RS prd-y-mong-04/05/06 (dogrulama 2026-07-09: eski IP'ler ping
+        # almiyor, yeniler 27017 acik; Vault vm_root kayitlari -04..-06).
+        prd-y-mong-04: { ansible_host: 10.51.165.223 }
+        prd-y-mong-05: { ansible_host: 10.51.165.224 }
+        prd-y-mong-06: { ansible_host: 10.51.165.225 }
 
     # --- Redis Sentinel cluster (3-node, master=mymaster) — EXPORTER ONLY ---
     # Sentinel-aware redis-exporter mode (auto-discovers master via Sentinel
     # on :26379). Current master 10.51.165.176 (Redis 8.6.1).
     redis:
       hosts:
-        prd-y-rdis-01: { ansible_host: 10.51.165.174 }
-        prd-y-rdis-02: { ansible_host: 10.51.165.175 }
-        prd-y-rdis-03: { ansible_host: 10.51.165.176 }
+        # 2026-06 cutover: eski -01/-02/-03 (.174-176) emekli; yeniler 6379 acik.
+        prd-y-rdis-04: { ansible_host: 10.51.165.217 }
+        prd-y-rdis-05: { ansible_host: 10.51.165.218 }
+        prd-y-rdis-06: { ansible_host: 10.51.165.219 }
 
     # --- RabbitMQ cluster (3-node) — EXPORTER already UP ---
     # rabbitmq_prometheus plugin on :15692 currently 3/3 UP. Listed for
@@ -100,9 +104,12 @@ all:
     # Cluster: rabbit@LSAPP-BLTRAB-01/02/03, RMQ 4.2.4 + Erlang 27.3.4.6.
     rabbitmq:
       hosts:
-        prd-y-rbmq-01: { ansible_host: 10.51.165.202 }   # LSAPP-BLTRAB-01
-        prd-y-rbmq-02: { ansible_host: 10.51.165.203 }   # LSAPP-BLTRAB-02
-        prd-y-rbmq-03: { ansible_host: 10.51.165.204 }   # LSAPP-BLTRAB-03
+        # 2026-06 cutover: eski -01/-02/-03 (.202-204, LSAPP-BLTRAB) emekli;
+        # mgmt/AMQP dogrulandi (2026-07-09). Prometheus rabbitmq-exporter-external
+        # zaten .220-222:15692 scrape ediyor.
+        prd-y-rbmq-04: { ansible_host: 10.51.165.220 }
+        prd-y-rbmq-05: { ansible_host: 10.51.165.221 }
+        prd-y-rbmq-06: { ansible_host: 10.51.165.222 }
 
     # --- Apache Spark — CDP cluster (3-node, hardened) ---
     # Hardened: root SSH + password disabled cluster-wide on these hosts;
