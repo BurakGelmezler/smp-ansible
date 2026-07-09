@@ -144,3 +144,12 @@ stream {
     include {{ nginx_config_dir }}/stream.d/*.conf;
 }
 {% endif %}
+
+{# nginx MAIL modülü — SMTP submission (587) STARTTLS'i EDGE'de gerçek cert'le
+   terminate eder. L4 stream modülü sadece implicit-TLS (465) terminate edebilir;
+   STARTTLS L7 olduğu için mail modülü şart. Config: mail.d/*.conf. #}
+{% if nginx_mail_enabled | default(false) | bool %}
+mail {
+    include {{ nginx_config_dir }}/mail.d/*.conf;
+}
+{% endif %}
