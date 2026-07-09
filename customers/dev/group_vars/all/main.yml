@@ -124,6 +124,12 @@ postgresql_users:
   - name: smp_app
     password: "{{ vault_smp_app_password }}"
     role_attr_flags: "LOGIN"
+# Partition bakimi — DEV'de postgresql_databases tanimli degil (DB'leri
+# uygulama olusturdu), o yuzden hedefler acikca listelenir. Bu VM iki campaign
+# DB'si barindirir: _d_lts_ = dev, _t_lts_ = uat-slot (dev-pgsql-db-naming).
+postgresql_partition_maintenance_databases:
+  - smp_k8s_pgs_d_lts_campaign
+  - smp_k8s_pgs_t_lts_campaign
 rabbitmq_default_user: "smartmessage"
 # DEV'in gerçek uygulama vhost'u — role default'u 'smp' ile boş vhost'a policy
 # yazılmasın diye pinlendi (vhost/permission task'ları idempotent, mevcut

@@ -148,6 +148,14 @@ firewall_enabled: true
 # exporters.yml) is a larger change tracked outside this PR.
 postgres_exporter_port: 9110
 
+# --- Partition bakimi (postgresql rolu) ---
+# PROD'da postgresql_databases tanimli degil (DB'ler pre-K8s doneminden) →
+# role default'u bos liste turetir, acik liste sart. Range-partitioned
+# tablolar smpcampaign'de (prd-y-psql-01/02/03, Patroni; script primary-guard'li,
+# cron 3 node'a da kurulur). 2026-07-09 manuel kurulumun codify'i.
+postgresql_partition_maintenance_databases:
+  - smpcampaign
+
 # --- customer-docs ---
 # PROD'da ACCESS / VM-INVENTORY hand-maintained (per-VM creds, change log,
 # ops detail). DELIVERY-REPORT ve open-bookmarks.ps1 customer-docs role
