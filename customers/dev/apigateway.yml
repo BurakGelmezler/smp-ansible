@@ -78,9 +78,17 @@ all:
             tls: false
             servers:
               - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.smtp }}" }
+          # 465 SMTPS = TLS PASSTHROUGH (tls:false), 25/587 gibi.
+          # ESKİDEN tls:true (APGW terminate) idi; ama upstream nodeport 30816 →
+          # pod 5816 = implicit-TLS bekliyor. APGW terminate edip pod'a plaintext
+          # açınca pod TLS ClientHello bekliyor → handshake asılıyor → client
+          # "read timed out" (SMTPServerDisconnected). XSmtpListener artık Vault KV
+          # apgw_tls'den GERÇEK *.aka.sm cert'i sunduğu için (framework
+          # ResolveRealPfxFromKv), client'ın implicit TLS'i doğrudan pod'a
+          # geçebilir — APGW sadece L4 passthrough.
           - name: smtps
             listen_port: "{{ smp_apgw_listen_ports.smtps }}"
-            tls: true
+            tls: false
             servers:
               - { host: "10.111.46.60", port: "{{ smp_k8s_nodeports.smtps }}" }
           - name: smtp-submission
