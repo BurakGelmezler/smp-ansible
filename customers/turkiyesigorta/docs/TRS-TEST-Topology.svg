@@ -1,0 +1,86 @@
+<svg width="820" viewBox="0 0 820 630" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica,sans-serif">
+  <title>Türkiye Sigorta (MIP) TEST/UAT SmartMessage topolojisi</title>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/>
+    </marker>
+  </defs>
+  <style>
+    .t{font-size:14px;font-weight:700;fill:#1a1d21}
+    .s{font-size:12px;fill:#4a4f57}
+    .h{font-size:13px;font-weight:700;fill:#6b7079}
+  </style>
+
+  <text x="30" y="28" class="t" font-size="16">Türkiye Sigorta (MIP) — TEST/UAT SmartMessage · 172.17.53.0/24</text>
+
+  <!-- Edge VIPs -->
+  <rect x="150" y="46" width="230" height="46" rx="8" fill="#d6f0ee" stroke="#0f766e"/>
+  <text x="265" y="68" text-anchor="middle" class="t">Perf-test VIP</text>
+  <text x="265" y="84" text-anchor="middle" class="s">172.17.50.107 · api-test.turkiyesigorta.com.tr</text>
+  <rect x="420" y="46" width="250" height="46" rx="8" fill="#d6f0ee" stroke="#0f766e"/>
+  <text x="545" y="68" text-anchor="middle" class="t">Test VIP</text>
+  <text x="545" y="84" text-anchor="middle" class="s">172.17.50.160 · smptest-api / iletitest</text>
+
+  <line x1="410" y1="92" x2="410" y2="112" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Ingress -->
+  <rect x="270" y="114" width="280" height="46" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="410" y="136" text-anchor="middle" class="t">ingress-nginx controller</text>
+  <text x="410" y="152" text-anchor="middle" class="s">ns ingress-man</text>
+
+  <line x1="410" y1="160" x2="410" y2="180" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Cluster container -->
+  <rect x="60" y="182" width="700" height="184" rx="10" fill="none" stroke="#c3c6cb" stroke-width="1.2"/>
+  <text x="80" y="204" class="h">Kubernetes · kubeadm v1.30.4 · RHEL 9.8 · api 172.17.53.16:6443 · ArgoCD VAR (GitOps)</text>
+
+  <rect x="100" y="216" width="280" height="56" rx="8" fill="#e5e0f5" stroke="#6d28d9"/>
+  <text x="240" y="240" text-anchor="middle" class="t">Control plane ×3</text>
+  <text x="240" y="258" text-anchor="middle" class="s">node1-3 · .16/.17/.18 · 8vCPU/16G</text>
+
+  <rect x="440" y="216" width="280" height="56" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="580" y="240" text-anchor="middle" class="t">Worker ×3</text>
+  <text x="580" y="258" text-anchor="middle" class="s">node4-6 · .19/.20/.21 · 16vCPU/32G</text>
+
+  <rect x="90" y="286" width="200" height="60" rx="8" fill="#dcfce7" stroke="#15803d"/>
+  <text x="190" y="310" text-anchor="middle" class="t">ns smp · 2.12.x</text>
+  <text x="190" y="328" text-anchor="middle" class="s">49 pod</text>
+
+  <rect x="310" y="286" width="200" height="60" rx="8" fill="#ffe4e0" stroke="#c2410c"/>
+  <text x="410" y="310" text-anchor="middle" class="t">ns smartmessage</text>
+  <text x="410" y="328" text-anchor="middle" class="s">legacy</text>
+
+  <rect x="530" y="286" width="200" height="60" rx="8" fill="#ffe4e0" stroke="#c2410c"/>
+  <text x="630" y="310" text-anchor="middle" class="t">ns smartmessage2</text>
+  <text x="630" y="328" text-anchor="middle" class="s">legacy/ikinci</text>
+
+  <line x1="410" y1="366" x2="410" y2="386" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Data tier (single-node) -->
+  <rect x="70" y="388" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="170" y="412" text-anchor="middle" class="t">MongoDB (tek node)</text>
+  <text x="170" y="430" text-anchor="middle" class="s">172.17.53.24 :27017</text>
+
+  <rect x="310" y="388" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="410" y="412" text-anchor="middle" class="t">Redis (standalone)</text>
+  <text x="410" y="430" text-anchor="middle" class="s">172.17.53.23 :6379</text>
+
+  <rect x="550" y="388" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="650" y="412" text-anchor="middle" class="t">RabbitMQ (tek node)</text>
+  <text x="650" y="430" text-anchor="middle" class="s">172.17.53.22 :5672</text>
+
+  <rect x="290" y="470" width="240" height="56" rx="8" fill="#fde8e8" stroke="#b91c1c"/>
+  <text x="410" y="494" text-anchor="middle" class="t">MSSQL / SQL Server (müşteri)</text>
+  <text x="410" y="512" text-anchor="middle" class="s">TS3402-MSSQLTST.trs.local · 172.18.247.41 :1433</text>
+  <line x1="410" y1="444" x2="410" y2="468" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Mgmt -->
+  <rect x="130" y="560" width="230" height="44" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="245" y="578" text-anchor="middle" class="t">TEST SRE · l1-mipsre01-t</text>
+  <text x="245" y="594" text-anchor="middle" class="s">PAM secret 791 (launch 791)</text>
+  <rect x="400" y="560" width="230" height="44" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="515" y="578" text-anchor="middle" class="t">PAM · W1-PAMDE01</text>
+  <text x="515" y="594" text-anchor="middle" class="s">172.18.240.10 · DelTTY launch</text>
+
+  <text x="30" y="622" class="s">Erişim: VPN (D0790+OTP) → PAM DelTTY → launch 791 → l1-mipsre01-t → sudo kubectl. Perf testi (Virgosol, 800 VU) BU ortamda koştu. Data katmanı tek-node (prod HA değil). DB kaynağı: ns smp configmap "server=TS3402-MSSQLTST.trs.local".</text>
+</svg>
