@@ -1,0 +1,65 @@
+---
+# ============================================================================
+# Türkiye Sigorta (MIP) — Data Layer Inventory
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Inventory key standardı (CLAUDE.md): <env>-<dc>-<role>-<nn> lowercase.
+#   env=trs, dc=y (müşteri PROD DC — zurich `zrh-y-` ile aynı desen).
+#   Gerçek vCenter/PAM hostname'i farklı (L1-MIP...); inventory key yalnız
+#   Ansible içindir — real ad comment'te.
+#
+# NOTE: Bu müşteri airgap/PROD. Cluster kubeadm (müşteri-ownlı) — RKE2 değil.
+# MSSQL/SQL Server müşteri-yönetimli, HARİCİ (opt-in grup yok → rol koşulmaz).
+# PostgreSQL / etcd YOK. Erişim doğrudan SSH değil, PAM DelTTY (docs/TRS-ACCESS.md).
+# IP set'leri 2026-07-11 canlı configmap'lerden doğrulandı; per-host index
+# convention ile (MNGDB01 -> .130 ...) — launch ile SSH'lanıp teyit edilecek.
+# ============================================================================
+
+all:
+  children:
+
+    # --- MongoDB ReplicaSet  (real: L1-MIPMNGDB01/02/03) ---
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "smp-rs-prod"
+      hosts:
+        trs-y-mong-01: { ansible_host: 172.18.248.130, mongodb_role: primary }    # L1-MIPMNGDB01
+        trs-y-mong-02: { ansible_host: 172.18.248.131, mongodb_role: secondary }  # L1-MIPMNGDB02
+        trs-y-mong-03: { ansible_host: 172.18.248.132, mongodb_role: secondary }  # L1-MIPMNGDB03
+
+    # --- Redis Sentinel  (real: L1-MIPRDS01/02/03) ---
+    redis:
+      children:
+        redis_master:
+          hosts:
+            trs-y-rdis-01:                          # L1-MIPRDS01
+              ansible_host: 172.18.248.127
+              redis_role: master
+        redis_slave:
+          hosts:
+            trs-y-rdis-02:                          # L1-MIPRDS02
+              ansible_host: 172.18.248.128
+              redis_role: slave
+              redis_master_host: 172.18.248.127
+            trs-y-rdis-03:                          # L1-MIPRDS03
+              ansible_host: 172.18.248.129
+              redis_role: slave
+              redis_master_host: 172.18.248.127
+
+    # --- RabbitMQ Cluster  (keepalived VIP 172.18.248.239; real: L1-MIPRBTMQ01/02/03) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-prod"
+        rabbitmq_vip: 172.18.248.239
+      hosts:
+        # TODO: per-node IP'ler PAM'den launch ile teyit edilecek (VIP arkası).
+        trs-y-rbmq-01: { ansible_host: 172.18.248.239, rabbitmq_role: disc }       # L1-MIPRBTMQ01
+        trs-y-rbmq-02: { ansible_host: 172.18.248.239, rabbitmq_role: disc }       # L1-MIPRBTMQ02
+        trs-y-rbmq-03: { ansible_host: 172.18.248.239, rabbitmq_role: disc }       # L1-MIPRBTMQ03
+
+    # --- MSSQL / SQL Server: müşteri-yönetimli, HARİCİ ---
+    # server=TS3402-GLBLST3.trs.local (172.18.247.43:1433, AlwaysOn AG listener),
+    # DB'ler smpcommon/smpidentity/smpcampaignmanager/... Ansible YÖNETMEZ (grup yok);
+    # app-config için helm customers/turkiyesigorta/values/_data-layer.yaml'da referanslanır.

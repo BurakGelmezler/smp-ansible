@@ -1,0 +1,40 @@
+---
+# ============================================================================
+# Türkiye Sigorta (MIP) — Kubernetes Inventory (REFERENCE ONLY)
+# ============================================================================
+# Bu cluster MÜŞTERİ tarafından kuruldu (kubeadm v1.30.4). SmartMessage ansible'ı
+# (RKE2-only, kubeadm desteği kaldırıldı) BU CLUSTER'I PROVISION ETMEZ.
+# playbooks/kubernetes.yml bu envantere KOŞULMAZ — yalnız dokümantasyon/erişim
+# referansıdır. Erişim: PAM DelTTY (docs/TRS-ACCESS.md), doğrudan SSH değil.
+# Inventory key: <env=trs>-<dc=y>-<role>-<nn>; gerçek ad comment'te.
+# ============================================================================
+
+all:
+  children:
+
+    kube_master:
+      hosts:
+        trs-y-kubm-01: { ansible_host: 172.18.248.116 }  # L1-MIPK8SMST01 / node1
+        trs-y-kubm-02: { ansible_host: 172.18.248.117 }  # L1-MIPK8SMST02 / node2
+        trs-y-kubm-03: { ansible_host: 172.18.248.118 }  # L1-MIPK8SMST03 / node3
+
+    kube_worker:
+      hosts:
+        trs-y-kubw-01: { ansible_host: 172.18.248.119 }  # L1-MIPK8SWRK01 / node4
+        trs-y-kubw-02: { ansible_host: 172.18.248.120 }  # L1-MIPK8SWRK02 / node5
+        trs-y-kubw-03: { ansible_host: 172.18.248.121 }  # L1-MIPK8SWRK03 / node6
+        trs-y-kubw-04: { ansible_host: 172.18.248.122 }  # L1-MIPK8SWRK04 / node7 · ingress-nginx
+        trs-y-kubw-05: { ansible_host: 172.18.248.123 }  # L1-MIPK8SWRK05 / node8
+
+    # Edge (bilgi amaçlı — IP'ler DNS'te yok, PAM'den teyit edilecek)
+    apigateway:
+      hosts:
+        trs-y-apgw-01: {}                            # L1-MIPAPIGW01
+        trs-y-apgw-02: {}                            # L1-MIPAPIGW02
+    proxy:
+      hosts:
+        trs-y-prxy-01: {}                            # L1-MIPPRXY01
+        trs-y-prxy-02: {}                            # L1-MIPPRXY02
+    sre:
+      hosts:
+        trs-y-sre-01: { ansible_host: 172.18.248.135 }   # L1-MIPSRE01 · PAM secret 860

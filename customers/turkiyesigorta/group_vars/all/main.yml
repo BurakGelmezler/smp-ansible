@@ -1,0 +1,72 @@
+---
+# =============================================================================
+# Türkiye Sigorta (MIP) Customer — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) → vault.yml (ansible-vault encrypted)
+# =============================================================================
+
+env: prod
+customer: turkiyesigorta
+customer_code: "TRS"       # doc filename prefix (TRS-ACCESS.md, TRS-VM-INVENTORY.md)
+platform_code: "MIP"       # VM hostname prefix (L1-MIP...)
+deployment_mode: advanced
+
+# SMP release — Türkiye Sigorta 2.12.x hattında. Canlı image tag'leri servis
+# bazında değişiyor (campaign 2.12.67, identity 2.12.50, otp 2.12.39). Umbrella
+# release pin: eski clients/ paketi smp-türkiyesigorta-v2.12.4. Yeni deploy için
+# releases/v2.12.x.yml commit edildikten sonra bu değeri güncelle.
+smp_version: "2.12.4"
+
+# Bu cluster müşteri-ownlı (kubeadm). Bizim provisioning rollerimiz (rke2, cilium,
+# longhorn, vault, kube-vip) BU MÜŞTERİDE ÇALIŞTIRILMAZ. Ansible kapsamı yalnızca
+# data-layer (mongo/redis/rabbit) + dokümantasyon.
+manage_kubernetes: false
+use_internal_mirror: true
+
+# Established cluster — asla otomatik parola üretme; eksikse fail et.
+password_manager_allow_generate: false
+
+# --- HA data-layer flags ---
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs-prod"
+
+# RabbitMQ — TRS vhost + app user (eski CUSTOMER-ENVIRONMENT.md: user smartmessage)
+rabbitmq_vhost: "smp_turkiyesigorta_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- Database: MSSQL / SQL Server (customer-managed) — PostgreSQL/etcd YOK ---
+# 2026-07-11 canlı ns smp configmap: "server=TS3402-GLBLST3.trs.local;...;database=smp*"
+# server=;database= = SQL Server (eski clients/ doc'undaki "Oracle 1521" GÜNCEL DEĞİL).
+# Host = 172.18.247.43 (muhtemelen AlwaysOn AG listener). SmartMessage yönetmez.
+database_engine: mssql
+mssql_host: "TS3402-GLBLST3.trs.local"   # 172.18.247.43 (AG listener)
+mssql_port: 1433
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+
+# --- SSH / erişim ---
+# Doğrudan thor-key YOK. Erişim PAM DelTTY üzerinden (docs/TRS-ACCESS.md §1).
+# Ansible bu envanteri PAM SSH-proxy jump ile hedefler (ProxyJump veya
+# operatör tarafından açılmış tünel). ansible_user PAM launch sonrası ext_c.smart.
+ansible_user: ext_c.smart
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- customer-docs ---
+customer_display_name: "Türkiye Sigorta"
+# VM-INVENTORY / ACCESS TRS için HAND-MAINTAINED (PAM erişim zinciri jinja ile
+# üretilemez). Şablon üretimi kapalı; docs/ elle güncellenir.
+customer_docs_render:
+  - { name: "{{ customer_code }}-ACCESS.md",       template: "access.md.j2",       enabled: false }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",  template: "vm-inventory.md.j2",  enabled: false }
+
+# --- Notlar ---
+# - İki namespace: smp (2.12.x aktif) + smartmessage (2.11.x legacy).
+# - Perf testi api-test.turkiyesigorta.com.tr (UAT) — bu PROD'dan ayrı.
+# - Ingress hostları: smp-api/smp-ui.turkiyesigorta.com.tr (VIP 172.17.40.69),
+#   duyuru.turkiyesigorta.com.tr (external, VIP 172.17.40.61).
