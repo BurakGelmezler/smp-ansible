@@ -101,7 +101,7 @@ all:
               - { host: "10.51.165.169", port: 30806 }
           - name: smtps-465
             listen_port: 30816
-            tls: true
+            tls: false
             servers:
               - { host: "10.51.165.163", port: 30816 }
               - { host: "10.51.165.164", port: 30816 }
