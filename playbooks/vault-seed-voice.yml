@@ -1,0 +1,94 @@
+# =============================================================================
+# vault-seed-voice.yml — smp-voice (canlı agent görüşme + WhatsApp Calling) seed
+# =============================================================================
+# smp/voice/* KV path'lerini idempotent seed'ler (varsa DOKUNMAZ):
+#   voice/verto_agents  → agent01..agent10 rastgele slot şifreleri
+#                         (FS render-agent-pool initContainer + CM VertoSlotPasswords;
+#                          K8s'e VSS 'voice-verto-agents' → Secret verto-agent-creds)
+#   voice/coturn        → static_auth_secret (TURN REST auth; Secret coturn-secret
+#                          anahtarı 'static-auth-secret' — VSS transformation'da remap
+#                          gerekmez, chart secretKeyRef anahtar adını kendisi bilir)
+#
+# BİLEREK SEED EDİLMEYENLER (müşteri/Meta materyali — operatör doldurur):
+#   voice/freeswitch_tls        → agent.pem (wildcard cert+key birleşik PEM)
+#   voice/freeswitch_directory  → <waba_number>.xml (Meta SIP register kimliği)
+#   voice/freeswitch_gateway    → meta.xml (Meta SIP şifresi)
+# Bunlar yoksa playbook UYARIR ama fail etmez (smp-voice sync'i öncesi dolmalı).
+#
+# Çalıştırma (env inventory'siyle):
+#   ansible-playbook -i customers/<env>/inventory.yml playbooks/vault-seed-voice.yml \
+#     -e vault_addr=http://<vault>:30820 -e vault_token=<root-or-seed-token>
+#
+# Rotasyon: aynı playbook -e voice_force_rotate=true → verto_agents + coturn
+# YENİDEN üretilir; sonrasında FS pod restart + CM restart gerekir (VSS 60s sync).
+# =============================================================================
+- name: Seed smp/voice/* Vault KV hierarchy
+  hosts: localhost
+  gather_facts: false
+  vars:
+    voice_force_rotate: false
+    voice_slot_count: 10
+  tasks:
+    - name: Assert vault connection vars
+      ansible.builtin.assert:
+        that: [vault_addr is defined, vault_token is defined]
+        fail_msg: "-e vault_addr=... -e vault_token=... zorunlu"
+
+    - name: Check existing voice/verto_agents
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/smp/data/voice/verto_agents"
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: verto_existing
+
+    - name: Seed voice/verto_agents (agent01..agentNN random)
+      when: verto_existing.status == 404 or voice_force_rotate | bool
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/smp/data/voice/verto_agents"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data: >-
+            {{ dict(range(1, voice_slot_count + 1)
+               | map('regex_replace', '^(\d)$', '0\1')
+               | map('regex_replace', '^', 'agent')
+               | zip(range(voice_slot_count)
+                     | map('extract', [lookup('password', '/dev/null length=32 chars=ascii_letters,digits')] * voice_slot_count))) }}
+        status_code: [200, 204]
+      no_log: true
+
+    - name: Check existing voice/coturn
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/smp/data/voice/coturn"
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: coturn_existing
+
+    - name: Seed voice/coturn (static-auth-secret)
+      when: coturn_existing.status == 404 or voice_force_rotate | bool
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/smp/data/voice/coturn"
+        method: POST
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        body_format: json
+        body:
+          data:
+            static-auth-secret: "{{ lookup('password', '/dev/null length=40 chars=ascii_letters,digits') }}"
+        status_code: [200, 204]
+      no_log: true
+
+    - name: Warn on operator-provided paths (freeswitch_tls/directory/gateway)
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/smp/data/voice/{{ item }}"
+        headers: { X-Vault-Token: "{{ vault_token }}" }
+        status_code: [200, 404]
+      register: op_paths
+      loop: [freeswitch_tls, freeswitch_directory, freeswitch_gateway]
+
+    - name: Report missing operator paths
+      ansible.builtin.debug:
+        msg: "UYARI: smp/voice/{{ item.item }} BOŞ — smp-voice sync öncesi operatör doldurmalı (Meta/cert materyali)."
+      loop: "{{ op_paths.results }}"
+      loop_control: { label: "{{ item.item }}" }
+      when: item.status == 404
