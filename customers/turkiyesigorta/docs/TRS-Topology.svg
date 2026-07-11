@@ -1,0 +1,94 @@
+<svg width="820" viewBox="0 0 820 660" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica,sans-serif">
+  <title>Türkiye Sigorta (MIP) PROD SmartMessage topolojisi</title>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/>
+    </marker>
+  </defs>
+  <style>
+    .t{font-size:14px;font-weight:700;fill:#1a1d21}
+    .s{font-size:12px;fill:#4a4f57}
+    .h{font-size:13px;font-weight:700;fill:#6b7079}
+    .box{rx:8;stroke-width:1.2}
+  </style>
+
+  <text x="30" y="28" class="t" font-size="16">Türkiye Sigorta (MIP) — PROD SmartMessage · 172.18.248.0/24</text>
+
+  <!-- Edge VIP -->
+  <rect x="190" y="46" width="200" height="46" rx="8" fill="#d6f0ee" stroke="#0f766e"/>
+  <text x="290" y="68" text-anchor="middle" class="t">İç VIP</text>
+  <text x="290" y="84" text-anchor="middle" class="s">172.17.40.69 · smp-api / smp-ui</text>
+  <rect x="430" y="46" width="200" height="46" rx="8" fill="#d6f0ee" stroke="#0f766e"/>
+  <text x="530" y="68" text-anchor="middle" class="t">Dış VIP</text>
+  <text x="530" y="84" text-anchor="middle" class="s">172.17.40.61 · duyuru</text>
+
+  <line x1="410" y1="92" x2="410" y2="110" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Edge VMs -->
+  <rect x="70" y="114" width="150" height="42" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="145" y="132" text-anchor="middle" class="t">APIGW01/02</text>
+  <text x="145" y="148" text-anchor="middle" class="s">api gateway</text>
+  <rect x="600" y="114" width="150" height="42" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="675" y="132" text-anchor="middle" class="t">PRXY01/02</text>
+  <text x="675" y="148" text-anchor="middle" class="s">reverse proxy</text>
+
+  <line x1="410" y1="114" x2="410" y2="132" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Ingress -->
+  <rect x="270" y="134" width="280" height="46" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="410" y="156" text-anchor="middle" class="t">ingress-nginx controller</text>
+  <text x="410" y="172" text-anchor="middle" class="s">NodePort 30443 / 30080 · node7</text>
+
+  <line x1="410" y1="180" x2="410" y2="200" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Cluster container -->
+  <rect x="60" y="202" width="700" height="180" rx="10" fill="none" stroke="#c3c6cb" stroke-width="1.2"/>
+  <text x="80" y="224" class="h">Kubernetes cluster · kubeadm v1.30.4 · RHEL 9.8 · api 172.18.248.116:6443</text>
+
+  <rect x="100" y="236" width="280" height="58" rx="8" fill="#e5e0f5" stroke="#6d28d9"/>
+  <text x="240" y="260" text-anchor="middle" class="t">Control plane ×3</text>
+  <text x="240" y="278" text-anchor="middle" class="s">node1-3 · .116 / .117 / .118 · 16vCPU/64G</text>
+
+  <rect x="440" y="236" width="280" height="58" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="580" y="260" text-anchor="middle" class="t">Worker ×5</text>
+  <text x="580" y="278" text-anchor="middle" class="s">node4-8 · .119–.123 · 32vCPU/125G</text>
+
+  <rect x="100" y="306" width="280" height="60" rx="8" fill="#dcfce7" stroke="#15803d"/>
+  <text x="240" y="330" text-anchor="middle" class="t">ns smp · 2.12.x</text>
+  <text x="240" y="348" text-anchor="middle" class="s">AKTİF · 142 pod</text>
+
+  <rect x="440" y="306" width="280" height="60" rx="8" fill="#ffe4e0" stroke="#c2410c"/>
+  <text x="580" y="330" text-anchor="middle" class="t">ns smartmessage · 2.11.x</text>
+  <text x="580" y="348" text-anchor="middle" class="s">ESKİ / legacy</text>
+
+  <line x1="410" y1="382" x2="410" y2="402" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Data tier -->
+  <rect x="70" y="404" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="170" y="428" text-anchor="middle" class="t">MongoDB ×3</text>
+  <text x="170" y="446" text-anchor="middle" class="s">.130 / .131 / .132 :27017</text>
+
+  <rect x="310" y="404" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="410" y="428" text-anchor="middle" class="t">Redis Sentinel ×3</text>
+  <text x="410" y="446" text-anchor="middle" class="s">.127 / .128 / .129 :26379</text>
+
+  <rect x="550" y="404" width="200" height="56" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="650" y="428" text-anchor="middle" class="t">RabbitMQ ×3</text>
+  <text x="650" y="446" text-anchor="middle" class="s">VIP .239 :5672</text>
+
+  <rect x="290" y="486" width="240" height="56" rx="8" fill="#fde8e8" stroke="#b91c1c"/>
+  <text x="410" y="510" text-anchor="middle" class="t">MSSQL / SQL Server (müşteri)</text>
+  <text x="410" y="528" text-anchor="middle" class="s">TS3402-GLBLST3.trs.local · 172.18.247.43 :1433</text>
+  <line x1="410" y1="460" x2="410" y2="484" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Mgmt -->
+  <rect x="130" y="576" width="230" height="44" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="245" y="594" text-anchor="middle" class="t">SRE jump · mipsre01</text>
+  <text x="245" y="610" text-anchor="middle" class="s">172.18.248.135 · PAM secret 860</text>
+  <rect x="400" y="576" width="230" height="44" rx="8" fill="#eceef1" stroke="#8a8f98"/>
+  <text x="515" y="594" text-anchor="middle" class="t">PAM · W1-PAMDE01</text>
+  <text x="515" y="610" text-anchor="middle" class="s">172.18.240.10 · DelTTY launch</text>
+
+  <text x="30" y="640" class="s">Erişim: VPN (D0790+OTP) → PAM DelTTY → launch 860 → mipsre01 → sudo kubectl. Renk: teal=VIP · mor=master · mavi=worker · yeşil=aktif · mercan=legacy · amber=veri · kırmızı=RDBMS.</text>
+  <text x="30" y="656" class="s">DB kaynağı: ns smp configmap → "ConnectionString: server=TS3402-GLBLST3.trs.local;user…" (server=;database= deseni = MSSQL). Eski clients/ doc'undaki "Oracle 1521" güncel DEĞİL.</text>
+</svg>
