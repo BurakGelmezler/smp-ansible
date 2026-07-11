@@ -174,6 +174,28 @@ all:
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
 
+          # Canli Agent Sesli Gorusme — verto (WebRTC) softphone WSS (PROD).
+          # Zincir: browser wss://voice.smartmessage.com/verto -> APGW (WS upgrade)
+          #   -> prod-https (K8s ingress workers :443) -> verto-edge nginx (smp-voice ns)
+          #   -> FreeSWITCH mod_verto ws:8081. dev-voice.aka.sm vhost'unun prod muadili.
+          # TLS: *.smartmessage.com wildcard (vault-agent KV apgw_tls) voice host'u kapsar.
+          # ON-KOSULLAR (smp-helm customers/prod/smp-delivery/smp-voice.yaml basligi):
+          #   - DNS: voice.smartmessage.com A-kaydi -> APGW public NAT IP (customer/ops)
+          #   - smp-voice stack'i prod cluster'a sync edilmis olmali (yoksa 502)
+          #   - FortiGate RTP UDP 16384-16484 NAT + SIP 5061 stream zaten hazir (asagida)
+          - server_name: "voice.smartmessage.com"
+            listen_both: true
+            locations:
+              - path: /verto
+                proxy_pass: "https://prod-https"
+                proxy_ssl: true
+                websocket: true
+                proxy_read_timeout: "3600s"
+                proxy_send_timeout: "3600s"
+              - path: /
+                proxy_pass: "https://prod-https"
+                proxy_ssl: true
+
           - server_name: "{{ nginx_cdn_host }}"
             listen_both: true
             cdn: true
