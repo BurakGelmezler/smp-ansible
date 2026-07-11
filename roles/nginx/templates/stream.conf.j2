@@ -19,3 +19,18 @@ server {
 }
 
 {% endfor %}
+
+{# UDP port-range relay (canlı agent görüşme RTP'si): FW yalnız APGW'ye açılır,
+   APGW medyayı SPESİFİK node'a birebir port'la geçirir. NodePort/VIP UDP'de
+   SDP port eşlemesini ve simetrik RTP'yi bozar — hedef tek node IP'sidir.
+   Her port için ayrı server bloğu (nginx listen'da range yok); RTP çift yönlü,
+   nginx UDP session'ı iki yönü de relay eder. #}
+{% for r in nginx_stream_udp_ranges | default([]) %}
+{% for p in range(r.start, r.end + 1) %}
+server {
+    listen {{ p }} udp;
+    proxy_pass {{ r.target }}:{{ p }};
+    proxy_timeout {{ r.proxy_timeout | default('30s') }};
+}
+{% endfor %}
+{% endfor %}

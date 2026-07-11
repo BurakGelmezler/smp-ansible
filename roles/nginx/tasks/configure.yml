@@ -66,7 +66,10 @@
     owner: root
     group: root
     mode: "0644"
-  when: nginx_stream_enabled | default(false) | bool and nginx_stream_proxies | length > 0
+  when: >-
+    nginx_stream_enabled | default(false) | bool and
+    ((nginx_stream_proxies | default([]) | length > 0) or
+     (nginx_stream_udp_ranges | default([]) | length > 0))
   notify: reload-nginx
 
 - name: Remove default Nginx welcome page
