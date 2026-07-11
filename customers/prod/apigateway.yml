@@ -154,6 +154,19 @@ all:
             keepalive: 32
             tls: false
 
+        # Canlı agent görüşme — RTP/SRTP UDP medya relay'i (2026-07-11).
+        # FW yalnız APGW'ye açar (UDP 16384-16484 → bu VM'ler); nginx her portu
+        # BİREBİR medya node'una (prd-y-kubw-03, hostNetwork FreeSWITCH/rtpengine)
+        # geçirir. NodePort/VIP UDP'de SDP port eşlemesi + simetrik RTP bozulur —
+        # hedef spesifik node IP'sidir. smp-helm customers/prod/values/smp-voice.yaml
+        # network.* ile SENKRON tut.
+        nginx_stream_udp_ranges:
+          - name: voice-rtp
+            target: 10.51.165.165
+            start: 16384
+            end: 16484
+            proxy_timeout: 30s
+
         # --- Virtual hosts ---
         nginx_vhosts:
           - server_name: "api.smartmessage.com"
