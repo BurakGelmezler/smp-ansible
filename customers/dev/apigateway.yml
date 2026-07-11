@@ -331,3 +331,25 @@ all:
               - path: /
                 proxy_pass: "https://dev-https"
                 proxy_ssl: true
+
+          # Canli Agent Sesli Gorusme — verto (WebRTC) softphone WSS
+          # FULL CHAIN: browser wss://dev-voice.aka.sm/verto
+          #   -> APGW (WS upgrade: proxy_set_header Upgrade/Connection)
+          #   -> dev-https upstream (K8s ingress 10.111.46.60:443)
+          #   -> verto-edge nginx (smp-voice ns):
+          #        /verto    -> FreeSWITCH mod_verto ws:8081 (agent-wss profili, user ahmet)
+          #        /verto/js -> verto.js istemci dosyalari (jquery + verto.min.js, static)
+          # CM "Ara" butonu VertoWssUrl=wss://dev-voice.aka.sm/verto ile buna baglanir.
+          # WS upgrade + uzun read timeout (cagri suresi) SART — dev-api /conversation/ws/ emsali.
+          - server_name: "dev-voice.aka.sm"
+            listen_both: true
+            locations:
+              - path: /verto
+                proxy_pass: "https://dev-https"
+                proxy_ssl: true
+                websocket: true
+                proxy_read_timeout: "3600s"
+                proxy_send_timeout: "3600s"
+              - path: /
+                proxy_pass: "https://dev-https"
+                proxy_ssl: true
