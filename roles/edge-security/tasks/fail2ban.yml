@@ -59,8 +59,15 @@
       when: _f2b_prestaged.matched | int == 0
 
     # Rocky/CentOS host: full grup dnf ile kurulur (vendor closure eşleşir).
-    - name: fail2ban | install RPMs offline (Rocky/CentOS — full group via dnf)
-      ansible.builtin.shell: "dnf install -y {{ _f2b_dir }}/*.rpm"
+    # NOT: vendor closure openssl-fips-provider içeriyor, ama Rocky 9.8 base'de
+    # fips-provider-next (openssl-libs'in bağımlılığı) kurulu ve bu ikisi
+    # Conflicts. FIPS modu bu edge node'larda KAPALI olduğundan
+    # openssl-fips-provider gereksiz — grup kurulumundan hariç tut, aksi halde
+    # "conflicts with openssl-fips-provider" ile tüm install patlıyor. Diğer
+    # (gerçekten eksik) bağımlılıklar normal şekilde çözülmeye devam eder.
+    - name: fail2ban | install RPMs offline (Rocky/CentOS — group minus fips-provider conflict)
+      ansible.builtin.shell: >-
+        dnf install -y $(ls {{ _f2b_dir }}/*.rpm | grep -vE '/openssl-fips-provider-')
       register: _f2b_offline_install
       changed_when: "'Complete!' in _f2b_offline_install.stdout or 'Installed:' in _f2b_offline_install.stdout"
       when: ansible_distribution != "RedHat"
