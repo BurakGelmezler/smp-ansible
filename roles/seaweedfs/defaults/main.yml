@@ -42,6 +42,8 @@ seaweedfs_buckets:
   - smp-longhorn-backup
   # app buckets (SMP service object storage)
   - smp-content
+  - smp-report      # rapor export'ları — campaign/common/otpmanager/funnel worker'ları (~16 servis) yazar; non-admin app CreateBucket yapamaz → önceden açılmalı, yoksa export = AccessDenied
+  - smp-licenses    # lisans store (dev parity)
 
 # Config
 seaweedfs_distributed: false
