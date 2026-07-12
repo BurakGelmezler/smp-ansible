@@ -213,6 +213,21 @@ vault_agent_certs:
     cert_group: "{{ nginx_user | default('nginx') }}"
     reload_cmd: "nginx -t && systemctl reload nginx"
 
+  # PROD second frontend cert (2026-07-12) — the SM PROD APGW serves BOTH the
+  # *.smartmessage.com wildcard (apgw) AND the *.aka.sm wildcard (router /
+  # smartlink short-link domain, r.aka.sm etc). GoDaddy G2 wildcard seeded to
+  # smp/certificates/apgw_tls_akasm. vault-agent renders server-akasm.crt/.key;
+  # the aka.sm vhost(s) pin this pair via ssl_cert/ssl_key. Host list:
+  #   vault_agent_host_certs: [apgw, apgw_akasm]
+  apgw_akasm:
+    cert_name: server-akasm
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_akasm"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+
 # Map host group to cert key. Each data layer host gets ONE cert managed by
 # its agent. Override per-host via inventory.
 vault_agent_host_cert: "{{ (group_names | map('lower') | select('in', vault_agent_certs.keys()) | list + ['']) | first }}"

@@ -60,7 +60,16 @@
     group: "{{ item.group | default('nginx') }}"
     mode: "{{ item.mode | default('0755') }}"
   loop:
-    - { path: "{{ nginx_ssl_dir }}", owner: root, group: root, mode: "0700" }
+    # When vault-agent renders the frontend cert(s) it runs as the vault-agent
+    # user (member of the nginx group) and must write <cert>.bundle.json into
+    # this dir. A 0700 root:root dir silently blocks every render ("permission
+    # denied", PROD APGW 2026-07-12 — apgw_tls_akasm second cert). So under
+    # nginx_tls_use_vault_agent the dir is root:nginx 0770 (keys inside stay
+    # 0600 root); otherwise the tight 0700 root:root is kept.
+    - path: "{{ nginx_ssl_dir }}"
+      owner: root
+      group: "{{ (nginx_user | default('nginx')) if (nginx_tls_use_vault_agent | default(false) | bool) else 'root' }}"
+      mode: "{{ '0770' if (nginx_tls_use_vault_agent | default(false) | bool) else '0700' }}"
     - { path: "{{ nginx_log_dir }}", owner: nginx, group: nginx }
     - { path: "{{ nginx_cache_dir }}", owner: nginx, group: nginx }
     - { path: "{{ nginx_proxy_cache_path | default(nginx_cache_dir ~ '/cdn') }}", owner: nginx, group: nginx }
