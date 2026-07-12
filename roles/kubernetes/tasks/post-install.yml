@@ -193,12 +193,19 @@
     - rke2_longhorn_enabled | bool
     - (not (use_internal_mirror | default(false) | bool)) or (longhorn_force_upstream | default(false) | bool)
 
+# NOT (SMP-29301): removeSnapshotsDuringFilesystemTrim + storageMinimalAvailablePercentage
+# bootstrap'ta da set edilir — smp-helm longhorn-system chart'ı ArgoCD ile devralana
+# kadarki pencerede ve ArgoCD'siz kurulumlarda cluster korumasız kalmasın (kronik
+# "volume içi silinen bloklar diske iade edilmiyor → /mnt/data dolar → DiskPressure"
+# sınıfı incident'lerin kök nedeni; 3 install path'inde de aynı set'ler).
 - name: Install Longhorn (upstream helm repo)
   ansible.builtin.command: >
     helm upgrade --install longhorn longhorn/longhorn
     --namespace longhorn-system --create-namespace
     --version {{ rke2_longhorn_version }}
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
+    --set defaultSettings.removeSnapshotsDuringFilesystemTrim=true
+    --set defaultSettings.storageMinimalAvailablePercentage=25
     --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
     --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
   environment:
@@ -247,6 +254,8 @@
     helm upgrade --install longhorn /tmp/longhorn-chart.tgz
     --namespace longhorn-system --create-namespace
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
+    --set defaultSettings.removeSnapshotsDuringFilesystemTrim=true
+    --set defaultSettings.storageMinimalAvailablePercentage=25
     --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
     --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
   environment:
@@ -309,6 +318,8 @@
     --set global.imageRegistry={{ image_registry }}
     {{ (use_internal_mirror | default(false) | bool) | ternary('--set global.imagePullSecrets[0].name=github-imagepull', '') }}
     --set defaultSettings.defaultReplicaCount={{ rke2_longhorn_replica_count }}
+    --set defaultSettings.removeSnapshotsDuringFilesystemTrim=true
+    --set defaultSettings.storageMinimalAvailablePercentage=25
     --set persistence.defaultClass={{ rke2_longhorn_set_default_sc | ternary('true','false') }}
     --set persistence.defaultClassReplicaCount={{ rke2_longhorn_replica_count }}
   environment:
