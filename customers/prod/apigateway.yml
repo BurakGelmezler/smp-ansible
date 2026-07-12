@@ -72,6 +72,22 @@ all:
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.crt"
         nginx_tls_key_src:  "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.key"
 
+        # This APGW serves TWO wildcard certs: *.smartmessage.com (default,
+        # apgw → server.crt/key) and *.aka.sm (apgw_akasm → server-akasm.crt/key,
+        # router/smartlink short-link domain r.aka.sm). One vault-agent renders
+        # both (one template block per cert). The aka.sm vhost pins its pair via
+        # ssl_cert/ssl_key; smartmessage vhosts keep the default nginx_tls_cert.
+        # *.aka.sm cert seeded to Vault smp/certificates/apgw_tls_akasm 2026-07-12.
+        vault_agent_host_certs: [apgw, apgw_akasm]
+
+        # vault-agent runs on the DMZ APGW box and must reach the Vault NodePort.
+        # The global vault_pki_addr points at the kube-vip VIP (10.51.165.160),
+        # but that VIP is control-plane-ONLY and does NOT serve NodePorts (same
+        # root cause as the 2026-07-10 :443 504 incident) → agent auth i/o
+        # timeout, cert never renders. Pin the agent at a worker NodePort, which
+        # DMZ can reach (nginx already proxies to these workers for :443/:80).
+        vault_agent_address: "http://10.51.165.163:30820"
+
         # --- CDN ---
         nginx_cdn_enabled: true
         nginx_cdn_host: "cdn.smartmessage.com"
@@ -220,6 +236,25 @@ all:
                 proxy_pass: "http://prod-http"
                 cdn_cache: true
                 cdn_cache_ttl: "365d"
+
+          # --- *.aka.sm — router / smartlink short links (r.aka.sm) ---
+          # Pins the *.aka.sm wildcard cert (apgw_akasm → server-akasm.crt/key,
+          # rendered by vault-agent from smp/certificates/apgw_tls_akasm).
+          # proxy_host_header: the router Ingress on this cluster is bound to
+          # host `app.smartmessage.com` (paths /c/ /r/ /sl/ /shrt … → smp-router-*);
+          # there is NO r.aka.sm Ingress and the router resolves short codes by
+          # Host domain (Host: r.aka.sm → 404, Host: app.smartmessage.com → 302).
+          # So rewrite the upstream Host to app.smartmessage.com; the original
+          # host is preserved in X-Forwarded-Host. (PROD verified 2026-07-12.)
+          - server_name: "r.aka.sm"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.key"
+            proxy_host_header: "app.smartmessage.com"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
       hosts:
         prd-y-apgw-01:
           ansible_host: 10.135.9.50

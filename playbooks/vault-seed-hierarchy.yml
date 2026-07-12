@@ -100,6 +100,12 @@
       # ZRH Zurich Insurance multi-cert layout (apgw_tls_api/app/r/cdn) bu
       # listeye DAHİL DEĞİL — vault-agent role default'unda multi-cert
       # support'u var, customer-delivered DigiCert chain'leri için legitim.
+      # Aynı şekilde PROD APGW ikinci cert'i **apgw_tls_akasm** (*.aka.sm
+      # GoDaddy wildcard, r.aka.sm router domain) da legit multi-cert —
+      # bootstrap YARATMAZ, operatör bir kez seed eder (2026-07-12), sonra
+      # cert yenileme = `vault kv put smp/certificates/apgw_tls_akasm ...`.
+      # vault-agent apgw_akasm host_cert'i ile server-akasm.crt/key render eder.
+      # Drift-check bu path'i "orphan" saymamalı (deprecated değil).
 
       # -------- identity/ (OAuth client creds for IdentityServer) ----------
       # Path-parity 2026-05-24 — previously DEV-only, expanded to all envs.
