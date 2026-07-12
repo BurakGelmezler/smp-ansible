@@ -36,6 +36,12 @@ all:
         # scope (precedence > playbook group_vars/all).
         nginx_ha_enabled: false
 
+        # --- Edge security (fail2ban) ---
+        # DEV parity ile PROD (2026-07-12): edge-security role opt-in; fail2ban
+        # + 12 jail (nginx davranış-bazlı + recidive + sshd). threatintel +
+        # slack PROD-only bırakıldı (dev'de blocklist/webhook gereksiz).
+        edge_security_enabled: true
+
         # Vault-agent cert mode (KV smp/data/apgw_tls). Enabled 2026-04-29
         # after network team opened DMZ→cluster:30820. Bootstrap (Phase 2.5)
         # seeds smp/data/apgw_tls from the customer cert files below; vault-
