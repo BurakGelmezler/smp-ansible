@@ -10,7 +10,7 @@
 # Runs INSIDE a Rocky Linux 9 container (job-level `container:`) so the .so match
 # the RHEL/Rocky 9 gateway glibc/ABI — no docker-in-docker, no nested quoting.
 #
-# Run: Actions → build-brotli-modules → Run workflow → nginx_version=1.31.2
+# Run: Actions → build-brotli-modules → Run workflow → nginx_version=1.31.1
 # Then open/merge the PR from ci/brotli-nginx-<version>.
 # =============================================================================
 name: build-brotli-modules
@@ -21,7 +21,7 @@ on:
       nginx_version:
         description: "nginx version to build Brotli modules against (must match versions.nginx)"
         required: true
-        default: "1.31.2"
+        default: "1.31.1"
 
 permissions:
   contents: write

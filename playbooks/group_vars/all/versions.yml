@@ -95,6 +95,14 @@ versions:
   # NOT: Fortify SSC + SonarQube bundle disinda â€” sadece SmartMessage ic
   # kullanim icin, musteri kurulumuna dahil degil.
 
+  # ---------- API Gateway ----------
+  # APGW nginx (roles/nginx install.yml → versions.nginx). PINNED, not floating
+  # "mainline": the prebuilt Brotli .so in roles/nginx/files/brotli/ are compiled
+  # --with-compat against THIS EXACT version; a mismatch makes nginx refuse to
+  # load the module (nginx_brotli_enabled: true → gateway won't start). Bump this
+  # ⇒ rerun .github/workflows/build-brotli-modules.yml with the same version.
+  nginx: "1.31.1"
+
   # ---------- Prometheus exporters ----------
   node_exporter: "1.11.1"
   nginx_exporter: "1.5.1"
