@@ -1,5 +1,5 @@
 ---
-# Brotli dinamik modulleri (nginx 1.31.2 icin --with-compat ile onceden derlendi;
+# Brotli dinamik modulleri (nginx 1.31.1 = versions.nginx icin --with-compat ile onceden derlendi;
 # .github/workflows/build-brotli-modules.yml ile uretilir). versions.nginx bump'ta
 # .so'lar bu workflow ile yeniden derlenmeli — aksi halde nginx modulu yukleyemez
 # (prod'da nginx_brotli_enabled: true → gateway baslamaz).
