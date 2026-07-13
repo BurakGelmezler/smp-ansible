@@ -43,6 +43,18 @@ all:
         nginx_client_body_buffer_size: "100M"   # buyuk ic payload temp-file uyari saganagini onler
         nginx_brotli_enabled: true              # gzip + Content-Encoding: br
 
+        # --- TLS cipher compatibility (2026-07-14, SMP-29299 follow-up) ---
+        # The role default is 4 ECDHE-GCM suites only. The retired manual edges
+        # (10.135.9.20/21) accepted a broader set, so legacy SOAP integration
+        # clients (old .NET Framework / Java that do TLS 1.2 but only offer
+        # ECDHE-CBC or static-RSA-kex ciphers) broke on migration to this APGW
+        # (handshake failure, e.g. customer 212.115.22.130). Broaden to match the
+        # old edge: keep GCM/ECDHE FIRST (prefer_server_ciphers on → modern
+        # clients still negotiate ECDHE-GCM / TLS1.3, no downgrade), add ECDHE-CBC
+        # + RSA-kex + AES-CBC for legacy. 3DES/DES/RC4/NULL stay OFF; protocols
+        # stay TLSv1.2+TLSv1.3 (no TLS 1.0/1.1). PFS preserved for capable clients.
+        nginx_tls_ciphers: "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:ECDHE-ECDSA-AES128-SHA:ECDHE-RSA-AES128-SHA:AES256-GCM-SHA384:AES128-GCM-SHA256:AES256-SHA256:AES128-SHA256:AES256-SHA:AES128-SHA"
+
         # --- Edge security: fail2ban + threat-intel + Slack (per-IP, davranis-bazli) ---
         edge_security_enabled: true
         edge_threatintel_enabled: true          # PROD-only blocklist (Spamhaus/ET/Firehol/abuse.ch)
