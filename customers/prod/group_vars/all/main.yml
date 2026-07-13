@@ -211,3 +211,14 @@ customer_extra_sections: |
 # Sensitive vars (vault_longhorn_backup_swfs_key / _secret) → vault.yml
 # ---------------------------------------------------------------------------
 longhorn_backup_swfs_endpoint: "http://10.51.165.184:8333"
+
+# ---------------------------------------------------------------------------
+# K8s ingress real-IP (SMP-29299, 2026-07-12 prod incident)
+# ---------------------------------------------------------------------------
+# The APGW (prd-y-apgw-01/02 = 10.135.9.50/51; legacy edge 10.135.9.20/21 also
+# in-subnet) fronts the rke2-ingress. Trust its X-Forwarded-For so the ingress
+# resolves the REAL client IP instead of stamping the APGW node IP on
+# X-Real-IP/X-Forwarded-For — otherwise every customer shares the 2 APGW IPs in
+# one app-level rate-limit bucket (mass rate-limiting after the new-APGW cutover).
+# CIDR scopes the XFF trust to the edge subnet (anti-spoof).
+rke2_ingress_proxy_real_ip_cidr: "10.135.9.0/24"
