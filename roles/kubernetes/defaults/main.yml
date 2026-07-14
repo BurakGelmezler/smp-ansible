@@ -50,6 +50,11 @@ rke2_cni: "cilium"
 
 # Ingress controller: nginx (RKE2 default), traefik, haproxy, none
 rke2_ingress_controller: "nginx"
+# SMP-29299 — when set to an edge/APGW subnet CIDR, the ingress trusts that hop's
+# X-Forwarded-For and resolves the real client IP (use-forwarded-headers=true). Empty
+# (default) = off, so environments without a fronting edge are unchanged. Set per-env
+# in customers/<env>/group_vars/all/main.yml.
+rke2_ingress_proxy_real_ip_cidr: ""
 
 # Container runtime (RKE2 ships containerd embedded)
 rke2_container_runtime_endpoint: "unix:///run/k3s/containerd/containerd.sock"

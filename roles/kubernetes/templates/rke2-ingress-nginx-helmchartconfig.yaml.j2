@@ -53,6 +53,18 @@ spec:
       kind: DaemonSet
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+{% if rke2_ingress_proxy_real_ip_cidr | default('') | length > 0 %}
+      # SMP-29299 (2026-07-12 prod incident) — trust the APGW/edge X-Forwarded-For so the ingress
+      # resolves the REAL client IP. With use-forwarded-headers=false (default) the ingress stamps
+      # its own connection source (the APGW node IP, e.g. 10.135.9.50/51) onto X-Real-IP /
+      # X-Forwarded-For, so every customer collapses onto the 2 APGW IPs and shares ONE app-level
+      # rate-limit bucket → mass rate-limiting after the new-APGW cutover. proxy-real-ip-cidr scopes
+      # the XFF trust to the edge subnet (anti-spoof). Only rendered where an APGW/edge fronts the
+      # ingress (rke2_ingress_proxy_real_ip_cidr set in customers/<env>/group_vars).
+      config:
+        use-forwarded-headers: "true"
+        proxy-real-ip-cidr: "{{ rke2_ingress_proxy_real_ip_cidr }}"
+{% endif %}
       tolerations:
         - key: "node-role.kubernetes.io/control-plane"
           operator: "Exists"
