@@ -106,7 +106,7 @@ $sharedGroups = @(
     }
 )
 # Swagger OAuth auto-login bookmarklet (paste in address bar after Swagger UI loads)
-$swaggerBookmarklet = "javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','Eu7lEi(f');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','568eafb4663c4c728a01b3d400e9a58a')})();"
+$swaggerBookmarklet = "javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','<REDACTED — rotate>');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','<REDACTED — rotate>')})();"
 
 # --- Chrome bookmark generation (cross-platform: macOS/Windows) ---
 function Get-ChromeBookmarksPath {

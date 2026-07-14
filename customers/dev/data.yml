@@ -107,8 +107,11 @@ all:
           oracle_listener_port: 1521
       vars:
         # Oracle PKI wallet password complexity: 8+ char + alpha + (num | special)
-        oracle_wallet_password: "DevOracle2027!"
-        oracle_sys_password: "DevOracle2027!"
+        # Gerçek parolalar Vault'ta (vault_oracle_*). secret-cleanup 2026-07-07:
+        # plaintext override kaldırıldı; tanımlı değilse rol default'u 'changeme'ye
+        # düşer ve runtime assert guard fail verir (roles/common assert-secrets).
+        oracle_wallet_password: "{{ vault_oracle_wallet_password | default('changeme') }}"
+        oracle_sys_password: "{{ vault_oracle_sys_password | default('changeme') }}"
 
     # --- Optional: IBM MQ ---
     ibmmq:

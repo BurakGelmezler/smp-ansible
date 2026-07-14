@@ -8,7 +8,7 @@
 ### 1. Vault `vm_root` — yeni cluster entry'leri yeni IP'lere güncellendi
 Eski hali: `prd-y-psql-01/02/03` → `.177-179` (LSAPP-BLTPGR), `prd-y-etcd-01/02/03` → `.155-157` (LSAPP-BLTETC) — hepsi STALE.
 **Yapılan:** eski içerik `vm_root/lsapp-bltpgr-01/02/03` + `lsapp-bltetc-01/02/03`'e arşivlendi; `prd-y-psql-*` → `.211/.212/.213`, `prd-y-etcd-*` → `.214/.215/.216` olarak güncellendi.
-**Erişim notu (önemli):** Yeni node'larda **root SSH password-login KAPALI** — erişim `thor / SyW91_467tc + sudo`. vm_root entry'lerine `ssh_user=thor`, `ssh_password=...`, `root_password=''` + açıklama notu yazıldı (eski `root_password` şeması yeni node'lara uymuyor — vm_root tüketicileri root yerine thor+sudo kullanmalı).
+**Erişim notu (önemli):** Yeni node'larda **root SSH password-login KAPALI** — erişim `thor / <REDACTED — rotate> + sudo`. vm_root entry'lerine `ssh_user=thor`, `ssh_password=...`, `root_password=''` + açıklama notu yazıldı (eski `root_password` şeması yeni node'lara uymuyor — vm_root tüketicileri root yerine thor+sudo kullanmalı).
 
 ### 2. Vault `sql_admin` parolası — yeni cluster postgres'e güncellendi  *(kritik fix)*
 Eski hali: `sql_admin.password` = ESKİ cluster postgres parolası → yeni cluster'da postgres-superuser login FAIL.

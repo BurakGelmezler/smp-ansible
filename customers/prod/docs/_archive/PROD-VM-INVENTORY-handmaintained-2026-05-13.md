@@ -55,7 +55,7 @@ Bu listede olmayan hiçbir VM'e dokunulmaz, hiçbir komut (read-only dahil) çal
 ## 0. Ansible-Vault Password
 
 ```
-Password: 2fzVP5LwVmI78EyIQkpR
+Password: <REDACTED — rotate>
 File:     ~/.config/ansible/prod-vault-pass (operator Mac, chmod 600)
 ```
 
@@ -89,14 +89,14 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 
 | VM Adı | Hedef OS Hostname | Mevcut OS Hostname | IP | vCPU | RAM | Role | SSH root (post-bootstrap) | SSH thor (post-bootstrap) |
 |--------|--------------------|---------------------|-----|------|-----|------|---------------------------|---------------------------|
-| PRD-Y-KUBM-01 | prd-y-kubm-01 | PRD-Y-KUBM-01 | 10.51.165.161 | 4  | 16 GB | master,etcd | `0K2Pv8QsRseo96PSVN` | `ZseAXO0w38QIP8L2hS` |
-| PRD-Y-KUBM-02 | prd-y-kubm-02 | PRD-Y-KUBM-02 | 10.51.165.162 | 4  | 16 GB | master,etcd | `YFQAgrjpVAlde9CCVk` | `xTCB5LF6DOUI6iCP5g` |
-| PRD-Y-KUBM-03 | prd-y-kubm-03 | prd-y-kubm-03 (OK) | 10.51.165.168 | 4  | 16 GB | master,etcd | `Ou0XmhSKXjSeZM8csG` | `7yvFNDQtYkW5ri6vIH` |
-| PRD-Y-KUBW-01 | prd-y-kubw-01 | PRD-Y-KUBW-01 | 10.51.165.163 | 16 | 64 GB | worker | `lKSWJS8nSHL3P8qScC` | `fAQg4msUsnKbCIXwh8` |
-| PRD-Y-KUBW-02 | prd-y-kubw-02 | PRD-Y-KUBW-02 | 10.51.165.164 | 16 | 64 GB | worker | `ytpfl09tTPyZ51vsci` | `MgJUKba36N2Nqs46Rh` |
-| PRD-Y-KUBW-03 | prd-y-kubw-03 | PRD-Y-KUBW-03 | 10.51.165.165 | 16 | 64 GB | worker | `yHdBWGrulp1EoVuDZj` | `eSTeyp7a7o9wavc8uy` |
-| PRD-Y-KUBW-04 ✅ | prd-y-kubw-04 | prd-y-kubw-04 (reprovisioned 2026-05-02) | 10.51.165.166 | 16 | 64 GB | worker | `HUWHimTK1ZneWarNUF` | `Tp2XZSrVSk0MxcGrEV` |
-| PRD-Y-KUBW-05 | prd-y-kubw-05 | prd-y-kwrk-05 | 10.51.165.169 | 16 | 64 GB | worker | `9BTSL4uL6L7YKtRSBS` | `xxNoNA8y0sAzGHcxg1` |
+| PRD-Y-KUBM-01 | prd-y-kubm-01 | PRD-Y-KUBM-01 | 10.51.165.161 | 4  | 16 GB | master,etcd | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBM-02 | prd-y-kubm-02 | PRD-Y-KUBM-02 | 10.51.165.162 | 4  | 16 GB | master,etcd | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBM-03 | prd-y-kubm-03 | prd-y-kubm-03 (OK) | 10.51.165.168 | 4  | 16 GB | master,etcd | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBW-01 | prd-y-kubw-01 | PRD-Y-KUBW-01 | 10.51.165.163 | 16 | 64 GB | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBW-02 | prd-y-kubw-02 | PRD-Y-KUBW-02 | 10.51.165.164 | 16 | 64 GB | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBW-03 | prd-y-kubw-03 | PRD-Y-KUBW-03 | 10.51.165.165 | 16 | 64 GB | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBW-04 ✅ | prd-y-kubw-04 | prd-y-kubw-04 (reprovisioned 2026-05-02) | 10.51.165.166 | 16 | 64 GB | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-KUBW-05 | prd-y-kubw-05 | prd-y-kwrk-05 | 10.51.165.169 | 16 | 64 GB | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
 
 > Post-bootstrap pwd'ler `host_vars/<host>.yml`'da vault-encrypted. Geçici kurulum pwd'si: `Prd@12Odc2026rAssa!!`.
 > **Hostname rename listesi (6 host):**
@@ -110,9 +110,9 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | /mnt/data | OS | Kernel | SSH root (post-bootstrap) | SSH thor (post-bootstrap) |
 |----|-------------|-----|------|-----|---------|-----------|-----|--------|---------------------------|---------------------------|
-| PRD-Y-SWFS-01 | prd-y-swfs-01 | 10.51.165.184 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `AEF7TRg6syGGVkYzvY` | `UZmtUDCRl27L2o9qCy` |
-| PRD-Y-SWFS-02 | prd-y-swfs-02 | 10.51.165.185 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `oVAi2HVLVpLGJ25pqw` | `ZShJhQIHhBfxC4KNMn` |
-| PRD-Y-SWFS-03 | prd-y-swfs-03 | 10.51.165.186 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `lLk057yB8ggP6lP60a` | `os1rRo6vluS2oTNIWa` |
+| PRD-Y-SWFS-01 | prd-y-swfs-01 | 10.51.165.184 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-SWFS-02 | prd-y-swfs-02 | 10.51.165.185 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-SWFS-03 | prd-y-swfs-03 | 10.51.165.186 | 8 | 8 GB | 48G xfs LVM | 100G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
 
 > Şifreler `vm-bootstrap.yml` çalıştırıldıktan sonra geçerli olur. Mevcut geçici root pwd: `Prd@12Odc2026rAssa!!` (vm-bootstrap ile değiştirilecek).
 > **Servis:** SeaweedFS dağıtık (replication=001) — master+volume+filer+s3 her node'da. Ports: 9333/8080/8888/8333.
@@ -123,8 +123,8 @@ Mevcut OS hostname'lerinin **5'i UPPERCASE** + 1'i `prd-y-kwrk-05` (kwrk → kub
 
 | VM | OS Hostname | IP | vCPU | RAM | OS Disk | OS | Kernel | SSH root (post-bootstrap) | SSH thor (post-bootstrap) |
 |----|-------------|-----|------|-----|---------|-----|--------|---------------------------|---------------------------|
-| PRD-Y-APGW-01 | prd-y-apgw-01 | 10.135.9.50 | 4 | 4 GB | 96G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `xTtj60pM9tTpW5yEo5` | `uUBLfSlHpCL0e2dq2z` |
-| PRD-Y-APGW-02 | prd-y-apgw-02 | 10.135.9.51 | 4 | 4 GB | 96G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `ElizI5JkW7nPyqPmvc` | `rc7tAX5RyzkR2cEX4U` |
+| PRD-Y-APGW-01 | prd-y-apgw-01 | 10.135.9.50 | 4 | 4 GB | 96G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-Y-APGW-02 | prd-y-apgw-02 | 10.135.9.51 | 4 | 4 GB | 96G ext4 LVM | Rocky 9.7 | 5.14.0-611.49.1 | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
 
 > Şifreler `vm-bootstrap.yml` sonrası. Geçici root pwd: `Prd@12Odc2026rAssa!!`.
 > Public LB üstte (`45.145.21.168`) → APGW arası keepalived **kapalı**.

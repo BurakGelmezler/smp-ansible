@@ -76,7 +76,7 @@ curl -k -u elastic:$KIBANA_PASS \
 ## Kibana'da görüntüle
 
 1. Kibana: `http://10.111.73.71:30602`
-2. User: `elastic` / `EoJhPgUpRLeDItNenk80tWOD` (ya da güncel ECK rotated)
+2. User: `elastic` / `<REDACTED — rotate>` (ya da güncel ECK rotated)
 3. **Discover** → "Create index pattern"
 4. Pattern: `filebeat-kumomta-*`
 5. Time field: `@timestamp`

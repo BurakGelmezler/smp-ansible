@@ -404,7 +404,7 @@ items:
     uid: 7fd65fe6-1283-4a1d-bf73-f7d373147b15
 - apiVersion: v1
   data:
-    .dockerconfigjson: eyJhdXRocyI6eyJyZWdpc3RyeS5naXRsYWIuY29tIjp7InVzZXJuYW1lIjoiZ3JvdXBfNzQzODU0NjJfYm90XzlkZjFiMmIzNDllNGUxMThiNWJhNTVkNDk3NzljNjZiIiwicGFzc3dvcmQiOiJnbHBhdC03U1lNTE9xT2JDekVlckc0N3VFMXNXTTZNUXB2T2pFS2RUcG5hRFZpZGc4LjAxLjE3MGVqNHN1NyIsImF1dGgiOiJaM0p2ZFhCZk56UXpPRFUwTmpKZlltOTBYemxrWmpGaU1tSXpORGxsTkdVeE1UaGlOV0poTlRWa05EazNOemxqTmpaaU9tZHNjR0YwTFRkVFdVMU1UM0ZQWWtONlJXVnlSelEzZFVVeGMxZE5OazFSY0haUGFrVkxaRlJ3Ym1GRVZtbGtaemd1TURFdU1UY3daV28wYzNVMyJ9fX0=
+    .dockerconfigjson: <REDACTED — rotate>
   kind: Secret
   metadata:
     creationTimestamp: "2026-04-03T14:20:01Z"
@@ -586,7 +586,7 @@ items:
   type: helm.sh/release.v1
 - apiVersion: v1
   data:
-    aka.sm.private.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUV2UUlCQURBTkJna3Foa2lHOXcwQkFRRUZBQVNDQktjd2dnU2pBZ0VBQW9JQkFRQ3Y1SlhlaGI1NVJodUcKVXVwdlpZSlNVQXQxL1ZFaVdNRCt5YjVuY2JTRXVZZktyaUk5NGhJbTJ0Q3V0Uk05U21LbTBnMXJvWjM4WU1WRAo3UUJRUHFNU1RMVnlVR0twN2JneVdGZXIyblNzZ3QyM2VwSVR6ZEMwSVN2eXh5bTJWWDRCK3c3ZTNvYmNCSnpoCkVIeklCTVVPNjFPNnJaQW4zRGRqUDlES1ZQZWd0TGlRL2NLTElwMmdTdUVObStsTG9BcjFyL0plT2NlcDR2eTIKYmhIZFQyblBwYVljTncySHU1YnBiYUdrcmtlZEtub3RMZ2FybzA5Yy9QWWd1M0NPaTVIU1dQdUUrVXFGTTRhRAppU1ROWDVZdUF4NTgvSmJxYTRCVkozd25hMUEySjVSMDl6TTMxN2E2L3VxOVVpRTlLc29Ja0xIeTR3T3FrMi9WCk14b1NoZ3RQQWdNQkFBRUNnZ0VBRjNGejAzdzg2NlNwOU5NUlRFdnZFakhPb3BPNE5YS01pb2p3dCtYWG13Y0YKV210YUdmMjEwS0x0R2I2b1NVek83WkFQMmk2K0dVMzc0aUZHU2tFRzhyWHhvR3o4QnMwRElMRlY3TGIwUWxmbQpNdGNES0RZNnk2bjQxYnRiZG1JRSs1WkVJRXFhd1RGYmlCaHVvU2x0bFo3M2dta3hUa3dUYW5HRGVRR0R5RkhhCnVFM0xjUlEzVWg0NStCbklsazVQQ1N3N3FUeE9DaWIrUHlBWWxJL1NueGQ4U2xPRWV1Z0tSdHFuTEltM1FycisKejd6eVVRMWMrRkRHcmtza3grOFZMTUdBUFNwMnZSaDM5eXEvRXR4NlJGZnBpV1hDMU1xdklFRWp6NkluMGQwWApyVlJNUUVkYzF3dEdaQTF4cHNZWC9hdGcyaHB4ZnpEN1NFeG9PclVrWFFLQmdRRFh2bEs4cnFVVGlWemRZNlc2Ck5wRE1qUmFFandnMHZTdUZmMFp2Y0x6Q1lTRFNBTkJCZmJSZHcyMHdqdHFSREZ0UjhOalZic1F2cTg4NFNsNC8KYWRaSDNJNnovQm5XTkhMRDN0eFYyNDhwTnVtMHhWYmRyMEEzcXoyUTBPaGU3QkdpZ1c0eDhmZHlYM00xTEdBdQozU0VxWWlWalp3c1R4cWdKc01Yc1dsSEJVd0tCZ1FEUXRxeDA2R3lDY2U4MVlCQms5Ump2U0ZhTEZzSi9ueXY0Ci9NL3NwdERERDlUZk91T0lUUXpORUZoZjREc2Jrbm9sODl5QUtNTFV5bGpVUjhMNHJLcTBueEFUa2xrWmlzZ1EKNURrYzlFeUlBSTQ3cVI4Vi83M3NkVFhVYjM5Ynl6MFc3akp0VEw3VCsrR1pHN3phdGwzaGo1RlVEOE81NzNGcwp5L2cwYzc2aWxRS0JnUUNoZTRXMlVRcWlhdWlsbFZhUTRSTFU2SzM0SG85SDJtaGZEZnNNb3RmR3JxakFSM2VaCjdaczVxM05wS3lRUithdkkwM3VabGNVbTRYVERiM2JJQkZJdGk3c01vU0E5b3hoYjM4NFFQYjBVWGxQanlPblMKR01ENmFpUTA1d2xuTTArbjBUVklFUkxqK3VuaTNRcEpTWjd2ZUhML3lqc1NYRm1lbDBBdVB4UituUUtCZ0JnOApQZ1pOUHR4ZTBvSUdKNkV4ZkxXOFZxQk1Ba1hEZTkycnJaRXpSYWFBM2gwVnYzb0NTR3cvYTZPbWEvYWxxWjFpCmxjWWo5WXV6KzJDYS9KN1huZkxmVFlTWVI5UlpjeVhTK25iTVAxN0RnY0NYd001VEpnQ2hFNkVaV1ZhVllRQ2EKcEN4Zzd2KzZqZFd6ak5od3VMSUtjN3VwSVBja1FLMTdlZFROWStPSkFvR0FUVVExUlh5RVprMjFQenRQWm93YwpVcndPKzFsVUp4NXlmVzU0aWdTY2FPZWxZbWVrR3VUOWVXa2s0UmlvazlMQ0g4U3BQUEZmekVWcXVZQkRIRFFPCkNENkpyKzYxSFFFQzRyT3pkck15d3MwZmhJNGhhT0E5Y3BZK0NQYnBkVU0rdkdaQW5PZTJiL2dZWkdhb2pnU1oKV3VYQzRvZDVFVzdNZUZTMksxZGtWTHc9Ci0tLS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K
+    aka.sm.private.key: <REDACTED — rotate>
   kind: Secret
   metadata:
     annotations:
@@ -600,14 +600,14 @@ items:
   type: Opaque
 - apiVersion: v1
   data:
-    redis-password: Y296YXZBd0VqaWNEcmVlZXpIMEQ=
-    smpmta-ui-password: YktjQ2FqWlFaNVVJQkQyQXF5dWZB
+    redis-password: <REDACTED — rotate>
+    smpmta-ui-password: <REDACTED — rotate>
     smpmta-ui-username: YWRtaW4=
   kind: Secret
   metadata:
     annotations:
       kubectl.kubernetes.io/last-applied-configuration: |
-        {"apiVersion":"v1","data":{"redis-password":"Y296YXZBd0VqaWNEcmVlZXpIMEQ=","smpmta-ui-password":"YktjQ2FqWlFaNVVJQkQyQXF5dWZB","smpmta-ui-username":"YWRtaW4="},"kind":"Secret","metadata":{"annotations":{},"name":"smpmta-secrets","namespace":"smp-mta"},"type":"Opaque"}
+        {"apiVersion":"v1","data":{"redis-password":"<REDACTED — rotate>","smpmta-ui-password":"<REDACTED — rotate>","smpmta-ui-username":"YWRtaW4="},"kind":"Secret","metadata":{"annotations":{},"name":"smpmta-secrets","namespace":"smp-mta"},"type":"Opaque"}
     creationTimestamp: "2026-04-03T18:19:43Z"
     name: smpmta-secrets
     namespace: smp-mta

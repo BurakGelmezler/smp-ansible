@@ -1,7 +1,8 @@
 {
   "_comment": "SmartMessage Infrastructure — server_ips.json",
-  "_usage":   "Her environment kendi connection/kubernetes/data_layer bloğunu taşır. IP sayısı deployment modunu belirler: 1 IP = basic (single node), 2+ IP = advanced (cluster/HA).",
+  "_usage":   "Her environment kendi kubernetes/data_layer bloğunu taşır. IP sayısı deployment modunu belirler: 1 IP = basic (single node), 2+ IP = advanced (cluster/HA).",
   "_inject":  "scripts/inject-inventory.sh [env] komutu bu dosyayı okuyarak inventory/*.yml dosyalarını otomatik oluşturur.",
+  "_SECURITY": "BU DOSYA SADECE IP/HOST REFERANSIDIR — PAROLA/TOKEN/CREDENTIAL YAZMAYIN. Root/become parolaları ve tüm sırlar Ansible Vault (customers/<env>/group_vars/all/vault.yml, host_vars/*.yml) veya kurumsal password manager'da tutulur; asla plaintext olarak burada değil. (secret-cleanup 2026-07-07: eski connection blokları kaldırıldı.)",
 
   "global_vars": {
     "_comment": "group_vars/all.yml'e yazılacak ortak değişkenler — tüm env'ler için geçerli. DNS/dns_search ORTAM BAZINDA değişir, burada tanımlanmaz (inventory/<env>/data.yml all.vars veya inventory/customers/<x>/group_vars/all/main.yml içinde tanımla).",
@@ -12,11 +13,6 @@
 
     "prod": {
       "_comment": "ZRH Production — envanter tablosundan alındı (2026-04-16)",
-      "connection": {
-        "ansible_user":            "root",
-        "ansible_password":        "Odc123456!",
-        "ansible_become_password": "Odc123456!"
-      },
       "kubernetes": {
         "control_plane_endpoint": "192.168.74.40:6443",
         "masters": [
@@ -82,11 +78,6 @@
 
     "test": {
       "_comment": "Test ortamı — her servis tek node (basic mod otomatik seçilir). IP'leri kendi test VM'lerinizle güncelleyin.",
-      "connection": {
-        "ansible_user":            "root",
-        "ansible_password":        "Odc123456!",
-        "ansible_become_password": "Odc123456!"
-      },
       "kubernetes": {
         "control_plane_endpoint": "10.0.0.10:6443",
         "masters": [

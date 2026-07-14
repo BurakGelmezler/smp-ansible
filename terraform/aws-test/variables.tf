@@ -44,9 +44,8 @@ variable "ssh_public_key" {
 }
 
 variable "root_password" {
-  description = "Root password set via cloud-init so vm-bootstrap.yml can SSH as root initially (matches server_ips.json connection). Throwaway test value."
+  description = "Root password set via cloud-init so vm-bootstrap.yml can SSH as root initially. NO DEFAULT — set via TF_VAR_root_password env or terraform.tfvars (do not commit a real value). secret-cleanup 2026-07-07: eski plaintext default kaldırıldı (prod root parolasıyla aynıydı)."
   type        = string
-  default     = "Odc123456!"
   sensitive   = true
 }
 

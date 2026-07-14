@@ -125,3 +125,10 @@ ibmmq_nofile_limit: 65536
 ibmmq_firewall_ports:
   - "{{ ibmmq_listener_port }}/tcp"
   - "{{ ibmmq_web_console_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+ibmmq_required_secret_vars:
+  - ibmmq_keystore_password
+  - ibmmq_admin_password
+  - ibmmq_app_password

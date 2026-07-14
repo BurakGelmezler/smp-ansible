@@ -44,13 +44,13 @@ else
     fail "Service postgresql-17 is NOT running"
 fi
 
-if PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();" 2>/dev/null | grep -q "t"; then
+if PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();" 2>/dev/null | grep -q "t"; then
     pass "PostgreSQL TLS connection verified"
 else
     info "PostgreSQL TLS check - connection may not use SSL"
 fi
 
-if PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "
+if PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "
   CREATE TABLE IF NOT EXISTS _validation_test (id serial PRIMARY KEY, val text, ts timestamp DEFAULT now());
   INSERT INTO _validation_test (val) VALUES ('basic-test-$(date +%s)');
 " 2>/dev/null; then
@@ -59,14 +59,14 @@ else
     fail "PostgreSQL WRITE failed"
 fi
 
-PG_READ=$(PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -t -c "SELECT count(*) FROM _validation_test;" 2>/dev/null | tr -d ' ')
+PG_READ=$(PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -t -c "SELECT count(*) FROM _validation_test;" 2>/dev/null | tr -d ' ')
 if [ "$PG_READ" -ge 1 ] 2>/dev/null; then
     pass "PostgreSQL READ successful (${PG_READ} rows)"
 else
     fail "PostgreSQL READ failed"
 fi
 
-PGPASSWORD='TestPg2026!' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "DROP TABLE IF EXISTS _validation_test;" 2>/dev/null
+PGPASSWORD='<REDACTED — rotate>' /usr/pgsql-17/bin/psql -h $HOST -U postgres -p 5432 -c "DROP TABLE IF EXISTS _validation_test;" 2>/dev/null
 
 # ----- MongoDB -----
 section "MongoDB 8.0 (port 27017)"

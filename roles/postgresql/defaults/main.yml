@@ -162,3 +162,9 @@ postgresql_firewall_ports:
 
 # Service
 postgresql_service_name: "postgresql-{{ postgresql_version }}"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+postgresql_required_secret_vars:
+  - postgresql_admin_password
+  - postgresql_replication_password

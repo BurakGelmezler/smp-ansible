@@ -159,3 +159,8 @@ rabbitmq_firewall_ports:
   - "15692/tcp"     # prometheus metrics (rabbitmq_prometheus plugin)
   - "4369/tcp"      # epmd
   - "25672/tcp"     # inter-node communication
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+rabbitmq_required_secret_vars:
+  - rabbitmq_admin_password

@@ -1,0 +1,34 @@
+# =============================================================================
+# gitleaks konfigurasyonu — CI secret-scan kapisi (.github/workflows/lint.yml)
+# =============================================================================
+# Varsayilan gitleaks kural setini kullanir (useDefault=true) ve repo'ya ozgu
+# yanlis-pozitifleri allowlist'ler. Yeni bir gercek secret bulundugunda burayi
+# GENISLETME — secret'i vault'a tasi / redakte et. Allowlist sadece:
+#   - certs/            : repo ile dagitilan deployment sertifikalari (static
+#                         cert_provider bunlari kopyalar). Private key'ler dahil;
+#                         rotasyon ayri takip edilir (bkz. PR govdesi).
+#   - *vault.yml / host_vars : ansible-vault ile SIFRELI dosyalar ($ANSIBLE_VAULT)
+#   - <REDACTED — rotate> / <TOKEN> / BURAYA_SIFRE_GIR : acik placeholder'lar
+#
+# Lokal calistirma (CI ile ayni):
+#   gitleaks dir . --config .gitleaks.toml --no-banner
+# =============================================================================
+
+title = "smp-ansible gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "smp-ansible repo allowlist"
+paths = [
+  '''^certs/''',                        # dagitilan deployment sertifikalari (public + sandbox/prod)
+  '''(^|/)group_vars/all/vault\.yml$''', # ansible-vault sifreli
+  '''(^|/)host_vars/[^/]+\.ya?ml$''',    # ansible-vault sifreli per-host
+]
+regexes = [
+  '''<REDACTED — rotate>''',            # redakte edilmis secret
+  '''<TOKEN>''',                        # ornek/placeholder token
+  '''BURAYA_SIFRE_GIR''',               # doldurulmamis placeholder
+]
+regexTarget = "line"

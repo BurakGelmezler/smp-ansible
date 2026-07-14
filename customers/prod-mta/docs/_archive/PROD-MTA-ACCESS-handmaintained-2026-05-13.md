@@ -34,7 +34,7 @@
 3. ~~Tek master, kube-vip yok~~ — 2026-05-13 3-master + kube-vip aktif
 4. DKIM private key off-cluster backup (Vault'ta var, ek physical backup)
 5. ~~Filebeat / Fluent Bit kurulmadı~~ — 2026-05-12 kuruldu
-6. kubm-02, kubm-03, kubw-04 root/thor password rotation (`Odc123456!` placeholder)
+6. kubm-02, kubm-03, kubw-04 root/thor password rotation (`<REDACTED — rotate>` placeholder)
 7. DKIM DNS TXT record (`dkim._domainkey.aka.sm`) — Orçun task
 
 ---
@@ -46,7 +46,7 @@
 | Dış URL (NodePort) | `http://10.111.73.10:30820` (kube-vip VIP, her node'dan) |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Namespace | `smp-secret` |
-| **Root Token (no expiry)** | `hvs.RsmuUSrDIqPfDU8neRmt29wl` (mirror at `smp/system/root_token`) |
+| **Root Token (no expiry)** | `hvs.<REDACTED — rotate>` (mirror at `smp/system/root_token`) |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** — Longhorn PVC (data 10Gi + audit 5Gi her pod) |
 | Topology | vault-0/1/2 (leader değişebilir, kube-vip API VIP üstünden erişim) |
@@ -63,11 +63,11 @@
 
 | # | Key (b64) |
 |---|-----------|
-| 1 | `R2Zk4TQtZ1xysnKNglLLEyupjUTsvXDqZDFb7cLFtWlZ` |
-| 2 | `LhW/Ga1kiUDv61EbGUV5LHLJ/aZ7tWcxoaFiMDGpHfqD` |
-| 3 | `tfjqgwLwhoPbHYc6RqM9PmlPR0Pe+xSFcze7IEvgpp9d` |
-| 4 | `pyOMJrdDNPIzBg3303Qwc6Cl7O7cyMBXyVOsR9W5j44G` |
-| 5 | `tT/gtw93oKqSsX9tLNGK6/YZ/bynQnBmx1zIjv020LMY` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 ### Vault Seed Paths (mevcut entry'ler)
 
@@ -86,9 +86,9 @@
 | infrastructure | `smp/infrastructure/alertmanager_ilert` | iLert Prometheus webhook URL |
 | infrastructure | `smp/infrastructure/vm_root/prd-x-{kubm-01,02,03,kubw-01..05}` | per-VM root + thor passwords (8 host) |
 | infrastructure | `smp/infrastructure/ssh_keys/prod_thor` | Cluster SSH ed25519 private+public key |
-| admin_ui | `smp/admin_ui/grafana` | admin:`PrdMta2026!Grafana` |
+| admin_ui | `smp/admin_ui/grafana` | admin:`<REDACTED — rotate>` |
 | admin_ui | `smp/admin_ui/elasticsearch` | elastic:ECK-rotated |
-| admin_ui | `smp/admin_ui/smpmta_console` | mgmt UI admin:`BKcCajZQZ5UIBD2Aqyufa` |
+| admin_ui | `smp/admin_ui/smpmta_console` | mgmt UI admin:`<REDACTED — rotate>` |
 
 ### Erişim örnekleri
 
@@ -96,7 +96,7 @@
 # UI: http://10.111.73.10:30820 (VIP) — root token ile login
 
 # CLI inside cluster:
-kubectl -n smp-secret exec vault-0 -- env VAULT_TOKEN=hvs.RsmuUSrDIqPfDU8neRmt29wl \
+kubectl -n smp-secret exec vault-0 -- env VAULT_TOKEN=hvs.<REDACTED — rotate> \
   vault kv get smp/data_layer/redis_mta
 
 # Unseal sonrası restart (sealed durumda):
@@ -239,8 +239,8 @@ Detay: `disaster-recovery/07-dns-ip-allocation.md`.
 | URL (dış) | `http://10.111.73.71:30880` |
 | URL (K8s) | `http://smp-mta-management.smp-mta.svc.cluster.local` |
 | Admin user | `admin` |
-| Admin password | `SmMta2027!Admin` |
-| Basic auth header | `Basic YWRtaW46U21NdGEyMDI3IUFkbWlu` |
+| Admin password | `<REDACTED — rotate>` |
+| Basic auth header | `Basic <REDACTED — rotate>` |
 | Image (chart hedefi) | `ghcr.io/smartmessage/smp-mta-management-api:dev-latest` (DEV ile aynı, GitHub Container Registry) |
 | Image (live cluster — eski) | `registry.gitlab.com/smartmessage/development-team/smp.mta.management-repo/smp-mta-management:dev-ab9da843` ⚠️ helm upgrade ile ghcr'ye geçer |
 | Pull secret (chart hedefi) | `github-imagepull` |
@@ -269,15 +269,15 @@ API endpoints:
 |-------|-------|
 | Service (cluster) | `dragonfly.smp-mta.svc.cluster.local:6379` |
 | Service (NodePort) | `10.111.73.71:31379` (her worker) |
-| Password | `cozavAwEjicDreeezH0D` |
-| Mgmt connection string | `dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false` |
+| Password | `<REDACTED — rotate>` |
+| Mgmt connection string | `dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false` |
 | PV pin | `prd-x-kubw-02` (`/data/dragonfly-persistent`, local PV 20Gi) |
 | Image | `docker.dragonflydb.io/dragonflydb/dragonfly:latest` |
 
 CLI:
 ```bash
 kubectl -n smp-mta exec -it deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D
+  redis-cli -a <REDACTED — rotate>
 
 # Tüm MTA key'leri
 KEYS mta:*
@@ -289,7 +289,7 @@ KEYS mta:*
 
 ```bash
 kubectl -n smp-mta exec deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D BGSAVE
+  redis-cli -a <REDACTED — rotate> BGSAVE
 
 # Snapshot dosyası: /data/dump.rdb (prd-x-kubw-02 host'ta /data/dragonfly-persistent/dump.rdb)
 ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.72 'sudo ls -la /data/dragonfly-persistent/'
@@ -314,7 +314,7 @@ scp prd-x-kubw-02:/tmp/dragonfly-*.tgz <secure-backup-location>/
 |-------|-------|
 | URL | `http://10.111.73.71:32080` |
 | Admin user | `admin` |
-| Admin password | `PrdMta2026!Grafana` (kube-prometheus-grafana secret) |
+| Admin password | `<REDACTED — rotate>` (kube-prometheus-grafana secret) |
 | Dashboards folder | `SmartMessage` |
 | Dashboards | **SmartMessage - MTA**, **SMP Dragonfly**, **Nginx API Gateway** (2026-05-11 chart kaynaktan apply) |
 
@@ -335,7 +335,7 @@ kubectl -n smp-observability get secret kube-prometheus-grafana \
 
 | URL | `http://10.111.73.71:30909` |
 | User | `elastic` |
-| Password (2026-05-11) | `EoJhPgUpRLeDItNenk80tWOD` |
+| Password (2026-05-11) | `<REDACTED — rotate>` |
 | Version | 8.18.0 |
 | Cluster health | yellow (single-node, replica yok — beklenen) |
 
@@ -525,7 +525,7 @@ kubectl -n smp-mta exec -it daemonset/smpmta -- kcli queue list
 ### Bir IP'yi pool'dan çıkar (acil — kötü reputation)
 ```bash
 # Dragonfly'dan sources içindeki entry'yi sil
-kubectl -n smp-mta exec -it deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' DEL 'mta:sources:src-200-205'
+kubectl -n smp-mta exec -it deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' DEL 'mta:sources:src-200-205'
 # Mgmt console UI'dan source_list + pool entries güncelle (alternatif)
 # kumomta hot-reload: DaemonSet restart
 kubectl -n smp-mta rollout restart daemonset/smpmta
@@ -533,7 +533,7 @@ kubectl -n smp-mta rollout restart daemonset/smpmta
 
 ### Email'i acil suppression
 ```bash
-kubectl -n smp-mta exec -it deploy/dragonfly -- redis-cli -a 'cozavAwEjicDreeezH0D' \
+kubectl -n smp-mta exec -it deploy/dragonfly -- redis-cli -a '<REDACTED — rotate>' \
   SADD mta:suppression_list 'user@example.com'
 # Lua policy SISMEMBER ile drop eder, restart gerekmez
 ```
@@ -553,7 +553,7 @@ ssh -i ~/.ssh/prod-mta-thor thor@10.111.73.71    # kubw-01
 |-------|-------|
 | Host | ESXi 82 (`10.111.109.82`) |
 | Web UI | `https://10.111.109.82/ui` |
-| Credentials | `root` / `odc1804!` |
+| Credentials | `root` / `<REDACTED — rotate>` |
 | vCenter | `https://10.111.109.150/sdk` |
 | vCenter user | `administrator@vsphere.local` / `Px6kTv8Yz1JsA/SM` |
 | Datacenter | `Doruk` |

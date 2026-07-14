@@ -50,6 +50,17 @@ DRY_RUN=false
 python3 -c "import json,sys; json.load(open('$JSON_FILE'))" 2>/dev/null \
   || error "server_ips.json geçersiz JSON: $JSON_FILE"
 
+# --------------------------------------------------------------------------
+# GÜVENLİK KAPISI (secret-cleanup 2026-07-07):
+# server_ips.json artık plaintext credential (connection.ansible_password /
+# ansible_become_password) TAŞIMIYOR — sırlar Ansible Vault / password
+# manager'da. Bu script ise inventory'ye gömülü parola üretmeye çalışır.
+# Credential kaynağı Vault'a taşınana kadar script'i bilerek durduruyoruz.
+# --------------------------------------------------------------------------
+if ! python3 -c "import json,sys; d=json.load(open('$JSON_FILE')); sys.exit(0 if any('connection' in e for e in d.get('environments',{}).values()) else 1)"; then
+  error "server_ips.json artık credential (connection bloğu) içermiyor — bu LEGACY script inventory'ye plaintext parola gömerdi. Root/become parolaları Ansible Vault (customers/<env>/group_vars/all/vault.yml) veya password manager'da. Script customers/<env>/ layout'una ve Vault-tabanlı credential'a migrate edilmeden ÇALIŞTIRILAMAZ. Inventory'yi elle güncelleyin."
+fi
+
 warn "LEGACY: bu script eski inventory/<env>/ layout'una yazar — customers/<env>/ migration'i yapilmadan kullanma (header'a bak)."
 info "Kaynak: $JSON_FILE"
 info "Hedef : $ANSIBLE_ROOT/inventory/"

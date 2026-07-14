@@ -29,7 +29,7 @@ KESTREL_ROLE="kestrel-app"
 KESTREL_CN="kestrel.sandbox.smp"
 KESTREL_SANS="kestrel,localhost,kestrel.smp.svc,kestrel.smp.svc.cluster.local,*.smp-api.svc.cluster.local,*.smp-worker.svc.cluster.local"
 CERT_TTL="2160h"  # 90 days
-PFX_PASSWORD="mvoK1e8klh34t9biSfDp"
+PFX_PASSWORD="<REDACTED — rotate>"
 
 # ---------------------
 # Pre-checks
@@ -54,7 +54,7 @@ fi
 if ! vault token lookup &>/dev/null; then
     echo "Vault token not set. Logging in..."
     echo "Run: vault login <token>"
-    echo "Dev token: hvs.7Jqv0brVm1HaZ6CduXqelNqE"
+    echo "Dev token: hvs.<REDACTED — rotate>"
     exit 1
 fi
 

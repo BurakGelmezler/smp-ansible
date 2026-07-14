@@ -21,8 +21,8 @@ grafanaDashboard:
   enabled: true
   namespace: smp-observability
 management:
-  dragonflyUrl: dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false
-  elasticPassword: EoJhPgUpRLeDItNenk80tWOD
+  dragonflyUrl: dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false
+  elasticPassword: <REDACTED — rotate>
   elasticUrl: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
   elasticUser: elastic
   enabled: true
@@ -34,7 +34,7 @@ management:
     tag: dev-ab9da843
   mtaApiUrl: http://smpmta-headless.smp-mta.svc.cluster.local:8000
   nodePort: 30880
-  probeAuth: Basic YWRtaW46U21NdGEyMDI3IUFkbWlu
+  probeAuth: Basic <REDACTED — rotate>
   replicas: 1
   resources:
     limits:

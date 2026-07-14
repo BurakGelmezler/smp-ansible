@@ -75,3 +75,8 @@ mssql_databases: []
 #     default_database: mydb
 #     roles: ["db_datareader", "db_datawriter"]
 mssql_logins: []
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+mssql_required_secret_vars:
+  - mssql_sa_password

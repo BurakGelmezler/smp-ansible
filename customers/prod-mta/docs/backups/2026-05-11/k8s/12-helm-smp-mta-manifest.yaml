@@ -4186,13 +4186,13 @@ spec:
         - name: Mta__TsaUrl
           value: "http://smpmta-tsa.$(POD_NAMESPACE).svc.cluster.local:8008"
         - name: Mta__DragonflyUrl
-          value: "dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false"
+          value: "dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false"
         - name: Mta__ElasticUrl
           value: "http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200"
         - name: Mta__ElasticUser
           value: "elastic"
         - name: Mta__ElasticPassword
-          value: "EoJhPgUpRLeDItNenk80tWOD"
+          value: "<REDACTED — rotate>"
         - name: Mta__ElasticIndex
           value: "smpmta-*,kumomta-*"
         resources:

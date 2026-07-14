@@ -461,18 +461,18 @@ ssh thor@10.111.73.72 sudo cat /data/dragonfly-persistent/dump.rdb \
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.RsmuUSrDIqPfDU8neRmt29wl` |
-| App Scoped Token (smp-app policy, 720h periodic, KV-RO) | `hvs.CAESINScp6ooEkrR_f8RIte9qt2JFoPE9Y3a3Z8FiARw3OekGh4KHGh2cy5tVEZoQWluN0tIYnFRYm9mY3ZaZlQxV3o` (mirror at `smp/system/app_token`; policy = KV-RO `smp/data/*` + `smp/metadata/*`; provisioned 2026-05-12 for parity with 4 envs) |
+| Root Token (no expiry) | `hvs.<REDACTED — rotate>` |
+| App Scoped Token (smp-app policy, 720h periodic, KV-RO) | `hvs.<REDACTED — rotate>` (mirror at `smp/system/app_token`; policy = KV-RO `smp/data/*` + `smp/metadata/*`; provisioned 2026-05-12 for parity with 4 envs) |
 
 ### Unseal Keys (5/3 Shamir)
 
 | # | Key |
 |---|-----|
-| 1 | `R2Zk4TQtZ1xysnKNglLLEyupjUTsvXDqZDFb7cLFtWlZ` |
-| 2 | `LhW/Ga1kiUDv61EbGUV5LHLJ/aZ7tWcxoaFiMDGpHfqD` |
-| 3 | `tfjqgwLwhoPbHYc6RqM9PmlPR0Pe+xSFcze7IEvgpp9d` |
-| 4 | `pyOMJrdDNPIzBg3303Qwc6Cl7O7cyMBXyVOsR9W5j44G` |
-| 5 | `tT/gtw93oKqSsX9tLNGK6/YZ/bynQnBmx1zIjv020LMY` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 Unseal flow (pod restart sonrası, herhangi 3 key yeter):
 ```bash

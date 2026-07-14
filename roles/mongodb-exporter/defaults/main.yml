@@ -28,3 +28,8 @@ mongodb_exporter_uri: "mongodb://{{ mongodb_exporter_db_user }}:{{ mongodb_expor
 
 mongodb_exporter_firewall_ports:
   - "{{ mongodb_exporter_port }}/tcp"
+
+# secret-cleanup 2026-07-07: runtime 'changeme' guard için sır listesi
+# (roles/common/tasks/assert-secrets.yml tarafından kontrol edilir).
+mongodb_exporter_required_secret_vars:
+  - mongodb_admin_password

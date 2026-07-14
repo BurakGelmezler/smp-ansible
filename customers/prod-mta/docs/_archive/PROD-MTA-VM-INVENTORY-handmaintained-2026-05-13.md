@@ -93,12 +93,12 @@ Cluster 2026-04-07'de Doruk DC ESXi 82'de yeniden kuruldu. 3-master HA + 5 worke
 
 | VM (vCenter) | OS Hostname | IP (ens192) | IP (ens224) | vCPU | RAM | OS Disk | Data Disk | Role | SSH root | SSH thor |
 |--------------|-------------|-------------|-------------|------|-----|---------|-----------|------|----------|----------|
-| PRD-X-KUBM-01 | prd-x-kubm-01 | 10.111.73.70 | — | 4 | 16 GB | 50G | — | master, etcd, control-plane | `Kx8nWz3rTp7mLv4B` | `Wn9kTz4rLx7mPv3B` |
-| PRD-X-KUBW-01 | prd-x-kubw-01 | 10.111.73.71 | 212.2.200.194 | 8 | 32 GB | 50G | 200G | worker (smpmta DS, smp-observability PV'leri) | `Tz9mLx4wRn7kVp3H` | `Rk4mWz8nTp3xLv7H` |
-| PRD-X-KUBW-02 | prd-x-kubw-02 | 10.111.73.72 | 212.2.200.195 | 8 | 32 GB | 50G | 200G | worker (**Dragonfly PV pin'li**) | `Hm3kWz8nTp4xRv7L` | `Tp7kLx9wRn3mVz4B` |
-| PRD-X-KUBW-03 | prd-x-kubw-03 | 10.111.73.73 | 212.2.200.196 | 8 | 32 GB | 50G | 200G | worker | `Vn7kTz4wRx9mLp3B` | `Lm8nWz3kTp9xRv4H` |
-| PRD-X-KUBW-04 | prd-x-kubw-04 | 10.111.73.74 | 212.2.200.197 | 8 | 32 GB | 50G | 200G | worker | `Rx4mWz8nTp7kLv3H` | `Nk7mTz4wRx9pLv3B` |
-| PRD-X-KUBW-05 | prd-x-kubw-05 | 10.111.73.75 | 212.2.200.198 | 8 | 32 GB | 50G | 200G | worker | `Lm8nTz3kTp9xRv4H` | `Wp3kTz7rLx9mNv4B` |
+| PRD-X-KUBM-01 | prd-x-kubm-01 | 10.111.73.70 | — | 4 | 16 GB | 50G | — | master, etcd, control-plane | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-X-KUBW-01 | prd-x-kubw-01 | 10.111.73.71 | 212.2.200.194 | 8 | 32 GB | 50G | 200G | worker (smpmta DS, smp-observability PV'leri) | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-X-KUBW-02 | prd-x-kubw-02 | 10.111.73.72 | 212.2.200.195 | 8 | 32 GB | 50G | 200G | worker (**Dragonfly PV pin'li**) | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-X-KUBW-03 | prd-x-kubw-03 | 10.111.73.73 | 212.2.200.196 | 8 | 32 GB | 50G | 200G | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-X-KUBW-04 | prd-x-kubw-04 | 10.111.73.74 | 212.2.200.197 | 8 | 32 GB | 50G | 200G | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
+| PRD-X-KUBW-05 | prd-x-kubw-05 | 10.111.73.75 | 212.2.200.198 | 8 | 32 GB | 50G | 200G | worker | `<REDACTED — rotate>` | `<REDACTED — rotate>` |
 
 > ⚠️ Tablodaki şifreler `host_vars/<host>.yml`'da plaintext yazılı — **commit öncesi ansible-vault encrypt edilmeli**.
 > ⚠️ Cluster zaten çalışıyor → şifre değişikliği yapılmaz, sadece referans için tabloda.
@@ -162,7 +162,7 @@ dummy0 IP partition tablosu (özet):
 |-------|-------|
 | ESXi Host | ESXi 82 (`10.111.109.82`) |
 | Web UI | `https://10.111.109.82/ui` |
-| Credentials | `root` / `odc1804!` (CLAUDE.md "VMware ESXi Hosts") |
+| Credentials | `root` / `<REDACTED — rotate>` (CLAUDE.md "VMware ESXi Hosts") |
 | CPU | 32x AMD EPYC 7502P |
 | Memory | 767.87 GB |
 | Storage | 18.09 TB |
@@ -197,7 +197,7 @@ Worker-only (kubw-01..05):
 Master-only (kubm-01):
 - **`/etc/rancher/rke2/config.yaml`** — tls-san, cni: cilium, disable-kube-proxy: true
 - **`/var/lib/rancher/rke2/server/manifests/rke2-cilium-config.yaml`** — Cilium HelmChartConfig override
-- **etcd snapshot:** Default policy (günde 1, son 5 saklanır) — `/var/lib/rancher/rke2/server/db/snapshots/`
+- **etcd snapshot:** Default policy (günde 1, son 5 saklanır) — `<REDACTED — rotate>`
 
 ---
 

@@ -11,7 +11,7 @@
 ## 0. Ansible-Vault Password
 
 ```
-Password: mGJsZdccfP3A3JBC
+Password: <REDACTED — rotate>
 File:     ~/.config/ansible/zurich-vault-pass (operator makinesinde, chmod 600)
 ```
 
@@ -160,7 +160,7 @@ vault.yml key: `vault_rke2_token`.
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://192.168.74.50:31443` (HTTP `:31843` → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | `uSHkS2QnUlAheEoP2qvUu9vY` (vault: `smp/admin_ui/rancher`; `kubectl -n cattle-system get secret rancher-admin-password -o jsonpath='{.data.password}' \| base64 -d`) |
+| Rancher | `https://192.168.74.50:31443` (HTTP `:31843` → HTTPS redirect) | `rancher.cattle-system:443` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/rancher`; `kubectl -n cattle-system get secret rancher-admin-password -o jsonpath='{.data.password}' \| base64 -d`) |
 | ArgoCD | `http://192.168.74.50:31180` (HTTPS `:31480`) | `argocd-server.smp-delivery:443` | `admin` | `QVBJrV-nkIdPmlgC` (initial-admin-secret; rotated post-bootstrap) |
 | RKE2 API | `https://192.168.74.50:6443` | - | - | mTLS via kubeconfig |
 | Longhorn UI | `http://192.168.74.50:32088` | `longhorn-frontend.longhorn-system:80` | - | noauth (internal) |
@@ -169,15 +169,15 @@ vault.yml key: `vault_rke2_token`.
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `ZrhProd2026!Grafana` (vault: `smp/admin_ui/grafana`) |
+| Grafana | `http://192.168.74.50:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/grafana`) |
 | Hubble UI | `http://192.168.74.50:31235` | `hubble-ui.kube-system:80` | - | noauth (Cilium flow visualization, eBPF-based L3/L4/L7 observability) |
 | Prometheus | `http://192.168.74.50:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
 | Alertmanager | ClusterIP only | `kube-prometheus-kube-prome-alertmanager.smp-observability:9093` | - | noauth |
-| Elasticsearch | `https://192.168.74.50:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `XWghHOr7yINctAdUNzEPlSxd` |
-| Kibana | `http://192.168.74.50:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `XWghHOr7yINctAdUNzEPlSxd` |
+| Elasticsearch | `https://192.168.74.50:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `<REDACTED — rotate>` |
+| Kibana | `http://192.168.74.50:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `<REDACTED — rotate>` |
 | Jaeger UI | `http://192.168.74.50:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
 | APM Server (agent endpoint) | `http://192.168.74.50:31200` | `apm-server.smp-observability:8200` | - | noauth (data ingestion) |
-| APM UI (Kibana) | `http://192.168.74.50:30602/app/apm` | same Kibana | `elastic` | `XWghHOr7yINctAdUNzEPlSxd` |
+| APM UI (Kibana) | `http://192.168.74.50:30602/app/apm` | same Kibana | `elastic` | `<REDACTED — rotate>` |
 | Uptime (Kibana) | `http://192.168.74.50:30602/app/uptime` | same | `elastic` | same |
 | Synthetics (Kibana) | `http://192.168.74.50:30602/app/synthetics` | same | `elastic` | same |
 | Logs (Kibana) | `http://192.168.74.50:30602/app/observability-logs-explorer` | same | `elastic` | same |
@@ -200,10 +200,10 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| HAProxy Stats | `http://192.168.74.50:30989/stats` | `haproxy.smp-ingress:8989` | `admin` | `ZrhH4pr0xyStats!2026` (vault: `smp/admin_ui/haproxy_stats`) |
-| HAProxy — PG Primary | `192.168.74.50:30502` | `haproxy.smp-ingress:5002` | `odc` | `zrh_odc_87439fd996ad60c8` |
-| HAProxy — PG Replica | `192.168.74.50:30503` | `haproxy.smp-ingress:5003` | `odc` | `zrh_odc_87439fd996ad60c8` |
-| HAProxy — RMQ NoSSL | `192.168.74.50:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `zrh_smp_f084b08aec61842c` |
+| HAProxy Stats | `http://192.168.74.50:30989/stats` | `haproxy.smp-ingress:8989` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/haproxy_stats`) |
+| HAProxy — PG Primary | `192.168.74.50:30502` | `haproxy.smp-ingress:5002` | `odc` | `<REDACTED — rotate>` |
+| HAProxy — PG Replica | `192.168.74.50:30503` | `haproxy.smp-ingress:5003` | `odc` | `<REDACTED — rotate>` |
+| HAProxy — RMQ NoSSL | `192.168.74.50:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `<REDACTED — rotate>` |
 | HAProxy — RMQ SSL | `192.168.74.50:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | same |
 | RabbitMQ Mgmt (NoSSL) | `http://192.168.74.50:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | same (DEV/UAT parite NodePort) |
 | RabbitMQ Mgmt (SSL) | `https://192.168.74.50:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | same (DEV/UAT parite NodePort) |
@@ -215,18 +215,18 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 
 | Component | External URL / Port | Host (VM) | User | Password |
 |-----------|---------------------|-----------|------|----------|
-| PostgreSQL (admin) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `postgres` | `xuW6H9HfEC7aLjSZSNr0DW5U` |
-| PostgreSQL (replication) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `replicator` | `FZ1LLZfQ4fTVvJ1CBfs7yyQl` |
-| PostgreSQL (app) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `odc` | `zrh_odc_87439fd996ad60c8` |
-| MongoDB (admin) | `192.168.74.23:27017` | MONG-01 primary | `admin` | `20qmQLGlzzedIEWD5Rrm3LVN` |
-| Redis (plain) | `192.168.74.26:6379` | RDIS-01 master | - | `Z5KIWiynIp0dXNYaDBjRGw62` |
+| PostgreSQL (admin) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `postgres` | `<REDACTED — rotate>` |
+| PostgreSQL (replication) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `replicator` | `<REDACTED — rotate>` |
+| PostgreSQL (app) | `192.168.74.20-22:5432` | PSQL-01/02/03 | `odc` | `<REDACTED — rotate>` |
+| MongoDB (admin) | `192.168.74.23:27017` | MONG-01 primary | `admin` | `<REDACTED — rotate>` |
+| Redis (plain) | `192.168.74.26:6379` | RDIS-01 master | - | `<REDACTED — rotate>` |
 | Redis (TLS) | `192.168.74.26:6380` | RDIS-01 master | - | same |
 | Redis Sentinel (plain) | `192.168.74.26-28:26379` | RDIS-01/02/03 | - | same |
 | Redis Sentinel (TLS) | `192.168.74.26-28:26380` | RDIS-01/02/03 | - | same |
-| RabbitMQ (admin) | `192.168.74.29:5672/5671` | RBMQ-01 | `admin` | `rhzpiRpAgXfvX1sL7HwExhDE` |
-| RabbitMQ (app) | `192.168.74.29-31:5672/5671` | RBMQ-01/02/03 | `smartmessage` | `zrh_smp_f084b08aec61842c` |
-| RabbitMQ Mgmt (direkt) | `http://192.168.74.29:15672` | RBMQ-01 | `admin` | `rhzpiRpAgXfvX1sL7HwExhDE` |
-| RabbitMQ Erlang cookie | - | RBMQ cluster shared | - | `NIUVCHTDRNDWDQTSIPMO` |
+| RabbitMQ (admin) | `192.168.74.29:5672/5671` | RBMQ-01 | `admin` | `<REDACTED — rotate>` |
+| RabbitMQ (app) | `192.168.74.29-31:5672/5671` | RBMQ-01/02/03 | `smartmessage` | `<REDACTED — rotate>` |
+| RabbitMQ Mgmt (direkt) | `http://192.168.74.29:15672` | RBMQ-01 | `admin` | `<REDACTED — rotate>` |
+| RabbitMQ Erlang cookie | - | RBMQ cluster shared | - | `<REDACTED — rotate>` |
 
 #### 6.6.1 RabbitMQ Enabled Plugins (3-node cluster, all nodes)
 
@@ -257,8 +257,8 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | SeaweedFS Master | `http://192.168.74.37:9333` | SWFS-01 | - | noauth |
 | SeaweedFS Volume | `http://192.168.74.37:8080` | SWFS-01 | - | noauth |
 | SeaweedFS Filer | `http://192.168.74.37:8888` | SWFS-01 | - | noauth |
-| SeaweedFS S3 (admin) | `http://192.168.74.37:8333` | SWFS-01 | `swfs_admin` | `tjyQ2Z48jDWgKVfzYNj3mJPmjpDRod` |
-| SeaweedFS S3 (app) | `http://192.168.74.37:8333` | SWFS-01 | `swfs_app` | `FmmY15vdU8iJAwGlZizqkfpYlSEvCp` |
+| SeaweedFS S3 (admin) | `http://192.168.74.37:8333` | SWFS-01 | `swfs_admin` | `<REDACTED — rotate>` |
+| SeaweedFS S3 (app) | `http://192.168.74.37:8333` | SWFS-01 | `swfs_app` | `<REDACTED — rotate>` |
 
 ---
 
@@ -270,9 +270,9 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 | Address (K8s internal) | `http://vault.smp-secret.svc.cluster.local:8200` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 | HA | 3 pod Raft cluster (`vault-0/1/2`) — `vault-0` active |
-| Root Token | `hvs.pwbnVphXxUUeg3olTAQoIZtR` (vault.yml::vault_root_token, no expiry; mirror at `smp/system/root_token`; **re-init #4 2026-05-11 — recovery from lost shamir keys**) |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIJR21ojLpSPF8CeIUeEDRYsiOsOreMVl5u7qBGqLQJWNGh4KHGh2cy5Nc1ZPa1F6eGxGQmFJSGwwZFNoV1ZyZ1Y` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/zurich/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
-| Eski tokens (geçersiz — recovery sonrası rotate) | ~~`hvs.9xW0uGuI688mLS24IU1XIT9P`~~ (eski root), ~~`hvs.CAESIBZl8qLfUGTbYi1XDr9fC9zsAuJxnAlm794MzyXbDD55Gh4KHGh2cy5XTHdpa2sxaUZzSGpNTmFRbkJ2eXBFUHk`~~ (eski app token) |
+| Root Token | `hvs.<REDACTED — rotate>` (vault.yml::vault_root_token, no expiry; mirror at `smp/system/root_token`; **re-init #4 2026-05-11 — recovery from lost shamir keys**) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.<REDACTED — rotate>` (path: `smp/system/app_token`; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `customers/zurich/values/{smp-ui,_data-layer}.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update) |
+| Eski tokens (geçersiz — recovery sonrası rotate) | ~~`hvs.<REDACTED — rotate>`~~ (eski root), ~~`hvs.<REDACTED — rotate>`~~ (eski app token) |
 | Version | hashicorp/vault 1.21.4 |
 | Storage | Raft (Longhorn PVC: dataStorage 10Gi, auditStorage 5Gi) |
 | KV Engine | `smp/` (v2), path: `smp/prod/Prod_<Service>_<Role>` |
@@ -281,11 +281,11 @@ HAProxy internal service `haproxy.smp-ingress.svc.cluster.local` (SMP api/worker
 
 | # | Key |
 |---|-----|
-| 1 | `o/1vno5hrmzLElm90dgiWfgkCnvSeDDJCvoGWtHFJEXR` |
-| 2 | `DysU41ey5I4H9edyH0Pyzu9lek/HTmp+L4NCbi22kx1p` |
-| 3 | `2Vff8EbPwkODrVuC+nGG4T0ySuclE4pI8lTw8p4hngtH` |
-| 4 | `UzvjrpFVYuLiedNJ6rone6yEGKGipz3E9ohy2fxGj35h` |
-| 5 | `ruzhVHH6/13YphV1Ss1Q3y4V5wYIgnTAhM7VaMEjZHFT` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 ### PKI (Intermediate CA — apps pull client cert at startup)
 
@@ -299,8 +299,8 @@ Roles: data-server-only, data-cluster-svr-cli, data-client-only, ingress-tls, ke
 ### AppRole (pki-issue policy)
 
 ```
-role_id:    2a441bdf-4d3e-374b-68d8-02576034d4ea
-secret_id:  5ad0c07a-fabd-b1f3-7061-f30d3c05c4b0
+role_id:    <REDACTED — rotate>
+secret_id:  <REDACTED — rotate>
 policy:     pki-issue (capabilities=update on pki_int/issue/*)
 ```
 
@@ -332,18 +332,18 @@ smp/data/
 
 | Path | Key | Password | Açıklama |
 |------|-----|----------|----------|
-| `Prod_Sql_Default` | password | `zrh_odc_87439fd996ad60c8` | PostgreSQL DEFAULT (app user `odc` via HAProxy primary) |
-| `Prod_Sql_Replica` | password | `zrh_odc_87439fd996ad60c8` | PostgreSQL REPLICA (app user `odc` via HAProxy replica) |
-| `Prod_Sql_Common_Default` | password | `zrh_odc_87439fd996ad60c8` | PostgreSQL COMMON_DEFAULT |
-| `Prod_Sql_Common_Replica` | password | `zrh_odc_87439fd996ad60c8` | PostgreSQL COMMON_REPLICA |
-| `Prod_Mongo_Default` | password | `20qmQLGlzzedIEWD5Rrm3LVN` | MongoDB DEFAULT |
-| `Prod_Mongo_Audience` | password | `20qmQLGlzzedIEWD5Rrm3LVN` | MongoDB AUDIENCE |
-| `Prod_Mongo_History` | password | `20qmQLGlzzedIEWD5Rrm3LVN` | MongoDB HISTORY |
-| `Prod_Mongo_Permission` | password | `20qmQLGlzzedIEWD5Rrm3LVN` | MongoDB PERMISSION |
-| `Prod_Redis_Default` | password | `Z5KIWiynIp0dXNYaDBjRGw62` | Redis DEFAULT |
-| `Prod_Rabbit_Default` | password | `zrh_smp_f084b08aec61842c` | RabbitMQ DEFAULT (app user `smartmessage`) |
-| `Prod_Elastic` | password | `XWghHOr7yINctAdUNzEPlSxd` | Elasticsearch (elastic user) |
-| `Prod_S3_Default` | password | `tjyQ2Z48jDWgKVfzYNj3mJPmjpDRod` | SeaweedFS S3 admin |
+| `Prod_Sql_Default` | password | `<REDACTED — rotate>` | PostgreSQL DEFAULT (app user `odc` via HAProxy primary) |
+| `Prod_Sql_Replica` | password | `<REDACTED — rotate>` | PostgreSQL REPLICA (app user `odc` via HAProxy replica) |
+| `Prod_Sql_Common_Default` | password | `<REDACTED — rotate>` | PostgreSQL COMMON_DEFAULT |
+| `Prod_Sql_Common_Replica` | password | `<REDACTED — rotate>` | PostgreSQL COMMON_REPLICA |
+| `Prod_Mongo_Default` | password | `<REDACTED — rotate>` | MongoDB DEFAULT |
+| `Prod_Mongo_Audience` | password | `<REDACTED — rotate>` | MongoDB AUDIENCE |
+| `Prod_Mongo_History` | password | `<REDACTED — rotate>` | MongoDB HISTORY |
+| `Prod_Mongo_Permission` | password | `<REDACTED — rotate>` | MongoDB PERMISSION |
+| `Prod_Redis_Default` | password | `<REDACTED — rotate>` | Redis DEFAULT |
+| `Prod_Rabbit_Default` | password | `<REDACTED — rotate>` | RabbitMQ DEFAULT (app user `smartmessage`) |
+| `Prod_Elastic` | password | `<REDACTED — rotate>` | Elasticsearch (elastic user) |
+| `Prod_S3_Default` | password | `<REDACTED — rotate>` | SeaweedFS S3 admin |
 
 > **Admin-level (VM-direkt) erişim için KV'de kayıt yok** — PostgreSQL `postgres` superuser, MongoDB `admin`, RabbitMQ `admin`, SeaweedFS `swfs_admin` sadece `vault.yml` (ansible-vault) altında tutulur; uygulamalar bunları kullanmaz, sadece DBA/debug için.
 
@@ -498,8 +498,8 @@ nginx_tls_key_src:  "{{ playbook_dir }}/../certs/<customer-domain>/wildcard.key"
 | 2026-04-22 | v2.2 | Repo reorg: chart folder'ları namespace ile hizalandı (haproxy-chart→smp-ingress, sre-chart→smp-sre, vault-chart→smp-secret, observability-chart→smp-observability vb., [smp-helm!61-62](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/62)). Root `argocd/` → `smp-delivery/` ([smp-helm!66](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/66)). smp-ml (spark), nginx-dmz, docker/ silindi. imagePullSecret standardize → `gitlab-imagepull` ([smp-helm!67](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/67) + [smp-ansible!47](https://gitlab.com/smartmessage/devops-team/smp-ansible/-/merge_requests/47)) |
 | 2026-04-22 | v2.3 | Longhorn recovery: `nodes.longhorn.io` + 6 diğer CRD eksikti → helm template apply ile restore. Longhorn helm re-install (hooks skip). Vault re-init #3 — vault-1/2 Longhorn PVC corruption + vault-0 stale leader IP nedeniyle raft cluster dağılmıştı; 3 PVC silindi, fresh init + raft join + unseal. Yeni root token + unseal keys (yukarıdaki §7 güncel). PKI Root/Intermediate CA + AppRole henüz recreate edilmedi |
 | 2026-04-22 | v2.4 | Vault PKI Root/Intermediate CA + 5 role + AppRole yeniden kuruldu (`playbooks/vault-bootstrap.yml --tags pki,approle`). Yeni role_id §7'de. Rancher Turtles (embedded CAPI) kapatıldı — airgap'ta kuberlr upstream kubectl download yapamıyor, CAPI kullanılmıyor ([smp-helm!77](https://gitlab.com/smartmessage/devops-team/smp-helm/-/merge_requests/77) — `rancher.features=embedded-cluster-api=false`). `cattle-turtles-system` + `cattle-capi-system` namespace'leri silindi |
-| 2026-04-25 | v2.5 | ES + Kibana fresh PVC re-init (8.18→9.3 upgrade path desteklenmediği için CR + PVC silinip 8.19.14'e fresh kuruldu). ECK yeni `elasticsearch-es-elastic-user` parolası ürettiği için Vault `smp/prod/Prod_Elastic` ve §6 + §8 doc tablolarındaki `elastic` kullanıcı parolası `XWghHOr7yINctAdUNzEPlSxd` olarak güncellendi. ES heap 1Gi→4Gi (`spec.nodeSets[0].podTemplate.spec.containers[0].resources.limits.memory=4Gi`, `ES_JAVA_OPTS=-Xms2g -Xmx2g`). OTel collector pod 1Gi→4Gi memory + memory_limiter 512→3072 Mi + ES/Jaeger exporter timeout 30s + retry + queue 20k. Slack webhook tüm 11 servis için tek-kanal `B0AUSQ591GF` (Zurich pattern, `customers/zurich/values/_data-layer.yaml`). smp-helm `customers/zurich/values/smp-observability.yaml` ile ES+Kibana 8.19.14 pinlendi (DEV main 9.3.3 verified ama Zurich single-node yetersiz, ECK 3.4 stable bekleniyor) |
+| 2026-04-25 | v2.5 | ES + Kibana fresh PVC re-init (8.18→9.3 upgrade path desteklenmediği için CR + PVC silinip 8.19.14'e fresh kuruldu). ECK yeni `elasticsearch-es-elastic-user` parolası ürettiği için Vault `smp/prod/Prod_Elastic` ve §6 + §8 doc tablolarındaki `elastic` kullanıcı parolası `<REDACTED — rotate>` olarak güncellendi. ES heap 1Gi→4Gi (`spec.nodeSets[0].podTemplate.spec.containers[0].resources.limits.memory=4Gi`, `ES_JAVA_OPTS=-Xms2g -Xmx2g`). OTel collector pod 1Gi→4Gi memory + memory_limiter 512→3072 Mi + ES/Jaeger exporter timeout 30s + retry + queue 20k. Slack webhook tüm 11 servis için tek-kanal `B0AUSQ591GF` (Zurich pattern, `customers/zurich/values/_data-layer.yaml`). smp-helm `customers/zurich/values/smp-observability.yaml` ile ES+Kibana 8.19.14 pinlendi (DEV main 9.3.3 verified ama Zurich single-node yetersiz, ECK 3.4 stable bekleniyor) |
 | 2026-04-27 | v2.8 | **Hubble enable + RabbitMQ full plugin set + bookmark/port doc fix.** (1) **Hubble was disabled on ZRH** (DEV/UAT/PROD'da hep açıktı, ZRH unique anomaly) → 13 saat hubble-relay CrashLoopBackOff (`hubble.enabled=false` → agent port 4244'te dinlemiyor → relay peer'lara connect edemiyor). Yeni `roles/kubernetes/templates/rke2-cilium-helmchartconfig.yaml.j2` + `tasks/server-first.yml` pre-deploy ([smp-ansible@…]) — Hubble agent + relay + UI NodePort 31235, ServiceMonitor `release: kube-prometheus`. **Live fix:** HelmChartConfig + cilium-config CM patch + cilium DS rollout + helm upgrade rke2-cilium 1.18.10→1.19.1 (chart bundled, RKE2 v1.35.3 default). 7 cilium resource'unun release ownership annotation'ı `cilium`→`rke2-cilium` patch'lendi (helm-install Job AlreadyExists conflict resolved). (2) **RabbitMQ 6 → 15 plugin** — `rabbitmq_top, rabbitmq_shovel_management, rabbitmq_consistent_hash_exchange, rabbitmq_random_exchange, rabbitmq_recent_history_exchange, rabbitmq_event_exchange, rabbitmq_stream_management, rabbitmq_auth_mechanism_ssl, rabbitmq_tracing` 9 plugin eksikti (community plugin `rabbitmq_delayed_message_exchange` `.ez` ile zaten kurulmuştu, ama mgmt UI'a sokmak için `rabbitmq_management` + diğer companion plugin'ler eksikti). Live: 3 node'da `rabbitmq-plugins enable …` (airgap upstream URL'leri çekemediği için `playbooks/rabbitmq.yml` common role'da fail veriyordu — `/tmp/zrh-rabbitmq-only.yml` skip-common bypass denendi ama certificates role'da bağlı bir bağımlılık nedeniyle düşüyor; manuel enable seçildi). Kalıcı liste: `roles/rabbitmq/defaults/main.yml::rabbitmq_plugins` (15 plugin) — fresh kurulumda otomatik gelir. (3) **`open-bookmarks.ps1` 2 düzeltme:** Hubble UI (31235) + Vault (30820) eklendi (eksiktiler), RabbitMQ Mgmt port `32293` → `32466` (live haproxy NodePort'a hizalandı). Source: `roles/customer-docs/templates/open-bookmarks.ps1.j2`. (4) **§6.5 NodePort tablosu** 4 stale port düzeltildi: RMQ NoSSL `31337→31160`, RMQ SSL `30092→32347`, Mgmt NoSSL `32293→32466`, Mgmt SSL `32056→31535` (haproxy svc'den live okundu). (5) Yeni §6.6.1 — RabbitMQ enabled-plugins tablosu (15 satır + kategoriler). (6) **vault-raft-snapshot 17 saatlik failure** — Rancher'da CronJob "Job has reached the specified backoff limit" görünüyordu. Root cause: `VAULT_ADDR=http://vault.smp-secret.svc.cluster.local:8200` (regular svc) 3 vault pod'unu round-robin'liyor, snapshot request standby pod'una düştüğünde `Error taking the snapshot: incomplete snapshot, unable to read SHA256SUMS.sealed file` (raft snapshot sadece active leader'dan alınabilir). Fix: chart template `vault/templates/raft-snapshot-cronjob.yaml` → `vault-active.<ns>.svc.cluster.local:8200` (active=true selector'lı svc, sadece leader'a hit eder). Live patch + manuel trigger ile doğrulandı (3.1 MB snapshot OK). Stale Failed Job objeleri (vault-audit-logrotate-29619510, -29620950, vault-raft-snapshot-29620980 + bir avuç verify/test run) temizlendi |
 | 2026-04-27 | v2.7 | **Data-layer cert architecture overhaul + UI/login restore.** Cascade outage chronology: (1) vault-agent role rendered `<svc>.crt` and `<svc>.key` as TWO separate consul-template blocks → each block independently called `pki_int/issue/<role>` → cert+key her renewal'da farklı keypair → modulus mismatch, mongod açılamadı (`mongo.pem` cert+key bundle bekliyordu, hiç üretilmiyordu). **Bundle refactor:** yeni `templates/bundle.tpl.j2` tek PKI issue → JSON bundle; yeni `templates/vault-cert-reload.sh.j2` Ansible-rendered per-cert script (atomic split + modulus verify + sudo'lu reload, mismatch'te eski sağlam pair korunur); `agent.hcl` 4 template block → 1; sudoers daraltıldı. Mongo'ya özel: `pem_bundle: true` → `mongo.pem` otomatik. Mongo cert role: `data-server-only` → `data-cluster-svr-cli` (replica members mutually authenticate as server+client → "unsuitable certificate purpose" fix). Reload script `chmod 0640` → **`0600`** ([smp-ansible@0a43218]) — PG `0640+postgres:postgres` ownership ile reddediyordu, psql-03 reinit "start failed" verdi. Hepsi `playbooks/vault-agent.yml` ile 6 data node'a deploy edildi ([smp-ansible@36e8fed, 8e2b43c]). **(2) Mongo conn string** 1-IP+directConnection → 3-IP seed + `replicaSet=smp-rs-prod` + `readPreference=secondaryPreferred` ([smp-helm@afa2225, mehmet'in 8a69d0a trailing-comma fix']i]); rs.initiate() done, primary 192.168.74.23. **(3) Cilium CNI conflist'te portmap eksik** → Canal→Cilium migration sonrası ingress-nginx hostPort 80/443 silently bind etmiyordu, browser hiçbir IP'den UI'a erişemiyordu. Fix: `HelmChartConfig rke2-ingress-nginx` ile `controller.hostNetwork=true + dnsPolicy=ClusterFirstWithHostNet` ([smp-ansible@8b90995]). **(4) UI login chain:** smp-ui `reactAppApiBaseUrl` `http://`→`https://` (mixed-content fix, [smp-helm@0e82d40]); IS Authority cluster-internal URL → discovery doc'ta browser'a internal URL'ler dönüyordu. Yeni `globalApiConfig.identityConfig.publicAuthority` chart field'ı IS-only env override ([smp-helm@2b26926]) → ZRH `https://api.zurich.local/identity`. IS pod self-talk için CoreDNS `hosts` plugin HelmChartConfig ([smp-ansible@8e2b43c]): api/app/r/cdn.zurich.local → 192.168.74.50. **(5) Vault wildcard cert + IS-only CA trust (A.2 + minimal A.4):** `pki_int/issue/ingress-tls` ile `*.zurich.local` cert (90gün TTL) → K8s Secret `kube-system/ingress-tls-wildcard` → `controller.extraArgs.default-ssl-certificate` (artık "Acme Co Fake Certificate" yok, browser stable Vault-issued cert görüyor). IS pod'una `caBundleConfigMap` chart field + initContainer (system bundle + Vault chain merge) + `SSL_CERT_FILE=/shared/ca-bundle.crt` env → IS HttpClient self-talk Vault wildcard'ı trust ediyor ([smp-helm@1c38a01]). `smp-ca-bundle` ConfigMap (Vault `pki_int/cert/ca_chain` content) — şu an manuel `kubectl create cm`, Ansible automation TODO. **(6) common-api 401 "issuer is invalid":** IS publicAuthority ile JWT iss=`https://api.zurich.local`, ama common/audience/etc. kendi Authority env'iyle (cluster-internal) ValidIssuer set ediyordu → asymmetry. **Fix (live):** smp-global-config CM authority external + 11 smp-api deployment + 14 smp-worker + 2 smp-router'a `kubectl set env` + init+vol+SSL_CERT_FILE patch. Browser login OK doğrulandı. **Chart-wide A.4 commit (a640568) brokent → revert (d09d808):** sidecar container'lı chart'larda (smp-contentbuilder-api spamassassin) bulk YAML insert YAML'ı kırdı. ArgoCD smp-api/worker/router `automated.sync` **devre dışı** (live patches korunsun diye); chart-wide A.4 doğru helper template ile follow-up session işi. **(7) KEDA cluster'a hiç kurulmamıştı** → smp-api 11 ScaledObject sync fail. ZRH KEDA ArgoCD app eklendi ([smp-helm@8d75a13]). **(8) Customer-cert pattern doc:** `smp-helm/docs/CUSTOMER-CERT-ROLLOUT.md` ([smp-helm@122363b]) — A.1 (publicAuthority IS-only DONE), A.2 (Vault wildcard PARTIAL DONE), A.3 (CoreDNS hosts DONE), A.4 (chart-wide CA trust IS-only DONE, full pending), A.5 (full DEV-parity authority pending). Customer cert geldiğinde tek değişiklik: `ingress-tls-wildcard` Secret swap. **Diğerleri:** nginx-exporter scrape URI port 80→8081 ([smp-ansible@81a7a67]); vault-agent reload.tpl serial_number band-aid ([smp-ansible@b9b7af7], bundle.tpl içinde redundant). Browser login: ✅ doğrulandı. Patroni: psql-01 Leader / psql-02+03 streaming lag=0. Mongo replicaset: smp-rs-prod 3-node healthy. ArgoCD: 12 app Synced+Healthy, 3 app (smp-api/worker/router) automated sync devre dışı durumda |
-| 2026-04-25 | v2.6 | **Rancher v2.14 airgap install.** 14/14 ArgoCD app Synced/Healthy. `rancher.systemDefaultRegistry=registry.gitlab.com/smartmessage/platform-artifacts` + `useBundledSystemChart=true` ile tüm system image'lar private registry'ye yönlendirildi. platform-artifacts: yeni `airgap-kubectl` Dockerfile (alpine + bash + coreutils + bundled kubectl v1.35.3, push as `rancher/kuberlr-kubectl:v5.0.0` alias) — turtles `cluster-api-operator-resources-cleanup` + `clusterctl-cm-cleanup` hook'ları artık runtime'da kubectl indirmeye çalışmıyor. `rancher/{shell,fleet,fleet-agent,system-upgrade-controller,rancher-webhook,turtles}` mirror'landı. smp-helm/rancher chart patch'leri: (a) `rancher-2.14.0.tgz` pre-upgrade + post-delete hook Job template'leri `.Values.imagePullSecrets` honor ediyor (upstream sadece ana Deployment'a uyguluyordu, hook SA'larına 403 alıyordu), (b) yeni `rancher-admin-bootstrap` SA + Role (secrets get/create) — admin-password-bootstrap Job v2.14 ile birlikte `rancher-nodeport-patch` SA'sındaki Service-only RBAC'tan dolayı `secrets is forbidden` hatası alıyordu. Zurich rancher app values: `imagePullSecrets: [{name: gitlab-imagepull}]`. smp-delivery parent app: `ignoreDifferences: /metadata/finalizers` (longhorn + rancher pre-delete hook'larından eklenen `pre-delete-finalizer.argocd.argoproj.io` git'te yok → child Application'lar kalıcı OOS görünüyordu). Rancher admin password rotated: `uSHkS2QnUlAheEoP2qvUu9vY`. Rancher v2.13.3→v2.14.0, cert-manager v1.14.4→v1.20.2 |
+| 2026-04-25 | v2.6 | **Rancher v2.14 airgap install.** 14/14 ArgoCD app Synced/Healthy. `rancher.systemDefaultRegistry=registry.gitlab.com/smartmessage/platform-artifacts` + `useBundledSystemChart=true` ile tüm system image'lar private registry'ye yönlendirildi. platform-artifacts: yeni `airgap-kubectl` Dockerfile (alpine + bash + coreutils + bundled kubectl v1.35.3, push as `rancher/kuberlr-kubectl:v5.0.0` alias) — turtles `cluster-api-operator-resources-cleanup` + `clusterctl-cm-cleanup` hook'ları artık runtime'da kubectl indirmeye çalışmıyor. `rancher/{shell,fleet,fleet-agent,system-upgrade-controller,rancher-webhook,turtles}` mirror'landı. smp-helm/rancher chart patch'leri: (a) `rancher-2.14.0.tgz` pre-upgrade + post-delete hook Job template'leri `.Values.imagePullSecrets` honor ediyor (upstream sadece ana Deployment'a uyguluyordu, hook SA'larına 403 alıyordu), (b) yeni `rancher-admin-bootstrap` SA + Role (secrets get/create) — admin-password-bootstrap Job v2.14 ile birlikte `rancher-nodeport-patch` SA'sındaki Service-only RBAC'tan dolayı `secrets is forbidden` hatası alıyordu. Zurich rancher app values: `imagePullSecrets: [{name: gitlab-imagepull}]`. smp-delivery parent app: `ignoreDifferences: /metadata/finalizers` (longhorn + rancher pre-delete hook'larından eklenen `pre-delete-finalizer.argocd.argoproj.io` git'te yok → child Application'lar kalıcı OOS görünüyordu). Rancher admin password rotated: `<REDACTED — rotate>`. Rancher v2.13.3→v2.14.0, cert-manager v1.14.4→v1.20.2 |
 | 2026-05-06 | v2.9 | Doc refresh vs live cluster — passwords (Elastic + ArgoCD post-rotation), versions (Vault 1.21.2→1.21.4, Longhorn 1.9.1→**v1.11.1**, ECK 3.1.0→**3.3.2**, ES 8.15.3→**8.19.14**, Cilium 1.19.3→1.19.1 actual). VSO chart bootstrap key fix (smp-helm !292): `namespaces:` → `vaultBootstrapNamespaces:` parity. ZRH Vault `smp/admin_ui/rancher` live K8s Secret degeri ile yeniden seed edildi (drift fix; argocd/grafana/haproxy_stats zaten live ile esliydi). |

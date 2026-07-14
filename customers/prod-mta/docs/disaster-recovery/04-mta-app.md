@@ -106,12 +106,12 @@ management:
   environment: Development         # ⚠️ PROD'da 'Production' olmalı (chart hedefte düzeltildi)
   replicas: 1                       # PROD'da 2 olmalı (HA, chart hedefte düzeltildi)
   nodePort: 30880
-  dragonflyUrl: "dragonfly:6379,password=cozavAwEjicDreeezH0D,abortConnect=false"
+  dragonflyUrl: "dragonfly:6379,password=<REDACTED — rotate>,abortConnect=false"
   elasticUrl: http://elasticsearch-es-http.smp-observability.svc.cluster.local:9200
   elasticUser: elastic
-  elasticPassword: EoJhPgUpRLeDItNenk80tWOD
+  elasticPassword: <REDACTED — rotate>
   mtaApiUrl: http://smpmta-headless.smp-mta.svc.cluster.local:8000
-  probeAuth: Basic YWRtaW46U21NdGEyMDI3IUFkbWlu  # admin:SmMta2027!Admin base64
+  probeAuth: Basic <REDACTED — rotate>  # admin:SmMta2027!Admin base64
   image:
     # ⚠️ ESKİ GITLAB image — chart hedef ghcr.io/smartmessage/smp-mta-management-api
     # (2025 GitLab → GitHub migrasyonu, helm upgrade ile geçer)
@@ -273,7 +273,7 @@ Elastic password (ECK auto-rotated):
 ```bash
 kubectl -n smp-observability get secret elasticsearch-es-elastic-user \
   -o jsonpath='{.data.elastic}' | base64 -d
-# Live: EoJhPgUpRLeDItNenk80tWOD (2026-05-11)
+# Live: <REDACTED — rotate> (2026-05-11)
 ```
 
 ⚠️ ECK her cluster reinstall'da yeni password üretir. smp-mta management
@@ -297,7 +297,7 @@ curl -u admin:SmMta2027!Admin http://10.111.73.71:30880/api/health
 
 # Dragonfly
 kubectl -n smp-mta exec deploy/dragonfly -- \
-  redis-cli -a cozavAwEjicDreeezH0D INFO server | head -10
+  redis-cli -a <REDACTED — rotate> INFO server | head -10
 ```
 
 ## Bilinen problemler / risk noktaları

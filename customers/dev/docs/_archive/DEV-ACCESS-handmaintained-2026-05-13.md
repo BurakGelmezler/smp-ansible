@@ -118,21 +118,21 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Rancher | `https://10.111.46.61:31843` | - | `admin` | `NmRyDnEuRojUKRB5fDKpREC8` (vault: `smp/admin_ui/rancher`, k8s: `cattle-system/rancher-admin-password` — chart bootstrap Job) |
-| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `jN7quqJPFWCXA9is` (vault: `smp/admin_ui/argocd`) |
+| Rancher | `https://10.111.46.61:31843` | - | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/rancher`, k8s: `cattle-system/rancher-admin-password` — chart bootstrap Job) |
+| ArgoCD | `http://10.111.46.61:31080` | `argocd-server.smp-delivery:80` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/argocd`) |
 | Hubble UI | `http://10.111.46.61:31235` | `hubble-ui.kube-system:80` | - | noauth |
 
 ### 6.3 Observability (`smp-observability` namespace)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Grafana | `http://10.111.46.61:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `SmDev2027!Grafana` (vault: `smp/admin_ui/grafana`) |
+| Grafana | `http://10.111.46.61:32080` | `kube-prometheus-grafana.smp-observability:80` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/grafana`) |
 | Prometheus | `http://10.111.46.61:31777` | `kube-prometheus-kube-prome-prometheus.smp-observability:9090` | - | noauth |
-| Elasticsearch | `http://10.111.46.61:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `1SmMP27cOSBv3L7COGOJXnZS` |
-| Kibana | `http://10.111.46.61:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `1SmMP27cOSBv3L7COGOJXnZS` |
+| Elasticsearch | `http://10.111.46.61:30909` | `elasticsearch-nodeport.smp-observability:9200` | `elastic` | `<REDACTED — rotate>` |
+| Kibana | `http://10.111.46.61:30602` | `kibana-nodeport.smp-observability:5601` | `elastic` | `<REDACTED — rotate>` |
 | Jaeger UI | `http://10.111.46.61:31388` | `jaeger-nodeport.smp-observability:16686` | - | noauth |
 | APM Server (agent endpoint) | `http://10.111.46.61:31200` | `apm-server.smp-observability:8200` | - | noauth (agent data ingestion, UI degil) |
-| APM UI (Kibana) | `http://10.111.46.61:30602/app/apm` | `kibana-nodeport.smp-observability:5601/app/apm` | `elastic` | `1SmMP27cOSBv3L7COGOJXnZS` |
+| APM UI (Kibana) | `http://10.111.46.61:30602/app/apm` | `kibana-nodeport.smp-observability:5601/app/apm` | `elastic` | `<REDACTED — rotate>` |
 | OTel Collector gRPC | `10.111.46.61:32417` | `otel-collector-opentelemetry-collector.smp-observability:4317` | - | - |
 | OTel Collector HTTP | `10.111.46.61:32418` | `otel-collector-opentelemetry-collector.smp-observability:4318` | - | - |
 
@@ -140,27 +140,27 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.wKoYVSzVENgdYtoluoqVFuuq` (root token, no expiry — 2026-05-11 recovery; mirror at smp/system/root_token) |
+| Vault | `http://10.111.46.61:30820` | `vault.smp-secret:8200` | token | `hvs.<REDACTED — rotate>` (root token, no expiry — 2026-05-11 recovery; mirror at smp/system/root_token) |
 | GitLab CE (Archive) | `http://10.111.46.61:30950` (HTTP), `ssh://10.111.46.61:30022` (git SSH) | `gitlab.smp-devsecops:80` | `root` | Vault: `smp/admin_ui/gitlab_archive` (key: `password`); VSO sync -> K8s Secret `gitlab-admin-from-vault`. gitlab.com'dan migrate edilen arşiv projeleri için omnibus tek-pod (gitlab/gitlab-ce 18.11.2-ce.0). Bütün veri tek PVC altında /mnt/data; LFS dahil. smp-helm/smp-devsecops chart, sadece dev'de aktif (`gitlab.enabled=true`). |
-| Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `Xt5!nQv2mKp8Wz7#Jd4` (vault: `smp/admin_ui/fortify_ssc`) |
-| Fortify CIToken | - | - | - | `ZTg5ZDk3NjMtMmU3MC00NGNiLTk2YzctZmYzMjMzYTVjMGI5` (decoded: `e89d9763-2e70-44cb-96c7-ff3233a5c0b9`, vault: `smp/admin_ui/fortify_ci`, expires 2027-05-04) |
-| GitHub Runner PAT | - | - | - | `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` (admin:org scope, vault: `smp/admin_ui/github_runner`, no expiration) — `smp-dev-cluster` runner group, 3 ephemeral pod, smartmessage org-level |
+| Fortify SSC | `http://10.111.46.61:30882/ssc` | `ssc.smp-devsecops:8080/ssc` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/fortify_ssc`) |
+| Fortify CIToken | - | - | - | `<REDACTED — rotate>` (decoded: `<REDACTED — rotate>`, vault: `smp/admin_ui/fortify_ci`, expires 2027-05-04) |
+| GitHub Runner PAT | - | - | - | `<REDACTED — rotate>` (admin:org scope, vault: `smp/admin_ui/github_runner`, no expiration) — `smp-dev-cluster` runner group, 3 ephemeral pod, smartmessage org-level |
 | SonarQube | `http://10.111.46.61:30900` | `sonarqube.smp-devsecops:9000` | `admin` | `Bz6@rKp4wJn8Xt2` (vault: `smp/admin_ui/sonarqube`) |
-| SonarQube Token | - | - | - | `sqa_75edbfe9758c29cba3c6280a7fed71ee9b179102` |
-| MSSQL (Fortify DB) | `10.111.46.61:31435` | `mssql.smp-devsecops:1433` | `sa` | `Rz8#kWm4vNp7Xs3!Lq9` (vault: `smp/admin_ui/mssql_fortify_sa`) |
+| SonarQube Token | - | - | - | `<REDACTED — rotate>` |
+| MSSQL (Fortify DB) | `10.111.46.61:31435` | `mssql.smp-devsecops:1433` | `sa` | `<REDACTED — rotate>` (vault: `smp/admin_ui/mssql_fortify_sa`) |
 | PostgreSQL (Sonar DB) | ClusterIP only | `postgresql.smp-devsecops:5432/sonarqube` | `sonarqube` | `Hv3@rLn6kWx9Qp2!Mz8` |
 
 ### 6.5 Infrastructure (Ingress & Messaging)
 
 | Component | External URL | K8s URL | User | Password |
 |-----------|--------------|---------|------|----------|
-| HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `Nx7$vKm4pTr9Wz3` (vault: `smp/admin_ui/haproxy_stats`) |
-| HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `lS8!i1Xd1Bu895` |
-| HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `lS8!i1Xd1Bu895` |
-| HAProxy - RMQ SSL | `10.111.46.61:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| HAProxy - RMQ NoSSL | `10.111.46.61:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | `bk2ygVcQRPg69DDH` |
+| HAProxy Stats | `http://10.111.46.61:30989` | `haproxy.smp-ingress:8989` | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/haproxy_stats`) |
+| HAProxy - PG Primary | `10.111.46.61:30502` | `haproxy.smp-ingress:5002` | `odc` | `<REDACTED — rotate>` |
+| HAProxy - PG Replica | `10.111.46.61:30503` | `haproxy.smp-ingress:5003` | `odc` | `<REDACTED — rotate>` |
+| HAProxy - RMQ SSL | `10.111.46.61:30671` | `haproxy.smp-ingress:5671` | `smartmessage` | `<REDACTED — rotate>` |
+| HAProxy - RMQ NoSSL | `10.111.46.61:30672` | `haproxy.smp-ingress:5672` | `smartmessage` | `<REDACTED — rotate>` |
+| RabbitMQ Mgmt (SSL) | `https://10.111.46.61:31671` | `haproxy.smp-ingress:15671` | `smartmessage` | `<REDACTED — rotate>` |
+| RabbitMQ Mgmt (NoSSL) | `http://10.111.46.61:31672` | `haproxy.smp-ingress:15672` | `smartmessage` | `<REDACTED — rotate>` |
 | Campaign XSMTPListener | `10.111.46.61:30806/30815/30816/32576` | `smp-campaign-wrk-xsmtplistener.smp-worker` | - | - |
 | API Gateway | `10.111.68.82` | VM (DEV-X-APGW-01), ESXi 82 | - | - |
 | Kafka | `10.111.46.108:9092` | VM (DEV-X-KFKA-01) | - | - |
@@ -174,12 +174,12 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----------|---------------------|---------|------|----------|
 | SMPMTA SMTP | `10.111.46.61/62/63:25` (hostNetwork, DaemonSet her worker'da) | - | - | - |
 | SMPMTA HTTP API | ClusterIP only | `smpmta.smp-mta:8000` | - | - |
-| MTA Management — admin (RBAC role: admin)        | `http://10.111.46.61:30880` | `smp-mta-management.smp-mta:5080` | `admin`    | `SmMta2027!Admin` (vault: `smp/admin_ui/mta_management.admin_password`) |
-| MTA Management — operator (RBAC role: operator)  | (same)                      | (same)                            | `operator` | `SmMta2027!Op` (vault: `…mta_management.operator_password`) |
-| MTA Management — viewer (RBAC role: viewer)      | (same)                      | (same)                            | `viewer`   | `SmMta2027!View` (vault: `…mta_management.viewer_password`) |
-| MTA Management API client (svc account, role:api) | (same)                      | (same)                            | `smp-api`  | `SmMta2027!Api` (vault: `…mta_management.api_password`) — server-to-server, UI'a basit auth ile login için kullanılmaz |
+| MTA Management — admin (RBAC role: admin)        | `http://10.111.46.61:30880` | `smp-mta-management.smp-mta:5080` | `admin`    | `<REDACTED — rotate>` (vault: `smp/admin_ui/mta_management.admin_password`) |
+| MTA Management — operator (RBAC role: operator)  | (same)                      | (same)                            | `operator` | `<REDACTED — rotate>` (vault: `…mta_management.operator_password`) |
+| MTA Management — viewer (RBAC role: viewer)      | (same)                      | (same)                            | `viewer`   | `<REDACTED — rotate>` (vault: `…mta_management.viewer_password`) |
+| MTA Management API client (svc account, role:api) | (same)                      | (same)                            | `smp-api`  | `<REDACTED — rotate>` (vault: `…mta_management.api_password`) — server-to-server, UI'a basit auth ile login için kullanılmaz |
 | TSA (Traffic Shaping) | ClusterIP only | `smpmta-tsa.smp-mta:8008` | - | - |
-| Dragonfly (MTA Redis) | `10.111.46.61:31379` | `dragonfly-nodeport.smp-mta:6379` | - | `cozavAwEjicDreeezH0D` |
+| Dragonfly (MTA Redis) | `10.111.46.61:31379` | `dragonfly-nodeport.smp-mta:6379` | - | `<REDACTED — rotate>` |
 
 ### 6.7 Mockup Servisleri (`smp-mockup` namespace)
 
@@ -192,22 +192,22 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Component | External URL / Port | Host (VM) | User | Password |
 |-----------|---------------------|-----------|------|----------|
-| MongoDB | `10.111.46.101:27017` | DEV-X-MONG-01 | `odc` | `46xE+aJ(7Cl<` |
-| Redis (app) | `10.111.46.102:6379` | DEV-X-RDIS-01 | - | `TLZWInNxgCfhkym63d6OiJHI` |
-| RabbitMQ (direkt) | `10.111.46.103:5672/5671` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| RabbitMQ Mgmt (direkt) | `http://10.111.46.103:15672` | DEV-X-RBMQ-01 | `smartmessage` | `bk2ygVcQRPg69DDH` |
-| PostgreSQL (direkt) | `10.111.46.105:5432` | DEV-X-PSQL-01 | `odc` | `lS8!i1Xd1Bu895` |
-| MSSQL | `10.111.46.104:1433` | DEV-X-MSQL-01 | `sa` | `TestMssql2026!Str0ng` (vault: `smp/admin_ui/mssql_default`) |
-| Oracle (TCP) | `10.111.46.106:1521` | DEV-X-ORCL-01 | `system` (SID: `FREE`, PDB: `FREEPDB1`) | `DevOracle2027_safe` (vault: `smp/admin_ui/oracle_system`) |
-| Oracle (TCPS/SSL) | `10.111.46.106:1522` | DEV-X-ORCL-01 | `system` | `DevOracle2027_safe` (vault: `smp/admin_ui/oracle_system`, wallet: `/opt/oracle/wallet`) |
-| ClickHouse (Native) | `10.111.46.111:9000` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` (vault: `smp/admin_ui/clickhouse`) |
-| ClickHouse (Play UI) | `http://10.111.46.111:8123/play` | DEV-X-CLCH-01 | `admin` | `Nk7mTz4wLp9xRv3B` (vault: `smp/admin_ui/clickhouse`) |
+| MongoDB | `10.111.46.101:27017` | DEV-X-MONG-01 | `odc` | `<REDACTED — rotate>` |
+| Redis (app) | `10.111.46.102:6379` | DEV-X-RDIS-01 | - | `<REDACTED — rotate>` |
+| RabbitMQ (direkt) | `10.111.46.103:5672/5671` | DEV-X-RBMQ-01 | `smartmessage` | `<REDACTED — rotate>` |
+| RabbitMQ Mgmt (direkt) | `http://10.111.46.103:15672` | DEV-X-RBMQ-01 | `smartmessage` | `<REDACTED — rotate>` |
+| PostgreSQL (direkt) | `10.111.46.105:5432` | DEV-X-PSQL-01 | `odc` | `<REDACTED — rotate>` |
+| MSSQL | `10.111.46.104:1433` | DEV-X-MSQL-01 | `sa` | `<REDACTED — rotate>` (vault: `smp/admin_ui/mssql_default`) |
+| Oracle (TCP) | `10.111.46.106:1521` | DEV-X-ORCL-01 | `system` (SID: `FREE`, PDB: `FREEPDB1`) | `<REDACTED — rotate>` (vault: `smp/admin_ui/oracle_system`) |
+| Oracle (TCPS/SSL) | `10.111.46.106:1522` | DEV-X-ORCL-01 | `system` | `<REDACTED — rotate>` (vault: `smp/admin_ui/oracle_system`, wallet: `/opt/oracle/wallet`) |
+| ClickHouse (Native) | `10.111.46.111:9000` | DEV-X-CLCH-01 | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/clickhouse`) |
+| ClickHouse (Play UI) | `http://10.111.46.111:8123/play` | DEV-X-CLCH-01 | `admin` | `<REDACTED — rotate>` (vault: `smp/admin_ui/clickhouse`) |
 | Spark Master UI | `http://10.111.46.110:8080` | DEV-X-SPRK-01 | - | noauth |
 | Spark History | `http://10.111.46.110:18080` | DEV-X-SPRK-01 | - | noauth |
 | Spark Endpoint | `spark://10.111.46.110:7077` | DEV-X-SPRK-01 | - | - |
 | SeaweedFS Master | `http://10.111.46.120:9333` | DEV-X-SWFS-01 | - | noauth |
 | SeaweedFS S3 | `http://10.111.46.120:8333` | DEV-X-SWFS-01 | `swfs_admin` / `swfs_app` | `changeme` / `changeme` (placeholder — rotate) |
-| Dragonfly (shared) | `10.111.46.121:6379` | DEV-X-DRGF-01 | - | `DragonflyDev2026` |
+| Dragonfly (shared) | `10.111.46.121:6379` | DEV-X-DRGF-01 | - | `<REDACTED — rotate>` |
 | NFS Server | `10.111.46.90:/data/nfs/dev-smp` | DEV-X-NFSS-01 | - | - |
 | SFTP | `sftp://10.111.68.81:22` | DEV-X-SFTP-01 | - | - |
 
@@ -219,9 +219,9 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 |-----|-------|
 | External URL | `http://10.111.46.61:30820` |
 | K8s URL | `http://vault.smp-secret.svc.cluster.local:8200` |
-| Root Token (no expiry) | `hvs.wKoYVSzVENgdYtoluoqVFuuq` (mirror at `smp/system/root_token`; v2 written 2026-05-11 recovery) |
-| App Scoped Token (smp-app policy, 720h periodic) | `hvs.CAESIMPwx-Ihu2dbdWKKr1GzZPXd2gAF8kDBTL0CUBxbaPuyGh4KHGh2cy40NkMzSHF6Nzk4bm5XWjhDRTFQYmhnc1g` (path: `smp/system/app_token` v2; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `smp-helm/{smp-api,smp-worker,smp-ui,smp-router,smp-chart}/values-postgre-dev.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — VaultPki framework calls this path) |
-| Eski tokens (geçersiz — wipe/rekey sonrası rotate) | ~~`hvs.8K7aIWnEyeAgs8UyMdP39HhT`~~, ~~`hvs.gDRgs2QE5W9n24lV6LKMSpzB`~~, ~~`hvs.tN1wUwe6o3YSVBVCsk3w0PKJ`~~, ~~`hvs.cVSpgqILYerrVJaWsWFsGrwO`~~, ~~`hvs.CAESIOLpnS01X_ivn54PkK33j6ya034TfBJCdLH18N4OVhPRGh4KHGh2cy5nS3g1dkFzUUZ6VlNNWkVxVERBUFhpTmI`~~ |
+| Root Token (no expiry) | `hvs.<REDACTED — rotate>` (mirror at `smp/system/root_token`; v2 written 2026-05-11 recovery) |
+| App Scoped Token (smp-app policy, 720h periodic) | `hvs.<REDACTED — rotate>` (path: `smp/system/app_token` v2; K8s Secret: `vault-token-secret/data.token` per app namespace; chart-managed via `smp-helm/{smp-api,smp-worker,smp-ui,smp-router,smp-chart}/values-postgre-dev.yaml::global.vaultTokenBase64`; policy = KV-RO `smp/data/*` + `smp/metadata/*` + `pki_int/issue/kestrel-app` update — VaultPki framework calls this path) |
+| Eski tokens (geçersiz — wipe/rekey sonrası rotate) | ~~`hvs.<REDACTED — rotate>`~~, ~~`hvs.<REDACTED — rotate>`~~, ~~`hvs.<REDACTED — rotate>`~~, ~~`hvs.<REDACTED — rotate>`~~, ~~`hvs.<REDACTED — rotate>`~~ |
 | Version | 1.21.4 |
 | Storage | **Raft (HA, 3-pod StatefulSet)** |
 | Topology | vault-0 leader + vault-1/2 voter follower |
@@ -229,8 +229,8 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 | Smp-app Policy | `smp/data/*` + `smp/metadata/*` (recursive read), `pki/*` + `pki_int/*` |
 | PKI Engines | `pki/` (Root CA, 10y) + `pki_int/` (Intermediate CA, 5y) |
 | AppRole | role `ansible-pki` |
-| AppRole role_id | `7b7f16bc-5809-947c-656f-380b93dc63b0` |
-| AppRole secret_id | `7ebff185-7176-a6dd-1d43-1eb3fa57f5b0` |
+| AppRole role_id | `<REDACTED — rotate>` |
+| AppRole secret_id | `<REDACTED — rotate>` |
 | Seal Type | Shamir (5 shares, threshold 3) |
 
 > **2026-04-25 migration**: Legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) → chart-managed 3-pod StatefulSet HA Raft (longhorn PVC). Fresh init produced new keys + root token; KV data restored from backup; PKI re-bootstrapped via `playbooks/vault-bootstrap.yml` (new Root + Intermediate CA, 7 PKI roles). Old token + unseal keys NO LONGER VALID. ArgoCD-managed via `customers/dev/smp-delivery/vault.yaml`.
@@ -240,11 +240,11 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | # | Key |
 |---|-----|
-| 1 | `WBLtlWIXmqnxXlUwhDXZkz9P+alKDli2R0o4hZlkpKkO` |
-| 2 | `8h+QSj8HJep+PX2sDUSfI7U7r3xvUmrpM7UU6FEswF0k` |
-| 3 | `jtZYxN5keb26eR07twbO/LbWB6OvbHGxDZn3YwSPdCfZ` |
-| 4 | `hVdeAtR5C94l00TKT+IxtLgOkeMJregK+mtTXf0udBt1` |
-| 5 | `XymcFZeF/7+KamVXoqf/NAWfpsFF2vZVmNKEhrjGQMbU` |
+| 1 | `<REDACTED — rotate>` |
+| 2 | `<REDACTED — rotate>` |
+| 3 | `<REDACTED — rotate>` |
+| 4 | `<REDACTED — rotate>` |
+| 5 | `<REDACTED — rotate>` |
 
 ### Vault Secrets (KV v2 — `smp/data/<key>`, flat lowercase)
 
@@ -252,24 +252,24 @@ Kaynak: `/var/lib/rancher/rke2/server/node-token` (master uzerinde)
 
 | Path | Key(s) | Password | Aciklama |
 |------|--------|----------|----------|
-| `smp/data/redis_default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Redis DEFAULT |
-| `smp/data/redis_mta` | password | `cozavAwEjicDreeezH0D` | Redis MTA (Dragonfly) |
-| `smp/data/rabbit_default` | password | `bk2ygVcQRPg69DDH` | RabbitMQ DEFAULT |
-| `smp/data/mongo_default` | password | `46xE+aJ(7Cl<` | MongoDB DEFAULT |
-| `smp/data/mongo_history` | password | `46xE+aJ(7Cl<` | MongoDB HISTORY |
-| `smp/data/mongo_audience` | password | `46xE+aJ(7Cl<` | MongoDB AUDIENCE |
-| `smp/data/mongo_permission` | password | `46xE+aJ(7Cl<` | MongoDB PERMISSION |
-| `smp/data/sql_default` | password | `lS8!i1Xd1Bu895` | PostgreSQL DEFAULT |
-| `smp/data/sql_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL REPLICA |
-| `smp/data/sql_common_default` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_DEFAULT |
-| `smp/data/sql_common_replica` | password | `lS8!i1Xd1Bu895` | PostgreSQL COMMON_REPLICA |
+| `smp/data/redis_default` | password | `<REDACTED — rotate>` | Redis DEFAULT |
+| `smp/data/redis_mta` | password | `<REDACTED — rotate>` | Redis MTA (Dragonfly) |
+| `smp/data/rabbit_default` | password | `<REDACTED — rotate>` | RabbitMQ DEFAULT |
+| `smp/data/mongo_default` | password | `<REDACTED — rotate>` | MongoDB DEFAULT |
+| `smp/data/mongo_history` | password | `<REDACTED — rotate>` | MongoDB HISTORY |
+| `smp/data/mongo_audience` | password | `<REDACTED — rotate>` | MongoDB AUDIENCE |
+| `smp/data/mongo_permission` | password | `<REDACTED — rotate>` | MongoDB PERMISSION |
+| `smp/data/sql_default` | password | `<REDACTED — rotate>` | PostgreSQL DEFAULT |
+| `smp/data/sql_replica` | password | `<REDACTED — rotate>` | PostgreSQL REPLICA |
+| `smp/data/sql_common_default` | password | `<REDACTED — rotate>` | PostgreSQL COMMON_DEFAULT |
+| `smp/data/sql_common_replica` | password | `<REDACTED — rotate>` | PostgreSQL COMMON_REPLICA |
 | `smp/data/s3_default` | accessKey/secretKey/password | swfs_admin / `<vault_seaweedfs_admin_secret>` | SeaweedFS S3 |
-| `smp/data/elastic` | password | `1SmMP27cOSBv3L7COGOJXnZS` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
+| `smp/data/elastic` | password | `<REDACTED — rotate>` | Elasticsearch (elastic user) — ECK auto-rotated 2026-04-27 |
 | `smp/data/apgw_tls` | certificate/private_key/ca_chain | (GoDaddy `*.aka.sm` wildcard) | APGW frontend cert (vault-agent KV mode, hot-swap supported) |
-| `smp/data/dev/Dev_Rabbit_Default` | password | `bk2ygVcQRPg69DDH` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
-| `smp/data/dev/Dev_Redis_Default` | password | `TLZWInNxgCfhkym63d6OiJHI` | Compat (JB Java) |
-| `smp/data/dev/Dev_Mongo_Default` | password | `46xE+aJ(7Cl<` | Compat (JB Java) |
-| `smp/data/dev/Dev_Sql_*` | password | `lS8!i1Xd1Bu895` | Compat (JB Java) — 4 entry |
+| `smp/data/dev/Dev_Rabbit_Default` | password | `<REDACTED — rotate>` | **Compat**: JB-wrk Java (Spring Cloud Vault) — eski path, .NET artık okumuyor |
+| `smp/data/dev/Dev_Redis_Default` | password | `<REDACTED — rotate>` | Compat (JB Java) |
+| `smp/data/dev/Dev_Mongo_Default` | password | `<REDACTED — rotate>` | Compat (JB Java) |
+| `smp/data/dev/Dev_Sql_*` | password | `<REDACTED — rotate>` | Compat (JB Java) — 4 entry |
 
 > **Compat layer:** JB-wrk Java app `Spring Cloud Vault` ile `smp/data/dev/Dev_<Tech>_<Config>` legacy konvansiyonunu okuyor. JB-wrk tamamen .NET'e migrate olana kadar bu eski path'ler aynı password'lerle duplicate olarak tutuluyor. .NET app'ler artık sadece flat path'ten okur.
 
@@ -357,7 +357,7 @@ DEV APGW (10.111.68.82) frontend TLS cert artık ansible'dan ayrı tutuluyor; va
 
 **Cert'i Vault'tan görüntülemek:**
 ```bash
-curl -sH "X-Vault-Token: hvs.wKoYVSzVENgdYtoluoqVFuuq" \
+curl -sH "X-Vault-Token: hvs.<REDACTED — rotate>" \
   http://10.111.46.61:30820/v1/smp/data/apgw_tls | jq -r '.data.data.certificate' | openssl x509 -noout -subject -dates -serial
 ```
 
@@ -394,7 +394,7 @@ curl -sH "X-Vault-Token: hvs.wKoYVSzVENgdYtoluoqVFuuq" \
 Swagger sayfasinda calistir, OAuth formunu otomatik doldurur:
 
 ```
-javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','Eu7lEi(f');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','568eafb4663c4c728a01b3d400e9a58a')})();
+javascript:(function(){var f=function(id,v){var e=document.getElementById(id);if(e&&e.value!==v){var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}};f('oauth_username','ceren.budak1@smartmessage.com');f('oauth_password','<REDACTED — rotate>');f('client_id_password','API_EXT_CLIENT_DevAccount');f('client_secret_password','<REDACTED — rotate>')})();
 ```
 
 ---
@@ -442,8 +442,8 @@ kubectl exec -n smp-secret vault-0 -- vault operator unseal <KEY_3>
 | Tarih | Versiyon | Degisiklik |
 |-------|----------|------------|
 | 2026-04-17 | v1.0 | Ilk surum. |
-| 2026-04-17 | v1.1 | IBM MQ (1414/9443) ve Oracle 23ai (1521/TCP + 1522/TCPS) ansible ile kuruldu. MSSQL SA password eklendi (`TestMssql2026!Str0ng`). Oracle Wallet `/opt/oracle/wallet` (auto-login, CA+server cert+key imported). |
-| 2026-04-18 | v1.2 | Kafka 4.0.0 native install + Vault PKI TLS (9093) + PLAINTEXT (9092). Queue katmani rebalance: RBMQ 8c/16G, KFKA 4c/8G, IBMQ 2c/4G. Oracle SYS/SYSTEM password `DevOracle2027!` -> `DevOracle2027_safe` (Oracle configure script `!` reddediyor). Tum 3 servis ansible idempotent failed=0. |
+| 2026-04-17 | v1.1 | IBM MQ (1414/9443) ve Oracle 23ai (1521/TCP + 1522/TCPS) ansible ile kuruldu. MSSQL SA password eklendi (`<REDACTED — rotate>`). Oracle Wallet `/opt/oracle/wallet` (auto-login, CA+server cert+key imported). |
+| 2026-04-18 | v1.2 | Kafka 4.0.0 native install + Vault PKI TLS (9093) + PLAINTEXT (9092). Queue katmani rebalance: RBMQ 8c/16G, KFKA 4c/8G, IBMQ 2c/4G. Oracle SYS/SYSTEM password `<REDACTED — rotate>` -> `<REDACTED — rotate>` (Oracle configure script `!` reddediyor). Tum 3 servis ansible idempotent failed=0. |
 | 2026-04-25 | v1.3 | **Vault HA migration**: legacy 1-pod kubectl-applied Deployment (file backend, NFS PVC) -> chart-managed 3-pod StatefulSet HA Raft (longhorn). Yeni root token `hvs.WGi61ZyREB...`, yeni 5 unseal key, scoped app token `hvs.CAESIL1u...` (smp-app policy, 720h periodic). PKI yeniden bootstrap: pki/ Root CA (10y) + pki_int/ Intermediate CA (5y) + 7 PKI rolu + AppRole `ansible-pki`. 13 data host'a yeni intermediate-imzali cert deploy edildi (vault-certificates playbook). Eski "SmartMessage Sandbox Intermediate CA" gecersiz. ArgoCD-managed: `customers/dev/smp-delivery/vault.yaml`. |
 | 2026-04-25 | v1.4 | **IBMMQ exporter** UP — 5 root cause fix: (1) Go MQ client TLS handshake bug -> non-TLS `SMP.METRICS.SVRCONN` channel (localhost-only, mqmetrics MCAUSER); (2) `MCAUSER('mqmetrics')` tek tirnak quote (UPPERCASE conversion bypass); (3) `AUTHINFO IDPWOS CHCKCLNT(NONE)` (exporter password yok); (4) `IBMMQ_PROMETHEUS_PORT=9157` env var (Viper config global.port silently ignored, default 2091); (5) `QMGR MAXHANDS(512)` (270+ queue monitoring icin yetersizdi). 514 ibmmq_* metric akiyor. smp-ansible/roles/{ibmmq,ibmmq-exporter,vault-certificates} idempotent fix yansitildi (smp-ansible!76). |
-| 2026-04-27 | v1.5 | **Sifre senkronizasyonu**: live cluster ile uyumsuzluklar canli test edilip duzeltildi: (1) **Elasticsearch elastic** `Zufu3NDl4vhEyo4XmYFrYA2U` → `1SmMP27cOSBv3L7COGOJXnZS` (ECK auto-rotated, k8s secret `elasticsearch-es-elastic-user.elastic`'ten okundu, Vault KV `Dev_Elastic` da guncellendi). (2) **Fortify SSC admin** `SmFortify2024!K8sAdmin` → `Xt5!nQv2mKp8Wz7#Jd4` (k8s secret `fortify-secrets.ssc-admin-password`). (3) **MSSQL Fortify DB sa** `SmFortify2024!SqlAdmin` → `Rz8#kWm4vNp7Xs3!Lq9` (k8s secret `fortify-secrets.sa-password`). (4) **PG Sonar password** typo `Hf3@...` → `Hv3@...` (k8s secret `sonarqube-secrets.pg-password`). (5) **Dragonfly shared** `Mv7#zLn3kRx9Wp5` → `DragonflyDev2026` (live redis AUTH testi). (6) **Vault KV `Dev_Elastic_Default` ve `Dev_Elastic_Serilog`** rows kaldirildi (artik vault'ta yok). (7) PG admin user `smartmessage_dev_usr` inventory'de var ama live PG'de yok — drift uyarisi eklendi. Postgres-exporter unix-socket + `postgres` user'a alindi (smp-ansible MR !84/!85/!86), pg_up=1. |
+| 2026-04-27 | v1.5 | **Sifre senkronizasyonu**: live cluster ile uyumsuzluklar canli test edilip duzeltildi: (1) **Elasticsearch elastic** `<REDACTED — rotate>` → `<REDACTED — rotate>` (ECK auto-rotated, k8s secret `elasticsearch-es-elastic-user.elastic`'ten okundu, Vault KV `Dev_Elastic` da guncellendi). (2) **Fortify SSC admin** `<REDACTED — rotate>` → `<REDACTED — rotate>` (k8s secret `fortify-secrets.ssc-admin-password`). (3) **MSSQL Fortify DB sa** `<REDACTED — rotate>` → `<REDACTED — rotate>` (k8s secret `fortify-secrets.sa-password`). (4) **PG Sonar password** typo `Hf3@...` → `Hv3@...` (k8s secret `sonarqube-secrets.pg-password`). (5) **Dragonfly shared** `<REDACTED — rotate>` → `<REDACTED — rotate>` (live redis AUTH testi). (6) **Vault KV `Dev_Elastic_Default` ve `Dev_Elastic_Serilog`** rows kaldirildi (artik vault'ta yok). (7) PG admin user `smartmessage_dev_usr` inventory'de var ama live PG'de yok — drift uyarisi eklendi. Postgres-exporter unix-socket + `postgres` user'a alindi (smp-ansible MR !84/!85/!86), pg_up=1. |
