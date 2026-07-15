@@ -198,6 +198,7 @@ all:
         # --- Virtual hosts ---
         nginx_vhosts:
           - server_name: "api.smartmessage.com"
+            collapse_slashes: true   # leading // (client base-URL bug) → normalize, upstream 404 fix
             robots_disallow: true
             deny_root: true   # api kökü (/) gerçek endpoint değil → scanner 404 gürültüsü 444
             listen_both: true
@@ -209,6 +210,7 @@ all:
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
 
           - server_name: "app.smartmessage.com"
+            collapse_slashes: true   # leading // (client base-URL bug) → normalize, upstream 404 fix
             robots_disallow: true
             listen_both: true
             cors: true
