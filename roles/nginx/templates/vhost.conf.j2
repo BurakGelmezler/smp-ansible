@@ -89,6 +89,17 @@ server {
     location ~ ^/seaweedfsstatic/ { return 403; }
 {% endif %}
 
+{% if item.options_204 | default(false) %}
+    # OPTIONS preflight (e.g. Outlook SafeLinks / link preview) → 204, avoid upstream 404
+    if ($request_method = OPTIONS) { return 204; }
+{% endif %}
+{% if item.robots_disallow | default(false) %}
+    location = /robots.txt { default_type text/plain; return 200 "User-agent: *\nDisallow: /\n"; }
+{% endif %}
+{% if item.deny_root | default(false) %}
+    # Drop scanner/bot hits on the bare root (no real endpoint here) — keep 404 metric clean
+    location = / { return 444; }
+{% endif %}
 {% for location in item.locations | default([]) %}
     location {% if location.internal | default(false) %}= {% endif %}{{ location.path }} {
 {% if location.internal | default(false) %}
