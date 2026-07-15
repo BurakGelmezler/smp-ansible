@@ -1,7 +1,7 @@
 # Migros SMP — Müşteriden Beklenen Aksiyonlar
 
-**Sürüm:** SMP 2.14.7 · Azure AKS (managed) · **Tarih:** 2026-07-07
-**Platform durumu:** Kuruldu, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
+**Sürüm:** SMP 2.15.0 · Azure AKS (managed) · **Tarih:** 2026-07-15
+**Platform durumu:** Kuruldu, **2.15.0'a yükseltildi**, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
 
 > Öncelik: 🔴 go-live blokeri · 🟠 aktif açık konu · 🟡 geçiş/temizlik · ⚪ opsiyonel
 > Durum: ⬜ bekliyor · 🔄 devam ediyor · ✅ tamam
@@ -79,3 +79,11 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 6. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
 
 _(F opsiyonel; Archive/Datapipelines gerektiğinde.)_
+
+
+## E. CDP Datapipelines — opsiyonel firewall aksiyonu
+
+| # | Kalem | Detay | Öncelik | Durum |
+|---|-------|-------|---------|-------|
+| E1 | **Spark VM → AKS Vault NodePort** | 10.34.9.120 → 10.33.45.0/24 TCP **30820** (Vault KV). `cdp-semantic-category` + `cdp-content-affinity` job'larının Vault secret lookup'ı için. Açılmazsa bu 2 job çalışmaz (diğer 37 CDP job'u etkilenmez). | 🟡 | ⬜ |
+| E2 | (Opsiyonel) **Spark VM → ghcr.io HTTPS** | 10.34.9.120 → ghcr.io:443. Python dependency güncellemelerinin doğrudan çekilebilmesi için (yoksa SRE-relay runbook'u kullanılır — işlevsel etki yok, operasyonel kolaylık). | ⚪ | ⬜ |

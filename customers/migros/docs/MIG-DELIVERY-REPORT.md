@@ -2,15 +2,15 @@
 
 **Müşteri:** Migros Ticaret A.Ş.
 **Ortam:** Azure AKS (managed) — Production
-**Sürüm:** SMP **2.14.7**
-**Tarih:** 2026-07-07
-**Durum:** SMP 2.14.7 canlı ve sağlıklı; platform tümüyle **GitOps/ArgoCD ile yönetiliyor**. Go-live için kalan kalemler müşteri aksiyonudur (§8) — başlıcaları: public DNS + Azure LB + TLS, VNet DNS **TCP/53** düzeltmesi, ve gönderim domain'i **bounce (MX) geçişi**.
+**Sürüm:** SMP **2.15.0**
+**Tarih:** 2026-07-15
+**Durum:** SMP **2.15.0** canlı ve sağlıklı (2.14.7'den yükseltildi — tüm SMP servisleri + UI 2.15.0, pod'lar sağlıklı); platform tümüyle **GitOps/ArgoCD ile yönetiliyor**. Go-live için kalan kalemler müşteri aksiyonudur (§8) — başlıcaları: public DNS + Azure LB + TLS, VNet DNS **TCP/53** düzeltmesi, ve gönderim domain'i **bounce (MX) geçişi**.
 
 ---
 
 ## 1. Yönetici Özeti
 
-SmartMessage Platform (SMP) **2.14.7**, Migros'un **Azure AKS (managed)** ortamına kuruldu, çalışır ve **sağlıklı** durumdadır. Platformun tamamı artık **ArgoCD (GitOps)** ile yönetilir; tüm SMP bileşenleri (uygulama + AI/ML + observability + secret) Git deposundan otomatik senkronize edilir (dev ortamıyla tam parite).
+SmartMessage Platform (SMP) **2.15.0**, Migros'un **Azure AKS (managed)** ortamına kuruldu, çalışır ve **sağlıklı** durumdadır (kurulum 2.14.7 ile yapıldı, ardından 2.15.0'a yükseltildi; DB şeması Oracle-uyumu 2.15.0 için doğrulandı). Platformun tamamı artık **ArgoCD (GitOps)** ile yönetilir; tüm SMP bileşenleri (uygulama + AI/ML + observability + secret) Git deposundan otomatik senkronize edilir (dev ortamıyla tam parite).
 
 - **Kubernetes = Azure AKS (managed)** — RKE2/OpenShift değil; küme Azure tarafından yönetilir.
 - **Data-layer = müşteri-yönetimli mevcut VM'ler** (Oracle RAC, Redis Sentinel, RabbitMQ, MongoDB). SmartMessage bu servisleri **kurmaz**, yalnız uygulama katmanını ve API Gateway'i yönetir.
@@ -90,10 +90,10 @@ Internet → Azure Std LB (public IP)  →  nginx Gateway (10.33.44.10/11)
 | AI/ML katmanı (NLU/Rasa · Ollama · Presidio · Piper TTS) | ✅ ArgoCD-managed |
 | İçerik güvenliği (ClamAV) | ✅ |
 | **nginx API Gateway** (2 VM, Azure Std LB) | ✅ kuruldu (fail2ban + exporter dahil) |
-| SeaweedFS (object storage) · Apache Spark (batch/CDP) | ⏳ **BEKLEMEDE** — ayrı dedicated VM (§8.9). Datapipelines ArgoCD app'i kurulu ama Spark backend'i gelene kadar **suspend**. |
+| SeaweedFS (object storage) · Apache Spark (batch/CDP) | ✅ **CANLI 2026-07-15** — SeaweedFS 10.34.9.119 (S3 8333, s3_default Vault'ta) + Spark 10.34.9.120 (master/worker/history). **CDP Datapipelines 39 CronJob aktif** (smp-helm PR #1514): k8s ssh-trigger → VM systemd; VM timer'ları kapalı (tek scheduler=k8s). Bilinen istisna: semantic-category + content-affinity (Vault/PG erişimi — müşteri fw aksiyonu bekliyor). |
 
-**Aktif SMP modülleri (2.14.7):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, Conversation, Funnel, FlexAPI, **OTP** (+ ilgili worker'lar).
-**Beklemede:** SMPP, Archive (SeaweedFS bekliyor), Datapipelines batch job'ları (Spark bekliyor — app kurulu, suspend).
+**Aktif SMP modülleri (2.15.0):** Identity, Common, Campaign, Audience, Content Builder, Event Action, Journey Builder, Permission, Recipient Source, Conversation, Funnel, FlexAPI, **OTP** (+ ilgili worker'lar).
+**Beklemede:** SMPP; Archive job'ları (destructive — bilinçli suspend, manuel açılır). **Datapipelines CDP batch job'ları 2026-07-15 CANLI** (39 CronJob; account CDP'ye entitle edilince veri işlemeye başlar).
 
 ---
 
@@ -117,7 +117,7 @@ DNS + TLS + LB tamamlandığında (§8) son kullanıcıya açılır. Tüm trafik
 | API (+ `/identity/*`) | `https://smp-api.migrosduyuru.com` |
 | Web UI | `https://smp-app.migrosduyuru.com` |
 | Router / smartlink | `https://smp-r.migrosduyuru.com` |
-| CDN / medya | `https://smp-cdn.migrosduyuru.com` (SeaweedFS gelince) |
+| CDN / medya | `https://smp-cdn.migrosduyuru.com` (SeaweedFS canlı — 10.34.9.119) |
 
 ### 6.1 Kimlik Doğrulama
 OIDC / IdentityServer. Issuer = `http://smp-api.migrosduyuru.com/identity`. (HTTPS front canlı olduğunda `publicAuthority` `https`'e alınacaktır.)
@@ -197,7 +197,7 @@ DNS + TLS + LB + VNet DNS TCP/53 doğrulandıktan sonra `https://smp-app.migrosd
 ## 10. Teslim Ekleri (bu paket)
 
 - `MIG-Topology.svg` / `.png` — ağ topolojisi (Migros, Azure AKS)
-- `MIG-DELIVERY-REPORT.md` — bu rapor (2.14.7)
+- `MIG-DELIVERY-REPORT.md` — bu rapor (2.15.0)
 - `MIG-MUSTERI-AKSIYONLARI.md` — müşteriden beklenen aksiyonlar (madde-madde, durum takipli)
 
-> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (2026-07-07, SMP 2.14.7, GitOps/ArgoCD ile yönetilir). Sonraki değişikliklerde güncellenir.
+> Bu doküman Migros Azure AKS kurulumunun teslim durumunu yansıtır (2026-07-15, SMP 2.15.0, GitOps/ArgoCD ile yönetilir). Sonraki değişikliklerde güncellenir.

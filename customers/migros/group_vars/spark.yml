@@ -1,0 +1,38 @@
+# Migros spark group_vars — CDP datapipelines VM (prd-m-sprk-01 / 10.34.9.120, miatssmc02)
+#
+# ⚠️ ÖNEMLİ — 2026-07-15 CDP go-live durumu (smp-helm PR #1514):
+# Bu VM CDP datapipelines için ELLE provision edildi (aşağıdaki inventory-parity
+# değişkenleri kayıt amaçlı; playbook re-run'ı kod/units'i YÖNETMEZ — bkz. runbook).
+#
+#   - Kod:     /opt/cdp/smp.datapipelines.spark/cdp  (ghcr smp-datapipelines-spark
+#              image /app/cdp'den; ansible python kodunu YÖNETMEZ — out-of-band checkout)
+#   - Python:  /usr/bin/python3.12 + deps (numpy/pandas/scipy/scikit/pymongo/psycopg2/
+#              pika/bs4). Kaynak = ghcr OCI artifact pypi_py312:3.12 + vendor_rpms_python_alt:3.12
+#   - Config:  cdp/config/environments/migros.yaml + /etc/cdp-spark/{env,vault-token}
+#   - Units:   43 adet cdp-*.service (YENİ layout smp.datapipelines.spark/cdp) —
+#              scheduler = k8s CronJob'lar (smp-api ns, ssh-trigger); VM cdp-*.timer'ları
+#              2026-07-15 `systemctl disable --now` edildi (çift-tetik yok).
+#
+# ⚠️ EGRESS KISITI: Bu VM'in internet/ghcr/pypi ERİŞİMİ YOK (sadece RHEL EUS mirror).
+# Ansible'ın iki alt-python yolu da migros'ta DOĞRUDAN çalışmaz:
+#   - direct path: pypi.org erişimi yok
+#   - mirror path: ghcr çekimini HEDEF VM'de yapar → ghcr erişimi yok
+# RUNBOOK (deps yenileme): SRE pod'dan (ghcr erişir) artifact layer'larını curl ile çek
+# → sshpass scp/pipe ile VM'e → `dnf install --disablerepo='*' --nogpgcheck python3.12*.rpm`
+# + `python3.12 -m pip install --no-index --find-links=<wheels> --prefix=/usr` + `chmod -R a+rX
+# /usr/lib{,64}/python3.12/site-packages`. SSH creds = Vault smp/data_layer/_infra
+# (ssh_user/ssh_password). Detay: smp-helm PR #1514 + MIG-ACCESS §8.10.
+#
+# ⚠️ roles/cdp_jobs migros'ta ASLA enable edilmemeli (eski smp.cdp.spark-repo layout'lu
+# unit basar, mevcut yeni-layout unit'leri ezer). Default zaten false.
+cdp_jobs_enabled: false
+
+# Inventory-parity: alt-python (kayıt; kurulum yukarıdaki runbook ile yapıldı)
+spark_python_alt_enabled: true
+spark_python_alt_version: "3.12"
+
+# Bilinen istisnalar (2026-07-15):
+# - cdp-semantic-category + cdp-content-affinity: Vault (sql_replica/PG) lookup gerektirir;
+#   VM→AKS Vault NodePort 30820 firewall'da KAPALI + migros data-layer'da PG yok (Oracle).
+#   Gece schedule'larında fail görünür — müşteri fw aksiyonu MIG-MUSTERI-AKSIYONLARI E-bölümünde.
+# - ML/torch wheel'leri (semantic-category sentence-transformers): PASS-2 — /data/spark/mlwheels
