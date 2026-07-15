@@ -198,6 +198,8 @@ all:
         # --- Virtual hosts ---
         nginx_vhosts:
           - server_name: "api.smartmessage.com"
+            robots_disallow: true
+            deny_root: true   # api kökü (/) gerçek endpoint değil → scanner 404 gürültüsü 444
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -207,6 +209,7 @@ all:
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
 
           - server_name: "app.smartmessage.com"
+            robots_disallow: true
             listen_both: true
             cors: true
             cors_origin: "*"
@@ -238,6 +241,7 @@ all:
                 proxy_ssl: true
 
           - server_name: "{{ nginx_cdn_host }}"
+            robots_disallow: true
             listen_both: true
             cdn: true
             cors: true
@@ -259,6 +263,8 @@ all:
           # So rewrite the upstream Host to app.smartmessage.com; the original
           # host is preserved in X-Forwarded-Host. (PROD verified 2026-07-12.)
           - server_name: "r.aka.sm"
+            robots_disallow: true
+            options_204: true   # Outlook SafeLinks OPTIONS preflight → 204
             ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.crt"
             ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.key"
             proxy_host_header: "app.smartmessage.com"
