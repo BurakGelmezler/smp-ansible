@@ -275,6 +275,19 @@ all:
             locations:
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+          # --- i.aka.sm — router / smartlink short links (r.aka.sm ikizi, KALICI) ---
+          # Aynı k8s ingress (Host=app.smartmessage.com), *.aka.sm cert (apgw_akasm).
+          - server_name: "i.aka.sm"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.key"
+            proxy_host_header: "app.smartmessage.com"
+            robots_disallow: true
+            options_204: true
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
       hosts:
         prd-y-apgw-01:
           ansible_host: 10.135.9.50
