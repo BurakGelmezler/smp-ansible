@@ -89,6 +89,12 @@ server {
     location ~ ^/seaweedfsstatic/ { return 403; }
 {% endif %}
 
+{% if item.collapse_slashes | default(false) %}
+    # Collapse accidental leading double-slash (client base-URL + path → //path,
+    # e.g. RestSharp base ending in '/'); only // URIs touched, normal+encoded
+    # paths untouched. Without this the raw //path is proxied → upstream 404.
+    if ($request_uri ~ "^//") { rewrite ^/+(.*)$ /$1 last; }
+{% endif %}
 {% if item.options_204 | default(false) %}
     # OPTIONS preflight (e.g. Outlook SafeLinks / link preview) → 204, avoid upstream 404
     if ($request_method = OPTIONS) { return 204; }
