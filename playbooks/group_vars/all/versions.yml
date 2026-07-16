@@ -105,6 +105,7 @@ versions:
 
   # ---------- Prometheus exporters ----------
   node_exporter: "1.11.1"
+  promtail: "3.0.0"                        # Loki log agent — nginx logları -> cluster Loki :31311 (APGW)
   nginx_exporter: "1.5.1"
   postgres_exporter: "0.19.1"
   mongodb_exporter: "0.50.0"

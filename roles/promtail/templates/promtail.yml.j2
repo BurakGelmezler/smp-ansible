@@ -1,0 +1,29 @@
+# Managed by ansible role `promtail` — do not edit by hand.
+server:
+  http_listen_port: {{ promtail_http_port }}
+  grpc_listen_port: 0
+
+positions:
+  filename: {{ promtail_positions_dir }}/positions.yaml
+
+clients:
+  - url: {{ promtail_loki_url }}
+
+scrape_configs:
+{% for vh in promtail_nginx_vhosts %}
+  - job_name: nginx_access_{{ vh.name | replace('.', '_') | replace('-', '_') }}
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: nginx_access
+          host: {{ inventory_hostname }}
+          vhost: {{ vh.name }}
+          __path__: {{ vh.path }}
+{% endfor %}
+  - job_name: nginx_error_all
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: nginx_error
+          host: {{ inventory_hostname }}
+          __path__: {{ promtail_nginx_error_glob }}

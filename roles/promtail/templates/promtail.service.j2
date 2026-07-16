@@ -1,0 +1,13 @@
+[Unit]
+Description=Promtail - Loki log shipping agent (managed by ansible)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart={{ promtail_install_dir }}/promtail -config.file={{ promtail_config_dir }}/promtail.yml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

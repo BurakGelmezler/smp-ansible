@@ -169,6 +169,7 @@
   tags: [exporters, monitoring]
   roles:
     - role: node-exporter
+    - role: promtail
 
 # --- Phase 5: nginx-prometheus-exporter ---
 # nginx stub_status (http://127.0.0.1/nginx_status) endpoint'ini scrape edip
