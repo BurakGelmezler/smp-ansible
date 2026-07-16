@@ -34,6 +34,7 @@ $groups = @(
         name = "Observability"
         items = @(
             @{ name = "Grafana"; url = "http://10.111.46.61:32080" }
+            @{ name = "Nginx Logs (Loki)"; url = "http://10.111.46.61:32080/dashboards?folder=SmartMessage" }
             @{ name = "Prometheus"; url = "http://10.111.46.61:31777" }
             @{ name = "Kibana"; url = "http://10.111.46.61:30602" }
             @{ name = "Jaeger"; url = "http://10.111.46.61:31388" }
