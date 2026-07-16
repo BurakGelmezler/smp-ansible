@@ -39,7 +39,7 @@
 
 ## G. nginx / Azure HA
 - **keepalived Azure'da ÇALIŞMAZ** (L2 multicast/VRRP + gratuitous-ARP bloklu) → HA = **Azure Standard LB (L4 passthrough)**; nginx TLS/brotli/fail2ban aynen kalır. Detay: [MIG-NGINX-AZURE-HA.md].
-- nginx Azure'a taşınıyor (yeni VM'ler Migros'tan); mevcut on-prem prep (nginx 1.24 + brotli + 12-jail fail2ban + apgw cert-upload) **taşınabilir**.
+- nginx Azure'a **taşındı ve kuruldu** (2 VM: 10.33.44.10/11; nginx 1.24 + brotli + 12-jail fail2ban + apgw cert-upload). HA = Azure Std LB (keepalived Azure'da çalışmaz).
 
 ## H. Vault
 - **Shamir seal:** pod recreate'te sealed gelir (tekrarlayan) → AWS KMS auto-unseal kalıcı çözüm (BEKLEMEDE; egress #14).
