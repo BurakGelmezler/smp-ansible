@@ -80,6 +80,31 @@
       ansible.builtin.debug:
         msg: "SELinux: {{ selinux_check.stdout | default('Unknown') }}"
 
+    # --- Loki NodePort reachability (APGW/nginx hosts only) ---
+    # Nginx VM'lerindeki Loki agent logları cluster Loki'ye NodePort :31311
+    # üzerinden gönderir. Firewall izni (örn. PROD FortiGate 10.135.9.0/24 →
+    # worker :31311/TCP) kurulum ÖNCESİ açık olmalı — bkz.
+    # docs/PRE-INSTALL-CHECKLIST.md §2. `loki_worker_ips` boş/tanımsızsa atlanır.
+    - name: Check Loki NodePort reachability (nginx log shipping)
+      ansible.builtin.wait_for:
+        host: "{{ item }}"
+        port: "{{ loki_nodeport | default(31311) }}"
+        timeout: 5
+        state: started
+      loop: "{{ loki_worker_ips | default([]) }}"
+      register: loki_check
+      ignore_errors: true
+      when:
+        - "'apigateway' in group_names"
+        - (loki_worker_ips | default([])) | length > 0
+
+    - name: Report Loki NodePort status
+      ansible.builtin.debug:
+        msg: "Loki NodePort {{ loki_nodeport | default(31311) }}: {{ 'OK' if not (loki_check.failed | default(false)) else 'FAILED — firewall kuralı eksik (APGW→worker :31311/TCP; bkz. PRE-INSTALL-CHECKLIST §2)' }}"
+      when:
+        - "'apigateway' in group_names"
+        - (loki_worker_ips | default([])) | length > 0
+
     - name: Summary
       ansible.builtin.debug:
         msg: |
