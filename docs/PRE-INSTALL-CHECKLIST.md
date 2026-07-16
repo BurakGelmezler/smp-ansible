@@ -49,6 +49,13 @@ Rocky 9 AMI) is missing several things the golden image has:
       Either the nodes' own repos work (connected) or set `os_mirror_base` to the
       customer Rocky/RHEL mirror (air-gap). `common` now **warns** (not fails) if unset.
 - [ ] Time sync reachable (chrony NTP source) — clock skew >5 min breaks Vault/KMS.
+- [ ] **APGW/nginx (DMZ) → k8s worker TCP :31311 (Loki NodePort)** firewall izni.
+      Nginx VM'lerinde Loki agent (access/error log shipping → cluster Loki) çalışır;
+      kural açık değilse agent sessizce biriktirir/kaybeder. Kural **worker node'lara**
+      açılmalı (control-plane VIP NodePort SERVE ETMEZ — Vault 30820 ile aynı tuzak).
+      Örn. PROD FortiGate: `10.135.9.0/24 → prod worker :31311/TCP (allow)`.
+      Preflight'taki `Loki NodePort reachability` kontrolü bunu doğrular
+      (`loki_worker_ips` inventory'de tanımlıysa).
 
 ## 3. Inventory — required vars & gotchas
 
