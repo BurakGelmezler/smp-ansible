@@ -1,0 +1,55 @@
+---
+# ============================================================================
+# Türkiye Sigorta (MIP) — TEST/UAT Data Layer Inventory
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault) — repo'ya secret YAZILMAZ
+#
+# NOTE: TEST ortamı TEK-NODE (deployment_mode: basic). PROD (172.18.248.x,
+#       3-node HA) AYRI klasördedir (customers/turkiyesigorta[-prod]) — bu
+#       envanter ASLA prod'a koşulmaz (IP set'i tamamen farklı: 172.17.53.x).
+#
+# Hedef sürümler (playbooks/group_vars/all/versions.yml — override YOK):
+#   redis 8.8.0 · rabbitmq 4.3.2 / erlang 27.3.4.13 · mongodb 8.0
+#
+# Erişim (2026-07-16): Ansible controller = L1-MIPSRE01-t (PAM secret 791).
+#   SRE'de ~/.ssh/id_ed25519 üretildi; pubkey 3 data VM'in authorized_keys'ine
+#   eklendi → SRE→data passwordless SSH + sudo çalışıyor. ghcr/github egress
+#   SRE'de VAR, data VM'lerinde YOK → artifact pull SRE'de (controller) yapılır.
+#
+# Kullanım (SRE üzerinde):
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/mq.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- MongoDB (standalone, tek-node)  real: L1-MIPMNGDB01-t ---
+    mongodb:
+      hosts:
+        trs-t-mong-01:
+          ansible_host: 172.17.53.24
+          mongodb_role: primary          # standalone; replicaset kapalı
+
+    # --- Redis (standalone, tek-node)  real: L1-MIPRDS01-t ---
+    redis:
+      hosts:
+        trs-t-rdis-01:
+          ansible_host: 172.17.53.23
+          redis_role: master             # standalone; sentinel kapalı
+
+    # --- RabbitMQ (tek-node)  real: L1-MIPRBTMQ01-t ---
+    rabbitmq:
+      hosts:
+        trs-t-rbmq-01:
+          ansible_host: 172.17.53.22
+          rabbitmq_role: disc            # tek disc node; cluster kapalı
+
+    # NOTE: MSSQL harici/müşteri-yönetimli (opt-in grup YOK → rol koşmaz).
+    #       PostgreSQL / etcd / seaweedfs YOK. K8s müşteri-ownlı (manage_kubernetes:false).
+    exporters:
+      hosts:
+        trs-t-mong-01:
+        trs-t-rdis-01:
+        trs-t-rbmq-01:
