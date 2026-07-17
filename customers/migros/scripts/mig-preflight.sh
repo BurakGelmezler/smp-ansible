@@ -85,6 +85,26 @@ else
   FAIL=$((FAIL+1)); MISS+=("VM ghcr egress testi ATLANDI — SSH_PASS ver, tekrar çalıştır")
 fi
 
+echo; echo "== EGRESS SSL-INSPECTION — Slack log kanalı (advisory, MIG-MUSTERI-AKSIYONLARI G1) =="
+# hooks.slack.com'a giden outbound TLS FortiGate deep-inspection'a takılıyorsa sunulan
+# sertifika Migros iç CA'sı (Fortinet) ile imzalı olur → SMP Slack log kanalı PartialChain
+# verir (işlevsel etki YOK, sadece Slack bildirimi + log gürültüsü). Bu bir go-live blocker
+# DEĞİL → PASS/FAIL sayacına dahil edilmez, yalnızca advisory.
+if command -v openssl >/dev/null 2>&1; then
+  ISS=$(echo | timeout 10 openssl s_client -connect hooks.slack.com:443 -servername hooks.slack.com 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
+  if echo "$ISS" | grep -qiE 'fortinet|migros'; then
+    echo "  ⚠️  hooks.slack.com SSL-inspection INTERCEPT → Slack log kanalı PartialChain."
+    echo "      issuer: ${ISS#issuer=}"
+    echo "      Aksiyon (G1): FortiGate exempt'e ekle VEYA Slack log kanalını kapat (Kibana/Grafana zaten mevcut)."
+  elif [ -n "$ISS" ]; then
+    echo "  ✅ hooks.slack.com zinciri temiz (${ISS#issuer=}) — Slack log kanalı çalışır."
+  else
+    echo "  ℹ️  hooks.slack.com bu pod'dan doğrulanamadı — cluster egress'te ayrıca kontrol edilecek."
+  fi
+else
+  echo "  ℹ️  openssl yok → Slack SSL-inspection kontrolü atlandı."
+fi
+
 echo; echo "== INFO (bu pod'dan doğrulanamaz — ayrı kontrol) =="
 echo "  ℹ️  nginx API Gateway → Azure'a taşınıyor (TBD). nginx→ingress(80/443) + nginx→Vault(30820) + inbound(80/443/25/465/587) Azure NSG'de kontrol edilecek."
 echo "  ℹ️  AWS KMS egress (Vault auto-unseal) → cluster egress/NSG'de kontrol edilecek (BEKLEMEDE)."
