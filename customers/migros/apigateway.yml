@@ -70,6 +70,20 @@ all:
         # şart. nginx→ingress re-encrypt (10.33.45.11:443, verify off — ingress fake cert).
         # Tümü wildcard cert kullanır (ssl_cert default nginx_tls_cert = server.crt).
         # smp-cdn şimdilik ingress'e; SeaweedFS VM gelince oraya çevrilecek.
+        # --- Promtail (Loki log shipping) — nginx access/error → cluster Loki NodePort :31311 ---
+        # roles/promtail (apigateway.yml Phase-4). Migros'ta eksikti (dev/uat/prod/zrh/prod-mta'da var).
+        # airgap:false: nginx VM github erişimli (online zip); GHCR promtail mirror migros'a gerekmez.
+        # loki_host = AKS worker NodePort IP — AKS'te kube-vip VIP yok (prod .160 VIP kullanır).
+        #   SPOF notu (follow-up): tek worker; sağlamlık için loki'ye internal Azure LB düşünülebilir.
+        airgap: false
+        promtail_loki_host: "10.33.45.9"
+        promtail_nginx_vhosts:
+          - { name: general, path: /var/log/nginx/access.log }
+          - { name: smp-api.migrosduyuru.com, path: /var/log/nginx/smp-api_migrosduyuru_com_access.log }
+          - { name: smp-app.migrosduyuru.com, path: /var/log/nginx/smp-app_migrosduyuru_com_access.log }
+          - { name: smp-cdn.migrosduyuru.com, path: /var/log/nginx/smp-cdn_migrosduyuru_com_access.log }
+          - { name: smp-r.migrosduyuru.com, path: /var/log/nginx/smp-r_migrosduyuru_com_access.log }
+        promtail_nginx_error_glob: "/var/log/nginx/{error.log,smp-api_migrosduyuru_com_error.log,smp-app_migrosduyuru_com_error.log,smp-cdn_migrosduyuru_com_error.log,smp-r_migrosduyuru_com_error.log}"
         nginx_vhosts:
           - server_name: "smp-api.migrosduyuru.com"     # /identity dahil
             listen_both: true
