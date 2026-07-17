@@ -34,8 +34,8 @@ all:
 
     kube_worker:
       hosts:
-        prd-y-kubw-01: { ansible_host: 10.51.165.163 }
-        prd-y-kubw-02: { ansible_host: 10.51.165.164 }
-        prd-y-kubw-03: { ansible_host: 10.51.165.165 }
-        prd-y-kubw-04: { ansible_host: 10.51.165.166 }
-        prd-y-kubw-05: { ansible_host: 10.51.165.169 }
+        prd-y-kubw-06: { ansible_host: 10.51.165.231 }
+        prd-y-kubw-07: { ansible_host: 10.51.165.232 }
+        prd-y-kubw-08: { ansible_host: 10.51.165.233 }
+        prd-y-kubw-09: { ansible_host: 10.51.165.234 }
+        prd-y-kubw-10: { ansible_host: 10.51.165.235 }

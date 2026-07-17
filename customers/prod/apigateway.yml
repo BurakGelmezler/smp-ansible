@@ -86,7 +86,7 @@ all:
         # root cause as the 2026-07-10 :443 504 incident) → agent auth i/o
         # timeout, cert never renders. Pin the agent at a worker NodePort, which
         # DMZ can reach (nginx already proxies to these workers for :443/:80).
-        vault_agent_address: "http://10.51.165.163:30820"
+        vault_agent_address: "http://10.51.165.160:30820"
 
         # --- Loki agent (nginx access/error log shipping → cluster Loki) ---
         # FortiGate: 10.135.9.0/24 → prod worker :31311/TCP (allow) — 2026-07-15.
@@ -94,11 +94,11 @@ all:
         # `Loki NodePort reachability` bu listeyle doğrular.
         loki_nodeport: 31311
         loki_worker_ips:
-          - 10.51.165.163
-          - 10.51.165.164
-          - 10.51.165.165
-          - 10.51.165.166
-          - 10.51.165.169
+          - 10.51.165.231
+          - 10.51.165.232
+          - 10.51.165.233
+          - 10.51.165.234
+          - 10.51.165.235
 
         # --- CDN ---
         nginx_cdn_enabled: true
@@ -122,29 +122,29 @@ all:
             listen_port: 30806
             tls: false
             servers:
-              - { host: "10.51.165.163", port: 30806 }
-              - { host: "10.51.165.164", port: 30806 }
-              - { host: "10.51.165.165", port: 30806 }
-              - { host: "10.51.165.166", port: 30806 }
-              - { host: "10.51.165.169", port: 30806 }
+              - { host: "10.51.165.231", port: 30806 }
+              - { host: "10.51.165.232", port: 30806 }
+              - { host: "10.51.165.233", port: 30806 }
+              - { host: "10.51.165.234", port: 30806 }
+              - { host: "10.51.165.235", port: 30806 }
           - name: smtps-465
             listen_port: 30816
             tls: false
             servers:
-              - { host: "10.51.165.163", port: 30816 }
-              - { host: "10.51.165.164", port: 30816 }
-              - { host: "10.51.165.165", port: 30816 }
-              - { host: "10.51.165.166", port: 30816 }
-              - { host: "10.51.165.169", port: 30816 }
+              - { host: "10.51.165.231", port: 30816 }
+              - { host: "10.51.165.232", port: 30816 }
+              - { host: "10.51.165.233", port: 30816 }
+              - { host: "10.51.165.234", port: 30816 }
+              - { host: "10.51.165.235", port: 30816 }
           - name: smtp-587
             listen_port: 30815
             tls: false
             servers:
-              - { host: "10.51.165.163", port: 30815 }
-              - { host: "10.51.165.164", port: 30815 }
-              - { host: "10.51.165.165", port: 30815 }
-              - { host: "10.51.165.166", port: 30815 }
-              - { host: "10.51.165.169", port: 30815 }
+              - { host: "10.51.165.231", port: 30815 }
+              - { host: "10.51.165.232", port: 30815 }
+              - { host: "10.51.165.233", port: 30815 }
+              - { host: "10.51.165.234", port: 30815 }
+              - { host: "10.51.165.235", port: 30815 }
           # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
           # TLS passthrough (FreeSWITCH terminates). SIP SIGNALLING only; RTP UDP range needs a
           # direct FortiGate UDP NAT to the media node + ext-rtp-ip (separate net task).
@@ -152,11 +152,11 @@ all:
             listen_port: 5061
             tls: false
             servers:
-              - { host: "10.51.165.163", port: 30561 }   # FreeSWITCH NodePort (smp-voice deploy edilince)
-              - { host: "10.51.165.164", port: 30561 }
-              - { host: "10.51.165.165", port: 30561 }
-              - { host: "10.51.165.166", port: 30561 }
-              - { host: "10.51.165.169", port: 30561 }
+              - { host: "10.51.165.231", port: 30561 }   # FreeSWITCH NodePort (smp-voice deploy edilince)
+              - { host: "10.51.165.232", port: 30561 }
+              - { host: "10.51.165.233", port: 30561 }
+              - { host: "10.51.165.234", port: 30561 }
+              - { host: "10.51.165.235", port: 30561 }
 
         # --- Upstream backends (K8s ingress) ---
         # rke2-ingress-nginx worker node'larda :443/:80 dinler (prd-y-kubw-01..05).
@@ -165,20 +165,20 @@ all:
         nginx_upstreams:
           - name: prod-https
             servers:
-              - { host: "10.51.165.163", port: 443 }
-              - { host: "10.51.165.164", port: 443 }
-              - { host: "10.51.165.165", port: 443 }
-              - { host: "10.51.165.166", port: 443 }
-              - { host: "10.51.165.169", port: 443 }
+              - { host: "10.51.165.231", port: 443 }
+              - { host: "10.51.165.232", port: 443 }
+              - { host: "10.51.165.233", port: 443 }
+              - { host: "10.51.165.234", port: 443 }
+              - { host: "10.51.165.235", port: 443 }
             keepalive: 32
             tls: true
           - name: prod-http
             servers:
-              - { host: "10.51.165.163", port: 80 }
-              - { host: "10.51.165.164", port: 80 }
-              - { host: "10.51.165.165", port: 80 }
-              - { host: "10.51.165.166", port: 80 }
-              - { host: "10.51.165.169", port: 80 }
+              - { host: "10.51.165.231", port: 80 }
+              - { host: "10.51.165.232", port: 80 }
+              - { host: "10.51.165.233", port: 80 }
+              - { host: "10.51.165.234", port: 80 }
+              - { host: "10.51.165.235", port: 80 }
             keepalive: 32
             tls: false
 
@@ -190,7 +190,7 @@ all:
         # network.* ile SENKRON tut.
         nginx_stream_udp_ranges:
           - name: voice-rtp
-            target: 10.51.165.165
+            target: 10.51.165.235
             start: 16384
             end: 16484
             proxy_timeout: 30s
