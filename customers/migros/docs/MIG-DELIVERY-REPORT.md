@@ -150,7 +150,7 @@ Küme-içi Prometheus/Grafana + Elasticsearch/Kibana (loglar) + Jaeger (trace). 
 `*.migrosduyuru.com` sertifikası müşteriden **teslim alındı (2026-07-16)**; SmartMessage Vault'a seed eder. **Müşteri aksiyonu kalmadı.**
 
 ### 8.3 Azure Standard Load Balancer + public IP
-2 nginx VM (10.33.44.10/11) önüne **Azure Standard LB (L4)** + **public static frontend IP = 48.207.241.193** (atandı; LB config/routing tamamlanınca 443 açılır). Health-probe kaynağı `168.63.129.16` NSG'de izinli olmalı. Bu IP §8.1 DNS'in hedefidir.
+2 nginx VM (10.33.44.10/11) önüne **Azure Standard LB (L4)** + **public static frontend IP = 48.207.241.193** (config için atandı; dış erişim/NSG tanımları — §8.4 — yapılınca dışarıdan açılır). Health-probe kaynağı `168.63.129.16` NSG'de izinli olmalı. Bu IP §8.1 DNS'in hedefidir.
 
 ### 8.4 Inbound firewall
 Internet → Azure LB → nginx: TCP **80, 443** (+ mail/bounce için **25/587** — §8.6).

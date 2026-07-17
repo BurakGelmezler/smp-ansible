@@ -21,7 +21,7 @@
 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
-| B1 | **Azure Standard LB + public IP** | 2 nginx VM (10.33.44.10/11) önüne Azure Std LB (L4) + **static public frontend IP** — atanan IP: **48.207.241.193**. Health-probe kaynağı **168.63.129.16** NSG'de izinli olmalı. (Keepalived Azure'da çalışmaz.) | 🔴 | 🔄 (IP atandı; LB config/routing sürüyor — 443 henüz kapalı) |
+| B1 | **Azure Standard LB + public IP** | 2 nginx VM (10.33.44.10/11) önüne Azure Std LB (L4) + **static public frontend IP** — atanan IP: **48.207.241.193**. Health-probe kaynağı **168.63.129.16** NSG'de izinli olmalı. (Keepalived Azure'da çalışmaz.) | 🔴 | 🔄 (public IP config için atandı; dış erişim/NSG tanımları — B4 — henüz yapılmadı → dışarıdan erişim yok) |
 | B2 | **Public DNS kayıtları** | `smp-api` · `smp-app` · `smp-r` · `smp-cdn`.migrosduyuru.com → **48.207.241.193** (B1 public IP). | 🔴 | ⬜ |
 | B4 | **Inbound firewall** | Internet → Azure LB → nginx: TCP **80, 443** (+ mail için **25/587** — bkz. D). | 🔴 | ⬜ |
 
