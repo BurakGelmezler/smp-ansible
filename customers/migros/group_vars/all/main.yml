@@ -187,7 +187,7 @@ customer_extra_sections: |
   ### Platform durumu (2026-07-08 itibarıyla)
   - **Tümüyle GitOps/ArgoCD ile yönetiliyor** (18 Application, dev paritesi) — app + AI/ML + observability + secret.
   - Uygulama modülleri **OTP dahil** canlı; Oracle/Redis/RabbitMQ/MongoDB bağlı, ES green.
-  - Observability sağlıklı (Prometheus/Grafana chart YOK bu ortamda; Elasticsearch + Kibana + Jaeger + OTel var).
+  - Observability sağlıklı (Prometheus + Grafana kube-prometheus ile KURULDU 2026-07-17 + Elasticsearch + Kibana + Jaeger + OTel).
   - Vault: app'ler periodic smp-app token'la; **VSO k8s-auth bootstrap edildi** (VaultStaticSecret'ler çalışıyor).
 
   ### Customer Action Items (DNS + TLS + erişim)
