@@ -207,6 +207,7 @@ smp_mta_enabled: false
 # --- customer-docs (bookmarks) ---
 customer_display_name: "Zurich"
 customer_cluster_vip: "192.168.74.50"
+promtail_loki_host: "192.168.74.50"   # cluster Loki NodePort 31311 — nginx gateway promtail push hedefi
 customer_service_groups:
   - name: "Platform & API"
     items:
