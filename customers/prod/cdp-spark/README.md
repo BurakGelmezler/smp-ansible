@@ -18,7 +18,7 @@ Copy `prod.ini` from here to `/opt/cdp/.ansible-cutover/prod.ini` if the box cop
 - `cdp_spark_source_mode=none` — code deploys are done out-of-band (box git can't reach GitHub); role only manages units/timers.
 - `cdp_spark_render_env=false` — prod `/etc/cdp-spark/env` is Vault-based (VAULT_ADDR/VAULT_TOKEN + COMMON_PG_DSN), hand-maintained; env.j2 would wipe it.
 - `cdp_spark_manage_os=false` — spark user is live; usermod would fail.
-- `cdp_spark_enable_overrides=[...18 jobs]` — AUTHORITATIVE enabled set (anything not listed is disabled). cdp-funnel-executor stays off (no RABBIT_URI on prod).
+- `cdp_spark_enable_overrides=[...18 jobs]` — AUTHORITATIVE enabled set (anything not listed is disabled). cdp-funnel-executor ENABLED 2026-07-17 (RABBIT_URI + FUNNEL_MAX_CONCURRENT in /etc/cdp-spark/env; creds from Vault data_layer/rabbit_default, HAProxy 10.135.9.230:5672 vhost smartmessage).
 - `cdp_spark_python=/usr/bin/python3.12` — semantic-category NLP deps (sentence-transformers, lxml) live on 3.12; pymongo jobs still use OS python3.
 
 History: 2026-07-06 full cutover — repo→canonical, 18-job parity with dev, multi-account churn/clv/predictive (all CDP-entitled accounts via CO_ACCOUNTMODULE; COMMON_PG_DSN in the env file).
