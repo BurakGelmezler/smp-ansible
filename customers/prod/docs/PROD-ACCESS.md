@@ -74,11 +74,11 @@ ansible-vault view customers/smartmessage/group_vars/all/vault.yml \
 
 | Host | IP | Labels / Notlar |
 |------|-----|------------------|
-| `prd-y-kubw-01` | `10.51.165.163` | `smartmessage.com/role=worker` |
-| `prd-y-kubw-02` | `10.51.165.164` | `smartmessage.com/role=worker` |
-| `prd-y-kubw-03` | `10.51.165.165` | `smartmessage.com/role=worker` |
-| `prd-y-kubw-04` | `10.51.165.166` | `smartmessage.com/role=worker` |
-| `prd-y-kubw-05` | `10.51.165.169` | `smartmessage.com/role=worker` |
+| `prd-y-kubw-06` | `10.51.165.231` | `smartmessage.com/role=worker` (NVMe) |
+| `prd-y-kubw-07` | `10.51.165.232` | `smartmessage.com/role=worker` (NVMe) |
+| `prd-y-kubw-08` | `10.51.165.233` | `smartmessage.com/role=worker` (NVMe) |
+| `prd-y-kubw-09` | `10.51.165.234` | `smartmessage.com/role=worker` (NVMe) |
+| `prd-y-kubw-10` | `10.51.165.235` | `smartmessage.com/role=worker` (NVMe) |
 
 ### 2.3 Data layer (varsa)
 
@@ -93,15 +93,15 @@ ansible-vault view customers/smartmessage/group_vars/all/vault.yml \
 
 ---
 
-## 3. Services (NodePort via worker IP)
+## 3. Services (NodePort via VIP)
 
-`kube-vip` runs in **control-plane mode** — the VIP `10.51.165.160` is bound on the master and only forwards API server traffic (`:6443`). NodePort services listen on **worker** nodes only, so all NodePort URLs use a worker IP. Pick any worker (multi-AZ later).
+`kube-vip` runs in **control-plane mode** — the VIP `10.51.165.160` floats across the 3 masters. Although kube-vip only VIPs the API server (`:6443`), the master currently holding the VIP also runs `kube-proxy`, so **NodePort services (30000-32767) ARE reachable on the VIP** (verified 2026-07-17: `160:30820`/`31080`/`32080` live). Use the VIP `10.51.165.160` for all NodePort URLs — **node-agnostic**, survives worker add/remove. **Exception:** ingress `:443`/`:80` runs only on workers (hostNetwork DaemonSet), NOT on masters, so it is **not** on the VIP — APGW proxies to worker IPs directly.
 
-Replace `$NODE` with `10.51.165.163` (or any other worker IP).
+Replace `$NODE` with the VIP `10.51.165.160` (node-agnostic).
 
 | Service | URL |
 |---------|-----|
-| Rancher (UI) | `http://10.51.165.163:31373` (HTTP, NodePort — live 2026-05-20 verified) |
+| Rancher (UI) | `http://10.51.165.160:31373` (HTTP, NodePort — live 2026-05-20 verified) |
 | Vault (API/UI) | `http://$NODE:30820` |
 | Longhorn (UI) | `http://$NODE:32088` |
 | Grafana | `http://$NODE:32080` |

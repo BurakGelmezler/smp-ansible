@@ -45,11 +45,11 @@ Hosts without `/data` show just root size.
 
 | Hostname | IP | vCPU | RAM | Disk | OS | Kernel |
 |----------|----|------|-----|------|----|--------|
-| `prd-y-kubw-01` | `10.51.165.163` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-02` | `10.51.165.164` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-03` | `10.51.165.165` | 16 | 62.4 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-04` | `10.51.165.166` | 16 | 62.3 GB | 47G / 491G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
-| `prd-y-kubw-05` | `10.51.165.169` | 16 | 62.3 GB | 48G / 492G (mnt/data) | Rocky 9.7 | `5.14.0-611.54.1.el9_7.x86_64` |
+| `prd-y-kubw-06` | `10.51.165.231` | 16 | 62.4 GB | 80G / 1000G NVMe (mnt/data) | Rocky 9.8 | `5.14.0-687.26.1.el9_8.x86_64` |
+| `prd-y-kubw-07` | `10.51.165.232` | 16 | 62.4 GB | 80G / 1000G NVMe (mnt/data) | Rocky 9.8 | `5.14.0-687.26.1.el9_8.x86_64` |
+| `prd-y-kubw-08` | `10.51.165.233` | 16 | 62.4 GB | 80G / 1000G NVMe (mnt/data) | Rocky 9.8 | `5.14.0-687.26.1.el9_8.x86_64` |
+| `prd-y-kubw-09` | `10.51.165.234` | 16 | 62.4 GB | 80G / 1000G NVMe (mnt/data) | Rocky 9.8 | `5.14.0-687.26.1.el9_8.x86_64` |
+| `prd-y-kubw-10` | `10.51.165.235` | 16 | 62.4 GB | 80G / 1000G NVMe (mnt/data) | Rocky 9.8 | `5.14.0-687.26.1.el9_8.x86_64` |
 
 ### 2.3 PostgreSQL (Patroni) (3 nodes)
 
