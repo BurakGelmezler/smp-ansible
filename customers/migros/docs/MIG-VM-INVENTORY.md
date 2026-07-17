@@ -1,6 +1,6 @@
 # Migros — VM Inventory
 
-**Rendered:** 2026-06-30T18:19:23Z
+**Rendered:** 2026-06-30 (üretim) · **Manuel güncelleme:** 2026-07-16
 **Inventory:** `customers/migros/`
 **Env:** `prod`
 **OS:** SMP-yönetimli VM'ler → RHEL 9.4 EUS (openssl 3.0.7). Data-layer VM'leri müşteri-yönetimli (OS müşteride). _(Üstteki "Rocky Linux 9.7" template default'u Migros için geçerli DEĞİL.)_
@@ -16,13 +16,13 @@
 > ⚠ Aşağıdaki tablolar generic (RKE2/Rocky-Linux) template'ten üretilir ve Migros'a
 > özel gerçeği TAM yansıtmaz. Migros LIVE özeti (data.yml'deki yorumla senkron):
 
-- **Deployment CANLI** — Migros SMP **2.14.6** Azure AKS (managed K8s) üzerinde çalışıyor; login ÇALIŞIYOR, admin hesabında 19 modülün tümü açık.
+- **Deployment CANLI** — Migros SMP **2.15.1** Azure AKS (managed K8s) üzerinde çalışıyor; login ÇALIŞIYOR, admin hesabında 19 modülün tümü açık.
 - **Cluster:** `aks-smart-message-prod-001` (Azure AKS managed). Pod net `10.244.x`; internal ingress LB **`10.33.45.11`**; worker IP'leri `10.33.45.7 / .9 / .10 / .12`. _(K8s node'ları AKS-managed olduğundan aşağıdaki "Kubernetes nodes = 0" template-default'u beklenendir; SMP K8s'i kurmaz.)_
 - **Data-layer (müşteri-yönetimli, on-prem):** Redis Sentinel 8.8.0 (10.34.9.203-205), RabbitMQ 4.3.2+Khepri (10.34.9.200-202), MongoDB RS 8.0.12 (10.34.9.206-208), Oracle 19.26 RAC (`dbosmartmessage01.migros.local:1521` SERVICE_NAME=SMS, DBA-yönetimli). SMP bunları KURMAZ (app'ler wire-uyumlu).
 - **Public hostname'ler:** `smp-api` / `smp-app` / `smp-r` / `smp-cdn`.migrosduyuru.com.
-- **[BEKLEMEDE / TBD] nginx API Gateway** — **Azure'a taşınıyor**: Migros yeni Azure VM'leri sağlayacak, nginx yeniden kurulacak → VM IP/host = **Azure'dan sağlanacak (TBD)**. ⚠ keepalived/VRRP Azure'da ÇALIŞMAZ → HA = **Azure Standard Load Balancer (L4 passthrough)**.
-- **[BEKLEMEDE] SeaweedFS (object storage / S3)** — henüz kurulmadı (cluster içinde çalışır, SMP kurar). Aşağıdaki "SeaweedFS" exporter satırı kuruluma kadar geçerli değildir.
-- **[BEKLEMEDE] Spark (datapipelines)** — sonra gelecek (cluster içinde çalışır, SMP kurar).
+- **nginx API Gateway — KURULDU (Azure):** 2 VM `MIAZRSMP01` **10.33.44.10** + `MIAZRSMP02` **10.33.44.11** (fail2ban + brotli + exporter). HA = **Azure Standard LB (L4)** — keepalived/VRRP Azure'da çalışmaz. _Kalan (müşteri): LB önüne static public IP + public DNS (bkz. MIG-MUSTERI-AKSIYONLARI B1/B2)._
+- **SeaweedFS (object storage / S3) — KURULDU:** dedicated VM `prd-m-swfs-01` **10.34.9.119** (miatssmc01); S3 8333 / filer 8888 / master 9333; creds Vault `smp/data_layer/s3_default`. Bucket'lar: smp-content / etcd-snapshots / longhorn-backup / vault-snapshots.
+- **Spark / CDP Datapipelines — KURULDU + CANLI (2026-07-15):** dedicated VM `prd-m-sprk-01` **10.34.9.120** (miatssmc02); master 7077 + worker + history. **39 CDP CronJob aktif** (k8s ssh-trigger → VM systemd). Bkz. MIG-ACCESS §CDP.
 
 ---
 
@@ -72,15 +72,35 @@ Hosts without `/data` show just root size.
 | `prd-m-rbmq-02` | `10.34.9.201` | ? | ? | ? | ? | `?` |
 | `prd-m-rbmq-03` | `10.34.9.202` | ? | ? | ? | ? | `?` |
 
+### 2.7 SeaweedFS (1 node — SMP-yönetimli)
+
+| Hostname | IP | Rol | OS |
+|----------|----|-----|----|
+| `prd-m-swfs-01` (miatssmc01) | `10.34.9.119` | S3/filer/master/volume | RHEL 9.x |
+
+### 2.8 Spark / CDP (1 node — SMP-yönetimli)
+
+| Hostname | IP | Rol | OS |
+|----------|----|-----|----|
+| `prd-m-sprk-01` (miatssmc02) | `10.34.9.120` | master + worker + history; CDP job runner | RHEL 9.x |
+
+### 2.9 nginx API Gateway (2 node — SMP-yönetimli, Azure)
+
+| Hostname | IP | Rol | OS |
+|----------|----|-----|----|
+| `MIAZRSMP01` | `10.33.44.10` | nginx APGW (primary) | RHEL 9.x |
+| `MIAZRSMP02` | `10.33.44.11` | nginx APGW (secondary) | RHEL 9.x |
+
 ---
 
 ## 3. Totals
 
 | Metric | Count |
 |--------|-------|
-| Total VMs (unique) | 9 |
-| Kubernetes nodes | 0 |
-| Data-layer VMs | 9 |
+| Total SMP-görünür VM (unique) | 13 |
+| Kubernetes nodes | 0 (Azure AKS-managed) |
+| Data-layer VM (müşteri-yönetimli: Mongo3+Redis3+RabbitMQ3) | 9 |
+| SMP-yönetimli VM (SeaweedFS1 + Spark1 + nginx-APGW2) | 4 |
 
 ---
 
