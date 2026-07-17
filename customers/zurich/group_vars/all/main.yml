@@ -75,7 +75,12 @@ postgresql_partition_maintenance_databases:
 tls_enabled: true
 tls_nossl_fallback: true
 # cert_provider: "vault" — global default (group_vars/all/main.yml), burada tekrar etmiyoruz
-vault_pki_addr: "http://192.168.74.17:30820"   # Zurich-ozel Vault endpoint
+# vault_pki_addr — NodePort 30820, kube-vip VIP .50 üzerinden (node-agnostik).
+# 2026-07-17: worker .17'den VIP .50'ye alındı — VIP NodePort'ları serve EDER
+# (VIP'i tutan master'da kube-proxy; .50:30820/v1/sys/health=429 test edildi).
+# NOT: bu INGRESS 443 DEĞİL — 443 VIP'te yok (bkz coredns_extra_hosts worker IP),
+# ama NodePort'lar (Vault/ArgoCD/Grafana) VIP'te çalışır. Prod ile aynı desen.
+vault_pki_addr: "http://192.168.74.50:30820"
 vault_addr: "{{ vault_pki_addr }}"             # alias kullanan task'lar (apgw vault-agent KV bootstrap, vault-seed) icin
 vault_pki_auth_method: "approle"
 
