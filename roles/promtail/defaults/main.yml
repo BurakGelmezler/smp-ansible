@@ -1,0 +1,29 @@
+---
+# Promtail — Loki log shipping agent (nginx access/error logs -> cluster Loki).
+# Manuel kurulumdan (Seçkin, 2026-07) ansible'a kodlandı. 10.51.165.150 (eski
+# Grafana+Loki VM) emekliliği; artık cluster'daki Loki'ye push eder.
+promtail_version: "{{ versions.promtail | default('3.0.0') }}"
+
+# Airgap: binary GHCR mirror'dan (ghcr.io/smartmessage/promtail:<ver>) — ghcr-pull
+# rolü çeker. External: upstream zip.
+promtail_zip: "promtail-linux-amd64.zip"
+promtail_url: "https://github.com/grafana/loki/releases/download/v{{ promtail_version }}/{{ promtail_zip }}"
+promtail_install_dir: /usr/local/bin
+promtail_config_dir: /etc/promtail
+promtail_positions_dir: /var/lib/promtail
+promtail_http_port: 9080
+
+# Loki push endpoint — PER-ENV override. Cluster Loki NodePort (STANDART 31311).
+# customers/<env>/group_vars'da worker IP/VIP ile set edilir. Boşsa devre dışı.
+promtail_loki_url: "http://{{ promtail_loki_host | default('') }}:31311/loki/api/v1/push"
+
+# nginx access log vhost'ları (host-özel; env/gateway'e göre override edilebilir).
+promtail_nginx_vhosts:
+  - { name: general, path: /var/log/nginx/access.log }
+  - { name: api.smartmessage.com, path: /var/log/nginx/api_smartmessage_com_access.log }
+  - { name: app.smartmessage.com, path: /var/log/nginx/app_smartmessage_com_access.log }
+  - { name: cdn.smartmessage.com, path: /var/log/nginx/cdn_smartmessage_com_access.log }
+  - { name: i.aka.sm, path: /var/log/nginx/i_aka_sm_access.log }
+  - { name: r.aka.sm, path: /var/log/nginx/r_aka_sm_access.log }
+  - { name: voice.smartmessage.com, path: /var/log/nginx/voice_smartmessage_com_access.log }
+promtail_nginx_error_glob: "/var/log/nginx/{error.log,api_smartmessage_com_error.log,app_smartmessage_com_error.log,cdn_smartmessage_com_error.log,i_aka_sm_error.log,r_aka_sm_error.log,voice_smartmessage_com_error.log}"
