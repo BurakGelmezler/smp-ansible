@@ -421,7 +421,7 @@ spark_jobs:
     description: "CDP Funnel executor daemon - RabbitMQ -> spark-submit funnel_execution_job.py"
     service_description: "CDP Funnel executor daemon — RabbitMQ → spark-submit funnel_execution_job.py → publish funnel.execution.completed"
     type: simple
-    exec: "{{ cdp_repo_path }}/scripts/funnel_executor_daemon.py --rabbit-uri ${RABBIT_URI} --queue funnel.execution.requested --completed-exchange funnel.execution.completed --max-concurrent ${FUNNEL_MAX_CONCURRENT}"
+    exec: "{{ cdp_repo_path }}/scripts/funnel_executor_daemon.py --submit-script {{ cdp_repo_path }}/scripts/submit_funnel_execution.sh --rabbit-uri ${RABBIT_URI} --queue funnel.execution.requested --completed-exchange funnel.execution.completed --max-concurrent ${FUNNEL_MAX_CONCURRENT}"
     env:
       ENV: "{{ env_name }}"
       SPARK_HOME: /opt/spark
