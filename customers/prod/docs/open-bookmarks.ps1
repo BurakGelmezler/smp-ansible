@@ -8,7 +8,7 @@ param(
 )
 
 $EnvName = "PROD"
-$NodeIP  = "10.51.165.163"
+$NodeIP  = "10.51.165.160"
 $GwVIP   = "45.145.21.168"
 
 # Env-specific bookmark groups — Chrome subfolder under SmartMessage/$EnvName/<group>
@@ -25,38 +25,38 @@ $groups = @(
         name = "K8s Management"
         items = @(
             @{ name = "Rancher (port-forward to localhost:8443)"; url = "https://localhost:8443" }
-            @{ name = "ArgoCD"; url = "http://10.51.165.163:31080" }
-            @{ name = "Hubble UI"; url = "http://10.51.165.163:31235" }
-            @{ name = "Longhorn Storage"; url = "http://10.51.165.163:32088" }
+            @{ name = "ArgoCD"; url = "http://10.51.165.160:31080" }
+            @{ name = "Hubble UI"; url = "http://10.51.165.160:31235" }
+            @{ name = "Longhorn Storage"; url = "http://10.51.165.160:32088" }
         )
     }
     @{
         name = "Observability"
         items = @(
-            @{ name = "Grafana"; url = "http://10.51.165.163:32080" }
-            @{ name = "Nginx Logs (Loki)"; url = "http://10.51.165.163:32080/dashboards?folder=SmartMessage" }
-            @{ name = "Prometheus"; url = "http://10.51.165.163:31777" }
-            @{ name = "Kibana"; url = "http://10.51.165.163:30602" }
-            @{ name = "Jaeger"; url = "http://10.51.165.163:31388" }
-            @{ name = "APM (Kibana)"; url = "http://10.51.165.163:30602/app/apm" }
-            @{ name = "Uptime (Kibana)"; url = "http://10.51.165.163:30602/app/uptime" }
-            @{ name = "Synthetics (Kibana)"; url = "http://10.51.165.163:30602/app/synthetics" }
-            @{ name = "Logs (Kibana)"; url = "http://10.51.165.163:30602/app/observability-logs-explorer" }
+            @{ name = "Grafana"; url = "http://10.51.165.160:32080" }
+            @{ name = "Nginx Logs (Loki)"; url = "http://10.51.165.160:32080/dashboards?folder=SmartMessage" }
+            @{ name = "Prometheus"; url = "http://10.51.165.160:31777" }
+            @{ name = "Kibana"; url = "http://10.51.165.160:30602" }
+            @{ name = "Jaeger"; url = "http://10.51.165.160:31388" }
+            @{ name = "APM (Kibana)"; url = "http://10.51.165.160:30602/app/apm" }
+            @{ name = "Uptime (Kibana)"; url = "http://10.51.165.160:30602/app/uptime" }
+            @{ name = "Synthetics (Kibana)"; url = "http://10.51.165.160:30602/app/synthetics" }
+            @{ name = "Logs (Kibana)"; url = "http://10.51.165.160:30602/app/observability-logs-explorer" }
         )
     }
     @{
         name = "Security"
         items = @(
             @{ name = "Vault (VIP)"; url = "http://10.51.165.160:30820" }
-            @{ name = "Vault (worker)"; url = "http://10.51.165.163:30820" }
+            @{ name = "Vault (VIP-alt)"; url = "http://10.51.165.160:30820" }
         )
     }
     @{
         name = "Ingress"
         items = @(
-            @{ name = "HAProxy Stats"; url = "http://10.51.165.163:30989" }
-            @{ name = "RabbitMQ Mgmt (HAProxy NoSSL)"; url = "http://10.51.165.163:31672" }
-            @{ name = "RabbitMQ Mgmt (HAProxy SSL)"; url = "https://10.51.165.163:31671" }
+            @{ name = "HAProxy Stats"; url = "http://10.51.165.160:30989" }
+            @{ name = "RabbitMQ Mgmt (HAProxy NoSSL)"; url = "http://10.51.165.160:31672" }
+            @{ name = "RabbitMQ Mgmt (HAProxy SSL)"; url = "https://10.51.165.160:31671" }
         )
     }
     @{
