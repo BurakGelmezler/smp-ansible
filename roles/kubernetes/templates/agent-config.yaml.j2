@@ -20,8 +20,11 @@ data-dir: "{{ rke2_data_dir }}"
 # diye 70/60 (resmi kubelet flag'leri, ekstra tooling gerekmez).
 kubelet-arg:
   - "root-dir={{ rke2_kubelet_root_dir }}"
-  - "image-gc-high-threshold-percent=70"
-  - "image-gc-low-threshold-percent=60"
+  # NOT (2026-07-17): image-gc-*-threshold-PERCENT kubelet 1.35'te GEÇERSİZ flag
+  # ("unknown flag" → kubelet crashloop, prod kubw-06 join'i kırdı). Image GC
+  # kubelet default'larıyla + /var/lib/kubelet bind-mount'la (prereqs, /mnt/data)
+  # yönetiliyor. Eşik ayarı gerekirse kubelet config-file imageGCHighThresholdPercent
+  # kullanılmalı (flag değil).
 
 # Node labels
 # - Built-in `smartmessage.com/role=worker` for the worker pool selector.

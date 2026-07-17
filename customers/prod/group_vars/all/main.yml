@@ -16,7 +16,7 @@ customer_display_name: "PROD"
 # customer=smartmessage anlamlı (müşteri adı); ama dosya yolu env adıyla
 # tutuluyor (DEV/UAT/ZRH ile parity).
 customer_docs_dir: "{{ playbook_dir }}/../customers/{{ env }}/docs"
-customer_cluster_vip: "10.51.165.163"          # NodePort entry node (kubw-01)
+customer_cluster_vip: "10.51.165.160"          # NodePort entry node (kubw-01)
 promtail_loki_host: "10.51.165.160"   # kube-vip control-plane VIP (3 master arasi float) — TEK worker NodePort SPOF olurdu (.163 zaten cordoned). Master'larda kube-proxy var, NodePort VIP uzerinden calisir; Vault de ayni deseni kullaniyor (.160:30820).
 customer_gateway_vip: "45.145.21.168"          # APGW DMZ public LB
 customer_swagger_bookmarklet: ""               # PROD'da swagger oauth helper henüz yok
@@ -31,29 +31,29 @@ customer_service_groups:
       # Rancher HTTPS NodePort 31843 Mac'ten unreachable (Bulutistan firewall).
       # Local: kubectl -n cattle-system port-forward svc/rancher 8443:443 -> https://localhost:8443
       - { name: "Rancher (port-forward to localhost:8443)", url: "https://localhost:8443" }
-      - { name: "ArgoCD",              url: "http://10.51.165.163:31080" }
-      - { name: "Hubble UI",           url: "http://10.51.165.163:31235" }
-      - { name: "Longhorn Storage",    url: "http://10.51.165.163:32088" }
+      - { name: "ArgoCD",              url: "http://10.51.165.160:31080" }
+      - { name: "Hubble UI",           url: "http://10.51.165.160:31235" }
+      - { name: "Longhorn Storage",    url: "http://10.51.165.160:32088" }
   - name: "Observability"
     items:
-      - { name: "Grafana",             url: "http://10.51.165.163:32080" }
-      - { name: "Nginx Logs (Loki)",   url: "http://10.51.165.163:32080/dashboards?folder=SmartMessage" }
-      - { name: "Prometheus",          url: "http://10.51.165.163:31777" }
-      - { name: "Kibana",              url: "http://10.51.165.163:30602" }
-      - { name: "Jaeger",              url: "http://10.51.165.163:31388" }
-      - { name: "APM (Kibana)",        url: "http://10.51.165.163:30602/app/apm" }
-      - { name: "Uptime (Kibana)",     url: "http://10.51.165.163:30602/app/uptime" }
-      - { name: "Synthetics (Kibana)", url: "http://10.51.165.163:30602/app/synthetics" }
-      - { name: "Logs (Kibana)",       url: "http://10.51.165.163:30602/app/observability-logs-explorer" }
+      - { name: "Grafana",             url: "http://10.51.165.160:32080" }
+      - { name: "Nginx Logs (Loki)",   url: "http://10.51.165.160:32080/dashboards?folder=SmartMessage" }
+      - { name: "Prometheus",          url: "http://10.51.165.160:31777" }
+      - { name: "Kibana",              url: "http://10.51.165.160:30602" }
+      - { name: "Jaeger",              url: "http://10.51.165.160:31388" }
+      - { name: "APM (Kibana)",        url: "http://10.51.165.160:30602/app/apm" }
+      - { name: "Uptime (Kibana)",     url: "http://10.51.165.160:30602/app/uptime" }
+      - { name: "Synthetics (Kibana)", url: "http://10.51.165.160:30602/app/synthetics" }
+      - { name: "Logs (Kibana)",       url: "http://10.51.165.160:30602/app/observability-logs-explorer" }
   - name: "Security"
     items:
       - { name: "Vault (VIP)",         url: "http://10.51.165.160:30820" }
-      - { name: "Vault (worker)",      url: "http://10.51.165.163:30820" }
+      - { name: "Vault (worker)",      url: "http://10.51.165.160:30820" }
   - name: "Ingress"
     items:
-      - { name: "HAProxy Stats",       url: "http://10.51.165.163:30989" }
-      - { name: "RabbitMQ Mgmt (HAProxy NoSSL)", url: "http://10.51.165.163:31672" }
-      - { name: "RabbitMQ Mgmt (HAProxy SSL)",   url: "https://10.51.165.163:31671" }
+      - { name: "HAProxy Stats",       url: "http://10.51.165.160:30989" }
+      - { name: "RabbitMQ Mgmt (HAProxy NoSSL)", url: "http://10.51.165.160:31672" }
+      - { name: "RabbitMQ Mgmt (HAProxy SSL)",   url: "https://10.51.165.160:31671" }
   - name: "Other"
     items:
       - { name: "GitLab",              url: "https://gitlab.com/smartmessage" }
