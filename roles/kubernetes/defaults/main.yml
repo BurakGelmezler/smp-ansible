@@ -186,6 +186,10 @@ smp_imagepull_namespaces:
   - smp-devsecops
   - smp-delivery
   - smp-sre
+  # Dedicated OUTBOX Dragonfly (Redis-compatible write-ahead outbox buffer) —
+  # standalone ArgoCD app in its own namespace (smp-helm dragonfly/ chart), pulls
+  # ghcr.io/smartmessage/dragonfly. Needs github-imagepull like any GHCR consumer.
+  - dragonfly
   # Rancher chart creates these via embedded helm-controller; pull secret must
   # exist BEFORE rancher pre-upgrade Job starts (uses platform-artifacts/rancher-shell
   # image). Otherwise: ImagePullBackOff → pre-upgrade hook stuck → ArgoCD rancher app
