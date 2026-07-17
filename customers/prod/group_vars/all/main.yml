@@ -17,6 +17,7 @@ customer_display_name: "PROD"
 # tutuluyor (DEV/UAT/ZRH ile parity).
 customer_docs_dir: "{{ playbook_dir }}/../customers/{{ env }}/docs"
 customer_cluster_vip: "10.51.165.163"          # NodePort entry node (kubw-01)
+promtail_loki_host: "10.51.165.163"   # cluster Loki NodePort 31311 — nginx gateway promtail push hedefi
 customer_gateway_vip: "45.145.21.168"          # APGW DMZ public LB
 customer_swagger_bookmarklet: ""               # PROD'da swagger oauth helper henüz yok
 customer_service_groups:
