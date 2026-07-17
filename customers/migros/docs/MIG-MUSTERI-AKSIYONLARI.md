@@ -87,3 +87,10 @@ _(F opsiyonel; Archive/Datapipelines gerektiğinde.)_
 |---|-------|-------|---------|-------|
 | E1 | **Spark VM → AKS Vault NodePort** | 10.34.9.120 → 10.33.45.0/24 TCP **30820** (Vault KV). `cdp-semantic-category` + `cdp-content-affinity` job'larının Vault secret lookup'ı için. Açılmazsa bu 2 job çalışmaz (diğer 37 CDP job'u etkilenmez). | 🟡 | ⬜ |
 | E2 | (Opsiyonel) **Spark VM → ghcr.io HTTPS** | 10.34.9.120 → ghcr.io:443. Python dependency güncellemelerinin doğrudan çekilebilmesi için (yoksa SRE-relay runbook'u kullanılır — işlevsel etki yok, operasyonel kolaylık). | ⚪ | ⬜ |
+
+
+## G. Egress — Outbound SSL deep-inspection istisnası (opsiyonel)
+
+| # | Kalem | Detay | Öncelik | Durum |
+|---|-------|-------|---------|-------|
+| G1 | **FortiGate SSL-inspection bypass — `hooks.slack.com`** | AKS egress (pod 10.244.0.0/16 / node 10.33.45.0/24) → `hooks.slack.com:443`. FortiGate deep-inspection bu outbound TLS'i intercept ediyor: sunulan sertifika Migros iç CA'sı (`O=Fortinet, CN=FGV16VTM22000003`) ile imzalı ve partial-chain → SMP servislerinin **Slack hata-bildirim log kanalı** `PartialChain` TLS hatası veriyor. **İşlevsel etki yok** — servisler normal çalışır, yalnızca Slack'e hata bildirimi gitmez ve pod loglarında gürültü oluşur. `hooks.slack.com` (ghcr.io gibi) SSL-inspection **exempt** listesine eklenirse dev ortamıyla tam parite sağlanır. **Alternatif:** Slack log kanalı kapatılabilir — hata görünürlüğü zaten in-cluster **Kibana** (app logları) + **Grafana/Loki** (nginx logları) ile mevcut. | 🟡 | ⬜ |
