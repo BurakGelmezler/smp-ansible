@@ -27,8 +27,19 @@ customer_code: "MIG"            # 3-letter code (customer[:3]|upper, ZRH/VKF gib
 deployment_mode: advanced       # HA: Redis Sentinel + RMQ cluster + Mongo RS
 smp_version: "2.14.7"           # component set: releases/v2.14.7.yml
 
-# --- Registry: ONLINE ghcr (Migros egress açtı; ACR mirror GEREKMİYOR) ---
-use_internal_mirror: false
+# --- Registry: ONLINE ghcr (Migros egress açtı; ACR/Harbor mirror GEREKMİYOR) ---
+# ⚠ `use_internal_mirror` İKİ ayrı şeyi kontrol eder, karıştırmayın:
+#   1. Container imajları → ghcr'dan direkt çekilir (product/component_image_registry).
+#   2. Rol'lerdeki BINARY indirmeleri (node/mongodb/redis exporter, vault, dragonfly…):
+#        true  → ghcr artifact mirror (roles/ghcr-pull, ghcr.io/smartmessage/<pkg>:<ver>)
+#        false → upstream github.com/releases
+# Migros'ta (2) için false YANLIŞTI: VM'lerden github.com'a çıkış var AMA release
+# indirmeleri release-assets.githubusercontent.com'a yönleniyor ve orası KAPALI
+# (2026-07-18: curl 302'de kalıyor, 0 byte). ghcr.io + pkg-containers ise AÇIK
+# (401/400 = erişilebilir). Artifact'lar mirror'da doğrulandı:
+#   node_exporter:1.11.1 · mongodb_exporter:0.50.0 · redis_exporter:1.82.0 → HTTP 200
+# Bu yüzden true. (1) için bir şey değişmiyor — imajlar zaten ghcr'dan geliyor.
+use_internal_mirror: true
 product_image_registry:   "ghcr.io/smartmessage"
 component_image_registry: "ghcr.io/smartmessage"
 image_pull_policy: "IfNotPresent"
@@ -107,15 +118,35 @@ dns_servers:
 dns_search: "migros.local"
 upstream_dns: "{{ dns_servers }}"
 
-# --- SSH (Migros erişim AÇTIĞINDA doldurulacak; şu an PAM-only/GUI) ---
-# Erişim maili: SRE (10.34.9.211) + AKS worker + VPN → data-layer VM'leri (10.34.9.x) + nginx (Azure 10.33.44.10/11) 22.
-ansible_user: "<TODO: Migros SSH servis hesabı (ca_svc_ansible) — erişim açılınca>"
-ansible_ssh_private_key_file: "<TODO: ~/.ssh/migros_ansible — key teslim alınınca>"
+# --- SSH — erişim AÇILDI (2026-07-18 doğrulandı) ---
+# Kullanıcı: ca_svc_ansible (Vault: smp/data_layer/_infra → ssh_user / ssh_password).
+# PAROLA tabanlı — SSH key teslim edilmedi, `ansible_ssh_private_key_file` TANIMLAMA.
+#
+# ⚠ BURADA `ansible_user` TANIMLAMA: group_vars, inventory'deki değeri EZER.
+#    Önceden bu satırda literal "<TODO: ...>" metni vardı → ansible her host için
+#    "remote username contains invalid characters" ile patlıyordu. Data-layer
+#    exporter'larının hiç kurulmamış olmasının sebebi buydu (2026-07-18 tespit).
+#    Kullanıcı customers/migros/data.yml içinde tanımlı:
+#      ansible_user: "{{ migros_ssh_user | default('ca_svc_ansible') }}"
+#
+# Çalıştırma (smp-sre pod'undan — Vault notu: "data-layer VM mgmt (smp-sre pod uzerinden)"):
+#   SSHPW=$(vault kv get -field=ssh_password smp/data_layer/_infra)
+#   ansible-playbook -i customers/migros/data.yml playbooks/exporters.yml \
+#     --limit exporters -e "ansible_password=$SSHPW" -e "ansible_become_password=$SSHPW"
+#   (--limit exporters ŞART: Oracle DBA-yönetimli, SSH 22 kapalı.)
 ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
 ansible_become: true
 ansible_become_method: sudo
 
-firewall_enabled: true
+# --- Firewall: host firewalld KULLANILMIYOR ---
+# Migros data-layer VM'lerinde firewalld `inactive` VE `disabled` (2026-07-18'de
+# .200/.203/.206'da doğrulandı) — erişim kontrolü AĞ seviyesinde (müşteri firewall'ı).
+# true bırakılırsa rol'lerin "Open firewall port" task'ı her host'ta patlar:
+#   "firewall is not currently running, unable to perform immediate actions
+#    without a running firewall daemon"
+# exporters.yml çalıştırmasında tek hata kaynağı buydu (exporter'lar kurulup
+# başladı, sadece bu son task failed verdi).
+firewall_enabled: false
 
 # --- MTA: Migros'ta SMP MTA YOK (ayrı konu, kapsam dışı) ---
 smp_mta_enabled: false
