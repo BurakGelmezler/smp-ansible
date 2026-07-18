@@ -1,7 +1,12 @@
 # Migros SMP — Müşteriden Beklenen Aksiyonlar
 
-**Sürüm:** SMP 2.15.0 · Azure AKS (managed) · **Tarih:** 2026-07-15
-**Platform durumu:** Kuruldu, **2.15.0'a yükseltildi**, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
+**Sürüm:** SMP 2.15.2 · Azure AKS (managed) · **Tarih:** 2026-07-18
+**Platform durumu:** Kuruldu, **2.15.2'ye yükseltildi**, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor — **24/24 ArgoCD uygulaması Synced + Healthy**, 192 pod Running. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
+
+**2026-07-18'de SmartMessage tarafında tamamlananlar** (müşteri aksiyonu gerektirmez):
+HAProxy · KEDA (autoscaling) · spamd (spam skorlama) · data-layer exporter'ları
+(node/mongodb/redis + RabbitMQ prometheus plugin, 9 VM) · data-layer alarm kuralları ·
+dashboard temizliği. Bunların **veri üretmesi H0'a bağlı** (aşağıda).
 
 > Öncelik: 🔴 go-live blokeri · 🟠 aktif açık konu · 🟡 geçiş/temizlik · ⚪ opsiyonel
 > Durum: ⬜ bekliyor · 🔄 devam ediyor · ✅ tamam
@@ -60,33 +65,16 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 
 ---
 
-## F. Opsiyonel — İhtiyaç halinde yeni sunucular
+## F. Ek sunucular — ✅ TAMAMLANDI (aksiyon gerekmiyor)
 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
-| F1 | **SeaweedFS VM** (object storage/CDN → Archive) | K8s DIŞI ayrı dedicated VM. SMP ansible kurar. Portlar: 8333/8888/8080/9333 + SSH 22. | ⚪ | ⬜ |
-| F2 | **Apache Spark VM** (batch/CDP → Datapipelines) | K8s DIŞI ayrı dedicated VM. SMP ansible kurar. Portlar: 7077/7078 + SSH 22. Datapipelines ArgoCD app'i kurulu, Spark backend'i gelene kadar suspend. | ⚪ | ⬜ |
+| F1 | **SeaweedFS VM** (object storage/CDN → Archive) | `10.34.9.119` (miatssmc01) — kuruldu ve çalışıyor (8333 doğrulandı). | ⚪ | ✅ |
+| F2 | **Apache Spark VM** (batch/CDP → Datapipelines) | `10.34.9.120` (miatssmc02) — kuruldu, CDP Datapipelines canlı. | ⚪ | ✅ |
+
+> ⚠ Bu iki VM'de **ghcr.io egress kapalı** — bkz. **H0b**. Diğer 9 data-layer VM'inde açık.
 
 ---
-
-## Go-live sırası (özet)
-
-1. **A1–A3** kalıcı erişim (operasyonel süreklilik).
-2. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
-3. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
-4. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
-5. **E1–E2** temizlik.
-6. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
-
-_(F opsiyonel; Archive/Datapipelines gerektiğinde.)_
-
-
-## E. CDP Datapipelines — opsiyonel firewall aksiyonu
-
-| # | Kalem | Detay | Öncelik | Durum |
-|---|-------|-------|---------|-------|
-| E1 | **Spark VM → AKS Vault NodePort** | 10.34.9.120 → 10.33.45.0/24 TCP **30820** (Vault KV). `cdp-semantic-category` + `cdp-content-affinity` job'larının Vault secret lookup'ı için. Açılmazsa bu 2 job çalışmaz (diğer 37 CDP job'u etkilenmez). | 🟡 | ⬜ |
-| E2 | (Opsiyonel) **Spark VM → ghcr.io HTTPS** | 10.34.9.120 → ghcr.io:443. Python dependency güncellemelerinin doğrudan çekilebilmesi için (yoksa SRE-relay runbook'u kullanılır — işlevsel etki yok, operasyonel kolaylık). | ⚪ | ⬜ |
 
 
 ## G. Egress — Outbound SSL deep-inspection istisnası (opsiyonel)
@@ -107,3 +95,29 @@ SmartMessage operatörleri Migros SSL-VPN ile bağlanıp izleme arayüzlerine (G
 | H1 | **VPN → Grafana / Prometheus** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** (AKS node subnet) → TCP **32080** (Grafana), **31777** (Prometheus). İzleme/dashboard ve nginx log (Loki) erişimi için. | 🔴 | ⬜ |
 | H2 | (Opsiyonel) **VPN → ingress NodePort** | Aynı kaynak → 10.33.45.0/24 TCP **30443**. Platform arayüzüne node üzerinden doğrudan erişim (sorun giderme). | 🟡 | ⬜ |
 | H3 | (Opsiyonel) **VPN → nginx / data-layer rotaları** | `10.33.44.10/11` (nginx) ve `10.34.9.x` (SeaweedFS 8888, Mongo/Redis/Rabbit) VPN'de **route bile edilmiyor** (yalnız tekil host rotaları var: 10.33.44.37/38, 10.34.9.13/14/15). Operasyonel sorun gidermede gerekirse rota + izin eklenmeli. | ⚪ | ⬜ |
+
+---
+
+## I. CDP Datapipelines — firewall aksiyonları
+
+| # | Kalem | Detay | Öncelik | Durum |
+|---|-------|-------|---------|-------|
+| I1 | **Spark VM → AKS Vault NodePort** | `10.34.9.120` → `10.33.45.0/24` TCP **30820** (Vault KV). `cdp-semantic-category` + `cdp-content-affinity` job'larının Vault secret lookup'ı için. Açılmazsa bu 2 job çalışmaz (diğer 37 CDP job'u etkilenmez). | 🟡 | ⬜ |
+| I2 | **Spark VM → ghcr.io HTTPS** | `10.34.9.120` → ghcr.io:443. **H0b ile aynı istek** — orada node_exporter kurulumu için de gerekli olduğu tespit edildi (2026-07-18), bu yüzden artık "opsiyonel" değil. | 🟠 | ⬜ |
+
+_(Eskiden bu bölüm de "E" harfliydi — temizlik bölümüyle çakışıyordu, "I" olarak ayrıldı.)_
+
+---
+
+## Go-live sırası (özet)
+
+1. **A1–A3** kalıcı erişim (operasyonel süreklilik).
+2. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
+3. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
+4. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
+5. **E1–E2** temizlik.
+6. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
+
+**İzleme (go-live'dan bağımsız, paralel yürüyebilir):** **H0** → **H1** → H0b/I2.
+H0 açılmadan Grafana'daki data-layer dashboard'ları boş kalır; H1 açılmadan
+SmartMessage operatörleri Grafana'ya VPN üzerinden erişemez.
