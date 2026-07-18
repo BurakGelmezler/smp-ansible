@@ -3,10 +3,12 @@
 # Migros — Azure AKS (managed) prod install, group_vars/all
 # =============================================================================
 # Modeled on customers/zurich/group_vars/all/main.yml (Vault-based), adapted for
-# Migros' Azure AKS + Oracle + CUSTOMER-MANAGED data-layer VMs.
+# Migros' Azure AKS + Oracle.
 #
-# ⚠ SCOPE — Migros'ta data-layer (Redis/RabbitMQ/MongoDB/Oracle) MÜŞTERİ-YÖNETİMLİ
-#   mevcut sunucular (sürümler aşağıda). Bu yüzden:
+# ⚠ SCOPE — Data-layer VM'leri (Redis/RabbitMQ/MongoDB/SeaweedFS/Spark)
+#   SMARTMESSAGE'A AİTTİR ve bu ansible ile kurulmuştur. Müşteriden gelen
+#   YALNIZCA Oracle'dır (DBA-yönetimli, SSH 22 kapalı).
+#   Servisler KURULU ve CANLI olduğu için:
 #     - playbooks/site.yml / sql.yml / nosql.yml / mq.yml ÇALIŞTIRILMAZ
 #       (kurulu servisleri yeniden kurmaya kalkar — TEHLİKELİ).
 #     - SADECE şunlar koşar:  playbooks/vault-certificates.yml (vault-agent cert
@@ -17,8 +19,8 @@
 #   Sürüm/ayar doğrulaması için inventory VM'leri listeler (data.yml).
 #
 # Sensitive değerler Vault'ta (smp/data_layer/*) — burada YALNIZ referans/non-secret.
-# SSH erişimi Migros'tan AÇILDIĞINDA inventory'deki ansible_user/key doldurulacak
-# (erişim talep maili gönderildi; AKS worker + VPN → data-layer 22).
+# SSH erişimi AÇIK (2026-07-18 doğrulandı) — kullanıcı/parola Vault'ta
+# (smp/data_layer/_infra → ssh_user / ssh_password); smp-sre pod'undan çalıştırılır.
 # =============================================================================
 
 env: prod
@@ -137,6 +139,16 @@ upstream_dns: "{{ dns_servers }}"
 ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
 ansible_become: true
 ansible_become_method: sudo
+
+# --- Redis exporter: TLS YOK ---
+# Migros Redis'i TLS kullanmıyor (Vault smp/data_layer/_infra → redis_tls: false;
+# pod'lar da _data-layer.yaml'da sslOption.enabled="false" ile bağlanıyor).
+# Global `tls_enabled: true` olduğu için redis-exporter rolü varsayılan olarak
+# rediss://localhost:6380 deniyor ve TLS CA arıyordu:
+#   level=fatal msg="open /etc/smartmessage/certs/ca.crt: no such file"
+# → servis crash-loop (activating/failed). Rol'ün inventory override'ı ile kapatıldı;
+# böylece redis://localhost:6379 kullanılır (2026-07-18).
+redis_exporter_tls_enabled: false
 
 # --- Firewall: host firewalld KULLANILMIYOR ---
 # Migros data-layer VM'lerinde firewalld `inactive` VE `disabled` (2026-07-18'de
