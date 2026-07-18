@@ -16,7 +16,6 @@
 |---|-------|-------|---------|-------|
 | B1 | **Azure Standard LB + public IP** | 2 nginx VM (10.33.44.10/11) önüne Azure Std LB (L4) + **static public frontend IP**. Health-probe kaynağı **168.63.129.16** NSG'de izinli olmalı. (Keepalived Azure'da çalışmaz.) | 🔴 | ⬜ |
 | B2 | **Public DNS kayıtları** | `smp-api` · `smp-app` · `smp-r` · `smp-cdn`.migrosduyuru.com → **B1 public IP**. | 🔴 | ⬜ |
-| B3 | **Wildcard TLS yenileme** `*.migrosduyuru.com` | Mevcut sertifika Vault'ta seed edildi ve çalışıyor. **Yenileme zamanı geldiğinde** Migros CA'sından güncellenmiş sertifika SmartMessage'a iletilmeli. | 🟠 | 🔄 |
 | B4 | **Inbound firewall** | Internet → Azure LB → nginx: TCP **80, 443** (+ mail için **25/587** — bkz. D). | 🔴 | ⬜ |
 
 ---
@@ -68,6 +67,7 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 | H1 | **VPN → Prometheus UI** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** → TCP **31777** (Prometheus). Grafana için **gerekmiyor** — `smp-grafana.migrosduyuru.com` üzerinden erişiliyor. Yalnızca Prometheus arayüzüne doğrudan erişim için. | 🟡 | ⬜ |
 | H2 | (Opsiyonel) **VPN → ingress NodePort** | Aynı kaynak → 10.33.45.0/24 TCP **30443**. Platform arayüzüne node üzerinden doğrudan erişim (sorun giderme). | 🟡 | ⬜ |
 | H3 | (Opsiyonel) **VPN → nginx / data-layer rotaları** | `10.33.44.10/11` (nginx) ve `10.34.9.x` (SeaweedFS 8888, Mongo/Redis/Rabbit) VPN'de **route bile edilmiyor** (yalnız tekil host rotaları var: 10.33.44.37/38, 10.34.9.13/14/15). Operasyonel sorun gidermede gerekirse rota + izin eklenmeli. | ⚪ | ⬜ |
+| H4 | **nginx VM'leri → AKS Vault NodePort** | `10.33.44.10/11` → `10.33.45.0/24` TCP **30820**. Wildcard TLS sertifikasının nginx'e **otomatik** dağıtımı/yenilenmesi için (vault-agent Vault'u 30s'de bir yoklayıp sertifikayı kesintisiz günceller). Şu an kapalı (`curl` 000) → sertifika **elle** dağıtıldı ve mevcut sertifika **27 Oca 2027**'de doluyor; açılmazsa yenileme de elle yapılacak. | 🟡 | ⬜ |
 
 ---
 
@@ -82,7 +82,7 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 
 ## Go-live sırası (özet)
 
-1. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
+1. **B1 → B2 → B4** (LB+IP → DNS → firewall). TLS sertifikası hazır ve nginx'e kurulu.
 2. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
 3. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
 4. **E2** eski DNS/gönderim kayıtları temizliği.

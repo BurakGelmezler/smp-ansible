@@ -47,6 +47,15 @@ all:
         # yapıldı: wildcard cert Vault'tan (smp/certificates/apgw_tls) smp-sre pod'unda
         # çekilip `-e nginx_tls_use_vault_agent=false -e nginx_tls_cert_src=<file>` override
         # ile. FW açılınca aşağıdaki true geçerli olur (agent otomatik yeniler).
+        # DURUM 2026-07-18: vault-agent nginx VM'lerinde KURULU DEĞİL (unit/binary/config
+        # yok) ve nginx → AKS Vault NodePort 30820 erişimi KAPALI (curl 000, iki node'da da).
+        # Bu yüzden otomatik cert akışı çalışmıyor; DigiCert wildcard sertifikası
+        # (Vault smp/certificates/apgw_tls) bootstrap yoluyla elle dağıtıldı:
+        #   Vault'tan çek → leaf+intermediate birleştir (root HARİÇ) → /etc/nginx/ssl/server.crt
+        #   Doğrulandı: openssl Verify return code 0 (ok), curl HTTP 200, zincir derinliği 2.
+        # ⚠ Sertifika 27 Oca 2027'de doluyor. O tarihe kadar nginx → Vault 30820 açılmazsa
+        #   yenileme yine ELLE yapılacak (bkz. MIG-MUSTERI-AKSIYONLARI H4).
+        # Firewall açılınca: vault-agent kurulup bu true değeri işlevsel hale gelir.
         nginx_tls_use_vault_agent: true
         # Müşteri wildcard cert teslim edince seed edilecek (KV: smp/certificates/apgw_tls MEVCUT):
         nginx_tls_cert_src: "<TODO: certs/migros/wildcard.migrosduyuru.com.crt>"
@@ -70,6 +79,22 @@ all:
         # şart. nginx→ingress re-encrypt (10.33.45.11:443, verify off — ingress fake cert).
         # Tümü wildcard cert kullanır (ssl_cert default nginx_tls_cert = server.crt).
         # smp-cdn şimdilik ingress'e; SeaweedFS VM gelince oraya çevrilecek.
+        # --- Promtail (Loki log shipping) — nginx access/error → cluster Loki NodePort :31311 ---
+        # roles/promtail (apigateway.yml Phase-4). Migros'ta eksikti (dev/uat/prod/zrh/prod-mta'da var).
+        # airgap:true: nginx VM github-CDN'ine (release asset) ERİŞEMİYOR (proxy TLS-intercept), sadece
+        #   ghcr erişilebilir → promtail binary ghcr mirror'dan (ghcr.io/smartmessage/promtail:3.0.0,
+        #   layer[0]=promtail-linux-amd64.zip). Deploy 2026-07-17 SRE-relay ile YAPILDI (loki_access akıyor).
+        # loki_host = AKS worker NodePort IP — AKS'te kube-vip VIP yok (prod .160 VIP kullanır).
+        #   SPOF notu (follow-up): tek worker; sağlamlık için loki'ye internal Azure LB düşünülebilir.
+        airgap: true
+        promtail_loki_host: "10.33.45.9"
+        promtail_nginx_vhosts:
+          - { name: general, path: /var/log/nginx/access.log }
+          - { name: smp-api.migrosduyuru.com, path: /var/log/nginx/smp-api_migrosduyuru_com_access.log }
+          - { name: smp-app.migrosduyuru.com, path: /var/log/nginx/smp-app_migrosduyuru_com_access.log }
+          - { name: smp-cdn.migrosduyuru.com, path: /var/log/nginx/smp-cdn_migrosduyuru_com_access.log }
+          - { name: smp-r.migrosduyuru.com, path: /var/log/nginx/smp-r_migrosduyuru_com_access.log }
+        promtail_nginx_error_glob: "/var/log/nginx/{error.log,smp-api_migrosduyuru_com_error.log,smp-app_migrosduyuru_com_error.log,smp-cdn_migrosduyuru_com_error.log,smp-r_migrosduyuru_com_error.log}"
         nginx_vhosts:
           - server_name: "smp-api.migrosduyuru.com"     # /identity dahil
             listen_both: true
