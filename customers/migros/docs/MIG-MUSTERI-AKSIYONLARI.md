@@ -94,3 +94,14 @@ _(F opsiyonel; Archive/Datapipelines gerektiğinde.)_
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
 | G1 | **FortiGate SSL-inspection bypass — `hooks.slack.com`** | AKS egress (pod 10.244.0.0/16 / node 10.33.45.0/24) → `hooks.slack.com:443`. FortiGate deep-inspection bu outbound TLS'i intercept ediyor: sunulan sertifika Migros iç CA'sı (`O=Fortinet, CN=FGV16VTM22000003`) ile imzalı ve partial-chain → SMP servislerinin **Slack hata-bildirim log kanalı** `PartialChain` TLS hatası veriyor. **İşlevsel etki yok** — servisler normal çalışır, yalnızca Slack'e hata bildirimi gitmez ve pod loglarında gürültü oluşur. `hooks.slack.com` (ghcr.io gibi) SSL-inspection **exempt** listesine eklenirse dev ortamıyla tam parite sağlanır. **Alternatif:** Slack log kanalı kapatılabilir — hata görünürlüğü zaten in-cluster **Kibana** (app logları) + **Grafana/Loki** (nginx logları) ile mevcut. | 🟡 | ⬜ |
+
+
+## H. İç erişim — SSL-VPN → AKS node subnet (izleme arayüzleri)
+
+SmartMessage operatörleri Migros SSL-VPN ile bağlanıp izleme arayüzlerine (Grafana/Prometheus) erişemiyor. **Rota mevcut** (`10.33.45.0/25 → SSL-VPN gateway 10.60.109.109`), ancak **10.33.45.0/24 üzerindeki tüm TCP portları VPN istemcisinden drop ediliyor** (32080/31777/443/22/30443 dahil hiçbiri açılmıyor). Platform tarafı sağlıklı: Grafana pod 3/3 Running, NodePort 32080 ayakta, cluster içinden `http://10.33.45.9:32080/login` → **HTTP 200** (üç node IP'sinde de). Yani tek eksik firewall izni. *(kubectl'in çalışması yanıltmasın — o Azure **Private Link** ile API server'a gider, node subnet'ini kullanmaz.)*
+
+| # | Kalem | Detay | Öncelik | Durum |
+|---|-------|-------|---------|-------|
+| H1 | **VPN → Grafana / Prometheus** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** (AKS node subnet) → TCP **32080** (Grafana), **31777** (Prometheus). İzleme/dashboard ve nginx log (Loki) erişimi için. | 🔴 | ⬜ |
+| H2 | (Opsiyonel) **VPN → ingress NodePort** | Aynı kaynak → 10.33.45.0/24 TCP **30443**. Platform arayüzüne node üzerinden doğrudan erişim (sorun giderme). | 🟡 | ⬜ |
+| H3 | (Opsiyonel) **VPN → nginx / data-layer rotaları** | `10.33.44.10/11` (nginx) ve `10.34.9.x` (SeaweedFS 8888, Mongo/Redis/Rabbit) VPN'de **route bile edilmiyor** (yalnız tekil host rotaları var: 10.33.44.37/38, 10.34.9.13/14/15). Operasyonel sorun gidermede gerekirse rota + izin eklenmeli. | ⚪ | ⬜ |
