@@ -3,7 +3,9 @@
 **Sürüm:** SMP 2.15.2 · Azure AKS (managed) · **Tarih:** 2026-07-18
 **Platform durumu:** Kuruldu, **2.15.2'ye yükseltildi**, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor — **24/24 ArgoCD uygulaması Synced + Healthy**, 192 pod Running. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
 
-**2026-07-18'de SmartMessage tarafında tamamlananlar** (müşteri aksiyonu gerektirmez):
+**Bu liste yalnızca BEKLEYEN kalemleri içerir** — tamamlananlar çıkarılmıştır.
+
+SmartMessage tarafında 2026-07-18'de tamamlananlar (müşteri aksiyonu gerektirmez):
 HAProxy · KEDA (autoscaling) · spamd (spam skorlama) · data-layer exporter'ları
 (node/mongodb/redis + RabbitMQ prometheus plugin, 9 VM) · data-layer alarm kuralları ·
 dashboard temizliği. Bunların **veri üretmesi H0'a bağlı** (aşağıda).
@@ -13,25 +15,13 @@ dashboard temizliği. Bunların **veri üretmesi H0'a bağlı** (aşağıda).
 
 ---
 
-## A. Erişim
-
-| # | Kalem | Detay | Öncelik | Durum |
-|---|-------|-------|---------|-------|
-| A4 | SSH 22 — SRE + AKS + data-layer VM + nginx (10.33.44.x) | Yönetim/işletim erişimi. | — | ✅ |
-
-_(Eski A1–A3 — kalıcı VPN kullanıcısı / Azure tenant guest / AKS RBAC — bu listeden
-çıkarıldı; müşteriden talep edilmiyor. Numaralandırma tarihsel referanslar bozulmasın
-diye korundu.)_
-
----
-
 ## B. Ağ / DNS / TLS — Go-live blokerleri
 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
 | B1 | **Azure Standard LB + public IP** | 2 nginx VM (10.33.44.10/11) önüne Azure Std LB (L4) + **static public frontend IP**. Health-probe kaynağı **168.63.129.16** NSG'de izinli olmalı. (Keepalived Azure'da çalışmaz.) | 🔴 | ⬜ |
 | B2 | **Public DNS kayıtları** | `smp-api` · `smp-app` · `smp-r` · `smp-cdn`.migrosduyuru.com → **B1 public IP**. | 🔴 | ⬜ |
-| B3 | **Wildcard TLS** `*.migrosduyuru.com` | Vault'a seed edildi (mevcut). Yenilemede Migros CA'sından güncellenecek. | 🟠 | ✅ (mevcut) / 🔄 (yenileme) |
+| B3 | **Wildcard TLS yenileme** `*.migrosduyuru.com` | Mevcut sertifika Vault'ta seed edildi ve çalışıyor. **Yenileme zamanı geldiğinde** Migros CA'sından güncellenmiş sertifika SmartMessage'a iletilmeli. | 🟠 | 🔄 |
 | B4 | **Inbound firewall** | Internet → Azure LB → nginx: TCP **80, 443** (+ mail için **25/587** — bkz. D). | 🔴 | ⬜ |
 
 ---
@@ -59,24 +49,13 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 
 ## E. Geçiş / Temizlik
 
+_(E1 — Oracle SMPSTORAGE DROP — tamamlandı, 2026-07-18 doğrulandı: şema ve nesneleri yok.)_
+
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
-| E1 | **Oracle: SMPSTORAGE DROP** | Deprecated şema (eski Oracle storage adapter; 2.14.x SeaweedFS kullanır). Veri teyidi + yedek sonrası DROP edilebilir. | 🟡 | ⬜ |
 | E2 | **Eski DNS/gönderim kayıtları** | `ileti.migros.com.tr` (eski router/public URL), `migrasrv.migros.com.tr` + varsa eski smp-*/CDN kayıtları güncellensin/silinsin. Bounce/MX geçişiyle (D) koordineli. | 🟡 | ⬜ |
 
 ---
-
-## F. Ek sunucular — ✅ TAMAMLANDI (aksiyon gerekmiyor)
-
-| # | Kalem | Detay | Öncelik | Durum |
-|---|-------|-------|---------|-------|
-| F1 | **SeaweedFS VM** (object storage/CDN → Archive) | `10.34.9.119` (miatssmc01) — kuruldu ve çalışıyor (8333 doğrulandı). | ⚪ | ✅ |
-| F2 | **Apache Spark VM** (batch/CDP → Datapipelines) | `10.34.9.120` (miatssmc02) — kuruldu, CDP Datapipelines canlı. | ⚪ | ✅ |
-
-> ⚠ Bu iki VM'de **ghcr.io egress kapalı** — bkz. **H0b**. Diğer 9 data-layer VM'inde açık.
-
----
-
 
 ## G. Egress — Outbound SSL deep-inspection istisnası (opsiyonel)
 
@@ -115,7 +94,7 @@ _(Eskiden bu bölüm de "E" harfliydi — temizlik bölümüyle çakışıyordu,
 1. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
 2. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
 3. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
-4. **E1–E2** temizlik.
+4. **E2** eski DNS/gönderim kayıtları temizliği.
 5. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
 
 **İzleme (go-live'dan bağımsız, paralel yürüyebilir):** **H0** → **H1** → H0b/I2.

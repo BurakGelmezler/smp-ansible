@@ -34,6 +34,17 @@ for ip in 10.34.9.200 10.34.9.201 10.34.9.202; do tcp "RabbitMQ amqp" "$ip" 5672
 tcp "Rabbit mgmt" 10.34.9.200 15672
 for ip in 10.34.9.206 10.34.9.207 10.34.9.208; do tcp "MongoDB" "$ip" 27017; done
 
+echo; echo "== IZLEME PORTLARI (AKS -> data-layer exporter'lari) =="
+# NEDEN AYRI BOLUM: uygulama portlari acilip IZLEME portlari unutuluyor. Migros'ta
+# aynen bu oldu — 15672 (mgmt) ACIK ama 15692 (prometheus) KAPALI, ayni host.
+# Exporter'lar VM'de calisir (localhost/metrics = 200) ama Prometheus erisemez →
+# Grafana data-layer dashboard'lari KALICI BOS kalir. Bkz. MIG-MUSTERI-AKSIYONLARI H0.
+for ip in 10.34.9.200 10.34.9.201 10.34.9.202 10.34.9.203 10.34.9.204 10.34.9.205 \
+          10.34.9.206 10.34.9.207 10.34.9.208; do tcp "node_exporter" "$ip" 9100; done
+for ip in 10.34.9.206 10.34.9.207 10.34.9.208; do tcp "mongodb_exporter" "$ip" 9216; done
+for ip in 10.34.9.203 10.34.9.204 10.34.9.205; do tcp "redis_exporter" "$ip" 9121; done
+for ip in 10.34.9.200 10.34.9.201 10.34.9.202; do tcp "rabbitmq_prometheus" "$ip" 15692; done
+
 echo; echo "== CLUSTER / VAULT / INGRESS (in-cluster) =="
 tcp "AKS ingress LB :80"  10.33.45.11 80
 tcp "AKS ingress LB :443" 10.33.45.11 443
@@ -67,7 +78,10 @@ echo; echo "== VM OUTBOUND — ghcr/paket egress (ZORUNLU — Seçenek B: VM'ler
 # Çalıştır: SSH_PASS='<ca_svc_ansible pw>' kubectl exec -i -n smp-sre <sre> -c sre -- env SSH_PASS="$SSH_PASS" bash < mig-preflight.sh
 GHCR_HOSTS="ghcr.io pkg-containers.githubusercontent.com"
 if [ -n "${SSH_PASS:-}" ] && command -v sshpass >/dev/null 2>&1; then
-  for hp in redis:10.34.9.203 rabbit:10.34.9.200 mongo:10.34.9.206; do
+  # DIKKAT: swfs (.119) + spark (.120) DAHIL — 2026-07-18'de tam bu ikisinde ghcr
+  # egress KAPALI cikti (curl 28) ve node_exporter kurulamadi. Liste eksik oldugu
+  # icin aylarca fark edilmemisti; her data-layer VM'i tek tek test edilmeli.
+  for hp in redis:10.34.9.203 rabbit:10.34.9.200 mongo:10.34.9.206 swfs:10.34.9.119 spark:10.34.9.120; do
     lbl=${hp%%:*}; ip=${hp##*:}
     for gh in $GHCR_HOSTS; do
       code=$(sshpass -p "$SSH_PASS" ssh -n -o StrictHostKeyChecking=no -o ConnectTimeout=6 "ca_svc_ansible@$ip" \

@@ -74,13 +74,14 @@ const doc = new Document({
 
        section("1. Kurulum Modu + Image Erişimi", [
          ["Kurulum modu seçilmeli:", "☐ Online   ☐ Offline"],
-         ["ONLINE ise: ghcr.io + pkg-containers.githubusercontent.com → HTTPS/443 egress açık mı? (EK A #1)", "☐ Evet   ☐ Açılacak"],
+         ["ONLINE ise: ghcr.io + pkg-containers.githubusercontent.com → HTTPS/443 egress açık mı? (EK A #1) — İSTİSNASIZ TÜM data-layer VM'lerinde, tek tek doğrulayın. Migros'ta 11 VM'in 9'unda açıktı, SeaweedFS+Spark VM'lerinde kapalıydı → o ikisine exporter kurulamadı. UYARI: github.com açık olması YETMEZ — release indirmeleri release-assets.githubusercontent.com'a yönlenir; SMP bu yüzden binary'leri ghcr artifact mirror'ından çeker (use_internal_mirror=true).", "☐ Evet (tüm VM'ler)   ☐ Açılacak", WARN],
          ["OFFLINE ise: müşteri container registry adresi + pull-secret (tüm SMP image'ları buraya mirror'lanır)", ""],
          ["VM/Data-layer İŞLETİM SİSTEMİ + minor sürüm + EUS/sabitlenmiş mi? SMP-yönetimli VM'lerde HEDEF: RHEL 9.4 EUS (Extended Update Support; openssl 3.0.7). SMP vendored RPM'leri belirli OS minor için derlenir (el9_x → openssl/glibc/erlang bağımlı); EUS-pinned eski minor'da core-lib uyuşmazlığı çıkar (newer paket EUS'u bozar) → ya newer-paket izni ya OS-uyumlu derleme/source-build gerekir. OS minor'u baştan bildirin.", "RHEL 9.4 EUS (openssl 3.0.7)", INFO]]), sp(),
 
        section("2. Otomasyon Erişimi (KRİTİK — kurulumun yapılabilmesi için)", [
          ["VM'lere SSH erişimi NASIL? → otomasyon kaynağından (bastion/SRE pod/VPN) data-layer + nginx VM'lerine SSH (EK A #8). Bastion ise ProxyJump destekli olmalı.", "☐ Bastion-SSH   ☐ Direkt SSH"],
          ["sudo (root) yetkili servis hesabı + SSH private key (ansible için — parola değil key tercih)", ""],
+         ["KİMLİK TESLİM + TEST: hesap açıldıktan sonra otomasyon kaynağından GERÇEK bir bağlantı testi yapılmalı (ansible -m ping). Yalnız 'açıldı' bilgisi yetmez — Migros'ta erişim aylarca açıktı ama envanterdeki kullanıcı alanı doldurulmadığı için hiçbir otomasyon çalıştırılamadı, fark edilmedi.", "☐ Test edildi", WARN],
          ["Cluster yönetimi: kubectl / kubeconfig (veya AAD/OIDC) — Kubernetes API 6443 erişimi (EK A #9)", "☐ Verilecek"],
          ["API Gateway / nginx VM'leri için SSH + KİMLİK (data-layer'dan AYRI olabilir): otomasyon kaynağı → nginx VM SSH (EK A #8) + nginx-özel servis hesabı/key. Sık sorun: data-layer SSH cred'i nginx'te GEÇMEZ → ayrı talep edin.", "", WARN],
          ["NOT: CyberArk PSM / RDP / PuTTY tek başına YETERSİZ (GUI, otomatize edilemez).", "☐ Anlaşıldı", WARN]]), sp(),
@@ -101,8 +102,11 @@ const doc = new Document({
          ["Redis — VM host/IP'leri + admin kullanıcı + şifre + sürüm", ""],
          ["RabbitMQ — VM host/IP'leri + admin kullanıcı + şifre + vhost + sürüm", ""],
          ["MongoDB — VM host/IP'leri + admin kullanıcı + şifre + replica set adı + sürüm (tek smartmessage DB)", ""],
-         ["Worker node'lardan bu VM'lere TCP erişimi açık mı? (portlar EK A #2-4)", "☐ Açık   ☐ Açılacak"],
+         ["Worker node'lardan bu VM'lere TCP erişimi açık mı? — UYGULAMA portları (EK A #2-4)", "☐ Açık   ☐ Açılacak"],
+         ["İZLEME portları da AYNI ANDA açılmalı: AKS → data-layer VM'leri TCP 9100 (node) · 9216 (mongodb) · 9121 (redis) · 15692 (rabbitmq prometheus plugin) — EK A #21. SIK KAÇIRILIR: uygulama portları açılıp izleme portları unutuluyor; exporter'lar VM'de çalışır ama Prometheus erişemez → Grafana data-layer dashboard'ları KALICI BOŞ kalır. Migros'ta tam bu oldu (15672 açıktı, 15692 kapalıydı — aynı host). Tek talepte birlikte isteyin.", "☐ Açılacak", WARN],
+         ["Data-layer VM'lerinde HOST firewall (firewalld/ufw) kullanılıyor mu? SMP rolleri firewall_enabled=true iken port açmayı dener; daemon kapalıysa play HATA verir. Ağ seviyesinde firewall varsa firewall_enabled=false ayarlanır.", "☐ Host firewall AÇIK   ☐ KAPALI (ağ seviyesinde)"],
          ["Cluster'a tanımlı DNS search domain (DB host FQDN çözümü)", ""],
+         ["SÜRÜM YÜKSELTME BİLDİRİMİ: müşteri data-layer sürümünü yükseltirse SMP'ye ÖNCEDEN bildirilmeli. Yükseltme, community plugin'leri eski sürüm dizininde bırakabilir. Migros'ta RabbitMQ 4.1.0 → 4.3.2 yükseltilmiş, delayed-message-exchange plugin'i taşınmamış, enabled_plugins onu listelemeye devam etmiş → HİÇBİR plugin enable edilemez hale gelmiş (prometheus dahil) ve x-delayed-message exchange tipi kullanılamaz olmuş.", "☐ Bildirilecek", WARN],
          ["NOT: Müşteri-yönetimli mevcut data-layer (kurulu Redis/Rabbit/Mongo) SMP tarafından YENİDEN KURULMAZ — SMP mevcut ürün/sürüme uyum sağlar (ör. Percona Server MongoDB vs community mongodb-org). Tam ÜRÜN + sürüm bildirimi şart (uyumluluk + cert/agent için).", "", INFO]]), sp(),
 
        section("6. Veritabanı (PostgreSQL / Oracle / MSSQL) — DBA Tarafından Hazırlanacak", [
@@ -126,7 +130,7 @@ const doc = new Document({
 
        section("9. Storage + Cluster Kapasite + GPU", [
          ["Kullanılabilir StorageClass (managed-csi / azurefile / longhorn)", ""],
-         ["SMP, SeaweedFS (object storage — content/CDN, BOL DİSK) + Spark (archive/CDP/datapipelines batch — ek CPU/RAM) servislerini K8s DIŞI ayrı dedicated VM'lere ansible ile kurar (redis/rabbit/mongo gibi; playbooks/storage.yml + playbooks/bigdata.yml). Müşteri bu 2 servis için AYRI VM sağlamalı (bkz EK A #18-20). Migros: BEKLEMEDE (VM'ler henüz yok).", "[BEKLEMEDE] SeaweedFS + Spark VM'leri talep edilecek", INFO],
+         ["SMP, SeaweedFS (object storage — content/CDN, BOL DİSK) + Spark (archive/CDP/datapipelines batch — ek CPU/RAM) servislerini K8s DIŞI ayrı dedicated VM'lere ansible ile kurar (redis/rabbit/mongo gibi; playbooks/storage.yml + playbooks/bigdata.yml). Müşteri bu 2 servis için AYRI VM sağlamalı (bkz EK A #18-20). Migros: TAMAMLANDI — SeaweedFS 10.34.9.119, Spark 10.34.9.120 kurulu ve canlı.", "[TAMAM] SeaweedFS + Spark VM'leri kuruldu", INFO],
          ["GPU node-pool VAR MI? (yoksa AI/LLM modülleri CPU'da çalışır)", "☐ Var   ☐ Yok (CPU)"],
          ["AI/LLM için büyük node hazır mı? (ollama ~24 GB RAM; ≥48-64 GB önerilir)", "☐ Evet   ☐ Yok"],
          ["KEDA + Prometheus Operator CRD'leri kurulu mu / kurma izni var mı?", "☐ Kurulu   ☐ İzin var"]]), sp(),
