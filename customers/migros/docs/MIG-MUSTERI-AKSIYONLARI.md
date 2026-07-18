@@ -3,12 +3,7 @@
 **Sürüm:** SMP 2.15.2 · Azure AKS (managed) · **Tarih:** 2026-07-18
 **Platform durumu:** Kuruldu, **2.15.2'ye yükseltildi**, sağlıklı, tümüyle ArgoCD/GitOps ile yönetiliyor — **24/24 ArgoCD uygulaması Synced + Healthy**, 192 pod Running. Aşağıdaki kalemler **müşteri (Migros) tarafında** tamamlanınca go-live yapılabilir.
 
-**Bu liste yalnızca BEKLEYEN kalemleri içerir** — tamamlananlar çıkarılmıştır.
-
-SmartMessage tarafında 2026-07-18'de tamamlananlar (müşteri aksiyonu gerektirmez):
-HAProxy · KEDA (autoscaling) · spamd (spam skorlama) · data-layer exporter'ları
-(node/mongodb/redis + RabbitMQ prometheus plugin, 9 VM) · data-layer alarm kuralları ·
-dashboard temizliği. Bunların **veri üretmesi H0'a bağlı** (aşağıda).
+**Bu liste yalnızca BEKLEYEN kalemleri içerir.**
 
 > Öncelik: 🔴 go-live blokeri · 🟠 aktif açık konu · 🟡 geçiş/temizlik · ⚪ opsiyonel
 > Durum: ⬜ bekliyor · 🔄 devam ediyor · ✅ tamam
@@ -49,8 +44,6 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 
 ## E. Geçiş / Temizlik
 
-_(E1 — Oracle SMPSTORAGE DROP — tamamlandı, 2026-07-18 doğrulandı: şema ve nesneleri yok.)_
-
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
 | E2 | **Eski DNS/gönderim kayıtları** | `ileti.migros.com.tr` (eski router/public URL), `migrasrv.migros.com.tr` + varsa eski smp-*/CDN kayıtları güncellensin/silinsin. Bounce/MX geçişiyle (D) koordineli. | 🟡 | ⬜ |
@@ -71,8 +64,8 @@ _(E1 — Oracle SMPSTORAGE DROP — tamamlandı, 2026-07-18 doğrulandı: şema 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
 | H0 | **AKS → data-layer exporter portları** | **Kaynak:** AKS pod/node (`10.244.0.0/16` + `10.33.45.0/24`) → **Hedef:** `10.34.9.200-208` → TCP **9100** (node), **9216** (mongodb), **9121** (redis), **15692** (rabbitmq prometheus plugin). Exporter'lar 2026-07-18'de kuruldu ve VM'lerde **çalışıyor** (`systemctl is-active` = active, VM'in kendi üstünden `curl localhost:9100/metrics` = **200**), host firewalld `inactive`+`disabled` — yani **tek eksik ağ firewall izni**. Açılmadan Grafana'daki MongoDB / Redis / RabbitMQ / Host-Disk / Data-Layer-Overview dashboard'ları **boş kalır** ve `smp-data-layer-rules` alarmları (`RabbitMQNodeDown` vb.) asılı kalır. Şu an cluster'dan 24 Prometheus hedefi **DOWN** görünüyor. | 🔴 | ⬜ |
-| H0b | **SeaweedFS + Spark VM → ghcr.io** | `10.34.9.119` (SeaweedFS) ve `10.34.9.120` (Spark) → **ghcr.io:443** + `pkg-containers.githubusercontent.com:443`. Bu iki VM'de ghcr egress **kapalı** (`curl: (28) Connection timed out` — 2026-07-18 test edildi); diğer 9 data-layer VM'inde **açık**. Bu yüzden node_exporter bu ikisine kurulamadı. (**I2** ile aynı istek — Spark için zaten talep edilmişti, SeaweedFS de eklenmeli.) | 🟠 | ⬜ |
-| H1 | **VPN → Prometheus UI** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** → TCP **31777** (Prometheus). **Grafana artık GEREKMİYOR:** `smp-grafana.migrosduyuru.com` ingress'i üzerinden erişiliyor (2026-07-18 doğrulandı, HTTP 200) — dashboard/Loki log erişimi bu yolla çalışıyor. Geriye yalnız Prometheus arayüzüne doğrudan erişim kalıyor (hedef/alarm durumu bakmak için); gerekirse ona da ingress açılabilir, o zaman bu madde tümüyle düşer. | 🟡 | ⬜ |
+| H0b | **SeaweedFS + Spark VM → ghcr.io** | `10.34.9.119` (SeaweedFS) ve `10.34.9.120` (Spark) → **ghcr.io:443** + `pkg-containers.githubusercontent.com:443`. Bu iki VM'de ghcr egress **kapalı** (`curl: (28) Connection timed out` — 2026-07-18 test edildi); diğer 9 data-layer VM'inde **açık**. Bu yüzden node_exporter bu ikisine kurulamadı. (**I2** ile aynı istek; Spark için daha önce iletilmişti, SeaweedFS de eklenmeli.) | 🟠 | ⬜ |
+| H1 | **VPN → Prometheus UI** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** → TCP **31777** (Prometheus). Grafana için **gerekmiyor** — `smp-grafana.migrosduyuru.com` üzerinden erişiliyor. Yalnızca Prometheus arayüzüne doğrudan erişim için. | 🟡 | ⬜ |
 | H2 | (Opsiyonel) **VPN → ingress NodePort** | Aynı kaynak → 10.33.45.0/24 TCP **30443**. Platform arayüzüne node üzerinden doğrudan erişim (sorun giderme). | 🟡 | ⬜ |
 | H3 | (Opsiyonel) **VPN → nginx / data-layer rotaları** | `10.33.44.10/11` (nginx) ve `10.34.9.x` (SeaweedFS 8888, Mongo/Redis/Rabbit) VPN'de **route bile edilmiyor** (yalnız tekil host rotaları var: 10.33.44.37/38, 10.34.9.13/14/15). Operasyonel sorun gidermede gerekirse rota + izin eklenmeli. | ⚪ | ⬜ |
 
@@ -84,8 +77,6 @@ _(E1 — Oracle SMPSTORAGE DROP — tamamlandı, 2026-07-18 doğrulandı: şema 
 |---|-------|-------|---------|-------|
 | I1 | **Spark VM → AKS Vault NodePort** | `10.34.9.120` → `10.33.45.0/24` TCP **30820** (Vault KV). `cdp-semantic-category` + `cdp-content-affinity` job'larının Vault secret lookup'ı için. Açılmazsa bu 2 job çalışmaz (diğer 37 CDP job'u etkilenmez). | 🟡 | ⬜ |
 | I2 | **Spark VM → ghcr.io HTTPS** | `10.34.9.120` → ghcr.io:443. **H0b ile aynı istek** — orada node_exporter kurulumu için de gerekli olduğu tespit edildi (2026-07-18), bu yüzden artık "opsiyonel" değil. | 🟠 | ⬜ |
-
-_(Eskiden bu bölüm de "E" harfliydi — temizlik bölümüyle çakışıyordu, "I" olarak ayrıldı.)_
 
 ---
 
