@@ -105,6 +105,56 @@ else
   echo "  ℹ️  openssl yok → Slack SSL-inspection kontrolü atlandı."
 fi
 
+echo; echo "== CONFIG ↔ SERVIS TUTARLILIĞI (sarkan hedef taraması) =="
+# NEDEN: SMP config'leri (values-postgre-prod.yaml gibi ORTAK base'ler) bazı
+# bileşenlerin VARLIĞINI VARSAYAR — spamd, KEDA, HAProxy, MTA dragonfly... Ama o
+# bileşenin gerçekten kurulması customers/<env>/smp-delivery/ altına ArgoCD
+# Application'ı eklemeye bağlıdır. İki taraf arasında hiçbir doğrulama yoktur.
+# Sonuç: config bir servisi işaret eder, karşılığı yoktur, ÜRÜN PATLAMAZ
+# (abortOnConnectFail=false / sidecar fallback kaldırılmış) — özellik sessizce ölür.
+#
+# 2026-07-18'de bu tarama migros'ta 3 sarkan hedefi TEK SEFERDE buldu:
+#   spamd.smp-content-safety  → spam skorlama ölüydü (3 API onu çağırıyordu)
+#   dragonfly.smp-mta         → MTA'sı olmayan ortamlara miras kalan ölü config
+#   smp-smpp-api.smp-api      → smpp bilinçli kapalı (zararsız)
+# Aynı sınıf: HAProxy / KEDA / spamd / data-layer exporter'ları hiç kurulmamıştı.
+#
+# NOT: "YOK" her zaman hata değildir — bilinçli kapatılmış bileşenler de çıkar.
+# Amaç sessizliği kırmak: her sarkan hedef GÖZDEN GEÇİRİLMELİ.
+if command -v kubectl >/dev/null 2>&1; then
+  kubectl get svc -A --no-headers 2>/dev/null | awk '{print $2"."$1}' | sort -u > /tmp/_svcs.txt
+  for ns in smp-api smp-worker smp-router smp-ui; do
+    kubectl -n "$ns" get cm -o json 2>/dev/null
+  done > /tmp/_cms.json
+  python3 - <<'PYEOF'
+import re, os
+try:
+    raw = open('/tmp/_cms.json').read()
+    have = {l.strip() for l in open('/tmp/_svcs.txt') if l.strip()}
+except Exception as e:
+    print(f"  ℹ️  tarama atlandı ({e})"); raise SystemExit
+hosts = sorted(set(re.findall(r'([a-z0-9][a-z0-9.\-]*?)\.svc\.cluster\.local', raw)))
+dangling = []
+for h in hosts:
+    parts = h.split('.')
+    key = '.'.join(parts[-2:]) if len(parts) >= 2 else h   # <service>.<namespace>
+    if key not in have:
+        dangling.append(h)
+print(f"  taranan cluster-içi hedef: {len(hosts)}   sarkan: {len(dangling)}")
+for h in dangling:
+    print(f"  ⚠️  SARKAN → {h}  (config işaret ediyor, Service YOK)")
+if not dangling:
+    print("  ✅ config'lerdeki tüm cluster-içi hedeflerin Service karşılığı var")
+open('/tmp/_dangling.txt','w').write("\n".join(dangling))
+PYEOF
+  if [ -s /tmp/_dangling.txt ]; then
+    while read -r d; do [ -n "$d" ] && MISS+=("sarkan config hedefi: $d (bileşen kurulu mu? gözden geçir)"); done < /tmp/_dangling.txt
+  fi
+  rm -f /tmp/_svcs.txt /tmp/_cms.json /tmp/_dangling.txt
+else
+  echo "  ℹ️  kubectl yok → config↔servis taraması atlandı."
+fi
+
 echo; echo "== INFO (bu pod'dan doğrulanamaz — ayrı kontrol) =="
 echo "  ℹ️  nginx API Gateway → Azure'a taşınıyor (TBD). nginx→ingress(80/443) + nginx→Vault(30820) + inbound(80/443/25/465/587) Azure NSG'de kontrol edilecek."
 echo "  ℹ️  AWS KMS egress (Vault auto-unseal) → cluster egress/NSG'de kontrol edilecek (BEKLEMEDE)."
