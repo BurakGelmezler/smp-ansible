@@ -1,13 +1,17 @@
 ---
 # =============================================================================
-# Migros — Data-Layer Inventory (CUSTOMER-MANAGED VMs)
+# Migros — Data-Layer Inventory
 # =============================================================================
-# ⚠ Bu VM'ler MÜŞTERİ-YÖNETİMLİ ve KURULU (Redis 7.2.3 / RabbitMQ 4.1.0 /
-#   MongoDB 8.0.12 / Oracle 19.26). site.yml/sql.yml/nosql.yml/mq.yml ÇALIŞTIRMA
-#   (kurulu servisi yeniden kurar). Bu inventory yalnızca:
+# Data-layer VM'leri (Redis / RabbitMQ / MongoDB / SeaweedFS / Spark) SMARTMESSAGE'A
+# aittir ve bu ansible ile kurulmuştur. YALNIZCA Oracle müşteriden gelir
+# (DBA-yönetimli, oracle_managed_by_ansible: false, SSH 22 kapalı).
+#
+# ⚠ Servisler KURULU ve CANLI (Redis 7.2.3 / RabbitMQ 4.1.0 / MongoDB 8.0.12 /
+#   Oracle 19.26). site.yml/sql.yml/nosql.yml/mq.yml'i düşünmeden ÇALIŞTIRMA —
+#   kurulu servisi yeniden kurar. Güvenli/rutin kullanım:
+#     - exporter kurulumu:           ansible-playbook -i customers/migros/data.yml playbooks/exporters.yml
 #     - vault-agent cert injection:  ansible-playbook -i customers/migros/data.yml playbooks/vault-certificates.yml
-#     - sürüm/ayar doğrulama (ad-hoc):  ansible -i customers/migros/data.yml all -m ping
-#   içindir. SSH Migros erişimi açtığında all.vars.ansible_user/key doldurulacak.
+#     - sürüm/ayar doğrulama:        ansible -i customers/migros/data.yml all -m ping
 #
 # Hostname konvansiyonu: <env>-<dc>-<role>-<nn> (prd-m-{role}-NN); dc=m (Migros).
 # API Gateway: customers/migros/apigateway.yml.  K8s: AKS managed (k8s.yml YOK).
@@ -77,6 +81,20 @@ all:
     # NOT: HAProxy data-layer VM DEĞİL — in-cluster POD (smp-ingress ns). Migros
     # app'leri Rabbit/Redis/Mongo'ya DİREKT bağlanır (.200-208), arada HAProxy yok.
     # smp-sre da POD (VM değil). Bu yüzden haproxy/sre inventory'de YOK.
+
+    # --- Exporters (aynı host'lar) — dev/prod ile aynı ---
+    # node-exporter + servis exporter'ları. Oracle HARİÇ: DBA-yönetimli
+    # (oracle_managed_by_ansible: false) ve SSH 22 kapalı → agent kurulamaz;
+    # Oracle metriği gerekirse ayrıca in-cluster oracledb-exporter ile 1521'den alınır.
+    # PostgreSQL yok (Migros Oracle kullanıyor).
+    # Çalıştırma: ansible-playbook -i customers/migros/data.yml playbooks/exporters.yml
+    exporters:
+      children:
+        seaweedfs:
+        mongodb:
+        redis:
+        rabbitmq:
+        spark:
 
     # --- vault-agent hedefleri (cert injection — sadece teyitli data-layer VM'leri) ---
     # Oracle hariç (DBA-yönetimli); nginx ayrı (apigateway.yml).
