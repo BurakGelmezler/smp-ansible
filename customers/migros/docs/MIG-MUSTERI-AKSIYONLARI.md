@@ -13,14 +13,15 @@ dashboard temizliği. Bunların **veri üretmesi H0'a bağlı** (aşağıda).
 
 ---
 
-## A. Erişim (kalıcı, operasyonel süreklilik)
+## A. Erişim
 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
-| A1 | **Kalıcı VPN kullanıcısı** (SmartMessage operatörü Oğuz Küçükbarak) | Şu an cluster erişimi Migros tarafındaki bir kullanıcının SMS-OTP'sine bağımlı. Oğuz'a **ayrı VPN hesabı** açılmalı. | 🔴 | ⬜ |
-| A2 | **Azure tenant guest** | `oguz.kucukbarak@smartmessage.com` Migros tenant'ına kalıcı guest üye. | 🔴 | 🔄 (geçici var) |
-| A3 | **AKS RBAC** | Azure Kubernetes Service Cluster User + gerekli namespace yetkisi. | 🔴 | 🔄 |
 | A4 | SSH 22 — SRE + AKS + data-layer VM + nginx (10.33.44.x) | Yönetim/işletim erişimi. | — | ✅ |
+
+_(Eski A1–A3 — kalıcı VPN kullanıcısı / Azure tenant guest / AKS RBAC — bu listeden
+çıkarıldı; müşteriden talep edilmiyor. Numaralandırma tarihsel referanslar bozulmasın
+diye korundu.)_
 
 ---
 
@@ -86,13 +87,13 @@ Eski gönderim sisteminden SmartMessage'a geçişte, **kampanya gönderim domain
 
 ## H. İç erişim — SSL-VPN → AKS node subnet (izleme arayüzleri)
 
-SmartMessage operatörleri Migros SSL-VPN ile bağlanıp izleme arayüzlerine (Grafana/Prometheus) erişemiyor. **Rota mevcut** (`10.33.45.0/25 → SSL-VPN gateway 10.60.109.109`), ancak **10.33.45.0/24 üzerindeki tüm TCP portları VPN istemcisinden drop ediliyor** (32080/31777/443/22/30443 dahil hiçbiri açılmıyor). Platform tarafı sağlıklı: Grafana pod 3/3 Running, NodePort 32080 ayakta, cluster içinden `http://10.33.45.9:32080/login` → **HTTP 200** (üç node IP'sinde de). Yani tek eksik firewall izni. *(kubectl'in çalışması yanıltmasın — o Azure **Private Link** ile API server'a gider, node subnet'ini kullanmaz.)*
+**Güncelleme (2026-07-18):** Grafana artık `smp-grafana.migrosduyuru.com` ingress'i ile erişilebilir — aşağıdaki VPN kısıtı yalnız Prometheus arayüzünü etkiliyor. Özgün tespit: **Rota mevcut** (`10.33.45.0/25 → SSL-VPN gateway 10.60.109.109`), ancak **10.33.45.0/24 üzerindeki tüm TCP portları VPN istemcisinden drop ediliyor** (32080/31777/443/22/30443 dahil hiçbiri açılmıyor). Platform tarafı sağlıklı: Grafana pod 3/3 Running, NodePort 32080 ayakta, cluster içinden `http://10.33.45.9:32080/login` → **HTTP 200** (üç node IP'sinde de). Yani tek eksik firewall izni. *(kubectl'in çalışması yanıltmasın — o Azure **Private Link** ile API server'a gider, node subnet'ini kullanmaz.)*
 
 | # | Kalem | Detay | Öncelik | Durum |
 |---|-------|-------|---------|-------|
 | H0 | **AKS → data-layer exporter portları** | **Kaynak:** AKS pod/node (`10.244.0.0/16` + `10.33.45.0/24`) → **Hedef:** `10.34.9.200-208` → TCP **9100** (node), **9216** (mongodb), **9121** (redis), **15692** (rabbitmq prometheus plugin). Exporter'lar 2026-07-18'de kuruldu ve VM'lerde **çalışıyor** (`systemctl is-active` = active, VM'in kendi üstünden `curl localhost:9100/metrics` = **200**), host firewalld `inactive`+`disabled` — yani **tek eksik ağ firewall izni**. Açılmadan Grafana'daki MongoDB / Redis / RabbitMQ / Host-Disk / Data-Layer-Overview dashboard'ları **boş kalır** ve `smp-data-layer-rules` alarmları (`RabbitMQNodeDown` vb.) asılı kalır. Şu an cluster'dan 24 Prometheus hedefi **DOWN** görünüyor. | 🔴 | ⬜ |
-| H0b | **SeaweedFS + Spark VM → ghcr.io** | `10.34.9.119` (SeaweedFS) ve `10.34.9.120` (Spark) → **ghcr.io:443** + `pkg-containers.githubusercontent.com:443`. Bu iki VM'de ghcr egress **kapalı** (`curl: (28) Connection timed out` — 2026-07-18 test edildi); diğer 9 data-layer VM'inde **açık**. Bu yüzden node_exporter bu ikisine kurulamadı. (E2 ile aynı istek — Spark için zaten talep edilmişti, SeaweedFS de eklenmeli.) | 🟠 | ⬜ |
-| H1 | **VPN → Grafana / Prometheus** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** (AKS node subnet) → TCP **32080** (Grafana), **31777** (Prometheus). İzleme/dashboard ve nginx log (Loki) erişimi için. | 🔴 | ⬜ |
+| H0b | **SeaweedFS + Spark VM → ghcr.io** | `10.34.9.119` (SeaweedFS) ve `10.34.9.120` (Spark) → **ghcr.io:443** + `pkg-containers.githubusercontent.com:443`. Bu iki VM'de ghcr egress **kapalı** (`curl: (28) Connection timed out` — 2026-07-18 test edildi); diğer 9 data-layer VM'inde **açık**. Bu yüzden node_exporter bu ikisine kurulamadı. (**I2** ile aynı istek — Spark için zaten talep edilmişti, SeaweedFS de eklenmeli.) | 🟠 | ⬜ |
+| H1 | **VPN → Prometheus UI** | Kaynak: SSL-VPN istemci havuzu (gateway **10.60.109.109**) → Hedef: **10.33.45.0/24** → TCP **31777** (Prometheus). **Grafana artık GEREKMİYOR:** `smp-grafana.migrosduyuru.com` ingress'i üzerinden erişiliyor (2026-07-18 doğrulandı, HTTP 200) — dashboard/Loki log erişimi bu yolla çalışıyor. Geriye yalnız Prometheus arayüzüne doğrudan erişim kalıyor (hedef/alarm durumu bakmak için); gerekirse ona da ingress açılabilir, o zaman bu madde tümüyle düşer. | 🟡 | ⬜ |
 | H2 | (Opsiyonel) **VPN → ingress NodePort** | Aynı kaynak → 10.33.45.0/24 TCP **30443**. Platform arayüzüne node üzerinden doğrudan erişim (sorun giderme). | 🟡 | ⬜ |
 | H3 | (Opsiyonel) **VPN → nginx / data-layer rotaları** | `10.33.44.10/11` (nginx) ve `10.34.9.x` (SeaweedFS 8888, Mongo/Redis/Rabbit) VPN'de **route bile edilmiyor** (yalnız tekil host rotaları var: 10.33.44.37/38, 10.34.9.13/14/15). Operasyonel sorun gidermede gerekirse rota + izin eklenmeli. | ⚪ | ⬜ |
 
@@ -111,12 +112,11 @@ _(Eskiden bu bölüm de "E" harfliydi — temizlik bölümüyle çakışıyordu,
 
 ## Go-live sırası (özet)
 
-1. **A1–A3** kalıcı erişim (operasyonel süreklilik).
-2. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
-3. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
-4. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
-5. **E1–E2** temizlik.
-6. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
+1. **B1 → B2 → B4 → B3** (LB+IP → DNS → firewall → TLS doğrulama).
+2. **C1** VNet DNS TCP/53 düzeltmesi (isim çözümleme sağlığı).
+3. **D1–D4** bounce/MX geçişi (gönderim başlamadan önce, eski sistem kapanışıyla koordineli).
+4. **E1–E2** temizlik.
+5. Login testi `https://smp-app.migrosduyuru.com` → **sign-off**.
 
 **İzleme (go-live'dan bağımsız, paralel yürüyebilir):** **H0** → **H1** → H0b/I2.
 H0 açılmadan Grafana'daki data-layer dashboard'ları boş kalır; H1 açılmadan
