@@ -455,8 +455,8 @@ Swagger UI'da OAuth dialog'u otomatik doldurmak için tarayıcı bookmarklet:
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.7Jqv0brVm1HaZ6CduXqelNqE` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIGhqxdWSYz4fO_yDdqc3CDpplwj68jM9Oe_r04VkHSpaGh4KHGh2cy51RnhWWHdvak9iSnpoVFZ5WllEanBYV1Q` |
+| Root Token (no expiry) | Vault: `smp/system/root_token` (KV v2, alan `token`) |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | Vault: `smp/system/app_token` (KV v2, alan `token`) |
 
 ### Unseal Keys (5/3 Shamir)
 
