@@ -158,6 +158,20 @@ kubectl -n cattle-system get secret rancher-admin-password \
 
 ### Vault unseal / root token
 
+> **⚠️ 2026-07-19 — root token ROTATE EDİLDİ.** Önceki root token bir sohbet
+> transcript'ine düştüğü için iptal edildi (`revoke-accessor`, doğrulandı: eski
+> token artık 403). Yeni token üretildi ve **Vault içindeki kanonik kayda**
+> yazıldı: `smp/system/root_token` (KV v2, alan `token`; `rotated_at` +
+> `rotation_reason` alanları da eklendi).
+>
+> **Aşağıdaki `vault.yml` kopyası BAYAT** — içinde iptal edilmiş token var.
+> Bir operatörün onu yeni değerle güncellemesi gerekiyor (ansible-vault parolası
+> gerektirir). Güncellenene kadar recovery için `vault.yml`'a değil, Vault'taki
+> `smp/system/root_token` kaydına bakın.
+>
+> Root token bu dokümana **düz metin yazılmaz** — konvansiyon: değer şifreli
+> `vault.yml`'da ve Vault KV'de durur, bu doküman yalnızca yerini gösterir.
+
 Unseal keys + root token are encrypted in `customers/dev/group_vars/all/vault.yml`.
 Decrypt with:
 
