@@ -15,6 +15,8 @@
 #   smp/admin_ui/       — UI admin creds (grafana, rancher, argocd, sonarqube, ...)
 #   smp/data_layer/     — app runtime creds (sql_*, mongo_*, redis_*, rabbit_*, elastic,
 #                         s3_default, ftp_default) — framework yeni convention
+#   smp/security/       — servisler arası PAYLAŞIMLI güvenlik secret'ları
+#                         (ratelimit_internal_header_secret) — random generate YOK
 #
 # Idempotency:
 #   - Var olan key'ler korunur (skip), eksik olanlar:
@@ -33,9 +35,14 @@
 #   vault_seed_admin_ui_passwords          (dict: grafana/rancher/argocd/... → password)
 #   vault_seed_infrastructure_secrets      (dict: rke2_token, gitlab_deploy_token, ...)
 #   vault_seed_data_layer_secrets          (dict: sql_default, mongo_default, ...)
+#   vault_security_ratelimit_internal_header_secret
+#                                          (security/ratelimit_internal_header_secret
+#                                           → `password` alanı. OPERATÖR DOLDURUR,
+#                                           otomatik üretilmez — aşağıdaki
+#                                           "security/ rollout" notuna bak.)
 # =============================================================================
 
-- name: "Vault seed — hierarchy (system/infrastructure/certificates/admin_ui/data_layer)"
+- name: "Vault seed — hierarchy (system/infrastructure/certificates/admin_ui/data_layer/security)"
   hosts: localhost
   connection: local
   gather_facts: true
@@ -195,6 +202,45 @@
       - { category: "data_layer", key: "ftp_default",
           source: "literal", literal: { password: "ftp-not-in-use" } }
 
+      # -------- security/ (servisler arası paylaşımlı güvenlik secret'ları) ----------
+      # smp.framework-repo PR #656: framework `smp/security/<key>` yolunu okuyup
+      # SmartMessageSettings.Parameters["RateLimit.InternalHeaderSecret"] anahtarına
+      # yazıyor (KV v2 → smp/data/security/ratelimit_internal_header_secret,
+      # `password` alanı). Tüketiciler: rate-limit bypass (framework PR #565) ve
+      # `x-account-id` tenant-spoofing guard (PR #568). İkisi de FAIL-CLOSED —
+      # değer yoksa bypass kapalı, `x-account-id` yok sayılır. Yani bu path'in
+      # eksik olması güvenli; YANLIŞ olması güvenli değil.
+      #
+      # 🔴 BİLEREK `source: var` — `generate_or_var` DEĞİL.
+      # Bu değer servisler arası PAYLAŞIMLI bir secret: çağıran ve karşılayan
+      # tarafın aynı değeri görmesi zorunlu. Geçiş döneminde henüz yeni
+      # framework'e bump edilmemiş servisler hâlâ binary'ye gömülü eski sabiti
+      # kullanacak. Vault'a rastgele bir değer yazılırsa iki taraf eşleşmez ve
+      # servisler arası çağrılar kırılır. Bu yüzden `password_manager_allow_generate=true`
+      # ile koşulan FRESH INSTALL'da bile bu entry random üretmez:
+      # `source: var` çözümlenemezse Step 3 fail eder ve operatörü değeri
+      # bilinçli olarak koymaya zorlar. Değer:
+      #   customers/<env>/group_vars/all/vault.yml (ansible-vault ile encrypted)
+      #   vault_security_ratelimit_internal_header_secret: "<operatör tarafından doldurulacak>"
+      #
+      # ROLLOUT SIRASI (bozmadan geçmek için):
+      #   1) Operatör değeri vault.yml'a koyar (geçiş döneminde = eski
+      #      framework binary'lerindeki gömülü sabitin AYNISI; hepsi bump
+      #      edildikten sonra tek seferlik rotasyon).
+      #   2) Bu playbook koşulur → smp/security/... yaratılır (idempotent:
+      #      var olan key korunur, ASLA üzerine yazılmaz).
+      #   3) Servisler yeni framework'e bump edilir.
+      #   4) Hepsi bump olduktan sonra değer rotasyonu (Vault'ta elle put +
+      #      vault.yml güncelle) — artık gömülü sabit okuyan kimse kalmadı.
+      #
+      # Compat writer'lar (Step 4b flat + Step 4c env-prefixed) bu kategoriye
+      # UYGULANMAZ: ikisi de `item.category == 'data_layer'` ile guard'lı.
+      # security/ yeni bir yol — eski framework binary'leri zaten okumuyor,
+      # legacy path yazmanın anlamı yok.
+      - { category: "security", key: "ratelimit_internal_header_secret",
+          source: "var", var_name: "vault_security_ratelimit_internal_header_secret",
+          field: "password" }
+
       # -------- common/ (license-key issuance — HQ signer) ----------
       # Private key MUST come from operator-supplied vars in vault.yml:
       #   vault_license_signing_kid             (e.g. "smp-lic-v1")
@@ -315,6 +361,9 @@
           value resolved (var not set + generate disabled). Action:
             - set the matching ansible var (vault_*) in vault.yml, or
             - run with `-e password_manager_allow_generate=true` (fresh install)
+          NOT: `security/` kategorisi random generate ETMEZ (paylaşımlı secret,
+          iki taraf eşleşmek zorunda) — orada tek çözüm vault.yml'daki var'ı
+          doldurmaktır; allow_generate bu kategoriyi kurtarmaz.
       loop: "{{ _resolved_entries }}"
       loop_control:
         label: "{{ item.category }}/{{ item.key }}"
