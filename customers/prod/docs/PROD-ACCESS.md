@@ -418,8 +418,8 @@ K8s pod'lar doğrudan cluster IP'lerine gider.
 
 | Field | Value |
 |-------|-------|
-| Root Token (no expiry) | `hvs.tcxizwM0A9KG9eWF7D7PlM43` |
-| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | `hvs.CAESIMsYXVfve42HzjkguKy6CpAF4AN4rAxeraar7KPPX5ltGh4KHGh2cy5Wa3RlcWJCdUUwN3R1NHpPUGNPRmNNZTk` |
+| Root Token (no expiry) | Vault: `smp/system/root_token` (KV v2, alan `token`) |
+| App Scoped Token (smp-app policy, KV-RO + pki_int issue) | Vault: `smp/system/app_token` (KV v2, alan `token`) |
 
 ### Unseal Keys (5/3 Shamir)
 
