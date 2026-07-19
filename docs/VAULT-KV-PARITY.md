@@ -25,8 +25,10 @@ run, so once a path is added to the deprecation list it cannot drift back.
 | `smp/certificates/` | TLS materials seeded into Vault (APGW nginx wildcard chain) | `vault-agent` kv-mode pollers on APGW |
 | `smp/admin_ui/` | Admin UI passwords (rancher, argocd, grafana, haproxy_stats, ad_bind, env-specific extras) | VaultStaticSecret (VSO) |
 | `smp/data_layer/` | App runtime creds (sql_*, mongo_*, redis_*, rabbit_*, elastic, s3_default, ftp_default) | Framework SDK via app_token |
+| `smp/security/` | Cross-service **shared** security secrets (`ratelimit_internal_header_secret`) | Framework SDK via app_token |
 
 > `smp/identity/*` is **DEV-only by design** — see §5.
+> `smp/security/*` is **rolling out** (added 2026-07-19) — see §6.
 
 ---
 
@@ -227,3 +229,57 @@ KUBECONFIG=~/.kube/<env>-config kubectl exec vault-0 -n smp-secret -- \
 ⚠️ Manual deletion alone is **not enough** — if the path isn't in Step 6
 the next operator who re-seeds will recreate it (drift comes back). Always
 update the playbook spec.
+
+---
+
+## 6. `smp/security/*` — shared cross-service secrets (since 2026-07-19)
+
+| Key | DEV | UAT | PROD | ZRH | Consumer |
+|-----|:---:|:---:|:----:|:---:|----------|
+| `ratelimit_internal_header_secret` | 🟢 | 🟢 | 🟢 | 🟢 | Framework SDK → `SmartMessageSettings.Parameters["RateLimit.InternalHeaderSecret"]` |
+
+Field: `password`. KV v2 read path: `smp/data/security/ratelimit_internal_header_secret`.
+
+Introduced by `smp.framework-repo` PR #656. Consumers are framework PR #565
+(rate-limit bypass secret — previously compiled into the framework binary) and
+PR #568 (`x-account-id` tenant spoofing guard). Both are **fail-closed**: with
+no value the bypass stays off and `x-account-id` is ignored. A *missing* path is
+therefore safe; a *wrong* path is not.
+
+### Why this key is never auto-generated
+
+`vault-seed-hierarchy.yml` seeds this entry with `source: var`, **not**
+`generate_or_var` — so even a fresh install run with
+`-e password_manager_allow_generate=true` will not invent a value; it fails and
+tells the operator to fill it in.
+
+The reason is that this is a **shared** secret: the calling service and the
+receiving service must observe the *same* value. During the rollout window,
+services not yet bumped to the new framework still use the constant compiled
+into their binary. If Ansible wrote a random value into Vault, the two sides
+would stop matching and cross-service calls would break.
+
+### Rollout order
+
+1. Operator adds the var to `customers/<env>/group_vars/all/vault.yml`
+   (ansible-vault encrypted):
+   ```yaml
+   vault_security_ratelimit_internal_header_secret: "<operator-supplied>"
+   ```
+   During the transition this must equal the constant already compiled into the
+   not-yet-bumped framework binaries.
+2. `ansible-playbook -i customers/<env>/k8s.yml playbooks/vault-seed-hierarchy.yml \
+   --vault-password-file=~/.config/ansible/<env>-vault-pass`
+   → creates `smp/security/ratelimit_internal_header_secret`. Idempotent: an
+   existing key is preserved, never overwritten.
+3. Bump the services to the new framework.
+4. Only once every service is bumped, rotate the value (Vault `kv put` + update
+   `vault.yml`) — no one is reading the compiled-in constant any more.
+
+Legacy compat writers (Step 4b flat path, Step 4c env-prefixed path) do **not**
+apply to this category — both are guarded on `item.category == 'data_layer'`.
+`security/` is a new path; old framework binaries never read it.
+
+> Not yet in `scripts/vault-drift-check.sh` `REQUIRED_ALL_ENVS` — that would
+> report false MISSING drift in every env until step 1 is done everywhere. Add
+> it once all envs are seeded.
