@@ -111,52 +111,42 @@ all:
         nginx_proxy_cache_inactive: "365d"
 
         # --- Stream proxy (SMTP via K8s xSMTPListener NodePort) ---
-        # Public LB :25/:465/:587 → APGW :30806/:30816/:30815
-        # → K8s NodePort xSMTPListener Service
-        # NOT: kube-vip (10.51.165.160) control-plane mode — SADECE :6443 taşır
-        # (PROD-ACCESS.md §3). NodePort'lar worker node'larda dinler; upstream'ler
-        # 5 worker'a gider (xSMTPListener henüz deploy değil, edilince çalışır).
+        # Public LB :25/:465/:587 → APGW :30806/:30816/:30815 → xSMTPListener NodePort.
+        # Hedef = kube-vip VIP 10.51.165.160 (NODE-AGNOSTIC). PROD-ACCESS.md §3
+        # (2026-07-17 doğrulandı): VIP'i tutan master kube-proxy'yi de çalıştırdığı
+        # için NodePort'lar (30000-32767) VIP üzerinde ERİŞİLİR. Worker IP'lerini
+        # HARDCODE ETME — 2026-07-20 olayı: worker'lar .163-.169 → .231-.235 değişince
+        # sabit per-worker upstream'ler ölüp tüm SMTP dıştan düşmüştü; VIP churn'e dayanıklı.
         nginx_stream_enabled: true
         nginx_stream_proxies:
           - name: smtp-25
             listen_port: 30806
             tls: false
             servers:
-              - { host: "10.51.165.231", port: 30806 }
-              - { host: "10.51.165.232", port: 30806 }
-              - { host: "10.51.165.233", port: 30806 }
-              - { host: "10.51.165.234", port: 30806 }
-              - { host: "10.51.165.235", port: 30806 }
+              - { host: "10.51.165.160", port: 30806 }   # kube-vip VIP (node-agnostic)
           - name: smtps-465
             listen_port: 30816
             tls: false
             servers:
-              - { host: "10.51.165.231", port: 30816 }
-              - { host: "10.51.165.232", port: 30816 }
-              - { host: "10.51.165.233", port: 30816 }
-              - { host: "10.51.165.234", port: 30816 }
-              - { host: "10.51.165.235", port: 30816 }
+              - { host: "10.51.165.160", port: 30816 }   # kube-vip VIP (node-agnostic)
           - name: smtp-587
             listen_port: 30815
             tls: false
             servers:
-              - { host: "10.51.165.231", port: 30815 }
-              - { host: "10.51.165.232", port: 30815 }
-              - { host: "10.51.165.233", port: 30815 }
-              - { host: "10.51.165.234", port: 30815 }
-              - { host: "10.51.165.235", port: 30815 }
-          # --- WhatsApp Business Calling SIP/TLS (Track B) — prepared for smp-voice deploy ---
-          # TLS passthrough (FreeSWITCH terminates). SIP SIGNALLING only; RTP UDP range needs a
-          # direct FortiGate UDP NAT to the media node + ext-rtp-ip (separate net task).
+              - { host: "10.51.165.160", port: 30815 }   # kube-vip VIP (node-agnostic)
+          # --- WhatsApp Business Calling SIP (Track B) — smp-voice DEPLOYED (2026-07) ---
+          # SIP SIGNALLING only (TLS passthrough, FreeSWITCH terminates). RTP UDP medya
+          # aşağıda (nginx_stream_udp_ranges). Voice stack (freeswitch/kamailio/rtpengine)
+          # hostNetwork + nodeSelector ile prd-y-kubw-10 (10.51.165.235)'e PINLI ve SIP
+          # backend'i (freeswitch-sip NodePort 30561) de orada → SIP+RTP aynı medya
+          # node'una gider (koheran). SMTP'nin aksine VIP DEĞİL, medya node IP'si: RTP
+          # zaten o node'a çapalı, ikisini ayırmanın anlamı yok. kubw-10 değişirse voice
+          # nodeSelector + buradaki IP + voice-rtp target BİRLİKTE güncellenmeli.
           - name: whatsapp-sip
             listen_port: 5061
             tls: false
             servers:
-              - { host: "10.51.165.231", port: 30561 }   # FreeSWITCH NodePort (smp-voice deploy edilince)
-              - { host: "10.51.165.232", port: 30561 }
-              - { host: "10.51.165.233", port: 30561 }
-              - { host: "10.51.165.234", port: 30561 }
-              - { host: "10.51.165.235", port: 30561 }
+              - { host: "10.51.165.235", port: 30561 }   # freeswitch-sip NodePort @ prd-y-kubw-10
 
         # --- Upstream backends (K8s ingress) ---
         # rke2-ingress-nginx worker node'larda :443/:80 dinler (prd-y-kubw-01..05).
@@ -184,10 +174,10 @@ all:
 
         # Canlı agent görüşme — RTP/SRTP UDP medya relay'i (2026-07-11).
         # FW yalnız APGW'ye açar (UDP 16384-16484 → bu VM'ler); nginx her portu
-        # BİREBİR medya node'una (prd-y-kubw-03, hostNetwork FreeSWITCH/rtpengine)
+        # BİREBİR medya node'una (prd-y-kubw-10, hostNetwork FreeSWITCH/rtpengine)
         # geçirir. NodePort/VIP UDP'de SDP port eşlemesi + simetrik RTP bozulur —
         # hedef spesifik node IP'sidir. smp-helm customers/prod/values/smp-voice.yaml
-        # network.* ile SENKRON tut.
+        # network.* ile SENKRON tut (voice nodeSelector = kubw-10).
         nginx_stream_udp_ranges:
           - name: voice-rtp
             target: 10.51.165.235
