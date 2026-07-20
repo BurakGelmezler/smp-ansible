@@ -62,14 +62,19 @@ customer_service_groups:
       - { name: "vCenter (internal-only, VPN gerekli)", url: "https://10.51.165.150" }
 
 
-# SMP release pinning — current dev/uat/zrh in v2.14.2.
-# Component versions resolved from releases/v2.14.2.yml via common role.
+# SMP infra release pinning — dev/uat/zrh/prod all on v2.14.3.
+# Selects the infra COMPONENT versions (PG/Mongo/nginx/fail2ban RPM tags, etc.)
+# from releases/v2.14.3.yml via the common role — NOT the SMP application
+# version (that is 2.15.x, managed by smp-helm/ArgoCD, independent of this pin).
+# Bump only together with the rest of the fleet + a matching releases/v<ver>.yml.
 smp_version: "2.14.3"
 
-# Airgap pull from internal mirror (gitlab platform-artifacts repo).
-# Deploy token must be exported as env var at runtime:
-#   export GITLAB_DEPLOY_TOKEN="gldt-..."
-# (group_vars/registries.yml reads the env var into ansible vars)
+# Airgap/internal-mirror pull from GHCR (ghcr.io/smartmessage). Auth is a GitHub
+# PAT (read:packages), sourced from Vault via vault_gitlab_deploy_token (see the
+# gitlab_deploy_token mapping lower in this file) — NOT an exported env var, and
+# NOT GitLab. The `gitlab_deploy_token` name is retained for back-compat only
+# (guarded by .github/workflows/no-gitlab-refs.yml); rename is deferred to a
+# coordinated PR with smp-helm.
 use_internal_mirror: true
 
 # Safety: PROD is live. Do not auto-generate random passwords for keys
