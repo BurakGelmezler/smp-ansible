@@ -249,6 +249,22 @@ vault_agent_certs:
     cert_group: "{{ nginx_user | default('nginx') }}"
     reload_cmd: "nginx -t && systemctl reload nginx"
 
+  # *.smartmessage.com.tr GoDaddy wildcard — gateway.smartmessage.com.tr
+  # (SmSGateway MessageService.asmx SOAP; inbound MO SMS + operatör push).
+  # 2026-07-15'te CANLI olarak vault-agent'a alınmıştı ama ansible'a hiç
+  # girmemişti; 2026-07-22'de bir APGW playbook run'ı (joll.ly eklemesi) tüm
+  # conf.d'yi yeniden üretince elle-konmuş gateway.conf'u SİLDİ → inbound SMS
+  # akışı 3+ saat koptu. Bu blok + apigateway.yml gateway vhost'u onu kalıcı
+  # yapar. Cert: smp/certificates/apgw_tls_comtr → server-comtr.crt/key.
+  apgw_comtr:
+    cert_name: server-comtr
+    mode: kv
+    vault_kv_path: "certificates/apgw_tls_comtr"
+    output_dir: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}"
+    cert_owner: root
+    cert_group: "{{ nginx_user | default('nginx') }}"
+    reload_cmd: "nginx -t && systemctl reload nginx"
+
 # Map host group to cert key. Each data layer host gets ONE cert managed by
 # its agent. Override per-host via inventory.
 vault_agent_host_cert: "{{ (group_names | map('lower') | select('in', vault_agent_certs.keys()) | list + ['']) | first }}"
