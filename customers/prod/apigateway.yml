@@ -75,8 +75,8 @@ all:
         # This APGW serves THREE frontend certs: *.smartmessage.com (default,
         # apgw → server.crt/key), *.aka.sm (apgw_akasm → server-akasm.crt/key,
         # router/smartlink short-link domain r.aka.sm) and joll.ly (apgw_jollyly
-        # → server-jollyly.crt/key, Jolly müşteri custom domain'i api.joll.ly +
-        # r.joll.ly). One vault-agent renders all (one template block per cert).
+        # → server-jollyly.crt/key, Jolly müşteri kısa-link apex domain'i).
+        # One vault-agent renders all (one template block per cert).
         # Non-default vhost'lar kendi çiftini ssl_cert/ssl_key ile pinler;
         # smartmessage vhosts keep the default nginx_tls_cert.
         # *.aka.sm cert seeded to Vault smp/certificates/apgw_tls_akasm 2026-07-12.
@@ -264,39 +264,35 @@ all:
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
 
-          # --- joll.ly — Jolly müşteri custom domain'i (api + r) ---
-          # r.aka.sm deseninin birebir eşi; cert = apgw_jollyly (vault-agent,
+          # --- joll.ly — Jolly müşteri kısa-link domain'i (APEX) ---
+          # Müşteri kararı (2026-07-22): linkler SADECE joll.ly (www/r/api YOK).
+          # r.aka.sm deseninin apex varyantı; cert = apgw_jollyly (vault-agent,
           # smp/certificates/apgw_tls_jollyly → server-jollyly.crt/key).
-          # K8s ingress'te joll.ly host tanımı YOK; upstream Host'u ilgili
-          # smartmessage.com host'una rewrite ederiz (api → api.smartmessage.com,
-          # r → app.smartmessage.com: router kısa kodu Host'a göre çözer,
-          # orijinal host X-Forwarded-Host'ta korunur — r.aka.sm ile aynı).
+          # Müşterinin mevcut Sectigo DV cert'i (SAN: joll.ly + www.joll.ly,
+          # exp 2026-10-07) apex'i KAPSAR → yeni cert gerekmez; intermediate
+          # chain PFX'te eksik, seed'de Sectigo R36 chain'i operatör tamamlar.
+          # K8s ingress'te joll.ly host tanımı YOK; upstream Host'u
+          # app.smartmessage.com'a rewrite ederiz (router kısa kodu Host'a göre
+          # çözer, orijinal host X-Forwarded-Host'ta korunur — r.aka.sm ile aynı).
+          # Root path: DNS bize dönmeden önce joll.ly apex'i müşterinin IIS'inde
+          # her isteği www.jollytur.com'a 301'liyordu — o davranışı exact-match
+          # `location = /` ile koruyoruz (kısa linkler prefix `/`'a düşer).
           # ÖN-KOŞULLAR:
-          #   - DNS (müşteri): api.joll.ly + r.joll.ly A-kaydı → 45.145.21.168
-          #   - Cert seed (operatör): api.joll.ly + r.joll.ly kapsayan cert
-          #     (wildcard *.joll.ly veya multi-SAN) Vault'a yazılmış olmalı.
-          #     DİKKAT: müşterinin ilk teslim ettiği PFX (2026-07) SADECE
-          #     joll.ly + www.joll.ly kapsıyordu — subdomain'siz cert'le bu
-          #     vhost'lar TLS hatası verir.
-          - server_name: "api.joll.ly"
-            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.crt"
-            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.key"
-            proxy_host_header: "api.smartmessage.com"
-            listen_both: true
-            cors: true
-            cors_origin: "*"
-            client_max_body_size: "100m"
-            locations:
-              - { path: /health, return: "200 'OK'" }
-              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
-
-          - server_name: "r.joll.ly"
+          #   - Cert seed (operatör): mevcut PFX + Sectigo chain →
+          #     smp/certificates/apgw_tls_jollyly
+          #   - DNS (müşteri): joll.ly APEX A-kaydı → 45.145.21.168
+          #     (apex web trafiğinin tamamı APGW'ye gelir — müşteri onayı ŞART)
+          # İLERİDE api.joll.ly istenirse: Ekim 2026 yenilemesinde *.joll.ly
+          # wildcard alınmalı; bu vhost + api vhost'u aynı cert'i pinler.
+          - server_name: "joll.ly"
             ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.crt"
             ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.key"
             proxy_host_header: "app.smartmessage.com"
             listen_both: true
             client_max_body_size: "100m"
             locations:
+              # Çıplak root → müşterinin ana sitesi (eski IIS davranışının eşi)
+              - { path: "= /", redirect: "https://www.jollytur.com" }
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
       hosts:

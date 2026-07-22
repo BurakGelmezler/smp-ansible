@@ -228,15 +228,18 @@ vault_agent_certs:
     cert_group: "{{ nginx_user | default('nginx') }}"
     reload_cmd: "nginx -t && systemctl reload nginx"
 
-  # PROD üçüncü frontend cert — Jolly müşteri custom domain'i (joll.ly).
-  # api.joll.ly + r.joll.ly PROD APGW üzerinden servis edilir (apgw_akasm
-  # deseninin birebir eşi). Müşteri cert'i (wildcard *.joll.ly veya
-  # api+r multi-SAN) operatör tarafından smp/certificates/apgw_tls_jollyly
-  # path'ine seed edilir; vault-agent server-jollyly.crt/.key render eder,
-  # joll.ly vhost'ları ssl_cert/ssl_key ile bu çifti pinler. Host list:
+  # PROD üçüncü frontend cert — Jolly müşteri kısa-link apex domain'i
+  # (joll.ly; müşteri kararı 2026-07-22: www/r/api yok, SADECE apex).
+  # apgw_akasm deseninin eşi. Müşterinin Sectigo DV cert'i (SAN: joll.ly +
+  # www.joll.ly, exp 2026-10-07; PFX'te intermediate eksik — seed'de Sectigo
+  # R36 chain'i tamamlanır) operatör tarafından
+  # smp/certificates/apgw_tls_jollyly path'ine seed edilir; vault-agent
+  # server-jollyly.crt/.key render eder, joll.ly vhost'u ssl_cert/ssl_key
+  # ile bu çifti pinler. Host list:
   #   vault_agent_host_certs: [apgw, apgw_akasm, apgw_jollyly]
   # Yıllık cert yenileme = `vault kv put smp/certificates/apgw_tls_jollyly ...`
-  # (ansible re-run gerekmez, agent ~30s içinde reload eder).
+  # (ansible re-run gerekmez, agent ~30s içinde reload eder). Yenilemede
+  # *.joll.ly wildcard önerilir (ileride api.joll.ly eklenebilsin diye).
   apgw_jollyly:
     cert_name: server-jollyly
     mode: kv

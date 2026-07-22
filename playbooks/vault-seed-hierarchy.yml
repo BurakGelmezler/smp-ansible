@@ -107,8 +107,8 @@
       # ZRH Zurich Insurance multi-cert layout (apgw_tls_api/app/r/cdn) bu
       # listeye DAHİL DEĞİL — vault-agent role default'unda multi-cert
       # support'u var, customer-delivered DigiCert chain'leri için legitim.
-      # PROD APGW üçüncü cert'i **apgw_tls_jollyly** (joll.ly, Jolly müşteri
-      # custom domain'i api.joll.ly + r.joll.ly) da aynı statüde legit
+      # PROD APGW üçüncü cert'i **apgw_tls_jollyly** (joll.ly apex, Jolly
+      # müşteri kısa-link domain'i) da aynı statüde legit
       # multi-cert — bootstrap YARATMAZ, operatör bir kez seed eder, yenileme
       # = `vault kv put smp/certificates/apgw_tls_jollyly ...`. vault-agent
       # apgw_jollyly host_cert'i ile server-jollyly.crt/key render eder.
