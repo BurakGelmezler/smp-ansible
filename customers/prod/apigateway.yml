@@ -84,7 +84,7 @@ all:
         # (bkz. roles/vault-agent/defaults apgw_jollyly bloğu) — SEED EDİLMEDEN
         # rollout ETME: vault-agent cert render edemez, nginx -t yeni vhost'un
         # ssl_certificate dosyasını bulamayıp reload'u bloklar.
-        vault_agent_host_certs: [apgw, apgw_akasm, apgw_jollyly]
+        vault_agent_host_certs: [apgw, apgw_akasm, apgw_jollyly, apgw_comtr]
 
         # vault-agent runs on the DMZ APGW box and must reach the Vault NodePort.
         # The global vault_pki_addr points at the kube-vip VIP (10.51.165.160),
@@ -177,6 +177,15 @@ all:
               - { host: "10.51.165.235", port: 80 }
             keepalive: 32
             tls: false
+          # SmSGateway backend (MessageService.asmx :9099 HTTPS) — inbound MO SMS.
+          # gateway.smartmessage.com.tr vhost bunu proxy'ler. Backend HTTPS
+          # olduğu için tls: true (vhost location proxy_ssl ile eşleşir).
+          - name: gateway
+            servers:
+              - { host: "10.51.165.93", port: 9099 }
+              - { host: "10.51.165.94", port: 9099 }
+            keepalive: 20
+            tls: true
 
         # Canlı agent görüşme — RTP/SRTP UDP medya relay'i (2026-07-11).
         # FW yalnız APGW'ye açar (UDP 16384-16484 → bu VM'ler); nginx her portu
@@ -295,6 +304,20 @@ all:
               - { path: "= /", redirect: "https://www.jollytur.com" }
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          # SmSGateway inbound MO SMS ucu. SMConnect ReceiverService (.94)
+          # http://gateway.smartmessage.com.tr/MessageService.asmx (basicHttpBinding,
+          # DÜZ HTTP) ile poll eder → listen_both port-80'i PROXY'ler (301 DEĞİL;
+          # global default_server 301 catch-all'una DÜŞMEMELİ, yoksa receiver'ın
+          # WCF client'ı TLS redirect'te patlar = 2026-07-22 incident). Backend
+          # :9099 HTTPS → proxy_ssl. Cert = server-comtr (*.smartmessage.com.tr,
+          # apgw_comtr vault-agent). Bu vhost ELLE gateway.conf'un ansible eşi.
+          - server_name: "gateway.smartmessage.com.tr"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-comtr.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-comtr.key"
+            listen_both: true
+            locations:
+              - { path: /, proxy_pass: "https://gateway", proxy_ssl: true }
       hosts:
         prd-y-apgw-01:
           ansible_host: 10.135.9.50
