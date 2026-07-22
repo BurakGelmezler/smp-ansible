@@ -209,6 +209,21 @@ all:
             client_max_body_size: "100m"
             locations:
               - { path: /health, return: "200 'OK'" }
+              # Conversation Manager webchat WebSocket (prod go-live follow-up). CM is prod's first
+              # WebSocket consumer and this vhost only had the catch-all `/`, which does
+              # NOT forward the HTTP/1.1 Upgrade/Connection headers → the CM pod saw a
+              # plain request and answered "400 WebSocket upgrade required", so prod
+              # webchat realtime (and agent chat delivery) never worked. `websocket: true`
+              # makes the nginx role emit the Upgrade/Connection proxy headers; the long
+              # read/send timeouts keep an idle socket open for the life of a chat. This is
+              # the exact block dev-api already runs (customers/dev/apigateway.yml
+              # /conversation/ws/). Must precede `/` so the more specific prefix wins.
+              - path: /conversation/ws/
+                proxy_pass: "https://prod-https"
+                proxy_ssl: true
+                websocket: true
+                proxy_read_timeout: "3600s"
+                proxy_send_timeout: "3600s"
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
 
           - server_name: "app.smartmessage.com"
