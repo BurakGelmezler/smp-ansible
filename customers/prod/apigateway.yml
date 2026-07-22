@@ -72,13 +72,19 @@ all:
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.crt"
         nginx_tls_key_src:  "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.key"
 
-        # This APGW serves TWO wildcard certs: *.smartmessage.com (default,
-        # apgw → server.crt/key) and *.aka.sm (apgw_akasm → server-akasm.crt/key,
-        # router/smartlink short-link domain r.aka.sm). One vault-agent renders
-        # both (one template block per cert). The aka.sm vhost pins its pair via
-        # ssl_cert/ssl_key; smartmessage vhosts keep the default nginx_tls_cert.
+        # This APGW serves THREE frontend certs: *.smartmessage.com (default,
+        # apgw → server.crt/key), *.aka.sm (apgw_akasm → server-akasm.crt/key,
+        # router/smartlink short-link domain r.aka.sm) and joll.ly (apgw_jollyly
+        # → server-jollyly.crt/key, Jolly müşteri custom domain'i api.joll.ly +
+        # r.joll.ly). One vault-agent renders all (one template block per cert).
+        # Non-default vhost'lar kendi çiftini ssl_cert/ssl_key ile pinler;
+        # smartmessage vhosts keep the default nginx_tls_cert.
         # *.aka.sm cert seeded to Vault smp/certificates/apgw_tls_akasm 2026-07-12.
-        vault_agent_host_certs: [apgw, apgw_akasm]
+        # joll.ly cert'i operatör smp/certificates/apgw_tls_jollyly'ye seed eder
+        # (bkz. roles/vault-agent/defaults apgw_jollyly bloğu) — SEED EDİLMEDEN
+        # rollout ETME: vault-agent cert render edemez, nginx -t yeni vhost'un
+        # ssl_certificate dosyasını bulamayıp reload'u bloklar.
+        vault_agent_host_certs: [apgw, apgw_akasm, apgw_jollyly]
 
         # vault-agent runs on the DMZ APGW box and must reach the Vault NodePort.
         # The global vault_pki_addr points at the kube-vip VIP (10.51.165.160),
@@ -251,6 +257,42 @@ all:
           - server_name: "r.aka.sm"
             ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.crt"
             ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-akasm.key"
+            proxy_host_header: "app.smartmessage.com"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          # --- joll.ly — Jolly müşteri custom domain'i (api + r) ---
+          # r.aka.sm deseninin birebir eşi; cert = apgw_jollyly (vault-agent,
+          # smp/certificates/apgw_tls_jollyly → server-jollyly.crt/key).
+          # K8s ingress'te joll.ly host tanımı YOK; upstream Host'u ilgili
+          # smartmessage.com host'una rewrite ederiz (api → api.smartmessage.com,
+          # r → app.smartmessage.com: router kısa kodu Host'a göre çözer,
+          # orijinal host X-Forwarded-Host'ta korunur — r.aka.sm ile aynı).
+          # ÖN-KOŞULLAR:
+          #   - DNS (müşteri): api.joll.ly + r.joll.ly A-kaydı → 45.145.21.168
+          #   - Cert seed (operatör): api.joll.ly + r.joll.ly kapsayan cert
+          #     (wildcard *.joll.ly veya multi-SAN) Vault'a yazılmış olmalı.
+          #     DİKKAT: müşterinin ilk teslim ettiği PFX (2026-07) SADECE
+          #     joll.ly + www.joll.ly kapsıyordu — subdomain'siz cert'le bu
+          #     vhost'lar TLS hatası verir.
+          - server_name: "api.joll.ly"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.key"
+            proxy_host_header: "api.smartmessage.com"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          - server_name: "r.joll.ly"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.key"
             proxy_host_header: "app.smartmessage.com"
             listen_both: true
             client_max_body_size: "100m"
