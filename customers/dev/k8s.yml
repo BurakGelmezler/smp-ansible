@@ -27,9 +27,25 @@ all:
     # Live state ile birebir uyumlu (v1.35.3+rke2r3, 10.42/10.43, cilium, longhorn).
     rke2_token: "{{ vault_rke2_token | default('') }}"   # vault.yml'da yoksa role default ('') ile devam
 
-    # Control plane HA: DEV single-master, kube-vip kapalı.
-    # UAT/PROD/ZRH bu değeri true yapar ve VIP IP/interface set eder.
-    rke2_vip_enabled: false
+    # kube-vip ARP VIP — DEV single-master.
+    # Amaç: data-layer HAProxy'ye (smp-ingress) NodePort'tan node-agnostik erişim
+    # (:30502 pg-primary / :30503 pg-replica / :30671/:30672 rabbit / :30989 stats).
+    # Önceki durum: out-of-cluster tüketiciler (Spark datapipelines jdbc, appsettings
+    # default'ları) tek worker IP'si 10.111.46.61'e gidiyordu → o worker drain/reboot
+    # olunca koparlardı. kube-vip static pod'u tek master'da lease'i her zaman kazanır,
+    # VIP'i ens192'ye ARP ile bind eder; NodePort trafiği bu VIP üzerinden gelir.
+    #
+    # IP 10.111.46.66: boş doğrulandı (2026-07-22 ping-scan — .64/.65 dolu, .66-.75 boş;
+    # master ens192 ARP tablosu .66 için temiz). Interface ens192, uat/prod ile aynı
+    # (dev-x-kubm-01 `ip addr` ile doğrulandı).
+    #
+    # ⚠️ Tek-master notu: bu control-plane HA DEĞİL (master düşerse dev zaten down);
+    # amaç NodePort erişimini tek worker'a bağımlı olmaktan çıkarmak. Playbook apply'ı
+    # rke2 server config'i yeniden üretir (VIP tls-san'a eklenir) → tek master'da kısa
+    # rke2-server restart = kısa API-server blip; pod'lar/işyükleri etkilenmez.
+    rke2_vip_address: "10.111.46.66"
+    rke2_vip_interface: "ens192"
+    rke2_vip_enabled: true
 
     # Longhorn block storage (live: 9 günden beri default SC).
     # 3 worker var → role default replica 3 OK, explicit pin parite için.
