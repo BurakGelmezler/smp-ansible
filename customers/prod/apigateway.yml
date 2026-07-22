@@ -72,13 +72,19 @@ all:
         nginx_tls_cert_src: "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.crt"
         nginx_tls_key_src:  "{{ playbook_dir }}/../certs/smartmessage.com/wildcard.key"
 
-        # This APGW serves TWO wildcard certs: *.smartmessage.com (default,
-        # apgw → server.crt/key) and *.aka.sm (apgw_akasm → server-akasm.crt/key,
-        # router/smartlink short-link domain r.aka.sm). One vault-agent renders
-        # both (one template block per cert). The aka.sm vhost pins its pair via
-        # ssl_cert/ssl_key; smartmessage vhosts keep the default nginx_tls_cert.
+        # This APGW serves THREE frontend certs: *.smartmessage.com (default,
+        # apgw → server.crt/key), *.aka.sm (apgw_akasm → server-akasm.crt/key,
+        # router/smartlink short-link domain r.aka.sm) and joll.ly (apgw_jollyly
+        # → server-jollyly.crt/key, Jolly müşteri kısa-link apex domain'i).
+        # One vault-agent renders all (one template block per cert).
+        # Non-default vhost'lar kendi çiftini ssl_cert/ssl_key ile pinler;
+        # smartmessage vhosts keep the default nginx_tls_cert.
         # *.aka.sm cert seeded to Vault smp/certificates/apgw_tls_akasm 2026-07-12.
-        vault_agent_host_certs: [apgw, apgw_akasm]
+        # joll.ly cert'i operatör smp/certificates/apgw_tls_jollyly'ye seed eder
+        # (bkz. roles/vault-agent/defaults apgw_jollyly bloğu) — SEED EDİLMEDEN
+        # rollout ETME: vault-agent cert render edemez, nginx -t yeni vhost'un
+        # ssl_certificate dosyasını bulamayıp reload'u bloklar.
+        vault_agent_host_certs: [apgw, apgw_akasm, apgw_jollyly]
 
         # vault-agent runs on the DMZ APGW box and must reach the Vault NodePort.
         # The global vault_pki_addr points at the kube-vip VIP (10.51.165.160),
@@ -255,6 +261,38 @@ all:
             listen_both: true
             client_max_body_size: "100m"
             locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
+
+          # --- joll.ly — Jolly müşteri kısa-link domain'i (APEX) ---
+          # Müşteri kararı (2026-07-22): linkler SADECE joll.ly (www/r/api YOK).
+          # r.aka.sm deseninin apex varyantı; cert = apgw_jollyly (vault-agent,
+          # smp/certificates/apgw_tls_jollyly → server-jollyly.crt/key).
+          # Müşterinin mevcut Sectigo DV cert'i (SAN: joll.ly + www.joll.ly,
+          # exp 2026-10-07) apex'i KAPSAR → yeni cert gerekmez; intermediate
+          # chain PFX'te eksik, seed'de Sectigo R36 chain'i operatör tamamlar.
+          # K8s ingress'te joll.ly host tanımı YOK; upstream Host'u
+          # app.smartmessage.com'a rewrite ederiz (router kısa kodu Host'a göre
+          # çözer, orijinal host X-Forwarded-Host'ta korunur — r.aka.sm ile aynı).
+          # Root path: DNS bize dönmeden önce joll.ly apex'i müşterinin IIS'inde
+          # her isteği www.jollytur.com'a 301'liyordu — o davranışı exact-match
+          # `location = /` ile koruyoruz (kısa linkler prefix `/`'a düşer).
+          # ÖN-KOŞULLAR:
+          #   - Cert seed (operatör): mevcut PFX + Sectigo chain →
+          #     smp/certificates/apgw_tls_jollyly
+          #   - DNS (müşteri): joll.ly APEX A-kaydı → 45.145.21.168
+          #     (apex web trafiğinin tamamı APGW'ye gelir — müşteri onayı ŞART)
+          # İLERİDE api.joll.ly istenirse: Ekim 2026 yenilemesinde *.joll.ly
+          # wildcard alınmalı; bu vhost + api vhost'u aynı cert'i pinler.
+          - server_name: "joll.ly"
+            ssl_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.crt"
+            ssl_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server-jollyly.key"
+            proxy_host_header: "app.smartmessage.com"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              # Çıplak root → müşterinin ana sitesi (eski IIS davranışının eşi)
+              - { path: "= /", redirect: "https://www.jollytur.com" }
               - { path: /health, return: "200 'OK'" }
               - { path: /, proxy_pass: "https://prod-https", proxy_ssl: true }
       hosts:
