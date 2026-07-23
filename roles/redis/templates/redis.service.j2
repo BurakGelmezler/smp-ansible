@@ -15,6 +15,10 @@ LimitNPROC=65536
 Restart=always
 RestartSec=5
 TimeoutStopSec=30
+# 2026-07-23 INCIDENT: büyük RDB (28GB) yüklemesi systemd default TimeoutStartSec'i (90s)
+# aşınca (Type=notify henüz "ready" bildirmeden) systemd redis'i öldürüp restart-loop'a soktu
+# → replica'lar veriyi yükleyemedi. Büyük dataset load'unu barındır (28GB ~ dakikalar sürer).
+TimeoutStartSec={{ redis_start_timeout_sec | default(900) }}
 
 [Install]
 WantedBy=multi-user.target
