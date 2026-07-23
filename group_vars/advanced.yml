@@ -37,7 +37,9 @@ rabbitmq_ha_policy_definition: '{"ha-mode":"all","ha-sync-mode":"automatic"}'
 redis_sentinel_enabled: true
 redis_sentinel_quorum: 2
 redis_maxmemory: "8gb"
-redis_maxmemory_policy: "allkeys-lru"
+# volatile-lru: TTL'siz kalıcı SMP key'lerini eviction'dan korur (2026-07-23 incident,
+# bkz roles/redis/defaults/main.yml).
+redis_maxmemory_policy: "volatile-lru"
 
 # Dragonfly
 dragonfly_maxmemory: "24gb"
