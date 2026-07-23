@@ -23,6 +23,12 @@ redis_sentinel_master_name: "mymaster"
 # failover'da 2gb'a evict edip veri kaybeder. Yeni node'lar 31GB RAM → eski ile
 # eşle (28gb). 2026-06-24 canlıda CONFIG SET ile uygulandı; burada codify.
 redis_maxmemory: "28gb"
+# 2026-07-23 INCIDENT: bellek 28gb'a dolunca (outbox stream şişmesi) `allkeys-lru`
+# TTL'siz config/state key'lerini (SmtpApi, SMP:CMP:SND:STTS vb.) evict edip KALICI veri
+# kaybına + 4.77M eviction'a yol açtı. `volatile-lru` YALNIZCA TTL'li key'leri evict eder →
+# keyspace %99 TTL'li (cache) olduğu için TTL'siz veriyi korur. NOT: TTL'li key kalmayıp
+# bellek dolarsa write'lar OOM alır — maxmemory sizing + büyük TTL'siz value kaynağı ayrıca izlenmeli.
+redis_maxmemory_policy: "volatile-lru"
 
 # --- SMP release / artifact mirror (ONLINE GHCR) ---
 # registries.yml use_internal_mirror=true PİNLER (GHCR online). redis_source +

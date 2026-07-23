@@ -25,7 +25,16 @@ redis_bind: "0.0.0.0"
 
 # Memory
 redis_maxmemory: "2gb"
-redis_maxmemory_policy: "allkeys-lru"
+# 2026-07-23 incident sonrası fleet-wide default: SMP redis'te TTL'siz KALICI key'ler var
+# (SmtpApi, SMP:CMP:SND:STTS vb.) — `allkeys-lru` bellek dolunca bunları da evict edip kalıcı
+# veri kaybına yol açar (prod'da 4.77M eviction). `volatile-lru` yalnız TTL'li (cache) key'leri
+# evict eder. NOT: TTL'li key kalmayıp bellek dolarsa write'lar OOM alır → maxmemory sizing +
+# RedisEvictedKeys/RedisMemoryHigh alarmları (smp-helm smp-observability) ile izlenir.
+redis_maxmemory_policy: "volatile-lru"
+
+# systemd start timeout — büyük RDB load'unu barındırır (Type=notify). Default 90s,
+# 28GB RDB dakikalar sürüp restart-loop'a sokuyordu (2026-07-23 incident). Bkz redis.service.j2.
+redis_start_timeout_sec: 900
 
 # TLS / SSL — SINGLE switch. There is intentionally NO client-vs-node split:
 # for a Sentinel-managed cluster the two cannot diverge (Sentinel monitors ONE port and
