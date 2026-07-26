@@ -19,7 +19,48 @@ set -eu
 LOG_TAG="mongo-tls-reload"
 log() { logger -t "$LOG_TAG" -- "$*" 2>/dev/null || true; echo "$LOG_TAG $*" >&2; }
 
-CA="/etc/smartmessage/certs/ca.crt"
+RENDERED_DIR="/etc/smartmessage/certs"
+MONGOD_CONF="/etc/mongod.conf"
+
+# -----------------------------------------------------------------------------
+# Path-drift guard (root cause of the dev 2026-07-24 mongo outage).
+#
+# vault-cert-reload renders + atomically swaps the fresh bundle into
+# $RENDERED_DIR/mongo.pem (+ ca.crt). `rotateCertificates` below then makes
+# mongod re-read the path from ITS OWN config (net.tls.certificateKeyFile /
+# CAFile) — independent of where we just wrote. On a node whose mongod.conf
+# still points at a historical hand-provisioned dir (e.g. /etc/mongod/ssl/,
+# NOT the Ansible-standard /etc/smartmessage/certs/), rotateCertificates keeps
+# re-reading the SAME stale file every renewal → the reload logs "ok" but
+# nothing actually changes → the old cert silently rides to its natural expiry
+# and every TLS client is rejected (readiness fail, pods 0/1).
+#
+# Fix: resolve mongod's ACTUAL configured cert/CA path and, if it differs from
+# what we render, sync the fresh file there (atomic, ownership/mode preserved)
+# BEFORE rotateCertificates. Makes the reload correct on ANY node regardless of
+# mongod.conf drift, and self-heals a drifted node on its next renewal. On a
+# standard node the paths are identical → this is a no-op.
+# -----------------------------------------------------------------------------
+sync_to_configured() {
+  # $1 = rendered source file, $2 = mongod.conf directive name
+  src="$1"; directive="$2"
+  [ -f "$src" ] || return 0
+  # grab "directive: <path>" from mongod.conf (YAML)
+  dst=$(sed -nE "s/^[[:space:]]*${directive}:[[:space:]]*([^[:space:]#]+).*/\1/p" "$MONGOD_CONF" 2>/dev/null | head -1)
+  [ -n "${dst:-}" ] || return 0
+  [ "$dst" = "$src" ] && return 0
+  cmp -s "$src" "$dst" 2>/dev/null && return 0
+  ddir=$(dirname "$dst"); [ -d "$ddir" ] || return 0
+  tmp="$(mktemp -p "$ddir" ".$(basename "$dst").XXXX" 2>/dev/null)" || return 0
+  cp -p "$src" "$tmp" 2>/dev/null || { rm -f "$tmp"; return 0; }
+  chown --reference="$dst" "$tmp" 2>/dev/null || chown mongod:mongod "$tmp" 2>/dev/null || true
+  chmod --reference="$dst" "$tmp" 2>/dev/null || chmod 600 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$dst" 2>/dev/null && log "path-drift: synced fresh $(basename "$src") to mongod's configured $dst"
+}
+sync_to_configured "$RENDERED_DIR/mongo.pem" "certificateKeyFile"
+sync_to_configured "$RENDERED_DIR/ca.crt"    "CAFile"
+
+CA="$RENDERED_DIR/ca.crt"
 URI=$(grep -rhoE 'mongodb://[^ "'"'"']+' \
         /etc/systemd/system/mongodb_exporter* \
         /etc/default/mongodb_exporter \
