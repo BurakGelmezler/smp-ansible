@@ -145,12 +145,15 @@ server {
         # in any location with `add_header X-Channel-Request ...` (or future
         # location-level headers). Repeating CORS here keeps the response
         # contract identical regardless of whether the location adds extra
-        # headers — extra duplicate add_header lines on UAT/ZRH are harmless
-        # (nginx emits one Access-Control-Allow-Origin per response since
-        # both lines have the same value). DEV 2026-05-06 incident: browser
-        # blocked /identity/utility/authMethods because its catch-all
-        # `location /` had its own X-Channel-Request add_header, dropping
-        # the server-level CORS chain.
+        # headers. IMPORTANT: nginx does NOT dedupe same-name add_header
+        # directives — two `add_header Access-Control-Allow-Origin` lines emit
+        # the header TWICE and the browser rejects "multiple values '*, *'".
+        # So CORS must be emitted EXACTLY ONCE per location: this block owns it,
+        # and the CDN proxy-cache block below only adds ACAO when item.cors is
+        # unset (prod cdn media 400, cdn.smartmessage.com, 2026-07-26). DEV
+        # 2026-05-06 incident: browser blocked /identity/utility/authMethods
+        # because its catch-all `location /` had its own X-Channel-Request
+        # add_header, dropping the server-level CORS chain.
         add_header 'Access-Control-Allow-Origin' '{{ item.cors_origin | default("*") }}' always;
         add_header 'Access-Control-Allow-Methods' '{{ item.cors_methods | default("GET,POST,PUT,DELETE,OPTIONS") }}' always;
         add_header 'Access-Control-Allow-Headers' '{{ item.cors_headers | default("Authorization,Content-Type") }}' always;
@@ -186,7 +189,14 @@ server {
         proxy_ignore_headers Cache-Control Expires Set-Cookie;
         add_header Cache-Control "public, max-age=31536000" always;
         add_header X-Cache-Status $upstream_cache_status always;
+{% if not (item.cors | default(false)) %}
+        # Only emit CORS here for a cache location on a NON-CORS vhost. When
+        # item.cors is set the CORS-LOC block above already emitted exactly one
+        # Access-Control-Allow-Origin; repeating it here makes nginx send the
+        # header twice (it does NOT dedupe), which the browser rejects as
+        # "multiple values '*, *'" (prod cdn media 400, 2026-07-26).
         add_header Access-Control-Allow-Origin "*" always;
+{% endif %}
         expires {{ location.cdn_cache_ttl | default('365d') }};
 {% endif %}
 {% endif %}
