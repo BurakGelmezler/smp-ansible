@@ -1,4 +1,3 @@
----
 - name: enable-disable-thp
   ansible.builtin.systemd:
     name: disable-thp
@@ -15,3 +14,16 @@
   ansible.builtin.systemd:
     name: chronyd
     state: restarted
+
+# --- SSH (post-quantum KEX drop-in — roles/common sshd-hardening.yml) ---
+# Notified handlers run in DEFINITION order, so `sshd -t` (validate the MERGED
+# config) gates the reload; a bad config aborts the play before reloading.
+# reload (not restart) keeps the live SSH session applying the change up.
+- name: validate-sshd
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+- name: reload-sshd
+  ansible.builtin.systemd:
+    name: sshd
+    state: reloaded

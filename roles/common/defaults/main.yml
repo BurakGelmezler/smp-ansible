@@ -1,4 +1,3 @@
----
 # =============================================================================
 # Common Role - Defaults
 # =============================================================================
@@ -85,3 +84,25 @@ chrony_makestep_limit: -1
 # Airgapped sites with no external NTP can designate one node as the source
 # (set chrony_ntp_servers to its own loopback there + list peer subnets here).
 chrony_allow_subnets: []
+
+# --- SSH post-quantum key exchange (opt-in) ---
+# RHEL 9's DEFAULT crypto-policy ships an OpenSSH KexAlgorithms list WITHOUT the
+# PQ algorithms the binary already supports, so OpenSSH >=10 clients warn
+# "not using a post-quantum key exchange". When enabled, roles/common drops
+# /etc/ssh/sshd_config.d/00-pq-kex.conf that PREPENDS the PQ algos ahead of the
+# classical ones (additive — no client locked out). Opt-in per host group;
+# enabled for prod apigateway in customers/prod/group_vars/apigateway.yml.
+# Live-verified on PROD apgw-01/02 (Rocky 9.8 / OpenSSH 9.9p1).
+common_sshd_pq_kex_enabled: "{{ sshd_pq_kex_enabled | default(false) }}"
+common_sshd_kex_algorithms:
+  - mlkem768x25519-sha256
+  - sntrup761x25519-sha512@openssh.com
+  - curve25519-sha256
+  - curve25519-sha256@libssh.org
+  - ecdh-sha2-nistp256
+  - ecdh-sha2-nistp384
+  - ecdh-sha2-nistp521
+  - diffie-hellman-group-exchange-sha256
+  - diffie-hellman-group14-sha256
+  - diffie-hellman-group16-sha512
+  - diffie-hellman-group18-sha512

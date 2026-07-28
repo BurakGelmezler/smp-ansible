@@ -1,0 +1,13 @@
+# Ansible managed — roles/common (sshd-hardening.yml). Local edits are overwritten.
+# =============================================================================
+# Post-quantum SSH key exchange
+# =============================================================================
+# RHEL 9's DEFAULT crypto-policy ships an OpenSSH KexAlgorithms list WITHOUT the
+# post-quantum algorithms the binary already supports, so OpenSSH >=10 clients
+# warn "not using a post-quantum key exchange". This drop-in PREPENDS the PQ
+# algorithms while retaining every classical algorithm (additive — no client is
+# locked out). The 00- filename sorts before 50-redhat.conf, and sshd applies
+# the FIRST occurrence of a keyword, so this KexAlgorithms wins.
+#   Toggle:     common_sshd_pq_kex_enabled
+#   Algorithms: common_sshd_kex_algorithms
+KexAlgorithms {{ common_sshd_kex_algorithms | join(',') }}
