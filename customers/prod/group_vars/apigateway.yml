@@ -27,10 +27,3 @@ vault_edge_slack_webhook: !vault |
           62633936616365333234623463626263343330343732383039363432383862373061376666323531
           66343937663338373766653438643964376636623730653530653436623932633663303635333737
           62303134396461396531
-
-# --- SSH post-quantum key exchange (roles/common sshd-hardening.yml) ---
-# APGW nodes are DMZ-facing; enable PQ SSH KEX so OpenSSH >=10 clients
-# negotiate mlkem768x25519 instead of a classical exchange (RHEL 9 DEFAULT
-# crypto-policy omits PQ). Additive — classical algorithms are retained.
-# Verified live on prd-y-apgw-01/02 (2026-07-28).
-common_sshd_pq_kex_enabled: true
