@@ -85,15 +85,18 @@ chrony_makestep_limit: -1
 # (set chrony_ntp_servers to its own loopback there + list peer subnets here).
 chrony_allow_subnets: []
 
-# --- SSH post-quantum key exchange (opt-in) ---
+# --- SSH post-quantum key exchange (fleet default ON) ---
 # RHEL 9's DEFAULT crypto-policy ships an OpenSSH KexAlgorithms list WITHOUT the
 # PQ algorithms the binary already supports, so OpenSSH >=10 clients warn
-# "not using a post-quantum key exchange". When enabled, roles/common drops
-# /etc/ssh/sshd_config.d/00-pq-kex.conf that PREPENDS the PQ algos ahead of the
-# classical ones (additive — no client locked out). Opt-in per host group;
-# enabled for prod apigateway in customers/prod/group_vars/apigateway.yml.
-# Live-verified on PROD apgw-01/02 (Rocky 9.8 / OpenSSH 9.9p1).
-common_sshd_pq_kex_enabled: "{{ sshd_pq_kex_enabled | default(false) }}"
+# "not using a post-quantum key exchange" against every RHEL 9 host. roles/common
+# runs on all hosts (playbooks/common.yml hosts: all, plus the apigateway and
+# kubernetes plays), so this is defaulted ON to cover every host in every env.
+# It drops /etc/ssh/sshd_config.d/00-pq-kex.conf that PREPENDS the PQ algos ahead
+# of the classical ones (additive — no client locked out), validates with
+# `sshd -t`, and reloads (not restarts) sshd. Opt a host/group OUT with
+# `sshd_pq_kex_enabled: false`. Live-verified on PROD apgw-01/02
+# (Rocky 9.8 / OpenSSH 9.9p1 — negotiated mlkem768x25519-sha256).
+common_sshd_pq_kex_enabled: "{{ sshd_pq_kex_enabled | default(true) }}"
 common_sshd_kex_algorithms:
   - mlkem768x25519-sha256
   - sntrup761x25519-sha512@openssh.com
