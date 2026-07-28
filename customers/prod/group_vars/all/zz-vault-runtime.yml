@@ -1,0 +1,17 @@
+# =============================================================================
+# Runtime HashiCorp Vault lookups — override ansible-vault.yml plaintext values.
+# Loaded AFTER vault.yml (alphabetical: v < z), so the lookups below win.
+# Mirrors customers/dev/group_vars/all/zz-vault-runtime.yml.
+# =============================================================================
+#
+# alertmanager Slack webhook — source of truth is HashiCorp Vault KV:
+#   smp/infrastructure/alertmanager_slack  (field: url)
+# Set 2026-07-28 to the #grafana-smp incoming webhook (B0BL9QNCAVC). Before
+# this, the encrypted vault.yml value pointed the prod Alertmanager at a webhook
+# bound to the prod_smpcommon_log LOG channel (wrong destination — alerts were
+# delivered, 1388/0 failed, but to a log channel). Delivery moved to #grafana-smp.
+#
+# Runtime dependency: vault_addr (main.yml → http://10.51.165.160:30820) and a
+# valid vault_root_token (vault.yml). Same mechanism dev already uses for all
+# data-layer secrets, so the community.hashi_vault collection is present.
+vault_alertmanager_slack_webhook_url: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/alertmanager_slack', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.url }}"
