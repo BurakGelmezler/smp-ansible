@@ -1,4 +1,3 @@
----
 # =============================================================================
 # Common Role - OS preparation for data layer hosts
 # =============================================================================
@@ -62,10 +61,15 @@
   when: ansible_os_family == "RedHat"
 
 # --- Time sync (chrony) ---
-# Extracted to tasks/chrony.yml so it can also run standalone via
-# playbooks/chrony.yml (import_role tasks_from=chrony) — fleet-wide time sync
-# without the rest of common (firewall/SELinux/sysctl too invasive for a
-# live-prod data layer just to fix clocks).
+# chrony.conf is rendered from a template so the NTP source is explicit and
+# overridable per customer. Default = public pool. Airgapped customers
+# override `chrony_ntp_servers` in customers/<env>/group_vars/all/main.yml
+# with an internal time source (DC/AD usually serves NTP).
+#
+# Why managed (not OS default): PROD-MTA 2026-05-14 had chronyd inactive on
+# all 8 nodes — a 26-min clock skew built up silently and broke AWS KMS
+# auto-unseal (SigV4 rejects >5 min skew). Now the role templates the conf,
+# starts the daemon, and verifies sync — a silent drift can't recur.
 - name: Time sync (chrony)
   ansible.builtin.import_tasks: chrony.yml
 
@@ -134,3 +138,7 @@
     immediate: true
   loop: "{{ firewall_ports | default([]) }}"
   when: common_firewall_enabled | bool
+
+# --- SSH hardening (post-quantum KEX, opt-in via common_sshd_pq_kex_enabled) ---
+- name: SSH hardening (post-quantum KEX drop-in)
+  ansible.builtin.import_tasks: sshd-hardening.yml

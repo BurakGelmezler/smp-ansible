@@ -1,0 +1,29 @@
+---
+# =============================================================================
+# SSH post-quantum key exchange (opt-in — common_sshd_pq_kex_enabled)
+# =============================================================================
+# Drops /etc/ssh/sshd_config.d/00-pq-kex.conf which PREPENDS the post-quantum
+# KEX algorithms (mlkem768x25519, sntrup761x25519) ahead of the RHEL 9 DEFAULT
+# crypto-policy list, which omits them. Classical algorithms are retained, so
+# no existing client is locked out. Live-verified on PROD apgw-01/02 (Rocky
+# 9.8 / OpenSSH 9.9p1) — negotiated mlkem768x25519-sha256.
+#
+# Safe by construction:
+#   * the change notifies `validate-sshd` (sshd -t on the MERGED config) before
+#     `reload-sshd` — notified handlers run in definition order, so a bad
+#     config aborts the play instead of reloading;
+#   * reload (not restart) never drops the live SSH session applying it.
+
+- name: Deploy post-quantum SSH KexAlgorithms drop-in
+  ansible.builtin.template:
+    src: sshd-pq-kex.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-pq-kex.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify:
+    - validate-sshd
+    - reload-sshd
+  when:
+    - common_sshd_pq_kex_enabled | bool
+    - ansible_os_family == "RedHat"
