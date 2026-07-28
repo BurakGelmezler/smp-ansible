@@ -56,3 +56,18 @@ spec:
           enabled: true
           namespace: {{ observability_namespace | default('smp-observability') }}
 {% endif %}
+    # -------------------------------------------------------------------------
+    # cilium-agent dataplane metrics (:9962, cilium_* series) — Faz 2.
+    # OFF by default: flipping cilium_agent_metrics_enabled=true re-templates the
+    # chart and rolls the cilium DaemonSet (agent restart per node, one at a time
+    # — safe for the dataplane but a CNI touch → do it in a maintenance window).
+    # Exposes cilium_unreachable_nodes / cilium_endpoint_state /
+    # cilium_datapath_errors_total / cilium_bpf_map_pressure. Scraped by
+    # kube-prometheus additionalScrapeConfigs (job cilium-agent, pod-role SD);
+    # serviceMonitor kept OFF to avoid the CRD-ordering bootstrap trap documented
+    # for the Hubble serviceMonitor above. cilium-operator :9963 is already
+    # exposed by the chart default and is scraped separately (see smp-helm).
+    prometheus:
+      enabled: {{ cilium_agent_metrics_enabled | default(false) | bool | string | lower }}
+      serviceMonitor:
+        enabled: false
