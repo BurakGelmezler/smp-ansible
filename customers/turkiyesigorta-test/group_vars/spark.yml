@@ -1,0 +1,20 @@
+---
+# =============================================================================
+# Türkiye Sigorta (MIP) TEST — spark host overrides (trs-t-sprk-01 / 172.17.53.151)
+# =============================================================================
+# customers/turkiyesigorta-test/data.yml envanteriyle koşar.
+# Spark Master+Worker 2026-07-29 UP doğrulandı (RPC 7077, UI 8080/8081).
+# spark_jobs katalog kaynağı: roles/spark/defaults/main.yml — bu dosya SADECE
+# env-özel değerleri set eder.
+# =============================================================================
+
+env_name: test
+
+# TRS TEST k8s Vault NodePort (group_vars/all/vault-agent.yml ile aynı node).
+vault_addr_http: "http://172.17.53.16:30820"
+
+# CDP datapipelines job'ları TRS TEST'te HENÜZ wire EDİLMEDİ — python deps
+# (numpy/pandas/pymongo/psycopg2/pika...) + cdp config + k8s ssh-trigger ayrı bir
+# iştir (migros deseni: group_vars/spark.yml + smp-helm CronJob). Güvenli tarafta
+# bırakılıyor; bigdata.yml yalnız spark + spark-exporter kursun, cdp_jobs KOŞMASIN.
+cdp_jobs_enabled: false

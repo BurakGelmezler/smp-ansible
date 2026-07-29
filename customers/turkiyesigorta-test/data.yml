@@ -20,6 +20,8 @@
 # Kullanım (SRE üzerinde):
 #   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/nosql.yml
 #   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/bigdata.yml   # spark
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/storage.yml   # seaweedfs
 # ============================================================================
 
 all:
@@ -46,10 +48,36 @@ all:
           ansible_host: 172.17.53.22
           rabbitmq_role: disc            # tek disc node; cluster kapalı
 
+    # --- Apache Spark (tek-node)  real: L1-MIPSPRK01-t (?)  ·  yeni 2026-07 ---
+    # CDP datapipelines / batch. Master+Worker UP (RPC 7077, UI 8080/8081; 2026-07-29).
+    # bigdata.yml koşar: spark + cdp_jobs + spark-exporter. CDP job'ları ayrı wire
+    # edilir → cdp_jobs_enabled=false (bkz. group_vars/spark.yml).
+    spark:
+      hosts:
+        trs-t-sprk-01:
+          ansible_host: 172.17.53.151
+      vars:
+        deployment_mode: basic         # tek düğüm
+
+    # --- SeaweedFS (tek-node, all-in-one)  real: L1-MIPSWFS01-t (?)  ·  yeni 2026-07 ---
+    # S3 8333 · master 9333 · volume 8080 · filer 8888 (systemd active; 2026-07-29).
+    # storage.yml koşar: seaweedfs + node-exporter.
+    # ⚠ S3 secret (vault_seaweedfs_admin/app_secret) TRS TEST'te HENÜZ seed DEĞİL +
+    #   password_manager_allow_generate=false → deploy ÖNCESİ Vault'a elle seed edilmeli.
+    seaweedfs:
+      hosts:
+        trs-t-swfs-01:
+          ansible_host: 172.17.53.152
+      vars:
+        deployment_mode: basic         # tek düğüm all-in-one (distributed=false)
+
     # NOTE: MSSQL harici/müşteri-yönetimli (opt-in grup YOK → rol koşmaz).
-    #       PostgreSQL / etcd / seaweedfs YOK. K8s müşteri-ownlı (manage_kubernetes:false).
+    #       PostgreSQL / etcd YOK. Spark + SeaweedFS 2026-07'de eklendi (yukarı).
+    #       K8s müşteri-ownlı (manage_kubernetes:false).
     exporters:
       hosts:
         trs-t-mong-01:
         trs-t-rdis-01:
         trs-t-rbmq-01:
+        trs-t-sprk-01:
+        trs-t-swfs-01:
