@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# Türkiye Sigorta (MIP) — TEST/UAT Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, artifact PAT) → vault.yml (ansible-vault).
+# TEST tek-node; PROD (advanced/HA) AYRI klasör. Bu dosya SADECE test içindir.
+# =============================================================================
+
+env: test
+customer: turkiyesigorta
+customer_code: "TRS"
+platform_code: "MIP"
+deployment_mode: basic          # tek-node; PROD 'advanced'
+
+# TEST 2.12.x hattında (upgrade sonrası servis image'ları ayrı ele alınır).
+# Data-layer upgrade image'dan bağımsız (RPM/kaynak) — smp_version pin şart değil.
+smp_version: "2.12.4"
+
+# Cluster müşteri-ownlı (kubeadm); provisioning rollerimiz KOŞULMAZ.
+manage_kubernetes: false
+
+# --- Internal mirror: tüm binary/RPM/kaynak ghcr.io/smartmessage'dan ---
+# ghcr-pull auth = vault_artifact_registry_password (GitHub PAT, read:packages).
+# Egress: SRE controller'da VAR; data VM'de YOK → pull controller'da yapılır.
+use_internal_mirror: true
+product_image_registry: "ghcr.io/smartmessage"
+component_image_registry: "ghcr.io/smartmessage"
+
+# Kurulu ortam — asla otomatik parola üretme; eksikse fail et (mevcut veriyi koru).
+password_manager_allow_generate: false
+
+# --- Data-layer HA flag'leri: TEST tek-node → HEPSİ KAPALI ---
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
+
+# RabbitMQ — TEST vhost + app user (prod ile aynı user adı, ayrı vhost/parola)
+rabbitmq_vhost: "smp_turkiyesigorta_test"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- Database: MSSQL harici/müşteri-yönetimli — PostgreSQL/etcd YOK ---
+# TEST MSSQL: TS3402-MSSQLTST.trs.local (172.18.247.41). SmartMessage yönetmez.
+database_engine: mssql
+mssql_host: "TS3402-MSSQLTST.trs.local"   # 172.18.247.41
+mssql_port: 1433
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+
+# --- SSH / erişim (Ansible controller = L1-MIPSRE01-t) ---
+# SRE→data VM passwordless key kuruldu (2026-07-16). ProxyJump gerekmez:
+# ansible SRE üzerinde çalışır, data VM'lere doğrudan ulaşır.
+ansible_user: ext_c.smart
+ansible_ssh_private_key_file: "~/.ssh/id_ed25519"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo

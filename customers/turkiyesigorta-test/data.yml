@@ -1,0 +1,83 @@
+---
+# ============================================================================
+# Türkiye Sigorta (MIP) — TEST/UAT Data Layer Inventory
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault) — repo'ya secret YAZILMAZ
+#
+# NOTE: TEST ortamı TEK-NODE (deployment_mode: basic). PROD (172.18.248.x,
+#       3-node HA) AYRI klasördedir (customers/turkiyesigorta[-prod]) — bu
+#       envanter ASLA prod'a koşulmaz (IP set'i tamamen farklı: 172.17.53.x).
+#
+# Hedef sürümler (playbooks/group_vars/all/versions.yml — override YOK):
+#   redis 8.8.0 · rabbitmq 4.3.2 / erlang 27.3.4.13 · mongodb 8.0
+#
+# Erişim (2026-07-16): Ansible controller = L1-MIPSRE01-t (PAM secret 791).
+#   SRE'de ~/.ssh/id_ed25519 üretildi; pubkey 3 data VM'in authorized_keys'ine
+#   eklendi → SRE→data passwordless SSH + sudo çalışıyor. ghcr/github egress
+#   SRE'de VAR, data VM'lerinde YOK → artifact pull SRE'de (controller) yapılır.
+#
+# Kullanım (SRE üzerinde):
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/bigdata.yml   # spark
+#   ansible-playbook -i customers/turkiyesigorta-test/data.yml playbooks/storage.yml   # seaweedfs
+# ============================================================================
+
+all:
+  children:
+
+    # --- MongoDB (standalone, tek-node)  real: L1-MIPMNGDB01-t ---
+    mongodb:
+      hosts:
+        trs-t-mong-01:
+          ansible_host: 172.17.53.24
+          mongodb_role: primary          # standalone; replicaset kapalı
+
+    # --- Redis (standalone, tek-node)  real: L1-MIPRDS01-t ---
+    redis:
+      hosts:
+        trs-t-rdis-01:
+          ansible_host: 172.17.53.23
+          redis_role: master             # standalone; sentinel kapalı
+
+    # --- RabbitMQ (tek-node)  real: L1-MIPRBTMQ01-t ---
+    rabbitmq:
+      hosts:
+        trs-t-rbmq-01:
+          ansible_host: 172.17.53.22
+          rabbitmq_role: disc            # tek disc node; cluster kapalı
+
+    # --- Apache Spark (tek-node)  real: L1-MIPSPRK01-t (?)  ·  yeni 2026-07 ---
+    # CDP datapipelines / batch. Master+Worker UP (RPC 7077, UI 8080/8081; 2026-07-29).
+    # bigdata.yml koşar: spark + cdp_jobs + spark-exporter. CDP job'ları ayrı wire
+    # edilir → cdp_jobs_enabled=false (bkz. group_vars/spark.yml).
+    spark:
+      hosts:
+        trs-t-sprk-01:
+          ansible_host: 172.17.53.151
+      vars:
+        deployment_mode: basic         # tek düğüm
+
+    # --- SeaweedFS (tek-node, all-in-one)  real: L1-MIPSWFS01-t (?)  ·  yeni 2026-07 ---
+    # S3 8333 · master 9333 · volume 8080 · filer 8888 (systemd active; 2026-07-29).
+    # storage.yml koşar: seaweedfs + node-exporter.
+    # ⚠ S3 secret (vault_seaweedfs_admin/app_secret) TRS TEST'te HENÜZ seed DEĞİL +
+    #   password_manager_allow_generate=false → deploy ÖNCESİ Vault'a elle seed edilmeli.
+    seaweedfs:
+      hosts:
+        trs-t-swfs-01:
+          ansible_host: 172.17.53.152
+      vars:
+        deployment_mode: basic         # tek düğüm all-in-one (distributed=false)
+
+    # NOTE: MSSQL harici/müşteri-yönetimli (opt-in grup YOK → rol koşmaz).
+    #       PostgreSQL / etcd YOK. Spark + SeaweedFS 2026-07'de eklendi (yukarı).
+    #       K8s müşteri-ownlı (manage_kubernetes:false).
+    exporters:
+      hosts:
+        trs-t-mong-01:
+        trs-t-rdis-01:
+        trs-t-rbmq-01:
+        trs-t-sprk-01:
+        trs-t-swfs-01:
