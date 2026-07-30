@@ -1,0 +1,60 @@
+---
+# =============================================================================
+# Dünya Katılım Bankası (DKB) — Global Variables (non-sensitive)
+# =============================================================================
+# İSKELET (2026-07-30) — gerçek değerler müşteri erişimi/bilgisi gelince
+# TODO_DKB_* yerlerine doldurulacak. Hassas değerler (parola/token) buraya DEĞİL,
+# group_vars/all/vault.yml'e (ansible-vault ile şifreli) girer.
+#
+# smp-helm karşılığı: customers/dunyakatilim/ — oradaki README'nin TODO_DKB_*
+# listesiyle SENKRON tut (değişiklikte iki tarafı da güncelle).
+# =============================================================================
+
+env: test                       # DKB ilk kurulum = TEST (prod sonra ayrı env)
+customer: dunyakatilim
+customer_code: "DKB"            # 3-harf kod — hostname + doc dosya adları için
+deployment_mode: basic          # ⚠ single-node data layer (RS/Cluster/Sentinel YOK)
+
+# ⚠ K8s = OpenShift, MÜŞTERİ tarafından kuruldu. RKE2/kube-vip/Rancher/Longhorn
+# BU MÜŞTERİDE ÇALIŞTIRILMAZ. Ops akışı "sre podu" (smp-sre chart) üzerinden
+# cluster İÇİNDEN — dışarıdan SSH/kubeconfig YOK.
+manage_kubernetes: false
+
+smp_version: "2.15.9"           # TODO_DKB: kurulum sürümünü müşteriyle netleştir
+
+# Safety: eksik parolayı asla otomatik üretme — fail et.
+password_manager_allow_generate: false
+
+# --- Registry: müşteri Harbor pull-through proxy'si (GHCR PAT değil) ---
+use_internal_mirror: true
+artifact_base_url:          "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+product_image_registry:     "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+component_image_registry:   "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+artifact_registry_username: "TODO_DKB_HARBOR_ROBOT_USER"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+# --- Basic mode: TEK NODE data layer (HA kapalı) ---
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
+mongodb_admin_user: "TODO_DKB_MONGO_ADMIN_USER"   # authSource=admin
+
+# RabbitMQ — DKB vhost + application user
+rabbitmq_vhost: "smp_dunyakatilim_test"           # TODO_DKB: müşteriyle netleştir
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- MSSQL (harici sunucu — SmartMessage yönetmez) ---
+mssql_host: "10.165.41.105"     # smp-helm README'den; TODO_DKB: müşteri doğrula
+# mssql_ag_listener: TODO_DKB   # AlwaysOn AG varsa listener; basic'te tek sunucu olabilir
+
+# --- TLS / PKI (ilk aşama kapalı; Vault PKI kurulunca tls_enabled: true) ---
+tls_enabled: false
+tls_nossl_fallback: false
+vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
+
+# --- DNS / domain (TODO — müşteri verecek) ---
+# smp-{api,app,r,cdn}-test.dunyakatilim.com.tr
+smp_domain: "TODO_DKB_DOMAIN"
+# smp_internal_subnet: "TODO_DKB_INTERNAL_SUBNET"
+# smp_vpn_egress_ip:  "TODO_DKB_VPN_EGRESS_IP"
