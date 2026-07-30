@@ -30,6 +30,29 @@ redis_maxmemory: "28gb"
 # bellek dolarsa write'lar OOM alır — maxmemory sizing + büyük TTL'siz value kaynağı ayrıca izlenmeli.
 redis_maxmemory_policy: "volatile-lru"
 
+# ---------------------------------------------------------------------------
+# Redis persistence — click-redirect (/c/) 10-50s stall fix (2026-07-30).
+# Root cause: aggressive RDB save rules (roles/redis/defaults: 60 10000 +
+# 300 100) trigger near-continuous BGSAVE under high-write bursts (campaign
+# click storms, e.g. Elkon newsletter); each fork/COW freezes single-thread
+# Redis ~52s -> click GET/XADD 30s+ timeout (HTTP 499). Evidence: prod
+# rdb_last_bgsave_time_sec=52; SE.Redis "Timeout awaiting response, command=XADD"
+# with healthy client (qs:0, IOCP/WORKER idle) = SERVER stall, not client.
+# Fix: AOF everysec (<=1s loss, fork only on rare rewrite) + relaxed RDB.
+# Validated in dev (customers/dev; smp-ansible#406, merged 2026-07-30).
+#
+# ROLLOUT (Sentinel HA: master + 2 replicas):
+#   - save "900 1": SAFE anytime (no fork). Already applied live on master
+#     10.51.165.218 via runtime CONFIG SET 2026-07-30 as interim relief.
+#   - appendonly yes: FORKS an initial AOF rewrite per node -> apply in a
+#     LOW-TRAFFIC WINDOW, node-by-node (Sentinel keeps quorum); verify
+#     aof_last_bgrewrite_status=ok + aof_last_write_status=ok on each.
+# ---------------------------------------------------------------------------
+redis_appendonly: "yes"
+redis_appendfsync: "everysec"
+redis_save_rules:
+  - "900 1"
+
 # --- SMP release / artifact mirror (ONLINE GHCR) ---
 # registries.yml use_internal_mirror=true PİNLER (GHCR online). redis_source +
 # rabbitmq + erlang GHCR'da mevcut. MONGO percona RPM'leri henüz GHCR'da YOK →
