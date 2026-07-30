@@ -37,7 +37,7 @@
    `customers/dunyakatilim/`'de:
    - `TODO_DKB_DOMAIN` → `smp-{api,app,r,cdn}-test.dunyakatilim.com.tr`
    - `TODO_DKB_OPENSHIFT_API`, `TODO_DKB_INTERNAL_SUBNET`, `TODO_DKB_VPN_EGRESS_IP`
-   - `TODO_DKB_ES_HOST/PORT/USER`, `TODO_DKB_VAULT_ROOT_TOKEN`, `TODO_DKB_SLACK_WEBHOOK`
+   - `TODO_DKB_ES_HOST/PORT/USER`, `TODO_DKB_VAULT_ROOT_TOKEN_BASE64`, `TODO_DKB_SLACK_WEBHOOK_URL`
    - `TODO_DKB_HARBOR_ROBOT_USER`, `TODO_DKB_MONGO_ADMIN_USER`
    - data.yml: `TODO_DKB_MONGO_IP`, `TODO_DKB_REDIS_IP` (+ RMQ 10.165.20.64 doğrula)
 3. **vault.yml oluştur** (ansible-vault ile şifreli) — `group_vars/all/vault.yml`;

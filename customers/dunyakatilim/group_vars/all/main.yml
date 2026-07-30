@@ -56,5 +56,11 @@ vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
 # --- DNS / domain (TODO — müşteri verecek) ---
 # smp-{api,app,r,cdn}-test.dunyakatilim.com.tr
 smp_domain: "TODO_DKB_DOMAIN"
+smp_domain_internal: "TODO_DKB_DOMAIN_INTERNAL"
+
+# --- Elasticsearch (harici/in-cluster — TODO müsteri) ---
+es_host: "TODO_DKB_ES_HOST"
+es_port: "TODO_DKB_ES_PORT"
+es_user: "TODO_DKB_ES_USER"
 # smp_internal_subnet: "TODO_DKB_INTERNAL_SUBNET"
 # smp_vpn_egress_ip:  "TODO_DKB_VPN_EGRESS_IP"
