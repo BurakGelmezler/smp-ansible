@@ -55,6 +55,7 @@ Hosts without `/data` show just root size.
   'rabbitmq':      'RabbitMQ Cluster',
   'etcd':          'etcd (Patroni DCS)',
   'seaweedfs':     'SeaweedFS (S3)',
+  'spark':         'Apache Spark',
   'apigateway':    'API Gateway (DMZ)',
   'nfs':           'NFS Server',
 } %}
@@ -82,7 +83,7 @@ Hosts without `/data` show just root size.
 {% for g in role_groups.keys() %}{% if groups.get(g) %}{% for h in groups[g] %}{% set _ = total_vms.append(h) %}{% endfor %}{% endif %}{% endfor %}
 | Total VMs (unique) | {{ total_vms | unique | length }} |
 | Kubernetes nodes | {{ (groups.get('kube_master', []) + groups.get('kube_worker', [])) | length }} |
-| Data-layer VMs | {{ (groups.get('postgresql', []) + groups.get('mongodb', []) + groups.get('redis', []) + groups.get('rabbitmq', []) + groups.get('etcd', [])) | length }} |
+| Data-layer VMs | {{ (groups.get('postgresql', []) + groups.get('mongodb', []) + groups.get('redis', []) + groups.get('rabbitmq', []) + groups.get('etcd', []) + groups.get('seaweedfs', []) + groups.get('spark', [])) | length }} |
 
 ---
 
