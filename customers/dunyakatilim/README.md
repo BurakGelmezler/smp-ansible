@@ -22,3 +22,21 @@ pin `2.15.9`, root app hazır). Buradaki `TODO_DKB_*` ile o taraftaki `TODO_DKB_
 2. `TODO_DKB_*` değerlerini iki repoda da doldur, `vault.yml` oluştur
 3. ArgoCD root app'i uygula (`oc apply -f <smp-helm>/customers/dunyakatilim/smp-delivery/smp-delivery.yaml`)
 4. data-layer + exporter playbook'larını çalıştır
+
+## TODO_DKB_* senkron (smp-helm ↔ smp-ansible)
+
+Onboarding placeholder'ları iki repoda **token-for-token** aynı. Değer gelince
+tek isimle iki tarafta da doldur.
+
+**Ortak (ikisinde de aynı token):** `TODO_DKB_DOMAIN`, `TODO_DKB_DOMAIN_INTERNAL`,
+`TODO_DKB_ES_HOST/PORT/USER`, `TODO_DKB_INTERNAL_SUBNET`, `TODO_DKB_VPN_EGRESS_IP`,
+`TODO_DKB_SLACK_WEBHOOK_URL`, `TODO_DKB_VAULT_ROOT_TOKEN_BASE64`,
+`TODO_DKB_MONGO_IP`, `TODO_DKB_REDIS_IP`, `TODO_DKB_RMQ_IP`, `TODO_DKB_OPENSHIFT_API`.
+
+**Sadece smp-helm** (chart/infra değerleri): `TODO_DKB_APGW_IP_1`,
+`TODO_DKB_CLUSTER_VIP`, `TODO_DKB_SPARK_IP`, `TODO_DKB_SWFS_IP`,
+`TODO_DKB_GRAFANA_ADMIN_PASSWORD`, `TODO_DKB_HAPROXY_STATS_PASSWORD`,
+`TODO_DKB_RANCHER_BOOTSTRAP_PASSWORD` (parolalar burada `group_vars/all/vault.yml`'e girer).
+
+**Sadece smp-ansible** (provisioning/erişim): `TODO_DKB_HARBOR_ROBOT_USER`,
+`TODO_DKB_MONGO_ADMIN_USER`, `TODO_DKB_VPN`.
