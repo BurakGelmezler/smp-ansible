@@ -48,6 +48,33 @@ mssql_port: 1433
 # --- OS ---
 timezone: "Europe/Istanbul"
 
+# =============================================================================
+# Redis — MEVCUT KURULU ORTAMI KORU (upgrade 7.2.8→8.8.0; config DEĞİŞMESİN)
+# =============================================================================
+# 2026-07-16 canlı /etc/redis/redis.conf'tan doğrulandı. Rol default'ları farklı
+# → override ŞART (yoksa: data dir /data/redis'e kayar=key kaybolur; maxmemory
+# 2gb'ye düşer; policy allkeys-lru olur; parola changeme olur=NOAUTH).
+# TLS: rol tls.yml sadece verify eder (üretmez) → mevcut /etc/redis/ssl korunur.
+redis_data_dir: "/app/redis/data"
+redis_log_dir: "/app/redis/logs"
+redis_pid_dir: "/var/run"
+redis_bind: "0.0.0.0"
+redis_port: 6379
+redis_tls_port: 6380
+redis_maxmemory: "12g"
+redis_maxmemory_policy: "noeviction"
+redis_appendonly: "no"
+redis_save_rules:
+  - "900 1"
+  - "300 10"
+  - "60 10000"
+redis_tls_enabled: true
+redis_tls_cert: "/etc/redis/ssl/server.crt"
+redis_tls_key: "/etc/redis/ssl/server.key"
+redis_tls_ca: "/etc/redis/ssl/ca.crt"
+# Parola: mevcut (pod env RedisConfigs__0__Password) → korunmalı.
+redis_password: "{{ vault_redis_password }}"
+
 # --- SSH / erişim (Ansible controller = L1-MIPSRE01-t) ---
 # SRE→data VM passwordless key kuruldu (2026-07-16). ProxyJump gerekmez:
 # ansible SRE üzerinde çalışır, data VM'lere doğrudan ulaşır.
