@@ -1,0 +1,111 @@
+---
+# =============================================================================
+# AlternatifBank — Data Layer Inventory (ADVANCED mode — HA simülasyonu)
+# =============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname standard: ATB-Y-XXXX-01
+#
+# ÖNEMLİ (2026-07-29 test/simülasyon kurulumu): müşterinin gerçek ortamı
+# RabbitMQ cluster + MongoDB ReplicaSet + Redis Sentinel (deployment_mode:
+# advanced, tam HA) ile Spark TEK node + SeaweedFS TEK node + APGW TEK VM
+# olacak şekilde kurulacak. Ama şu an elimizde sadece 3 test sunucusu var
+# (10.111.66.21/22/23, Ubuntu 24.04) — bu 3 sunucu HER BİRİ hem mongo hem
+# rabbit hem redis node'u olarak (3'ü de aynı IP'lere iç içe) tanımlanıyor,
+# gerçek HA topolojisini simüle etmek için. Ayrıca:
+#   - Sunucu 1 (.21) ayrıca SeaweedFS de barındırıyor
+#   - Sunucu 2 (.22) ayrıca Spark da barındırıyor
+#   - Sunucu 3 (.23) apigateway.yml üzerinden ayrıca nginx APGW barındırıyor
+# Gerçek müşteri kurulumunda bu roller AYRI sunuculara dağıtılacak — bu
+# envanter SADECE test/kanıtlama amaçlı, Zurich pattern'i referans alınarak
+# yazıldı (bkz. customers/zurich/data.yml).
+#
+# K8s (RKE2) BU MÜŞTERİ İÇİN KULLANILMIYOR — sadece VM'lere data katmanı +
+# SeaweedFS + Spark + APGW nginx kurulacak. Bu yüzden customers/alternatifbank/
+# altında k8s.yml YOK (kasıtlı).
+#
+# OS: Ubuntu 24.04 LTS (Noble) — Rocky/RHEL DEĞİL. use_internal_mirror: true
+# (airgap), ama GHCR vendor mirror pipeline'ı bu OS ailesi için henüz yok —
+# paketler roles/<servis>/files/(debian/) altına doğrudan gömülü (bkz. ilgili
+# rollerin install.yml'lerindeki "AlternatifBank (2026-07-29)" notları).
+#
+# Usage:
+#   ansible-playbook -i customers/alternatifbank/data.yml playbooks/nosql.yml   # mongo + redis
+#   ansible-playbook -i customers/alternatifbank/data.yml playbooks/mq.yml      # rabbitmq
+#   ansible-playbook -i customers/alternatifbank/data.yml playbooks/storage.yml # seaweedfs
+#   ansible-playbook -i customers/alternatifbank/data.yml playbooks/bigdata.yml # spark
+# ============================================================================
+
+all:
+  children:
+
+    # --- MongoDB ReplicaSet (3 node, HA) ---
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "smp-rs-atb"
+        mongodb_admin_user: "TODO_MONGO_ADMIN_USER"
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        atb-y-mong-01: { ansible_host: "10.111.66.21", mongodb_role: primary }
+        atb-y-mong-02: { ansible_host: "10.111.66.22", mongodb_role: secondary }
+        atb-y-mong-03: { ansible_host: "10.111.66.23", mongodb_role: secondary }
+
+    # --- RabbitMQ Cluster (3 node, HA) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-atb"
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        atb-y-rbmq-01: { ansible_host: "10.111.66.21", rabbitmq_role: disc }
+        atb-y-rbmq-02: { ansible_host: "10.111.66.22", rabbitmq_role: disc }
+        atb-y-rbmq-03: { ansible_host: "10.111.66.23", rabbitmq_role: disc }
+
+    # --- Redis Sentinel (3 node, HA) ---
+    redis:
+      vars:
+        redis_data_dir: /mnt/data/redis
+      children:
+        redis_master:
+          hosts:
+            atb-y-rdis-01:
+              ansible_host: "10.111.66.21"
+              redis_role: master
+        redis_slave:
+          hosts:
+            atb-y-rdis-02:
+              ansible_host: "10.111.66.22"
+              redis_role: slave
+              redis_master_host: "10.111.66.21"
+            atb-y-rdis-03:
+              ansible_host: "10.111.66.23"
+              redis_role: slave
+              redis_master_host: "10.111.66.21"
+
+    # --- SeaweedFS (TEK node — müşteri talebi, advanced mode default'unu (distributed) ezer) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs
+      hosts:
+        atb-y-swfs-01: { ansible_host: "10.111.66.21" }
+
+    # --- Apache Spark (TEK node — müşteri talebi, advanced mode default'unu (cluster) ezer) ---
+    spark:
+      vars:
+        spark_cluster_enabled: false
+      hosts:
+        atb-y-sprk-01: { ansible_host: "10.111.66.22" }
+
+    # API Gateway apigateway.yml'de (ayrı envanter dosyası, tek VM — bkz. o dosya).
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        mongodb:
+        rabbitmq:
+        redis:
+        seaweedfs:
+        spark:

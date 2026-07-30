@@ -1,0 +1,30 @@
+---
+# =============================================================================
+# AlternatifBank — API Gateway Inventory (Nginx, TEK NODE — HA yok)
+# =============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials: group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname: ATB-Y-APGW-01 (tek sunucu — test/simülasyon, 3. test sunucusu
+# aynı zamanda mongo/rabbit/redis node'u da barındırıyor, bkz. data.yml notu).
+#
+# Usage:
+#   ansible-playbook -i customers/alternatifbank/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  children:
+    apigateway:
+      vars:
+        # Tek sunucu — advanced mode'un genel HA eğilimine rağmen keepalived
+        # anlamsız (2. node yok, VIP failover olmaz). DKB/Albaraka pattern'i.
+        nginx_ha_enabled: false
+        edge_security_enabled: true
+        nginx_tls_use_vault_agent: false
+        nginx_tls_enabled: false   # test/simülasyon — TODO: gerçek kurulumda değerlendirilecek
+
+        # TODO: Test amaçlı gerçek upstream hedefi netleşince doldur (data
+        # katmanı servislerine mi, yoksa ayrı bir backend'e mi proxy edilecek).
+        nginx_upstreams: []
+      hosts:
+        atb-y-apgw-01: { ansible_host: "10.111.66.23" }

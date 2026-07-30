@@ -1,0 +1,94 @@
+---
+# =============================================================================
+# AlternatifBank — Sensitive Variables  ⚠️  PLAINTEXT — ŞİFRELE SONRA COMMİT ET
+# =============================================================================
+# Bu dosya commit edilmeden ÖNCE ansible-vault ile şifrelenmeli:
+#
+#   ansible-vault encrypt customers/alternatifbank/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/atb-vault-pass
+#
+# Decrypt / view:
+#   ansible-vault view customers/alternatifbank/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/atb-vault-pass
+#
+# Parola dosyası (~/.config/ansible/atb-vault-pass) SADECE operatörün kendi
+# makinesinde tutulur, HİÇBİR YERDE (Vault KV dahil) saklanmaz.
+#
+# Bu dosya customers/dkb/group_vars/all/vault.yml YAPISI baz alınarak
+# hazırlandı (bölüm sırası/başlıkları aynı) — her DKB bölümü için ya gerçek
+# değer dolduruldu, ya da "BU MÜŞTERİDE YOK" notuyla neden tanımlanmadığı
+# (grep ile doğrulanmış şekilde) açıklandı; bölüm sessizce silinmedi.
+# =============================================================================
+
+# --- Vault (HashiCorp) root token + unseal keys / AppRole (PKI) ---
+# BU MÜŞTERİDE YOK: AlternatifBank kurulumu K8s/HashiCorp Vault SERVER
+# içermiyor (sadece VM'lere ansible ile data katmanı + SeaweedFS + Spark +
+# APGW nginx kuruluyor, bkz. customers/alternatifbank/data.yml üst notu).
+# DKB'de bu alanlar vault-bootstrap.yml'in (OpenShift/RKE2 üzerindeki Vault
+# pod'ları) çıktısından geliyor — ATB'de bir Vault server hiç kurulmuyor,
+# bu yüzden vault_root_token / vault_unseal_keys / vault_pki_approle_role_id
+# / vault_pki_approle_secret_id TANIMLANMADI.
+
+# --- SSH / sudo ---
+# DKB'de YOK (OpenShift/farklı bir bootstrap akışı kullanılıyor) — ATB'de
+# ansible SSH parola auth ile bağlandığı için (group_vars/all/main.yml
+# ansible_password / ansible_become_password) bu iki değişken ATB'ye özel
+# eklendi. Test sunucuları, 2026-07-29 verildi.
+vault_atb_ssh_password: "7lDVtXfYfc3FwPLULpIr"
+vault_atb_root_password: "7lDVtXfYfc3FwPLULpIr"
+
+# --- MongoDB ---
+vault_mongodb_admin_password: "AtbTest2026!Mongo"
+
+# --- RabbitMQ ---
+# rabbit_default → vault_smp_rmq_smartmessage_password (app user)
+# rabbit_admin  → vault_rabbitmq_admin_password (mgmt admin user)
+vault_rabbitmq_admin_password: "AtbTest2026!RmqAdmin"
+vault_smp_rmq_smartmessage_password: "AtbTest2026!RmqApp"
+
+# --- Redis ---
+vault_redis_password: "AtbTest2026!Redis"
+
+# --- MSSQL (harici müşteri sunucusu) ---
+# BU MÜŞTERİDE YOK: envanterde (data.yml) mssql grubu tanımlı değil, bu
+# kurulum kapsamında sadece mongo/rabbit/redis/seaweedfs/spark/nginx var —
+# vault_smp_pg_odc_password / vault_mssql_sa_password TANIMLANMADI.
+
+# --- Harbor registry (offline bundle) ---
+# BU MÜŞTERİDE YOK: Debian/Ubuntu paket ailesi için henüz bir GHCR/Harbor
+# vendor-mirror pipeline'ı yok (bkz. roles/{mongodb,rabbitmq,nginx,seaweedfs,
+# spark}/tasks/install.yml "AlternatifBank (2026-07-29)" notları) — paketler
+# doğrudan roller içine gömülü (vendored .deb/tarball), registry robot
+# token'ına ihtiyaç yok. vault_artifact_registry_password / vault_gitlab_deploy_token
+# TANIMLANMADI.
+
+# --- RKE2 ---
+# BU MÜŞTERİDE YOK: K8s (RKE2) bu kurulum kapsamında değil — customers/
+# alternatifbank altında kasıtlı olarak k8s.yml yok (bkz. data.yml üst notu).
+# vault_rke2_token TANIMLANMADI.
+
+# --- Rate-limit internal header shared secret ---
+# BU MÜŞTERİDE YOK: repoda grep ile doğrulandı — vault_security_ratelimit_
+# internal_header_secret sadece playbooks/vault-seed-hierarchy.yml ve
+# kubernetes rolünde tüketiliyor; roles/nginx bu değeri hiç okumuyor. Bu
+# ortamda düz nginx APGW kurulduğu (K8s/Ingress APGW değil) için değişkenin
+# karşılığı yok — TANIMLANMADI.
+
+# --- SeaweedFS S3 ---
+vault_seaweedfs_admin_access: "AtbTest2026SwfsAccess"
+vault_seaweedfs_admin_secret: "AtbTest2026!SwfsSecretKey"
+
+# --- License signing key (HQ signer) ---
+# BU MÜŞTERİDE YOK: grep ile doğrulandı — vault_license_signing_* sadece
+# kubernetes rolü + vault-seed-hierarchy.yml'de geçiyor (SMP uygulamasının
+# K8s/smp-helm tarafı tüketiyor). Bu repo sadece VM/data katmanını kuruyor,
+# hiçbir role bu değeri okumuyor — TANIMLANMADI.
+
+# --- Identity (OAuth clients) ---
+# BU MÜŞTERİDE YOK: License signing ile aynı gerekçe (K8s/IdentityServer
+# tarafı, bu repo kapsamında yok) — vault_identity_* TANIMLANMADI.
+
+# --- HAProxy stats admin şifresi ---
+# BU MÜŞTERİDE YOK: bu ortamda HAProxy değil düz nginx APGW kuruluyor (tek
+# VM, keepalived yok — bkz. apigateway.yml üst notu) — vault_haproxy_stats_password
+# TANIMLANMADI.
