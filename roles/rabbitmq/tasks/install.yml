@@ -3,10 +3,133 @@
 # RabbitMQ Role - Installation
 # =============================================================================
 
-# --- Signing keys: only the UPSTREAM yum-repo mode needs them. The internal
-#     (GHCR-only) path installs the vendored RPMs offline with --nogpgcheck, so
-#     no key import is required there. ---
-- name: Download RabbitMQ signing keys from upstream (use_internal_mirror=false)
+# --- Internal mirror (GHCR, Debian/Ubuntu): pull the WHOLE vendor_debs_erlang-<ver>
+#     and vendor_debs_rabbitmq-<ver> group artifacts (every .deb a layer, same
+#     dedup-into-one-dir approach as the RHEL/Rocky block below) and install
+#     offline. Erlang 27.3.4.14 = erlang-nox runtime set (17 packages, no
+#     GUI/doc) + rabbitmq-server 4.3.2. 2026-07-30: switched from the local
+#     roles/rabbitmq/files/debian/*.deb embed to GHCR. ---
+- name: "Install Erlang + RabbitMQ from GHCR vendor DEBs (internal mirror, Debian/Ubuntu)"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+  vars:
+    _deb_dir: "/tmp/vendor_debs_rabbitmq_all"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: Ensure clean .deb pull dir (oras pull appends — avoid stale debs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _deb_dir }}"
+        state: absent
+
+    - name: "Pull vendor_debs_erlang-{{ rabbitmq_erlang_deb_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_debs_erlang-{{ rabbitmq_erlang_deb_version }}:{{ smp_version }}
+          -o {{ _deb_dir }}
+      changed_when: true
+
+    - name: "Pull vendor_debs_rabbitmq-{{ rabbitmq_server_deb_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_debs_rabbitmq-{{ rabbitmq_server_deb_version }}:{{ smp_version }}
+          -o {{ _deb_dir }}
+      changed_when: true
+
+    - name: Install Erlang + RabbitMQ .deb files offline (from pulled artifacts)
+      # Whole-directory apt-get so the 17 interdependent erlang-* packages
+      # resolve against each other (and rabbitmq-server against erlang) in one
+      # transaction, matching dnf install *.rpm's all-at-once resolution.
+      ansible.builtin.shell: "apt-get install -y {{ _deb_dir }}/*.deb"
+      register: _rmq_offline_install_deb
+      changed_when: "'0 upgraded, 0 newly installed' not in _rmq_offline_install_deb.stdout"
+
+# --- Upstream apt repo mode (non-airgap, Debian/Ubuntu) ---
+# https://www.rabbitmq.com/docs/install-debian — deb1/deb2.rabbitmq.com mirror
+# pair, Team RabbitMQ signing key via keys.openpgp.org. Ubuntu 24.04 (noble)
+# officially supported.
+- name: Ensure apt prerequisites for RabbitMQ repo (upstream, Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - gnupg2
+      - apt-transport-https
+    state: present
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Download Team RabbitMQ signing key (upstream, Debian/Ubuntu)
+  ansible.builtin.get_url:
+    url: "https://keys.openpgp.org/vks/v1/by-fingerprint/0A9AF2115F4687BD29803A206B73A36E6026DFCA"
+    dest: /tmp/rabbitmq-release-signing-key.asc
+    mode: "0644"
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Dearmor Team RabbitMQ signing key (upstream, Debian/Ubuntu)
+  ansible.builtin.shell: "gpg --dearmor -o /usr/share/keyrings/rabbitmq.gpg < /tmp/rabbitmq-release-signing-key.asc"
+  args:
+    creates: /usr/share/keyrings/rabbitmq.gpg
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Add Erlang apt repo (upstream, Debian/Ubuntu)
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/rabbitmq.gpg] https://deb1.rabbitmq.com/rabbitmq-erlang/ubuntu/{{ ansible_distribution_release }} {{ ansible_distribution_release }} main"
+    state: present
+    filename: rabbitmq-erlang
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Add RabbitMQ server apt repo (upstream, Debian/Ubuntu)
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/rabbitmq.gpg] https://deb1.rabbitmq.com/rabbitmq-server/ubuntu/{{ ansible_distribution_release }} {{ ansible_distribution_release }} main"
+    state: present
+    filename: rabbitmq-server
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Install Erlang (upstream, Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: "erlang-nox={{ erlang_version }}*"
+    state: present
+    allow_downgrade: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Install RabbitMQ server (upstream, Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: "rabbitmq-server={{ rabbitmq_version }}*"
+    state: present
+    allow_downgrade: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+# --- Signing keys (RHEL/Rocky): only the UPSTREAM yum-repo mode needs them. The
+#     internal (GHCR-only) path installs the vendored RPMs offline with
+#     --nogpgcheck, so no key import is required there. ---
+- name: Download RabbitMQ signing keys from upstream (use_internal_mirror=false, RHEL/Rocky)
   ansible.builtin.get_url:
     url: "{{ item }}"
     dest: "/tmp/{{ item | basename }}"
@@ -15,9 +138,11 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Import RabbitMQ signing keys (upstream mode)
+- name: Import RabbitMQ signing keys (upstream mode, RHEL/Rocky)
   ansible.builtin.rpm_key:
     key: "/tmp/{{ item | basename }}"
     state: present
@@ -25,9 +150,11 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Clean up downloaded signing keys (upstream mode)
+- name: Clean up downloaded signing keys (upstream mode, RHEL/Rocky)
   ansible.builtin.file:
     path: "/tmp/{{ item | basename }}"
     state: absent
@@ -35,15 +162,19 @@
     - "{{ rabbitmq_signing_key_release_url }}"
     - "{{ rabbitmq_signing_key_erlang_url }}"
     - "{{ rabbitmq_signing_key_server_url }}"
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-# --- Internal mirror (GHCR-only): oras-pull the whole vendor_rpms_erlang-<ver>
+# --- Internal mirror (GHCR-only, RHEL/Rocky): oras-pull the whole vendor_rpms_erlang-<ver>
 #     and vendor_rpms_rabbitmq-<ver> group artifacts (every RPM a layer) and
 #     install offline. Was per-RPM ghcr-pull of bare `erlang` / `rabbitmq-server`
 #     packages — which the mirror does not publish under those names (it ships
 #     vendor_rpms_<group> artifacts). ---
-- name: "Install Erlang + RabbitMQ from GHCR vendor RPMs (internal mirror)"
-  when: use_internal_mirror | default(false) | bool
+- name: "Install Erlang + RabbitMQ from GHCR vendor RPMs (internal mirror, RHEL/Rocky)"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
   vars:
     # Both groups pull into the SAME dir so the shared OS deps (glibc, coreutils,
     # erlang, rocky-release, ... — dragged in by --resolve --alldeps at mirror time)
@@ -87,10 +218,10 @@
       register: _rmq_offline_install
       changed_when: "'Complete!' in _rmq_offline_install.stdout or 'Installed:' in _rmq_offline_install.stdout"
 
-# --- Upstream yum repo mode (non-airgap, internet-connected installs) ---
+# --- Upstream yum repo mode (non-airgap, internet-connected installs, RHEL/Rocky) ---
 # Used when `use_internal_mirror=false` — DEV cluster bootstrap or local lab.
 # RabbitMQ 4.x + Erlang 27 are served from yum1.rabbitmq.com / yum2.rabbitmq.com.
-- name: Add Erlang x86_64 repository (upstream)
+- name: Add Erlang x86_64 repository (upstream, RHEL/Rocky)
   ansible.builtin.yum_repository:
     name: modern-erlang
     description: "modern-erlang-el{{ ansible_distribution_major_version }}"
@@ -102,9 +233,11 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Add Erlang noarch repository (upstream)
+- name: Add Erlang noarch repository (upstream, RHEL/Rocky)
   ansible.builtin.yum_repository:
     name: modern-erlang-noarch
     description: "modern-erlang-el{{ ansible_distribution_major_version }}-noarch"
@@ -116,9 +249,11 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Add RabbitMQ server x86_64 repository (upstream)
+- name: Add RabbitMQ server x86_64 repository (upstream, RHEL/Rocky)
   ansible.builtin.yum_repository:
     name: rabbitmq-el
     description: "rabbitmq-el{{ ansible_distribution_major_version }}"
@@ -130,9 +265,11 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Add RabbitMQ server noarch repository (upstream)
+- name: Add RabbitMQ server noarch repository (upstream, RHEL/Rocky)
   ansible.builtin.yum_repository:
     name: rabbitmq-el-noarch
     description: "rabbitmq-el{{ ansible_distribution_major_version }}-noarch"
@@ -144,21 +281,36 @@
     sslcacert: /etc/pki/tls/certs/ca-bundle.crt
     enabled: true
     skip_if_unavailable: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Install / upgrade Erlang and RabbitMQ packages from upstream yum repo
+- name: Install / upgrade Erlang and RabbitMQ packages from upstream yum repo (RHEL/Rocky)
   ansible.builtin.dnf:
     name:
       - "erlang-{{ erlang_version }}.*"
       - "rabbitmq-server-{{ rabbitmq_version }}*"
     state: present
     allow_downgrade: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Install Python requests (required for rabbitmq modules)
+- name: Install Python requests (required for rabbitmq modules, RHEL/Rocky)
   ansible.builtin.dnf:
     name: python3-requests
     state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Install Python requests (required for rabbitmq modules, Debian/Ubuntu — online)
+  # Airgap: already covered by common role's vendored OS-package bundle
+  # (roles/common/files/debian/os-packages/), installed before this role runs.
+  ansible.builtin.apt:
+    name: python3-requests
+    state: present
+  when:
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Create RabbitMQ data directory
   ansible.builtin.file:

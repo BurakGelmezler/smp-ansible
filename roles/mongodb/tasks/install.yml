@@ -3,13 +3,62 @@
 # MongoDB Role - Install
 # =============================================================================
 
-# --- Internal mirror (GHCR-only): pull the WHOLE vendor_rpms_mongodb-<ver>
+# --- Internal mirror (GHCR, Debian/Ubuntu): pull the WHOLE
+#     vendor_debs_percona_mongodb-<ver> artifact (percona-server-mongodb-server/
+#     mongos/shell/tools + mongosh + percona-telemetry-agent — every .deb a
+#     layer) and install offline in one apt-get transaction. Mirrors the
+#     RHEL/Rocky vendor_rpms_percona_mongodb-<ver> block below one-for-one —
+#     deb/apt-get instead of rpm/dnf. Replaces the local roles/mongodb/files/
+#     debian/*.deb embed (2026-07-30: switched to GHCR so the ansible repo
+#     itself doesn't carry ~250MB of vendored binaries).
+- name: "Install Percona Server for MongoDB {{ mongodb_version }} from GHCR vendor DEBs (internal mirror, Debian/Ubuntu)"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+  vars:
+    _mongo_deb_dir: "/tmp/vendor_debs_percona_mongodb-{{ mongodb_deb_version }}"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: Ensure clean .deb pull dir (oras pull appends — avoid stale debs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _mongo_deb_dir }}"
+        state: absent
+
+    - name: "Pull vendor_debs_percona_mongodb-{{ mongodb_deb_version }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_debs_percona_mongodb-{{ mongodb_deb_version }}:{{ smp_version }}
+          -o {{ _mongo_deb_dir }}
+      changed_when: true
+
+    - name: Install Percona Server for MongoDB .deb files offline (from pulled artifact)
+      # Whole-directory apt-get (not per-file apt: deb=) so inter-package deps
+      # among the pulled .deb files resolve from each other in one transaction,
+      # regardless of install order — matches dnf install *.rpm's resolution.
+      ansible.builtin.shell: "apt-get install -y {{ _mongo_deb_dir }}/*.deb"
+      register: _mongo_offline_install_deb
+      changed_when: "'0 upgraded, 0 newly installed' not in _mongo_offline_install_deb.stdout"
+
+# --- Internal mirror (GHCR-only, RHEL/Rocky): pull the WHOLE vendor_rpms_mongodb-<ver>
 #     artifact (percona-server-mongodb-* + mongosh + el9 deps — every RPM a layer) and install
 #     offline. Was a per-RPM ghcr-pull loop + filename-pinned dnf — fragile to
 #     version drift and depended on each RPM being its own GHCR package (it isn't:
 #     the mirror publishes one vendor_rpms_<group> artifact). ---
-- name: "Install Percona Server for MongoDB {{ mongodb_version }} from GHCR vendor RPMs (internal mirror)"
-  when: use_internal_mirror | default(false) | bool
+- name: "Install Percona Server for MongoDB {{ mongodb_version }} from GHCR vendor RPMs (internal mirror, RHEL/Rocky)"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
   vars:
     _mongo_dir: "/tmp/vendor_rpms_percona_mongodb-{{ mongodb_version }}"
   block:
@@ -42,20 +91,24 @@
       register: _mongo_offline_install
       changed_when: "'Complete!' in _mongo_offline_install.stdout or 'Installed:' in _mongo_offline_install.stdout"
 
-# --- Upstream mode (non-airgap): Percona Server for MongoDB via percona-release ---
-- name: Install percona-release (wires Percona yum repos)
+# --- Upstream mode (non-airgap, RHEL/Rocky): Percona Server for MongoDB via percona-release ---
+- name: Install percona-release (wires Percona yum repos, RHEL/Rocky)
   ansible.builtin.dnf:
     name: "{{ mongodb_percona_release_rpm }}"
     disable_gpg_check: true
     state: present
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Enable Percona psmdb-80 release repo
+- name: Enable Percona psmdb-80 release repo (RHEL/Rocky)
   ansible.builtin.command: "percona-release enable {{ mongodb_percona_stream }} release"
   changed_when: false
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Install Percona Server for MongoDB packages
+- name: Install Percona Server for MongoDB packages (RHEL/Rocky)
   ansible.builtin.dnf:
     name:
       - percona-server-mongodb
@@ -64,7 +117,38 @@
       - percona-server-mongodb-tools
       - percona-server-mongodb-shell
     state: present
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
+
+# --- Upstream mode (non-airgap, Debian/Ubuntu): Percona Server for MongoDB via percona-release ---
+- name: Install percona-release (wires Percona apt repos, Debian/Ubuntu)
+  ansible.builtin.apt:
+    deb: "{{ mongodb_percona_release_deb | default('https://repo.percona.com/apt/percona-release_latest.' ~ ansible_distribution_release ~ '_all.deb') }}"
+    state: present
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Enable Percona psmdb-80 release repo (Debian/Ubuntu)
+  ansible.builtin.command: "percona-release enable {{ mongodb_percona_stream }} release"
+  changed_when: false
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Install Percona Server for MongoDB packages (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - percona-server-mongodb-server
+      - percona-server-mongodb-mongos
+      - percona-server-mongodb-tools
+      - percona-server-mongodb-shell
+    state: present
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
 
 - name: Create data directory
   ansible.builtin.file:

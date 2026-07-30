@@ -110,6 +110,17 @@
   when: inventory_hostname == groups['rabbitmq'][0]
   changed_when: true
 
+# 2026-07-29 bulgusu: seed'in AMQP portu (5672) açılması, seed'in iç Erlang
+# distribution / feature-flags controller'ının BAŞKA node'lardan gelen RPC'lere
+# (join_cluster'ın compat-check adımı) cevap verecek kadar hazır olmasıyla AYNI
+# an değil — aralarında birkaç saniyelik bir pencere var. Bu pencerede join
+# denenirse "{erpc,noconnection}" ile başarısız oluyor (port açık, TCP/firewall
+# sorunu YOK — doğrulandı). Kısa bir bekleme bu pencereyi güvenle kapatıyor.
+- name: Pause for seed node's internal RPC subsystem to stabilize (post-reset)
+  ansible.builtin.pause:
+    seconds: 15
+  when: inventory_hostname == groups['rabbitmq'][0]
+
 - name: Ensure management plugin is enabled on seed
   ansible.builtin.command: rabbitmq-plugins enable rabbitmq_management
   register: _rmq_mgmt_seed
@@ -134,6 +145,28 @@
     timeout: 120
   when: inventory_hostname != groups['rabbitmq'][0]
 
+# 2026-07-29 bulgusu: bazı test ortamlarında (ör. AlternatifBank, VMware
+# network path asimetrisi olabilir) non-seed → seed yönünde İLK Erlang
+# distribution bağlantısı hep "{erpc,noconnection}" ile başarısız oluyordu
+# (TCP/firewall/cookie hepsi doğrulandı, sorun yoktu) — ama seed → non-seed
+# yönünde bağlantı HER ZAMAN başarılı, ve seed bir kez bağlanınca kanal iki
+# yönlü paylaşılıp non-seed → seed yönü de çalışır hale geliyordu. Bu yüzden
+# seed, join_cluster denenmeden ÖNCE her non-seed'e kendi tarafından bir
+# net_adm:ping atıp kanalı önden kuruyor — join_cluster'ın kendi 10 retry'ı
+# (bkz. aşağı) tek başına bunu çözemiyordu çünkü hep AYNI (başarısız) yönden
+# deniyordu.
+- name: Prime bidirectional Erlang distribution channel (seed → each non-seed)
+  ansible.builtin.command: >
+    rabbitmqctl eval
+    "net_adm:ping(list_to_atom(\"rabbit@{{ hostvars[item]['ansible_hostname'] }}\"))."
+  loop: "{{ groups['rabbitmq'][1:] }}"
+  register: _rmq_prime_ping
+  retries: 5
+  delay: 5
+  until: "'pong' in (_rmq_prime_ping.stdout | default(''))"
+  changed_when: false
+  when: inventory_hostname == groups['rabbitmq'][0]
+
 # --- Join cluster (non-seed nodes only) ---
 
 - name: Stop RabbitMQ app on non-seed nodes
@@ -154,8 +187,8 @@
   when: inventory_hostname != groups['rabbitmq'][0]
   changed_when: true
   register: _rmq_join
-  retries: 3
-  delay: 5
+  retries: 10
+  delay: 10
   until: _rmq_join.rc == 0 or 'already_member' in (_rmq_join.stderr | default(''))
   failed_when:
     - _rmq_join.rc != 0

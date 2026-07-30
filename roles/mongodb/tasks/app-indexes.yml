@@ -19,7 +19,7 @@
       try {
         if (!db.hello().isWritablePrimary) { print('IDX_SKIP_SECONDARY'); quit(0); }
         var c = db.getSiblingDB('{{ mongodb_app_index_database }}').getCollection('{{ item.collection }}');
-        var r = c.createIndex({{ item.keys | to_json }}, { name: '{{ item.name }}', background: true });
+        var r = c.createIndex({{ item['keys'] | to_json }}, { name: '{{ item.name }}', background: true });
         print(r.numIndexesAfter > r.numIndexesBefore ? 'IDX_CREATED' : 'IDX_EXISTS');
       } catch (e) {
         print('IDX_ERROR: ' + e.message);

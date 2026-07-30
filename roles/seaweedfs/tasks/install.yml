@@ -24,6 +24,11 @@
         (seaweedfs_version not in (_weed_installed_version.stdout | default('')))
       }}
 
+# OS-agnostic vanilla Linux binary tarball (no RPM/deb split) — the SAME GHCR
+# artifact (ghcr.io/smartmessage/seaweedfs:<ver>) serves RHEL/Rocky AND
+# Debian/Ubuntu, no per-OS variant needed. 2026-07-30: dropped the RedHat-only
+# gate + removed the roles/seaweedfs/files/ local tarball embed for
+# AlternatifBank — Debian/Ubuntu now pulls from GHCR too.
 - name: Pull SeaweedFS binary from GHCR (internal mirror)
   ansible.builtin.include_role:
     name: ghcr-pull

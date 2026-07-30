@@ -3,7 +3,7 @@
 # Nginx Installation (Rocky Linux 9 / RHEL 9)
 # =============================================================================
 
-# --- Vendored RPM mode (airgap, default for use_internal_mirror=true) ---
+# --- Vendored RPM mode (airgap, RHEL/Rocky, default for use_internal_mirror=true) ---
 # Same rationale as rabbitmq/mongodb roles: GHCR OCI artifacts don't expose
 # yum repodata. Pull the single nginx RPM via ghcr-pull + dnf localinstall.
 - name: Pull Nginx RPM from GHCR (internal mirror, vendored airgap mode)
@@ -16,25 +16,31 @@
     # Was hardcoded 1.29.8-1 while brotli was built for 1.31.1 → ABI mismatch.
     ghcr_version: "{{ nginx_rpm_version | default((versions.nginx | default('1.31.1')) ~ '-1') }}"
     ghcr_dest: "/tmp/nginx.rpm"
-  when: use_internal_mirror | default(false) | bool
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
 
-- name: Install Nginx from local RPM (airgap mode)
+- name: Install Nginx from local RPM (airgap mode, RHEL/Rocky)
   ansible.builtin.dnf:
     name: /tmp/nginx.rpm
     state: present
     disable_gpg_check: true
     allow_downgrade: true
-  when: use_internal_mirror | default(false) | bool
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
   notify: restart-nginx
 
 - name: Cleanup downloaded Nginx RPM
   ansible.builtin.file:
     path: /tmp/nginx.rpm
     state: absent
-  when: use_internal_mirror | default(false) | bool
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
 
-# --- Upstream yum repo mode (non-airgap) ---
-- name: Install Nginx mainline repo (upstream)
+# --- Upstream yum repo mode (non-airgap, RHEL/Rocky) ---
+- name: Install Nginx mainline repo (upstream, RHEL/Rocky)
   ansible.builtin.yum_repository:
     name: nginx-mainline
     description: "Nginx Mainline"
@@ -43,14 +49,99 @@
     gpgkey: "https://nginx.org/keys/nginx_signing.key"
     enabled: true
     module_hotfixes: true
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
 
-- name: Install Nginx (upstream)
+- name: Install Nginx (upstream, RHEL/Rocky)
   ansible.builtin.dnf:
     name: "nginx"
     state: present
   notify: restart-nginx
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
+
+# --- Vendored .deb mode (airgap, Debian/Ubuntu) ---
+# NOTE (2026-07-29, AlternatifBank): no custom Brotli module for Debian/Ubuntu
+# yet — bkz. roles/nginx/files/brotli/README (Brotli sadece RHEL/Rocky RPM
+# için derlenmiş). nginx_brotli_enabled bu OS ailesinde false kalmalı, aksi
+# halde nginx modül yükleyemeyip başlamaz.
+- name: Copy vendored Nginx .deb (airgap mode, Debian/Ubuntu)
+  ansible.builtin.copy:
+    src: "debian/nginx_{{ versions.nginx | default('1.31.1') }}-1_noble_amd64.deb"
+    dest: "/tmp/nginx.deb"
+    mode: "0644"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+
+- name: Install Nginx from local .deb (airgap mode, Debian/Ubuntu)
+  ansible.builtin.apt:
+    deb: "/tmp/nginx.deb"
+    state: present
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+  notify: restart-nginx
+
+- name: Cleanup downloaded Nginx .deb
+  ansible.builtin.file:
+    path: /tmp/nginx.deb
+    state: absent
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+
+# --- Upstream nginx.org repo mode (non-airgap, Debian/Ubuntu) ---
+- name: Ensure Nginx signing key + apt repo prerequisites (upstream, Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - gnupg2
+      - ca-certificates
+      - lsb-release
+    state: present
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Download Nginx signing key (upstream, Debian/Ubuntu)
+  ansible.builtin.get_url:
+    url: "https://nginx.org/keys/nginx_signing.key"
+    dest: /tmp/nginx_signing.key
+    mode: "0644"
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Dearmor Nginx signing key (upstream, Debian/Ubuntu)
+  ansible.builtin.shell: "gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg < /tmp/nginx_signing.key"
+  args:
+    creates: /usr/share/keyrings/nginx-archive-keyring.gpg
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Add Nginx mainline apt repo (upstream, Debian/Ubuntu)
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/ubuntu {{ ansible_distribution_release }} nginx"
+    state: present
+    filename: nginx-mainline
+    update_cache: true
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
+
+- name: Install Nginx (upstream, Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: "nginx={{ versions.nginx | default('1.31.1') }}-1~{{ ansible_distribution_release }}"
+    state: present
+  notify: restart-nginx
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "Debian"
 
 - name: Create required directories
   ansible.builtin.file:

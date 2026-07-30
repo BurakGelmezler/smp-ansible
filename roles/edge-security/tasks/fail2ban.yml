@@ -17,7 +17,16 @@
 # the postgresql/mongodb/rabbitmq/nginx roles. platform-artifacts
 # sync-vendor-rpms.sh section 6 builds this group from EPEL at mirror time.
 - name: fail2ban | install from GHCR vendor RPMs (internal mirror)
-  when: use_internal_mirror | default(false) | bool
+  # AlternatifBank (2026-07-29): bu blok RPM/dnf'e özel (vendor_rpms_fail2ban
+  # .rpm bundle'ı) — ansible_os_family guard'ı eksikti, use_internal_mirror
+  # true olduğu her OS'ta (Debian dahil) tetiklenip GHCR'a gidip 401 ile
+  # patlıyordu. fail2ban Ubuntu'nun kendi apt reposunda zaten var (EPEL
+  # problemi RHEL'e özel), bu yüzden Debian/Ubuntu bu bloğa hiç girmemeli —
+  # aşağıdaki "online (EPEL)" task'ı (ansible.builtin.package, cross-platform)
+  # Debian için de kullanılıyor, bkz. o task'ın güncellenmiş when'i.
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "RedHat"
   vars:
     _f2b_dir: /tmp/vendor_rpms_fail2ban
   block:
@@ -90,14 +99,30 @@
         - "'already installed' not in _f2b_rpm_install.stderr"
       when: ansible_distribution == "RedHat"
 
-# --- Online mode (EPEL reachable) ---
+# --- Online mode (EPEL reachable), RHEL/Rocky package split ---
 - name: fail2ban | install (online, from EPEL)
   ansible.builtin.package:
     name:
       - fail2ban
       - fail2ban-server
     state: present
-  when: not (use_internal_mirror | default(false) | bool)
+  when:
+    - not (use_internal_mirror | default(false) | bool)
+    - ansible_os_family == "RedHat"
+
+# --- Debian/Ubuntu's ONLY path — fail2ban is a single package in Ubuntu's
+# own default apt repos (no EPEL-style gap, no "-server" split, no vendor_rpms
+# equivalent for this OS family). Airgap (use_internal_mirror): already
+# covered by the common role's vendored OS-package bundle
+# (roles/common/files/debian/os-packages/), installed before this role runs
+# — no live apt reach-out needed, task skipped.
+- name: fail2ban | install (Debian/Ubuntu — own apt repo)
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+  when:
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: fail2ban | custom filters
   ansible.builtin.copy:
