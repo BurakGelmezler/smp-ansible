@@ -1,0 +1,49 @@
+---
+# =============================================================================
+# Türkiye Sigorta (MIP) TEST — vault-agent (roles/vault-agent) override
+# =============================================================================
+# STANDART roles/vault-agent kullanılır (dev/prod/zurich ile aynı: dedicated
+# vault-agent user, ghcr vault_cli binary, bundle→atomic-split→modulus-verify,
+# cert-metrics). TEK sapma: 2.15.0 cutover'ı için redis ESKİ 7.2.8 (6379)
+# yanında PARALEL 8.8.0 instance olarak /opt/redis-v2:6390'da koşuyor
+# ("eskiye dokunma"). Bu yüzden cert output_dir + reload hedefi override edilir.
+# Cutover'da eski gidip v2 standart yola taşınınca bu override kalkar.
+# =============================================================================
+
+# Vault NodePort (bu cluster'ın node IP'si; default başka env'in IP'si).
+vault_agent_address: "http://172.17.53.16:30820"
+
+# Redis host 'redis' grubunda → vault_agent_host_cert=redis (default derive).
+# Sadece redis cert'ini paralel instance'a yönlendiriyoruz.
+vault_agent_certs:
+  redis:
+    cert_name: redis
+    vault_role: data-server-only
+    output_dir: /opt/redis-v2/ssl          # paralel instance (standart: /etc/smartmessage/certs)
+    cert_owner: redis
+    cert_group: redis
+    reload_cmd: "/usr/local/bin/redis-tls-reload.sh"
+
+  # rabbit/mongo: rol defaults'undaki kanonik tanimlar (TRS override map'i
+  # defaults'u TUMUYLE ezdigi icin bunlar dusuyordu -> agent hic kurulmadi).
+  rabbitmq:
+    cert_name: rabbit
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: rabbitmq
+    cert_group: rabbitmq
+    reload_cmd: "rabbitmqctl eval 'ssl:clear_pem_cache().'"
+  mongodb:
+    cert_name: mongo
+    vault_role: data-cluster-svr-cli
+    output_dir: /etc/smartmessage/certs
+    cert_owner: mongod
+    cert_group: mongod
+    pem_bundle: true
+    reload_cmd: "/usr/local/bin/mongo-tls-reload.sh"
+
+# Paralel instance reload parametreleri (template default'ları standart 6379/etc-redis;
+# redis-tls-reload.sh.j2 instance-agnostic parametrize edildi).
+redis_reload_conf: "/opt/redis-v2/redis.conf"
+redis_reload_cli: "/opt/redis-v2/bin/redis-cli"
+redis_reload_port: "6390"

@@ -1,0 +1,55 @@
+all:
+  vars:
+    env: test
+    deployment_mode: advanced
+    tls_enabled: true
+    tls_nossl_fallback: false
+    dns_servers:
+      - 10.8.2.103
+      - 172.18.128.2
+      - 172.18.128.1
+    dns_search: "trslinux.local trs.local"
+  children:
+    apigateway:
+      vars:
+        common_firewall_enabled: false   # firewalld ELLE yonetiliyor (kilitlenme riski)
+        firewall_ports: ["22/tcp", "80/tcp", "443/tcp", "25/tcp", "9100/tcp", "9113/tcp"]
+        nginx_ha_enabled: false
+        nginx_client_body_buffer_size: "100M"
+        nginx_brotli_enabled: true
+        edge_security_enabled: true
+        edge_threatintel_enabled: false
+        edge_slack_enabled: false
+        nginx_tls_cert: /etc/nginx/ssl/smartmessage.local.crt
+        nginx_tls_key: /etc/nginx/ssl/smartmessage.local.key
+        nginx_upstreams:
+          - name: k8s-https
+            servers:
+              - { host: "172.17.53.19", port: 30443 }
+              - { host: "172.17.53.20", port: 30443 }
+              - { host: "172.17.53.21", port: 30443 }
+            keepalive: 32
+            tls: true
+        nginx_vhosts:
+          - server_name: "smp-test-api.turkiyesigorta.com.tr"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://k8s-https", proxy_ssl: true }
+          - server_name: "smp-test-app.turkiyesigorta.com.tr"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://k8s-https", proxy_ssl: true }
+          - server_name: "iletitest.turkiyesigorta.com.tr"
+            listen_both: true
+            client_max_body_size: "100m"
+            locations:
+              - { path: /health, return: "200 'OK'" }
+              - { path: /, proxy_pass: "https://k8s-https", proxy_ssl: true }
+      hosts:
+        mipapigw01-t:
+          ansible_host: 172.17.1.141
+          ansible_connection: local
