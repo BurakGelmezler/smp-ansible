@@ -166,6 +166,20 @@ mssql_sa_password: "{{ vault_mssql_sa_password | default('changeme') }}"
 oracle_sys_password: "{{ vault_oracle_sys_password | default('changeme') }}"
 dragonfly_password: "{{ vault_dragonfly_password | default(redis_password) }}"
 
+# ---------------------------------------------------------------------------
+# Redis persistence — fix for click-redirect (/c/) 10-50s stalls (2026-07-30).
+# Root cause: aggressive RDB save rules (60 10000 + 300 100, roles/redis/
+# defaults) trigger near-continuous BGSAVE under high-write bursts (Elkon
+# newsletter click storm); each fork/COW freezes single-thread Redis for tens
+# of seconds -> click GET/XADD time out (HTTP 499). Fix: AOF everysec (<=1s
+# loss, fork only on rare rewrite) + relaxed RDB (sparse backup). Overrides
+# roles/redis/defaults/main.yml. DEV-first; promote to prod-dl after verify.
+# ---------------------------------------------------------------------------
+redis_appendonly: "yes"
+redis_appendfsync: "everysec"
+redis_save_rules:
+  - "900 1"
+
 # SMP MTA enabled — KumoMTA DaemonSet (3 worker, role=mta label).
 # Outbound-only relay; inbound public:25 yine xSMTPListener'a gider
 # (NodePort 30806, çakışma yok). customer-docs role'una §8.5 (dedicated
