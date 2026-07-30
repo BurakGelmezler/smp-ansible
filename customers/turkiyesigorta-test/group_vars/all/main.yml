@@ -63,11 +63,6 @@ redis_port: 6379
 redis_tls_port: 6380
 redis_maxmemory: "12g"
 redis_maxmemory_policy: "noeviction"
-redis_appendonly: "no"
-redis_save_rules:
-  - "900 1"
-  - "300 10"
-  - "60 10000"
 redis_tls_enabled: true
 redis_tls_cert: "/etc/redis/ssl/server.crt"
 redis_tls_key: "/etc/redis/ssl/server.key"
