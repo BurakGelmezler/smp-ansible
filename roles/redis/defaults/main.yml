@@ -72,12 +72,15 @@ redis_sentinel_password: "{{ redis_password }}"
 # sentinel auth-pass her hâlükârda aktif (veri korunur). Framework sentinel-auth desteklerse aç.
 redis_sentinel_requirepass_enabled: false
 
-# Persistence
+# Persistence — 2026-07-30 fleet default: AOF everysec + relaxed RDB.
+# WAS: save 3600 1/300 100/60 10000 + appendonly no. Aggressive save triggered
+# near-continuous BGSAVE under write bursts (campaign click storms) -> ~52s
+# fork/COW freeze of single-thread Redis -> /c/ click GET/XADD 30s+ timeout
+# (HTTP 499). AOF everysec = <=1s loss + fork only on rare rewrite; RDB kept as
+# sparse backup. Per-env APPLY is windowed (initial AOF rewrite forks per node).
 redis_save_rules:
-  - "3600 1"
-  - "300 100"
-  - "60 10000"
-redis_appendonly: "no"
+  - "900 1"
+redis_appendonly: "yes"
 redis_appendfsync: "everysec"
 redis_rdb_filename: "dump.rdb"
 redis_aof_filename: "appendonly.aof"
