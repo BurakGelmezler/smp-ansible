@@ -1,0 +1,21 @@
+---
+# ============================================================================
+# Dünya Katılım Bankası (DKB) — Kubernetes Inventory (REFERENCE ONLY)
+# ============================================================================
+# ⚠ Cluster = OpenShift, MÜŞTERİ tarafından kuruldu. SmartMessage ansible'ı
+#   (RKE2-only; kube-vip/Longhorn/Rancher) BU CLUSTER'I PROVISION ETMEZ
+#   (group_vars/all/main.yml: manage_kubernetes: false).
+# ⚠ Ops akışı "sre podu" (smp-sre chart) üzerinden cluster İÇİNDEN — dışarıdan
+#   SSH/kubeconfig YOK. playbooks/kubernetes.yml bu envantere KOŞULMAZ; bu dosya
+#   yalnız dokümantasyon/referans.
+# ============================================================================
+# OpenShift API endpoint / VIP:  TODO_DKB_OPENSHIFT_API   (henüz dokümante değil)
+# oc login:                       TODO_DKB (müşteri erişimi gelince) — bkz docs/DKB-ACCESS.md
+# ============================================================================
+
+all:
+  children:
+    kube_master:
+      hosts: {}   # TODO_DKB: OpenShift control-plane node IP'leri (referans için)
+    kube_worker:
+      hosts: {}   # TODO_DKB: OpenShift worker node IP'leri (referans için)
