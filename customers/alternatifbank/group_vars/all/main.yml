@@ -52,6 +52,20 @@ spark_connectors_oracle: false
 
 smp_version: "2.14.7"
 
+# --- Redis versiyon override (customer-özel, releases/v2.14.7.yml'i EZER) ---
+# releases/v2.14.7.yml redis: "8.6" / redis_patch: "2" (= 8.6.2) pinliyor — bu,
+# AlternatifBank'ın Ubuntu test kurulumunda (2026-07-29) doğrulanan sürümdü.
+# Ama platform-artifacts tarafı (Oğuz, 2026-07-31) vendor_debs_redis-8.8.0'ı
+# GHCR'a push etti (kendi versions.yml'i zaten 8.8/patch 0'a geçmiş —
+# smp-ansible#413 / platform-artifacts#163). Rol GHCR'dan 8.6.2 isteyip 404
+# almaması için burada customer-özel override ile 8.8.0'a hizalıyoruz —
+# releases/v2.14.7.yml'e (diğer 2.14.7 müşterilerini etkiler) DOKUNMADIK.
+# 8.8.0'ı Ubuntu 24.04'te izole test ettik (2026-07-31): TLS/libssl3 bağlı,
+# redis-tools'a sabit versiyon bağımlılığı, sentinel symlink durumu 8.6.2 ile
+# birebir aynı — rol tarafında hiçbir kod değişikliği gerekmiyor.
+redis_version: "8.8"
+redis_patch_version: "0"
+
 # Safety: never auto-generate a missing password — fail instead.
 password_manager_allow_generate: false
 
