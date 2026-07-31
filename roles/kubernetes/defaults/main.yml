@@ -48,6 +48,12 @@ rke2_cluster_domain: "cluster.local"
 # post-install.yml ("Install/upgrade Cilium with Hubble enabled").
 rke2_cni: "cilium"
 
+# Cilium agent dataplane metrics (:9962, cilium_* series). OFF by default —
+# enabling re-templates rke2-cilium and rolls the cilium DaemonSet (agent
+# restart per node). Flip to true only in a maintenance window, then re-run
+# kubernetes.yml. Companion scrape+alerts live in smp-helm (job cilium-agent).
+cilium_agent_metrics_enabled: false
+
 # Ingress controller: nginx (RKE2 default), traefik, haproxy, none
 rke2_ingress_controller: "nginx"
 # SMP-29299 — when set to an edge/APGW subnet CIDR, the ingress trusts that hop's
