@@ -142,6 +142,32 @@ rabbitmq_vhost: "smp_dev_pgsql"
 # Oracle service (23ai Free): SID=FREE, PDB=FREEPDB1 (DEV-ACCESS-v1.0.md).
 oracle_service_name: "FREEPDB1"
 
+# --- Çok-DB paralel test (2026-07-18, multidb-dev-implementation) ---
+# dev'de pgsql yanında mssql (.104) + oracle (.106) instance'ları. smp_app HER
+# provider'da AYNI sql_default password'ü kullanır (values host/dbType ile ayrışır;
+# YENİ Vault key YOK). NOT: bu roller DB + smp_app login'i yaratır; TABLO DDL'i
+# (db-scripts/*_{mssql,oracle}.sql) AYRI adımdır (ansible uygulamaz). MSSQL'de
+# smp_app'e her DB'de db_owner elle verildi (rol sadece default_database'e ekler).
+mssql_databases:
+  - { name: smp_k8s_mss_d_lts_campaign }
+  - { name: smp_k8s_mss_d_lts_common }
+  - { name: smp_k8s_mss_d_lts_content }
+  - { name: smp_k8s_mss_d_lts_conversation }
+  - { name: smp_k8s_mss_d_lts_identity }
+  - { name: smp_k8s_mss_d_lts_journey }
+  - { name: smp_k8s_mss_d_lts_otp }
+mssql_logins:
+  - name: smp_app
+    password: "{{ vault_smp_app_password }}"
+    default_database: smp_k8s_mss_d_lts_common
+    roles: ["db_owner"]
+# Oracle: tek smp_app user/şeması (tablo prefix'leri distinct: IM_/CO_/CM_/CB_/JB_/OP_).
+oracle_users:
+  - name: smp_app
+    password: "{{ vault_smp_app_password }}"
+    pdb: FREEPDB1
+    grants: ["CREATE SESSION", "CREATE TABLE", "CREATE SEQUENCE", "CREATE VIEW", "CREATE PROCEDURE", "CREATE TRIGGER", "CREATE TYPE", "CREATE SYNONYM", "UNLIMITED TABLESPACE"]
+
 # Internal mirror (platform-artifacts) — dev pulls binaries from GHCR.
 use_internal_mirror: true
 product_image_registry: "ghcr.io/smartmessage"
