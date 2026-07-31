@@ -49,6 +49,21 @@
     _keyfile_content: "{{ mongodb_keyfile_content if (mongodb_keyfile_content | length > 0) else _generated_keyfile.stdout }}"
   run_once: true
 
+- name: Ensure keyfile directory exists
+  # certificates rolü {{ mongodb_keyfile | dirname }}'ı (varsayılan
+  # /etc/smartmessage/certs) normalde oluşturuyor, ama o rol tamamen
+  # `tls_enabled` bayrağına bağlı (playbooks/certificates.yml) — tls_enabled:
+  # false olan ortamlarda (ör. AlternatifBank test/simülasyon) o rol hiç
+  # çalışmıyor ve keyfile'ın hedef dizini oluşmuyordu ("Destination directory
+  # ... does not exist", 2026-07-29). Keyfile internal auth için TLS'ten
+  # bağımsız gerekli olduğundan, dizinini burada kendimiz garanti ediyoruz.
+  ansible.builtin.file:
+    path: "{{ mongodb_keyfile | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Deploy keyfile to all members
   ansible.builtin.copy:
     content: "{{ _keyfile_content }}"
@@ -117,10 +132,14 @@
     "
   register: _rs_init_noauth
   changed_when: "'RS_INITIATED' in (_rs_init_noauth.stdout | default(''))"
+  # 2026-07-29 bulgusu: rs.initiate() bağlantı/quorum hatalarını (ör. diğer
+  # member'lara firewall/route hatası) exception olarak DEĞİL, {ok:0,
+  # errmsg:...} → 'RS_FAILED: ...' print'i olarak döndürüyor, rc=0 kalıyor.
+  # Bu satır olmadan böyle bir hata sessizce "başarılı" görünüp replica set
+  # hiç kurulmadan devam ediyordu — gerçek hata çok sonra (app-indexes/admin
+  # auth adımlarında) ortaya çıkıyordu. Artık 'RS_FAILED' de fail sayılıyor.
   failed_when:
-    - _rs_init_noauth.rc != 0
-    - "'RS_ALREADY_INITIALIZED' not in (_rs_init_noauth.stdout | default(''))"
-    - "'RS_NEEDS_AUTH' not in (_rs_init_noauth.stdout | default(''))"
+    - "'RS_FAILED' in (_rs_init_noauth.stdout | default('')) or (_rs_init_noauth.rc != 0 and 'RS_ALREADY_INITIALIZED' not in (_rs_init_noauth.stdout | default('')) and 'RS_NEEDS_AUTH' not in (_rs_init_noauth.stdout | default('')))"
   when: inventory_hostname == _rs_primary
 
 - name: Initialize ReplicaSet (with auth — admin pre-exists path)
@@ -152,9 +171,9 @@
     "
   register: _rs_init_auth
   changed_when: "'RS_INITIATED' in (_rs_init_auth.stdout | default(''))"
+  # bkz. yukarıdaki "Initialize ReplicaSet (no auth)" task'ındaki 2026-07-29 notu.
   failed_when:
-    - _rs_init_auth.rc != 0
-    - "'RS_ALREADY_INITIALIZED' not in (_rs_init_auth.stdout | default(''))"
+    - "'RS_FAILED' in (_rs_init_auth.stdout | default('')) or (_rs_init_auth.rc != 0 and 'RS_ALREADY_INITIALIZED' not in (_rs_init_auth.stdout | default('')))"
   no_log: true
   when:
     - inventory_hostname == _rs_primary

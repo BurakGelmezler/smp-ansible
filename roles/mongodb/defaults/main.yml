@@ -11,6 +11,12 @@
 
 mongodb_version: "{{ versions.mongodb | default('8.0') }}"
 
+# Full Percona .deb version (Debian/Ubuntu vendor bundle tag + package pin) —
+# AlternatifBank 2026-07-29 test kurulumunda doğrulanan tam sürüm: 8.0.17-6.
+# GHCR'a vendor_debs_percona_mongodb-{{ mongodb_deb_version }}:{{ smp_version }}
+# olarak push edilecek (bkz. tasks/install.yml).
+mongodb_deb_version: "{{ mongodb_version }}.17-6"
+
 # Distribution = Percona Server for MongoDB (drop-in, source-compatible with
 # MongoDB Community; adds free encryption-at-rest / audit / LDAP / hot-backup).
 # All SMP envs standardized on Percona 2026-06-17. percona-release wires the

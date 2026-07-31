@@ -18,6 +18,13 @@ erlang_version: "{{ versions.erlang | default('27') }}"
 rabbitmq_erlang_rpm_version: "{{ versions.erlang_rpm | default('27.3.4.13-1') }}"
 rabbitmq_server_rpm_version: "{{ versions.rabbitmq_rpm | default('4.3.2-1') }}"
 
+# --- Vendored .deb versions (Debian/Ubuntu, used in airgap mode for ghcr-pull) ---
+# AlternatifBank 2026-07-29 test kurulumunda doğrulanan tam sürümler (erlang-nox
+# 17 paketlik set + rabbitmq-server). GHCR'a vendor_debs_erlang-<ver> ve
+# vendor_debs_rabbitmq-<ver> olarak push edilecek (bkz. tasks/install.yml).
+rabbitmq_erlang_deb_version: "{{ versions.erlang_deb | default('27.3.4.14-1') }}"
+rabbitmq_server_deb_version: "{{ versions.rabbitmq_deb | default('4.3.2-1') }}"
+
 # Upstream signing keys (used when use_internal_mirror=false). Internal mirror
 # pulls each key via ghcr-pull (ghcr.io/smartmessage/signing_keys_rabbitmq:3.0
 # multi-layer artifact, layer index 0=release / 1=erlang / 2=server).

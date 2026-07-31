@@ -3,17 +3,48 @@
 # Apache Spark - Installation (tarball)
 # =============================================================================
 
-- name: Install Java
+- name: Install Java (RHEL/Rocky)
   ansible.builtin.dnf:
     name: "{{ spark_java_package }}"
     state: present
+  when: ansible_os_family == "RedHat"
 
-- name: Install Python 3 and pip (required for PySpark)
+- name: Install Python 3 and pip (required for PySpark, RHEL/Rocky)
   ansible.builtin.dnf:
     name:
       - python3
       - python3-pip
     state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Install Java (Debian/Ubuntu — online)
+  # Airgap (use_internal_mirror): already covered by the common role's vendored
+  # OS-package bundle (roles/common/files/debian/os-packages/), installed
+  # before this role runs — no live apt reach-out needed, task skipped.
+  ansible.builtin.apt:
+    name: "{{ spark_java_package_debian | default('openjdk-17-jre-headless') }}"
+    state: present
+    update_cache: true
+  when:
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
+
+- name: Install Python 3 and pip (required for PySpark, Debian/Ubuntu — online)
+  # Ubuntu 24.04 (Noble) ships Python 3.12 as system python3 by default —
+  # meets pyspark 4.x's >=3.10 requirement (int | None union-type syntax) out
+  # of the box, unlike Rocky 9's stock 3.9. spark_python_alt_enabled stays
+  # false for Debian/Ubuntu customers — no alt-python RPM/pip mirror needed.
+  # Airgap: covered by common role's vendored OS-package bundle, see above.
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-pip
+      - python3-venv
+    state: present
+    update_cache: true
+  when:
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
 
 - name: Remove legacy spark-python311 drop-in (renamed to spark-python-alt)
   ansible.builtin.file:
@@ -239,6 +270,11 @@
 # spark_version bump → dizin yok → yeni download + symlink swap. Eski versiyon
 # /opt/spark-<eski> rollback icin kalir.
 
+# OS-agnostic vanilla Linux tarball (no RPM/deb split) — the SAME GHCR
+# artifact (ghcr.io/smartmessage/spark:<ver>) serves RHEL/Rocky AND
+# Debian/Ubuntu, no per-OS variant needed. 2026-07-30: dropped the RedHat-only
+# gate + removed the roles/spark/files/ local tarball embed for
+# AlternatifBank — Debian/Ubuntu now pulls from GHCR too.
 - name: Pull Spark tarball from GHCR (internal mirror)
   ansible.builtin.include_role:
     name: ghcr-pull

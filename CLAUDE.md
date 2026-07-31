@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository purpose
 
-Ansible automation for the SmartMessage platform infrastructure: data layer (PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse, NFS), Nginx API gateway (basic + Keepalived HA), Kubernetes (RKE2), TLS/PKI (static certs or Vault-issued), and Prometheus exporters. Targets Rocky Linux / RHEL 9.x, SSH as root. See [README.md](README.md) for the canonical feature matrix.
+Ansible automation for the SmartMessage platform infrastructure: data layer (PostgreSQL, MongoDB, RabbitMQ, Redis, Dragonfly, SeaweedFS, Oracle, MSSQL, IBM MQ, Kafka, Spark, ClickHouse, NFS), Nginx API gateway (basic + Keepalived HA), Kubernetes (RKE2), TLS/PKI (static certs or Vault-issued), and Prometheus exporters. Targets Rocky Linux / RHEL 9.x (root SSH) — data-layer + SeaweedFS/Spark/Nginx roles also support Ubuntu 24.04 (Debian family, `ansible_os_family == "Debian"` branches; first customer: AlternatifBank, 2026-07-29). See [README.md](README.md) for the canonical feature matrix.
 
 ## Common commands
 

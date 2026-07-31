@@ -54,11 +54,72 @@
 - name: Airgap OS repo mirroring
   ansible.builtin.import_tasks: os-repos.yml
 
-- name: Install base packages
+- name: Install base packages (RHEL/Rocky)
   ansible.builtin.dnf:
     name: "{{ common_packages }}"
     state: present
   when: ansible_os_family == "RedHat"
+
+- name: Install base packages (Debian/Ubuntu — online)
+  ansible.builtin.apt:
+    name: "{{ common_packages_debian | default(['chrony','firewalld','open-vm-tools','tar','wget','curl','net-tools','lvm2','bash-completion','jq','logrotate']) }}"
+    state: present
+    update_cache: true
+  when:
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
+
+# --- OS package bundle from GHCR (Debian/Ubuntu internal mirror) ---
+# common_packages_debian (yukarıda) + diğer rollerin (spark: java/python3-pip/
+# venv, rabbitmq: python3-requests, edge-security: fail2ban) kendi apt install
+# task'ları hep Ubuntu'nun CANLI reposuna (archive.ubuntu.com, `update_cache:
+# true`) gidiyordu — müşteri VM'leri tam airgap ise bu adımlar internet
+# olmadan ÇALIŞAMAZDI. Bu paketlerin TAM bağımlılık kapsamı (`apt-get install
+# --no-install-recommends -s` ile çözüldü, 42 paket) tek bir GHCR OCI artifact
+# olarak (vendor_debs_os_packages:{{ smp_version }}) push edilip burada
+# oras ile pull + tek transaction'da kuruluyor — common rolü HER host'ta,
+# diğer rollerden ÖNCE çalıştığı için bu adım tamamlanınca spark/rabbitmq/
+# edge-security'nin kendi apt task'ları (use_internal_mirror'da SKIP ediliyor,
+# bkz. o rollerdeki ilgili task'lar) hiç gerekmiyor — paketler zaten burada
+# kurulu. 2026-07-30: local roles/common/files/debian/os-packages/*.deb
+# embed'i yerine GHCR'dan çekiliyor (bkz. mongodb/rabbitmq'daki aynı desen).
+# Tam paket listesi + müşteri-taraflı manuel kurulum alternatifi için bkz.
+# docs/OFFLINE-OS-PACKAGES.md.
+- name: "Install OS package bundle from GHCR vendor DEBs (internal mirror, Debian/Ubuntu)"
+  when:
+    - ansible_os_family == "Debian"
+    - use_internal_mirror | default(false) | bool
+  vars:
+    _os_pkg_dir: /tmp/os-packages
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: Ensure clean OS-package pull dir (oras pull appends — avoid stale debs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _os_pkg_dir }}"
+        state: absent
+
+    - name: "Pull vendor_debs_os_packages:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_debs_os_packages:{{ smp_version }}
+          -o {{ _os_pkg_dir }}
+      changed_when: true
+
+    - name: Install OS package bundle offline (from pulled artifact)
+      ansible.builtin.shell: "apt-get install -y {{ _os_pkg_dir }}/*.deb"
+      register: _os_pkg_offline_install
+      changed_when: "'0 upgraded, 0 newly installed' not in _os_pkg_offline_install.stdout"
 
 # --- Time sync (chrony) ---
 # chrony.conf is rendered from a template so the NTP source is explicit and

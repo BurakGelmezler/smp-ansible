@@ -26,7 +26,7 @@
         ((redis_version ~ '.' ~ (redis_patch_version | default('0'))) not in (_redis_installed_version.stdout | default('')))
       }}
 
-- name: Install build dependencies for Redis
+- name: Install build dependencies for Redis (RHEL/Rocky)
   ansible.builtin.dnf:
     name:
       - gcc
@@ -35,9 +35,108 @@
       - openssl-devel
       - systemd-devel
     state: present
-  when: _redis_needs_install | bool
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "RedHat"
 
-- name: Pull Redis {{ redis_version }} source from GHCR (internal mirror)
+- name: Install build dependencies for Redis (Debian/Ubuntu — build-from-source fallback only)
+  ansible.builtin.apt:
+    name:
+      - gcc
+      - g++
+      - make
+      - libssl-dev
+      - libsystemd-dev
+      - pkg-config
+    state: present
+    update_cache: true
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "Debian"
+    - not (use_internal_mirror | default(false) | bool)
+
+# --- Internal mirror (GHCR, Debian/Ubuntu) ---
+# Kaynak: Redis Ltd'in resmi apt reposu (packages.redis.io/deb) — Ubuntu'nun
+# kendi redis-server paketi (7.0.15, eski major, TLS derleme garantisi yok)
+# DEĞİL. redis-server .deb'i redis-tools'a sabit versiyonla bağımlı olduğu
+# için ikisi tek bundle artifact'ta (vendor_debs_redis-<ver>) + tek
+# transaction'da kuruluyor. 2026-07-30: local roles/redis/files/debian/*.deb
+# embed'i yerine GHCR'dan çekiliyor (bkz. mongodb/rabbitmq'daki aynı desen).
+- name: "Install Redis {{ redis_version }}.{{ redis_patch_version | default('0') }} from GHCR vendor DEBs (internal mirror, Debian/Ubuntu)"
+  when:
+    - use_internal_mirror | default(false) | bool
+    - _redis_needs_install | bool
+    - ansible_os_family == "Debian"
+  vars:
+    _redis_deb_dir: "/tmp/vendor_debs_redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}"
+  block:
+    - name: Ensure oras CLI is present
+      ansible.builtin.include_role:
+        name: ghcr-pull
+        tasks_from: ensure-oras
+
+    - name: Log in to GHCR for oras
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/oras login {{ (artifact_base_url | default('ghcr.io/smartmessage')).split('/')[0] }} -u {{ artifact_registry_username | default('x') }} --password-stdin"
+        stdin: "{{ artifact_registry_password }}"
+      no_log: true
+      changed_when: false
+
+    - name: Ensure clean .deb pull dir (oras pull appends — avoid stale debs on re-pull)
+      ansible.builtin.file:
+        path: "{{ _redis_deb_dir }}"
+        state: absent
+
+    - name: "Pull vendor_debs_redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}:{{ smp_version }} group artifact"
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/oras pull {{ artifact_base_url | default('ghcr.io/smartmessage') }}/vendor_debs_redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}:{{ smp_version }}
+          -o {{ _redis_deb_dir }}
+      changed_when: true
+
+    - name: Install Redis .deb files offline (from pulled artifact)
+      # Tek transaction — redis-server'ın redis-tools'a (= aynı versiyon) sabit
+      # bağımlılığı apt tarafından burada çözülüyor.
+      ansible.builtin.shell: "apt-get install -y {{ _redis_deb_dir }}/*.deb"
+      register: _redis_offline_install_deb
+      changed_when: "'0 upgraded, 0 newly installed' not in _redis_offline_install_deb.stdout"
+      notify: restart-redis
+
+- name: "Create redis-sentinel symlink (Debian/Ubuntu — official .deb ships redis-server only)"
+  # 2026-07-29 bulgusu: kaynaktan derlerken (make install) redis-sentinel
+  # otomatik olarak redis-server'a symlink olarak oluşuyordu (Redis, argv[0]
+  # "redis-sentinel" ise sentinel moduna geçer) — Redis Ltd'in resmi .deb
+  # paketi (redis-server) bu symlink'i GETİRMİYOR, sadece /usr/bin/redis-server
+  # var. Eksik olunca systemd "203/EXEC" (binary yok) ile sentinel'i
+  # başlatamıyordu. RHEL/Rocky tarafı (kaynaktan derleme) bu sorunu yaşamıyor,
+  # make install zaten symlink'i kuruyor.
+  ansible.builtin.file:
+    src: /usr/bin/redis-server
+    dest: /usr/bin/redis-sentinel
+    state: link
+  when:
+    - use_internal_mirror | default(false) | bool
+    - ansible_os_family == "Debian"
+
+- name: "Disable + mask package's own redis-server.service (Debian/Ubuntu — role manages its own redis.service unit)"
+  # .deb kendi systemd unit'ini (redis-server.service, Alias=redis.service)
+  # getiriyor — roles/redis/tasks/configure.yml KENDİ redis.service unit'ini
+  # (/etc/systemd/system/redis.service) yönetiyor, ikisi çakışmasın diye
+  # paketin unit'i mask'lanıyor (binary/config yollari zaten ayni: /usr/bin,
+  # {{ redis_conf_dir }} — sadece hangi systemd unit'in servisi yönettiği
+  # değişiyor).
+  ansible.builtin.systemd:
+    name: redis-server
+    state: stopped
+    enabled: false
+    masked: true
+  failed_when: false
+  when:
+    - use_internal_mirror | default(false) | bool
+    - _redis_needs_install | bool
+    - ansible_os_family == "Debian"
+
+- name: Pull Redis {{ redis_version }} source from GHCR (internal mirror, RHEL build-from-source)
   ansible.builtin.include_role:
     name: ghcr-pull
   vars:
@@ -47,8 +146,9 @@
   when:
     - use_internal_mirror | default(false) | bool
     - _redis_needs_install | bool
+    - ansible_os_family == "RedHat"
 
-- name: Download Redis {{ redis_version }} source from upstream (use_internal_mirror=false)
+- name: Download Redis {{ redis_version }} source from upstream (use_internal_mirror=false, build-from-source)
   ansible.builtin.get_url:
     url: "{{ redis_source_url }}"
     dest: "/tmp/redis-{{ redis_version }}.tar.gz"
@@ -62,7 +162,9 @@
     src: "/tmp/redis-{{ redis_version }}.tar.gz"
     dest: /tmp
     remote_src: true
-  when: _redis_needs_install | bool
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "RedHat" or not (use_internal_mirror | default(false) | bool)
 
 - name: Build Redis with TLS and systemd support
   ansible.builtin.shell: |
@@ -70,13 +172,17 @@
     make -j "$(nproc)" BUILD_TLS=yes USE_SYSTEMD=yes
   args:
     creates: "/tmp/redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}/src/redis-server"
-  when: _redis_needs_install | bool
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "RedHat" or not (use_internal_mirror | default(false) | bool)
 
 - name: Install Redis binaries
   ansible.builtin.shell: |
     cd /tmp/redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}
     make PREFIX=/usr install
-  when: _redis_needs_install | bool
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "RedHat" or not (use_internal_mirror | default(false) | bool)
   notify: restart-redis
 
 - name: Clean up Redis source
@@ -86,7 +192,9 @@
   loop:
     - "/tmp/redis-{{ redis_version }}.tar.gz"
     - "/tmp/redis-{{ redis_version }}.{{ redis_patch_version | default('0') }}"
-  when: _redis_needs_install | bool
+  when:
+    - _redis_needs_install | bool
+    - ansible_os_family == "RedHat" or not (use_internal_mirror | default(false) | bool)
 
 - name: Ensure redis system group exists
   ansible.builtin.group:
