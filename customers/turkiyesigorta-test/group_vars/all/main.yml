@@ -81,19 +81,39 @@ ansible_become_method: sudo
 
 # =============================================================================
 # Operator bookmarks (customer-docs → open-bookmarks.ps1)
+
+# =============================================================================
+# Operator bookmarks (customer-docs -> open-bookmarks.ps1)
 # =============================================================================
 # TRS TEST admin UI'lari — worker-IP:NodePort (VIP-forward YOK; herhangi worker
-# .19/.20/.21). Portlar 2026-07 canlidan (trs-test-admin-ui-access). Prometheus/
-# Kibana/Jaeger/Longhorn/Hubble NodePort'lari eklemeden once canli teyit.
+# .19/.20/.21). Portlar 2026-07-31 canlidan (kubectl get svc) dogrulandi.
+# Sadece TRS TEST'te KURULU olanlar (dev'deki Kafka/IBMMQ/ClickHouse/MTA/
+# SonarQube/Fortify/Hubble TRS'de yok).
 customer_service_groups:
   - name: "K8s Management"
     items:
-      - { name: "Rancher", url: "https://172.17.53.19:30702" }
-      - { name: "ArgoCD",  url: "http://172.17.53.19:32003" }
+      - { name: "Rancher",          url: "https://172.17.53.19:30702" }
+      - { name: "ArgoCD",           url: "https://172.17.53.19:32003" }
+      - { name: "Longhorn Storage", url: "http://172.17.53.19:32088" }
   - name: "Observability"
     items:
-      - { name: "Grafana", url: "http://172.17.53.19:30300" }
-  - name: "Storage & Security"
+      - { name: "Grafana",           url: "http://172.17.53.19:30300" }
+      - { name: "Nginx Logs (Loki)", url: "http://172.17.53.19:30300/dashboards?folder=SmartMessage" }
+      - { name: "Prometheus",        url: "http://172.17.53.19:30090" }
+      - { name: "Kibana",            url: "http://172.17.53.19:30602" }
+      - { name: "APM (Kibana)",      url: "http://172.17.53.19:30602/app/apm" }
+      - { name: "Logs (Kibana)",     url: "http://172.17.53.19:30602/app/observability-logs-explorer" }
+      - { name: "Jaeger",            url: "http://172.17.53.19:31388" }
+      - { name: "Elasticsearch",     url: "http://172.17.53.19:30909" }
+  - name: "Security"
     items:
-      - { name: "Vault",       url: "http://172.17.53.19:30820" }
-      - { name: "SeaweedFS UI", url: "http://172.17.53.152:8888" }
+      - { name: "Vault", url: "http://172.17.53.19:30820" }
+  - name: "Ingress / MQ"
+    items:
+      - { name: "HAProxy Stats", url: "http://172.17.53.19:30989" }
+      - { name: "RabbitMQ Mgmt", url: "http://172.17.53.19:31672" }
+  - name: "Data Layer"
+    items:
+      - { name: "SeaweedFS",     url: "http://172.17.53.152:9333" }
+      - { name: "Spark Master",  url: "http://172.17.53.151:8080" }
+      - { name: "Spark History", url: "http://172.17.53.151:18080" }
