@@ -39,7 +39,7 @@ Aynı değerler `customers/turkiyesigorta-test/group_vars/all/vault.yml` içinde
 | `admin_ui/*` | argocd, grafana, prometheus, jaeger, kibana, longhorn, rancher, haproxy_stats, hubble_ui, seaweed_ui, sonarqube, fortify_ssc, mssql_fortify_sa, smsc_mockup_smpp |
 | `pki` / `pki_int` | Root CA (10y) + Intermediate (5y) + 7 rol |
 
-**Seed edilmeyenler** (TRS TEST'te karşılığı yok): `rke2_token`, `gitlab_deploy_token`, `s3_default` (SeaweedFS), `elastic`, `license_*`, `identity/api_ext_client_*`.
+**Seed edilmeyenler** (TRS TEST'te karşılığı yok): `rke2_token`, `gitlab_deploy_token`, `license_*`, `identity/api_ext_client_*`. *(2026-07-31 canlı doğrulandı: `s3_default` + `elastic` VAR — s3 → `data_layer/s3_default`; yanlış-path top-level stray `smp/s3_default` temizlendi.)*
 
 ## 3. Erişim yolları
 
