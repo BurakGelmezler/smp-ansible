@@ -1,30 +1,55 @@
 ---
 # =============================================================================
-# AlternatifBank — API Gateway Inventory (Nginx, TEK NODE — HA yok)
+# AlternatifBank — API Gateway Inventory  [PROD, Nginx + Keepalived HA]
 # =============================================================================
 # Common config: group_vars/all/main.yml
 # Credentials: group_vars/all/vault.yml (ansible-vault)
 #
-# Hostname: ATB-Y-APGW-01 (tek sunucu — test/simülasyon, 3. test sunucusu
-# aynı zamanda mongo/rabbit/redis node'u da barındırıyor, bkz. data.yml notu).
+# PROD — customers/alternatifbank-test/apigateway.yml'in HA (2-node
+# keepalived, Zurich pattern) karşılığı. TEST'te tek VM'di.
 #
 # Usage:
 #   ansible-playbook -i customers/alternatifbank/apigateway.yml playbooks/apigateway.yml
-# ============================================================================
+# =============================================================================
 
 all:
   children:
     apigateway:
       vars:
-        # Tek sunucu — advanced mode'un genel HA eğilimine rağmen keepalived
-        # anlamsız (2. node yok, VIP failover olmaz). DKB/Albaraka pattern'i.
-        nginx_ha_enabled: false
-        edge_security_enabled: true
-        nginx_tls_use_vault_agent: false
-        nginx_tls_enabled: false   # test/simülasyon — TODO: gerçek kurulumda değerlendirilecek
+        nginx_ha_enabled: true
+        nginx_vip: "TODO_ATB_PROD_APGW_VIP"
+        nginx_vip_interface: "TODO_ATB_PROD_APGW_NIC"
 
-        # TODO: Test amaçlı gerçek upstream hedefi netleşince doldur (data
-        # katmanı servislerine mi, yoksa ayrı bir backend'e mi proxy edilecek).
+        edge_security_enabled: true
+        nginx_tls_use_vault_agent: false   # TEST ile aynı — Vault server yok
+        nginx_tls_enabled: false           # TODO_ATB_PROD: müşteri sertifikası netleşince değerlendirilecek
+
+        # --- CDN — SeaweedFS'e route (TEST'te eklenmişti, aynı desen) ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "TODO_ATB_PROD_CDN_DOMAIN"
+
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # TODO_ATB_PROD: gerçek upstream hedefi (SeaweedFS dedicated node IP'si) netleşince doldur.
         nginx_upstreams: []
+
+        nginx_vhosts:
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: false   # nginx_tls_enabled: false — sadece HTTP
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass: "http://TODO_ATB_PROD_SWFS_IP:8333"   # SeaweedFS S3 (atb-y-swfs-01) — dedicated node
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
       hosts:
-        atb-y-apgw-01: { ansible_host: "10.111.66.23" }
+        atb-y-apgw-01: { ansible_host: "TODO_ATB_PROD_APGW_IP_1" }
+        atb-y-apgw-02: { ansible_host: "TODO_ATB_PROD_APGW_IP_2" }

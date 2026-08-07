@@ -1,0 +1,32 @@
+# Stage 3 part 3: runtime Vault lookups override vault.yml plaintext.
+#
+# Bu dosya vault.yml'den SONRA yüklenir (alfabetik: m < v < z), dolayısıyla
+# aşağıdaki lookup'lar vault.yml plaintext değerlerini override eder.
+#
+# Vault canonical path: smp/data_layer/<key>
+#
+# ÖNEMLİ: DKB PROD'da Vault henüz deploy edilmedi (customers/dunyakatilim-test/
+# ile aynı durum). Vault deploy + init + unseal tamamlanınca aşağıdaki
+# satırları uncomment et ve vault_pki_addr'ı doğrula.
+#
+# Şu an vault.yml plaintext değerleri geçerlidir.
+
+# vault_root_token ve vault_unseal_keys BURAYA GELMEMELİ — vault.yml'de
+# plaintext kalmak zorunda (token'ı okumak için token'a ihtiyaç var).
+
+# --- PostgreSQL yok (DKB MSSQL kullanıyor) ---
+
+# --- Data layer service passwords (Vault deploy sonrası aktif et) ---
+# Path'ler gerçek smartmessage-prod Vault'undan (vault-0, 2026-08-07
+# doğrulandı) teyitli — data_layer/{redis_default, mongo_default, rabbit_default}.
+# vault_redis_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# vault_mongodb_admin_password:   "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# vault_rabbitmq_default_pass:    "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+
+# --- MSSQL ---
+# `admin_ui/mssql_default` GERÇEK BİR VAULT PATH'İ DEĞİL — MSSQL harici
+# sunucu olduğu için vault-seed-hierarchy.yml onu hiç seed etmiyor. Gerçek
+# SA parolası sadece vault.yml plaintext'te (vault_mssql_sa_password) yaşar.
+
+# --- Infrastructure (Vault deploy sonrası aktif et) ---
+# vault_artifact_registry_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/harbor_robot_token', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.token }}"

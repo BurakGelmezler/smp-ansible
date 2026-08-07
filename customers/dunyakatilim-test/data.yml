@@ -1,0 +1,92 @@
+---
+# ============================================================================
+# Dünya Katılım Bankası (DKB) — Data Layer Inventory (BASIC mode, single-node)
+# ============================================================================
+# İSKELET — gerçek IP'ler müşteriden gelince TODO_DKB_* yerlerine doldurulacak.
+# Common config: group_vars/all/main.yml · Credentials: group_vars/all/vault.yml
+#
+# ⚠ BASIC mode: MongoDB / RabbitMQ / Redis hepsi TEK NODE (RS/Cluster/Sentinel YOK).
+# ⚠ MSSQL = harici sunucu, SmartMessage provision ETMEZ (main.yml mssql_host).
+#
+# Usage (erişim + IP'ler gelince):
+#   ansible-playbook -i customers/dunyakatilim-test/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/dunyakatilim-test/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/dunyakatilim-test/data.yml playbooks/exporters.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd / PostgreSQL — Zurich yapı paritesi için tutuluyor, host YOK
+    # (bilerek boş). DKB'nin gerçek DB'si MSSQL (aşağıda) — Patroni DCS için
+    # etcd'ye, postgresql role'üne gerek yok. Boş grup Ansible'ca otomatik
+    # atlanır, site.yml/sql.yml sorunsuz no-op geçer.
+    etcd:
+      hosts: {}
+
+    postgresql:
+      hosts: {}
+
+    # --- MongoDB (single-node / standalone) ---
+    mongodb:
+      vars:
+        mongodb_replicaset_enabled: false
+        mongodb_admin_user: "TODO_DKB_MONGO_ADMIN_USER"   # authSource=admin
+        mongodb_data_dir: /mnt/data/mongodb               # TODO_DKB: disk mount doğrula (df -h)
+      hosts:
+        dkb-y-mong-01: { ansible_host: TODO_DKB_MONGO_IP, mongodb_role: standalone }
+
+    # --- RabbitMQ (single-node) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_enabled: false
+        rabbitmq_data_dir: /mnt/data/rabbitmq             # TODO_DKB: disk mount doğrula
+      hosts:
+        dkb-y-rbmq-01: { ansible_host: TODO_DKB_RMQ_IP, rabbitmq_role: standalone }   # aday 10.165.20.64 (smp-helm README, DOĞRULA)
+
+    # --- Redis (single-node master) ---
+    redis:
+      vars:
+        redis_sentinel_enabled: false
+        redis_data_dir: /mnt/data/redis                   # TODO_DKB: disk mount doğrula
+      hosts:
+        dkb-y-rds-01: { ansible_host: TODO_DKB_REDIS_IP, redis_role: master }
+
+    # --- SeaweedFS (S3-compatible, single-node) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs            # TODO_DKB: disk mount doğrula
+      hosts:
+        dkb-y-swfs-01: { ansible_host: TODO_DKB_SWFS_IP }
+
+    # --- Apache Spark (single-node) ---
+    spark:
+      vars:
+        spark_tls_enabled: false
+      hosts:
+        dkb-y-sprk-01: { ansible_host: TODO_DKB_SPARK_IP }
+
+    # --- MSSQL: harici (referans, provision edilmez) ---
+    # host = 10.165.41.105 (group_vars/all/main.yml mssql_host) — müşteri yönetir.
+    # Exporter'ın hedefleyebilmesi için grup burada da tanımlı (Ansible bu
+    # sunucuya hiçbir install/config task'ı GÖNDERMEZ, sadece exporter role'ü).
+    mssql:
+      hosts:
+        dkb-y-msql-01:
+          ansible_host: "10.165.41.105"   # smp-helm README'den aday — TODO_DKB: müşteriyle doğrula
+          mssql_port: "TODO_DKB_MSSQL_PORT"
+          mssql_hostname: "TODO_DKB_MSSQL_HOSTNAME"
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        postgresql:   # host yok — Zurich yapı paritesi, no-op
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:
+        seaweedfs:
+        spark:

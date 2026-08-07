@@ -1,0 +1,141 @@
+---
+# =============================================================================
+# KKB (Kredi Kayıt Bürosu) — Global Variables (non-sensitive)
+# =============================================================================
+# İSKELET — mimari/erişim bilgisi henüz yok (bkz. README.md Açık Maddeler).
+# Hassas değerler (parola/token) buraya DEĞİL, group_vars/all/vault.yml'e girer.
+# =============================================================================
+
+env: test
+customer: kkb
+customer_code: "KKB"            # 3-harf kod — hostname + doc dosya adları için
+deployment_mode: basic          # VARSAYIM — HA gerekip gerekmediği netleşmedi
+
+# ⚠ VARSAYIM: K8s modeli belirsiz (bkz. README.md) — netleşene kadar
+# manage_kubernetes: false, k8s.yml REFERENCE ONLY tutuluyor.
+manage_kubernetes: false
+
+smp_version: "TODO_KKB_SMP_VERSION"
+
+# Safety: eksik parolayı asla otomatik üretme — fail et.
+password_manager_allow_generate: false
+
+# --- Registry (VARSAYIM: DKB/Albaraka pattern — Harbor pull-through proxy) ---
+# TODO_KKB: internet erişimi varsa GHCR/gitlab_deploy_token modeline geçilebilir.
+use_internal_mirror: true
+artifact_base_url:          "TODO_KKB_HARBOR_URL/smp"
+product_image_registry:     "TODO_KKB_HARBOR_URL/smp"
+component_image_registry:   "TODO_KKB_HARBOR_URL/smp"
+artifact_registry_username: "TODO_KKB_HARBOR_ROBOT_USER"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+# --- Basic mode: TEK NODE data layer (HA kapalı) — VARSAYIM ---
+mongodb_replicaset_enabled: false
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_admin_user: "TODO_KKB_MONGO_ADMIN_USER"
+
+rabbitmq_vhost: "smp_kkb_test"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- Data katmanı SQL — VARSAYIM: MSSQL mi PostgreSQL mi netleşmedi ---
+# TODO_KKB: netleşince ilgili blok kalsın, diğeri silinsin
+#   MSSQL ise:        mssql_host: "TODO_KKB_MSSQL_IP"
+#   PostgreSQL ise:    data.yml'e postgresql grubu + host eklenmeli (şu an host'suz)
+
+# --- TLS / PKI ---
+tls_enabled: false
+tls_nossl_fallback: false
+vault_pki_addr: "TODO_KKB_VAULT_ADDR"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+vault_bootstrap_ldap_enabled: false   # TODO_KKB: müşterinin kendi IdP'si varsa doğrula
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - TODO_KKB_DNS_1
+  - TODO_KKB_DNS_2
+dns_search: ""
+
+# --- SSH ---
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/kkb_thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"          # TODO_KKB: MSSQL değilse kaldır
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"  # TODO_KKB: PostgreSQL değilse kaldır
+
+# Exporter TLS — tls_enabled=false ile uyumlu.
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+postgres_exporter_tls_enabled: false
+
+smp_mta_enabled: false
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+# --- CoreDNS hosts plugin ---
+coredns_extra_hosts: {}
+
+# --- Interim test domain (Zurich §8.0 pattern) ---
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://TODO_KKB_APP_DOMAIN/ui/account/login" }
+  - { label: "Identity health",           url: "https://TODO_KKB_API_DOMAIN/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://TODO_KKB_API_DOMAIN/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://TODO_KKB_ROUTER_DOMAIN/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://TODO_KKB_CDN_DOMAIN/<bucket>/<key>" }
+customer_interim_test_dns_target: "TODO_KKB_CLUSTER_VIP"
+customer_interim_test_cert_provider: "TODO_KKB_CERT_PROVIDER"
+customer_interim_test_cert_expiry: "TODO_CERT_EXPIRY"
+
+# --- customer-docs (bookmarks) ---
+customer_display_name: "KKB (Kredi Kayıt Bürosu)"
+customer_cluster_vip: "TODO_KKB_CLUSTER_VIP"
+promtail_loki_host: "{{ customer_cluster_vip }}"
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "https://TODO_KKB_APP_DOMAIN/ui/account/login" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "TODO_KKB_GRAFANA_URL" }
+      - { name: "Prometheus",          url: "TODO_KKB_PROMETHEUS_URL" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "TODO_KKB_VAULT_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "TODO_KKB_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — KKB (Kredi Kayıt Bürosu) (İSKELET, mimari netleşmedi)
+  - K8s modeli, data katmanı teknolojisi (MSSQL/PostgreSQL), deployment_mode
+    (basic/advanced) HENÜZ BELİRSİZ — bkz. README.md Açık Maddeler.
+  - Ansible playbook çalıştırılabilirlik durumu: HENÜZ YOK (host'lar TODO).
+
+  ### Açık Maddeler (kurulum öncesi netleşmeli)
+
+  - [ ] K8s modeli (müşteri cluster'ı mı, RKE2 mi)
+  - [ ] Data katmanı SQL teknolojisi (MSSQL/PostgreSQL/yok)
+  - [ ] Deployment mode (basic/advanced)
+  - [ ] Airgap durumu (Harbor mı GHCR mı)
+  - [ ] Müşteri erişimi + domain + VPN
+  - [ ] SMP versiyonu (smp_version)

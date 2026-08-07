@@ -34,7 +34,7 @@
    ```
    (source path: `customers/dunyakatilim/smp-delivery`, dest `kubernetes.default.svc`)
 2. **`TODO_DKB_*` değerlerini doldur** — hem burada (inventory) hem smp-helm
-   `customers/dunyakatilim/`'de:
+   `customers/dunyakatilim-test/`'de:
    - `TODO_DKB_DOMAIN` → `smp-{api,app,r,cdn}-test.dunyakatilim.com.tr`
    - `TODO_DKB_OPENSHIFT_API`, `TODO_DKB_INTERNAL_SUBNET`, `TODO_DKB_VPN_EGRESS_IP`
    - `TODO_DKB_ES_HOST/PORT/USER`, `TODO_DKB_VAULT_ROOT_TOKEN_BASE64`, `TODO_DKB_SLACK_WEBHOOK_URL`

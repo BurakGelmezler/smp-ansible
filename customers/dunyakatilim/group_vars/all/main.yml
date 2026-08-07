@@ -1,66 +1,146 @@
 ---
 # =============================================================================
-# Dünya Katılım Bankası (DKB) — Global Variables (non-sensitive)
+# Dünya Katılım Bankası (DKB) — Global Variables (non-sensitive)  [PROD]
 # =============================================================================
-# İSKELET (2026-07-30) — gerçek değerler müşteri erişimi/bilgisi gelince
-# TODO_DKB_* yerlerine doldurulacak. Hassas değerler (parola/token) buraya DEĞİL,
-# group_vars/all/vault.yml'e (ansible-vault ile şifreli) girer.
+# İSKELET — customers/dunyakatilim-test/'in advanced/HA (Zurich pattern)
+# karşılığı. Gerçek değerler müşteri erişimi/bilgisi gelince TODO_DKB_PROD_*
+# yerlerine doldurulacak. Hassas değerler group_vars/all/vault.yml'e girer.
 #
 # smp-helm karşılığı: customers/dunyakatilim/ — oradaki README'nin TODO_DKB_*
-# listesiyle SENKRON tut (değişiklikte iki tarafı da güncelle).
+# listesiyle SENKRON tut.
 # =============================================================================
 
-env: test                       # DKB ilk kurulum = TEST (prod sonra ayrı env)
+env: prod
 customer: dunyakatilim
-customer_code: "DKB"            # 3-harf kod — hostname + doc dosya adları için
-deployment_mode: basic          # ⚠ single-node data layer (RS/Cluster/Sentinel YOK)
+customer_code: "DKB"
+deployment_mode: advanced        # PROD: Zurich gibi HA — mongo RS + rabbit cluster + redis sentinel
 
-# ⚠ K8s = OpenShift, MÜŞTERİ tarafından kuruldu. RKE2/kube-vip/Rancher/Longhorn
-# BU MÜŞTERİDE ÇALIŞTIRILMAZ. Ops akışı "sre podu" (smp-sre chart) üzerinden
-# cluster İÇİNDEN — dışarıdan SSH/kubeconfig YOK.
-manage_kubernetes: false
+manage_kubernetes: false          # TEST'teki gibi — OpenShift müşteri tarafından kurulu (VARSAYIM, netleşince doğrula)
 
-smp_version: "2.15.9"           # TODO_DKB: kurulum sürümünü müşteriyle netleştir
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs-dkb-prod"
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_admin_user: "TODO_DKB_PROD_MONGO_ADMIN_USER"
 
-# Safety: eksik parolayı asla otomatik üretme — fail et.
+smp_version: "TODO_DKB_PROD_SMP_VERSION"
+
 password_manager_allow_generate: false
 
-# --- Registry: müşteri Harbor pull-through proxy'si (GHCR PAT değil) ---
+# --- Registry: müşteri Harbor pull-through proxy'si ---
 use_internal_mirror: true
-artifact_base_url:          "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
-product_image_registry:     "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
-component_image_registry:   "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
-artifact_registry_username: "TODO_DKB_HARBOR_ROBOT_USER"
+artifact_base_url:          "TODO_DKB_PROD_HARBOR_URL/smartmessage"
+product_image_registry:     "TODO_DKB_PROD_HARBOR_URL/smartmessage"
+component_image_registry:   "TODO_DKB_PROD_HARBOR_URL/smartmessage"
+artifact_registry_username: "TODO_DKB_PROD_HARBOR_ROBOT_USER"
 artifact_registry_password: "{{ vault_artifact_registry_password }}"
 
-# --- Basic mode: TEK NODE data layer (HA kapalı) ---
-rabbitmq_cluster_enabled: false
-redis_sentinel_enabled: false
-mongodb_replicaset_enabled: false
-mongodb_admin_user: "TODO_DKB_MONGO_ADMIN_USER"   # authSource=admin
-
-# RabbitMQ — DKB vhost + application user
-rabbitmq_vhost: "smp_dunyakatilim_test"           # TODO_DKB: müşteriyle netleştir
+rabbitmq_vhost: "smp_dunyakatilim_prod"
 rabbitmq_app_user: "smartmessage"
 rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
 
 # --- MSSQL (harici sunucu — SmartMessage yönetmez) ---
-mssql_host: "10.165.41.105"     # smp-helm README'den; TODO_DKB: müşteri doğrula
-# mssql_ag_listener: TODO_DKB   # AlwaysOn AG varsa listener; basic'te tek sunucu olabilir
+mssql_host: "TODO_DKB_PROD_MSSQL_IP"   # TEST'teki 10.165.41.105 kopyalanmadı — PROD ayrı sunucu olabilir
 
-# --- TLS / PKI (ilk aşama kapalı; Vault PKI kurulunca tls_enabled: true) ---
-tls_enabled: false
+# --- TLS / PKI ---
+tls_enabled: false   # TODO_DKB_PROD: müşteriyle tekrar teyit et
 tls_nossl_fallback: false
-vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
+vault_pki_addr: "TODO_DKB_PROD_VAULT_ADDR"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+vault_bootstrap_ldap_enabled: false
 
-# --- DNS / domain (TODO — müşteri verecek) ---
-# smp-{api,app,r,cdn}-test.dunyakatilim.com.tr
-smp_domain: "TODO_DKB_DOMAIN"
-smp_domain_internal: "TODO_DKB_DOMAIN_INTERNAL"
+# --- DNS / domain ---
+smp_domain: "TODO_DKB_PROD_DOMAIN"
+smp_domain_internal: "TODO_DKB_PROD_DOMAIN_INTERNAL"
 
-# --- Elasticsearch (harici/in-cluster — TODO müsteri) ---
-es_host: "TODO_DKB_ES_HOST"
-es_port: "TODO_DKB_ES_PORT"
-es_user: "TODO_DKB_ES_USER"
-# smp_internal_subnet: "TODO_DKB_INTERNAL_SUBNET"
-# smp_vpn_egress_ip:  "TODO_DKB_VPN_EGRESS_IP"
+# --- Elasticsearch ---
+es_host: "TODO_DKB_PROD_ES_HOST"
+es_port: "TODO_DKB_PROD_ES_PORT"
+es_user: "TODO_DKB_PROD_ES_USER"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - TODO_DKB_PROD_DNS_1
+  - TODO_DKB_PROD_DNS_2
+dns_search: ""
+
+# --- SSH ---
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/dunyakatilim_prod_thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+postgres_exporter_tls_enabled: false
+
+smp_mta_enabled: false
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+coredns_extra_hosts: {}
+
+# --- Interim test domain kaldırıldı — PROD gerçek domain ile çalışır ---
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://TODO_DKB_PROD_APP_DOMAIN/ui/account/login" }
+  - { label: "Identity health",           url: "https://TODO_DKB_PROD_API_DOMAIN/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://TODO_DKB_PROD_API_DOMAIN/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://TODO_DKB_PROD_ROUTER_DOMAIN/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://TODO_DKB_PROD_CDN_DOMAIN/<bucket>/<key>" }
+customer_interim_test_dns_target: "TODO_DKB_PROD_CLUSTER_VIP"
+customer_interim_test_cert_provider: "TODO_DKB_PROD_CERT_PROVIDER"
+customer_interim_test_cert_expiry: "TODO_CERT_EXPIRY"
+
+# --- customer-docs (bookmarks) ---
+customer_display_name: "Dünya Katılım Bankası"
+customer_cluster_vip: "TODO_DKB_PROD_CLUSTER_VIP"
+promtail_loki_host: "{{ customer_cluster_vip }}"
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "https://TODO_DKB_PROD_APP_DOMAIN/ui/account/login" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "TODO_DKB_PROD_GRAFANA_URL" }
+      - { name: "Prometheus",          url: "TODO_DKB_PROD_PROMETHEUS_URL" }
+      - { name: "Kibana",              url: "TODO_DKB_PROD_KIBANA_URL" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "TODO_DKB_PROD_VAULT_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "TODO_DKB_PROD_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — Dünya Katılım Bankası PROD (advanced/HA, İSKELET)
+  - customers/dunyakatilim-test/'in HA/PROD karşılığı — mimari (OpenShift,
+    MSSQL harici, Harbor airgap) TEST'ten devralındı, data katmanı
+    basic→advanced'e geçti.
+  - PostgreSQL yok → etcd yok (MSSQL harici sunucuda).
+
+  ### Açık Maddeler (PROD kurulumu öncesi netleşmeli)
+
+  - [ ] Müşteri erişimi (VPN + oc login / sre pod)
+  - [ ] Gerçek PROD sunucu IP'leri (3'er node data katmanı + MSSQL + APGW)
+  - [ ] Vault Helm chart'ının OpenShift'e deploy'u
+  - [ ] SMP versiyonu (smp_version)

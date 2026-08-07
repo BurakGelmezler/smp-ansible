@@ -1,0 +1,18 @@
+---
+# ============================================================================
+# Hayat Emeklilik — Kubernetes Inventory (REFERENCE ONLY, VARSAYIM)
+# ============================================================================
+# ⚠ K8s modeli HENÜZ BELİRSİZ (bkz. README.md Açık Maddeler) — müşterinin
+#   kendi cluster'ı mı (OpenShift benzeri) yoksa SmartMessage RKE2 mi kuracağı
+#   netleşmedi. Netleşene kadar manage_kubernetes: false (group_vars/all/main.yml)
+#   ve bu dosya sadece referans/placeholder.
+# ============================================================================
+# API endpoint / VIP:  TODO_HEM_OPENSHIFT_API   (mimari netleşince doldur)
+# ============================================================================
+
+all:
+  children:
+    kube_master:
+      hosts: {}   # TODO_HEM: mimari netleşince doldur (RKE2 ise kurulacak, değilse referans)
+    kube_worker:
+      hosts: {}   # TODO_HEM: mimari netleşince doldur

@@ -1,0 +1,77 @@
+---
+# =============================================================================
+# Hayat Emeklilik — Sensitive Variables  ⚠️  PLAINTEXT — ŞİFRELE SONRA COMMİT ET
+# =============================================================================
+# İSKELET — müşteri erişimi/mimari henüz netleşmedi (bkz. README.md). Buradaki
+# TODO_HEM_* değerler gerçek envanterle doldurulacak. Doldurulduktan sonra
+# commit'ten ÖNCE ansible-vault ile şifrele:
+#
+#   ansible-vault encrypt customers/hayatemeklilik/group_vars/all/vault.yml \
+#     --vault-password-file=~/.config/ansible/hayatemeklilik-vault-pass
+#
+# Parola dosyası SADECE operatörün kendi makinesinde tutulur, hiçbir yerde
+# (Vault KV dahil) saklanmaz.
+# =============================================================================
+
+# --- Vault (HashiCorp) root token + unseal keys ---
+# TODO_HEM: K8s modeli netleşmeden Vault'un nerede/nasıl deploy edileceği
+# de netleşmez (bkz. README.md Açık Maddeler) — bu alanlar o karara bağlı.
+vault_root_token: "TODO_HEM_VAULT_ROOT_TOKEN_BASE64"
+
+vault_unseal_keys:
+  - "TODO_HEM_UNSEAL_KEY_1"
+  - "TODO_HEM_UNSEAL_KEY_2"
+  - "TODO_HEM_UNSEAL_KEY_3"
+  - "TODO_HEM_UNSEAL_KEY_4"
+  - "TODO_HEM_UNSEAL_KEY_5"
+
+# --- AppRole (PKI issuer) ---
+vault_pki_approle_role_id:   "TODO_HEM_PKI_APPROLE_ROLE_ID"
+vault_pki_approle_secret_id: "TODO_HEM_PKI_APPROLE_SECRET_ID"
+
+# --- MongoDB ---
+vault_mongodb_admin_password: "TODO_HEM_MONGO_ADMIN_PASSWORD"
+
+# --- RabbitMQ ---
+vault_rabbitmq_admin_password: "TODO_HEM_RMQ_ADMIN_PASSWORD"
+vault_smp_rmq_smartmessage_password: "TODO_HEM_RMQ_APP_PASSWORD"
+
+# --- Redis ---
+vault_redis_password: "TODO_HEM_REDIS_PASSWORD"
+
+# --- SQL — MSSQL mi PostgreSQL mi netleşmedi (bkz. main.yml) ---
+vault_mssql_sa_password: "TODO_HEM_MSSQL_SA_PASSWORD"                # TODO_HEM: MSSQL değilse kaldır
+vault_postgresql_admin_password: "TODO_HEM_POSTGRESQL_ADMIN_PASSWORD" # TODO_HEM: PostgreSQL değilse kaldır
+
+# --- Harbor registry (offline/pull-through proxy — VARSAYIM) ---
+vault_artifact_registry_password: "TODO_HEM_HARBOR_ROBOT_TOKEN"
+vault_gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+# --- Rate-limit internal header shared secret ---
+vault_security_ratelimit_internal_header_secret: "TODO_HEM_RATELIMIT_HEADER_SECRET"
+
+# --- SeaweedFS S3 ---
+vault_seaweedfs_admin_access: "TODO_HEM_SWFS_ACCESS_KEY"
+vault_seaweedfs_admin_secret: "TODO_HEM_SWFS_SECRET_KEY"
+
+# --- License signing key (HQ signer) ---
+# DEĞERLERİ HQ'DAN AL — müşteriye özgü değil, sahte PEM üretilmedi.
+vault_license_signing_kid: "TODO_HEM_LICENSE_KID"
+vault_license_signing_issuer: "TODO_HEM_LICENSE_ISSUER"
+vault_license_signing_private_key_pem: "TODO_HEM_LICENSE_PRIVATE_KEY_PEM"
+vault_license_signing_public_key_pem: "TODO_HEM_LICENSE_PUBLIC_KEY_PEM"
+vault_license_signing_revoked: "[]"
+vault_identity_license_trusted_issuer_kid: "{{ vault_license_signing_kid }}"
+vault_identity_license_trusted_issuer_public_key_pem: "{{ vault_license_signing_public_key_pem }}"
+vault_identity_license_trusted_issuer_issuer: "{{ vault_license_signing_issuer }}"
+
+# --- Identity (OAuth clients) ---
+vault_identity_api_ext_client_id: "TODO_HEM_API_EXT_CLIENT_ID"
+vault_identity_api_ext_client_secret: "TODO_HEM_API_EXT_CLIENT_SECRET"
+vault_identity_client_sm_journey_id: "TODO_HEM_SM_JOURNEY_CLIENT_ID"
+vault_identity_client_sm_journey_secret: "TODO_HEM_SM_JOURNEY_CLIENT_SECRET"
+
+# --- HAProxy stats admin şifresi ---
+# NOT: Başka bir müşterinin şifresini kopyalama — her müşteri için ayrı,
+# gerçek bir şifre üretilmeli.
+vault_haproxy_stats_password: "TODO_HEM_HAPROXY_STATS_PASSWORD"

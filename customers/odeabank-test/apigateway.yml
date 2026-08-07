@@ -1,0 +1,233 @@
+---
+# ============================================================================
+# Dünya Katılım Bankası — API Gateway Inventory (Nginx, TEK NODE — HA yok)
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# APGW-specific overrides: group_vars/apigateway.yml (varsa)
+# Credentials: group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname: DKB-Y-APGW-01 (tek sunucu — Zurich'in 2-node keepalived HA
+# çiftinin AKSİNE, nginx_ha_enabled aşağıda bilerek false).
+#
+# NOT: Albaraka bu dosyayı KULLANMIYOR (K8s içinde HAProxy Helm chart ile
+# ingress yapıyor, VM Nginx yok). DKB'de müşteri ayrı, tek bir APGW sunucusu
+# verecek.
+#
+# KAVRAM DÜZELTMESİ: APGW, OpenShift cluster'ının TAMAMEN DIŞINDA duran,
+# internetten gelen trafiği (SMTP + smp-r click/read tracking bildirimleri +
+# API/UI istekleri vb.) cluster içindeki servislere ileten bağımsız bir VM —
+# basit bir reverse-proxy/gateway. Cluster'ın içinde ingress-nginx kullanılması
+# sadece "cluster'a girince trafik nasıl dağıtılıyor" sorusuyla ilgili bir
+# detay; APGW'nin kendisi bunu bilmek/yönetmek zorunda değil — APGW tek bir
+# VIP:port'a proxy_pass eder, o VIP'in arkasında ne olduğu (ingress-nginx,
+# LoadBalancer, başka bir şey) APGW config'ini değiştirmez.
+#
+# Usage:
+#   ansible-playbook -i customers/odeabank-test/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  children:
+    apigateway:
+      vars:
+        # === HA / Keepalived ===
+        # DKB'de TEK APGW sunucusu olacak (Zurich'in 2-node active/passive
+        # keepalived çiftinin AKSİNE). roles/nginx/defaults/main.yml'de
+        # nginx_ha_enabled default'u "deployment_mode == advanced ise true"
+        # — global main.yml'de deployment_mode: advanced olduğu için bunu
+        # BİLEREK false'a override ediyoruz, yoksa tek node'da keepalived
+        # kurulmaya çalışılır (anlamsız, 2. node olmadan VIP failover olmaz).
+        nginx_ha_enabled: false
+
+        # === Edge security (fail2ban) ===
+        # KARAR (2026-07-22): OpenShift cluster'ın kendisi internete açık
+        # DEĞİL — tek dışa açık nokta bu APGW nginx sunucusu. SMTP + smp-r
+        # click/read-tracking bildirimleri + API/UI istekleri hepsi buradan
+        # (internetten) içeri girip cluster'a proxy_pass ile yönleniyor.
+        # Yani bu VM gerçek bir DMZ/internet-facing kutu — edge_security
+        # (fail2ban) dikkatli yapılandırılmalı, açık bırakılmıyor.
+        edge_security_enabled: true
+
+        # === TLS ===
+        # Zurich gercek gecmisine bakildi (commit 005e2e2, 2026-04-29):
+        # vault-agent flag'i acilip playbook calistirildiginda, bootstrap
+        # KENDI self-signed placeholder sertifikasini uretip Vault'a yazar,
+        # nginx bunu ~30s icinde alip HTTPS'i hemen ayaga kaldirir — GERCEK
+        # MUSTERI SERTIFIKASI BEKLENMEZ. Gercek sertifika geldiginde sadece
+        # `vault kv put smp/apgw_tls @cert.pem ...` yapiliyor — ansible
+        # re-run YOK, nginx restart YOK, vault-agent ~30s'de propagate eder.
+        #
+        # Asil blocker bu yuzden "gercek sertifika" degil, "Vault'un DKB'de
+        # deploy edilmis+unseal olmasi" — Vault ayaktaysa APGW bu flag ile
+        # hemen kurulabilir, gercek sertifika sonra bagimsiz olarak eklenir.
+        # TODO: Wildcard mi (aka.sm modeli) yoksa per-domain ayri sertifika
+        # mi (DigiCert vb.) kullanilacak — bu, Vault'a konacak GERCEK
+        # sertifikanin sekli, kurulumu bloklamiyor. Tek wildcard varsayimiyla
+        # `apgw` (tekil) entry kullanildi — per-domain olursa Zurich pattern'i
+        # gibi [apgw_api, apgw_app, apgw_cdn] listesine genislet, roles/
+        # vault-agent/defaults/main.yml'de karsiliklarini tanimla.
+        nginx_tls_use_vault_agent: true
+        vault_agent_host_certs: [apgw]
+        # roles/vault-agent default'u (apgw entry): cert_name=server,
+        # output_dir=nginx_ssl_dir (/etc/nginx/ssl) — vault-agent bu dosyalari
+        # kendi render eder, biz sadece nginx'in nereden okuyacagini gosteriyoruz.
+        nginx_tls_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server.crt"
+        nginx_tls_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server.key"
+
+        # --- CDN ---
+        # DÜZELTME: DKB'de SeaweedFS VAR (data.yml → seaweedfs grubu, tek
+        # node) — Albaraka'daki "S3 yok" varsayımı burada geçerli değil.
+        # Zurich pattern'i: nginx_cdn_enabled: true + nginx_cdn_host, CDN
+        # trafiği bu APGW üzerinden SeaweedFS S3'e proxy_cache ile gider
+        # (bkz. nginx_proxy_cache_* — Zurich apigateway.yml'de örnek var).
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "smp-cdn-test.dunyakatilim.com.tr"
+
+        # --- CDN proxy cache (Zurich apigateway.yml pattern) ---
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # --- Upstream backends ---
+        # APGW dışarıdan geleni müşterinin vereceği TEK VIP'e (cluster'ın
+        # dışa açtığı sabit erişim noktası) proxy_pass ediyor — bu VIP'in
+        # arkasında OpenShift'in nasıl dağıttığı (ingress-nginx vb.) APGW'yi
+        # ilgilendirmiyor, sadece tek bir hedef IP:port olarak görüyor.
+        # Zurich'teki "her worker node IP'sine ayrı ayrı pinle" modeli YOK —
+        # orada VIP yoktu, burada VIP var, tek satır hedef yeterli.
+        # TODO: Müşteriden bu VIP'i alınca TODO_CLUSTER_VIP'i doldur.
+        # dynamic_resolve: true — TODO_CLUSTER_VIP henüz gerçek bir host/IP
+        # değil; statik upstream{} bloğu bu haliyle nginx'in hiç başlamamasına
+        # neden olurdu (config-load'da resolve edilemeyen host = nginx -t
+        # fail). dynamic_resolve, çözümlemeyi request-time'a atar (bkz.
+        # roles/nginx/defaults/main.yml + templates/upstreams.conf.j2) — nginx
+        # şimdi başlar, gerçek VIP gelene kadar bu upstream'e giden istekler
+        # 502 döner. VIP netleşince bu satırları (ve alttaki proxy_pass_dynamic
+        # değerlerini) kaldırıp normal upstream/proxy_pass'a dönmek opsiyonel
+        # — dynamic_resolve tek sunuculuk VIP hedefleri için kalıcı olarak da
+        # bırakılabilir.
+        nginx_upstreams:
+          - name: dkb-https
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_CLUSTER_VIP", port: 443 }
+            lb_method: ""
+            keepalive: 32
+            tls: true
+
+          - name: dkb-http
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_CLUSTER_VIP", port: 80 }
+            lb_method: ""
+            keepalive: 32
+            tls: false
+
+        # --- Stream proxy (SMTP) ---
+        # Standart 4-ortam değişkenlerinden gelir (smp_apgw_listen_ports,
+        # smp_k8s_nodeports) — playbooks/group_vars/all/main.yml.
+        # Aynı TODO_CLUSTER_VIP buraya da hedef — SMTP TCP-passthrough için
+        # bu VIP'in ilgili portlarda (NodePort veya ayrı LoadBalancer Service)
+        # erişilebilir olması müşteriyle teyit edilmeli.
+        nginx_stream_enabled: true
+        nginx_stream_proxies:
+          - name: smtp
+            listen_port: "{{ smp_apgw_listen_ports.smtp }}"
+            tls: false
+            dynamic_resolve: true   # bkz. nginx_upstreams yorumu — TODO_CLUSTER_VIP henüz resolve edilemiyor
+            servers:
+              - { host: "TODO_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.smtp }}" }
+          - name: smtps
+            listen_port: "{{ smp_apgw_listen_ports.smtps }}"
+            tls: true
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.smtps }}" }
+          - name: smtp-submission
+            listen_port: "{{ smp_apgw_listen_ports.submission }}"
+            tls: false
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.submission }}" }
+
+        # --- Virtual hosts ---
+        # DKB test ortamı public domain'leri dolduruldu (smp-helm
+        # customers/dkb/values/_data-layer.yaml ingress bloğuyla birebir
+        # aynı host'lar). smp-r-test.dunyakatilim.com.tr AYRICA verildi —
+        # yukarıdaki "gerekip gerekmediğini teyit et" notu artık geçerli
+        # değil, üçüncü vhost eklendi (click/read-tracking, Zurich
+        # smp-r.* pattern'i).
+        nginx_vhosts:
+          - server_name: "smp-api-test.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "4096m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          - server_name: "smp-app-test.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          # smp-r — router / click-tracking (smp-helm _data-layer.yaml
+          # routerBaseUrl ile aynı host). Aynı tek wildcard cert (apgw) ve
+          # aynı VIP'e (henüz TODO) proxy ediyor — ingress-nginz Host
+          # header'a göre smp-router-ui'ye yönlendirecek.
+          - server_name: "smp-r-test.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          # SeaweedFS S3 (CDN) — nginx_cdn_host/nginx_proxy_cache_* yukarıda
+          # tanımlı ama bu vhost eksikti (Zurich smp-cdn.* pattern'i, disk
+          # cache ile). OpenShift içindeki cdn-ingress'e proxy ediyor —
+          # TODO_CLUSTER_VIP netleşene kadar dynamic_resolve.
+          - server_name: "{{ nginx_cdn_host }}"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass_dynamic: "http://TODO_CLUSTER_VIP:80"
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
+      hosts:
+        # AWS ikinci terraform apply (dvo-x-apgw-01) — ansible_host PUBLIC IP
+        # (SSH dışarıdan + APGW'nin kendi doğası zaten internet-facing DMZ
+        # kutusu, public IP burada iki nedenle de doğru). Cuma'dan önce
+        # gerçek müşteri sunucusu (ST-DMZSMGW1, 172.19.120.79) netleşince bu
+        # satır geri alınmalı.
+        dkb-y-apgw-01: { ansible_host: "3.126.92.147" }

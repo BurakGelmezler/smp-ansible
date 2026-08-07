@@ -1,133 +1,76 @@
 ---
 # =============================================================================
-# AlternatifBank — Global Variables (non-sensitive)
+# AlternatifBank — Global Variables (non-sensitive)  [PROD]
 # =============================================================================
 # Sensitive values (passwords) live in vault.yml (ansible-vault encrypted)
 #
-# Bölüm sırası/stili customers/dkb/group_vars/all/main.yml baz alınarak
-# yazıldı — ama içerik tamamen farklı bir kapsamı yansıtıyor:
-#   - K8s: YOK. Bu kurulum sadece VM'lere ansible ile data katmanı +
-#     SeaweedFS + Spark + APGW nginx kuruyor (bkz. data.yml üst notu).
-#   - Vault (HashiCorp) SERVER: YOK. Gerçek bir Vault kurulup unseal
-#     edilmiyor — ansible-vault sadece bu repodaki vault.yml dosyasını
-#     şifrelemek için kullanılıyor (bkz. vault.yml üst notu).
-#   - Harbor / offline registry: YOK. Debian/Ubuntu paket ailesi için henüz
-#     bir GHCR/Harbor mirror pipeline'ı yok — paketler roller içine
-#     doğrudan gömülü (.deb/tarball), registry credential'ı gerekmiyor.
-#   - Deployment mode: ADVANCED — test/simülasyon amaçlı 3 sunucu üzerinde
-#     mongo replicaset + rabbit cluster + redis sentinel simüle ediliyor
-#     (gerçek müşteri kurulumunda da aynı topoloji, ayrı sunucularla).
+# PROD — customers/alternatifbank-test/'in gerçek dedicated-sunucu karşılığı.
+# TEST'te 3 sunucu HER BİRİ mongo+rabbit+redis'i iç içe barındırıyordu (HA
+# topolojisini simüle etmek için); PROD'da roller AYRI sunuculara dağıtılıyor
+# (TEST data.yml'in kendi üst notunda zaten böyle planlanmıştı).
+#
+# TEST'ten değişmeyen mimari kararlar (aynı gerekçelerle PROD'da da geçerli):
+#   - K8s: YOK. Vault (HashiCorp) SERVER: YOK. Harbor/offline registry: YOK.
+#   - Debian/Ubuntu paket ailesi — roller içine gömülü .deb/tarball.
 # =============================================================================
 
-env: test
+env: prod
 customer: alternatifbank
-customer_code: "ATB"   # 3-letter code for hostnames + doc filenames
-deployment_mode: advanced   # mongo replicaset + rabbit cluster + redis sentinel
+customer_code: "ATB"
+deployment_mode: advanced   # TEST'te de zaten advanced'ti — PROD farkı dedicated sunucular
 
-# Advanced mode zaten bunları true yapıyor (group_vars/advanced.yml) — burada
-# EXPLICIT olarak da yazıyoruz, okuyan biri tek bakışta görsün diye.
 mongodb_replicaset_enabled: true
 rabbitmq_cluster_enabled: true
 redis_sentinel_enabled: true
 
-# SeaweedFS ve Spark İSE müşteri talebiyle TEK NODE — advanced mode'un
-# distributed/cluster default'unu ezer (bkz. data.yml seaweedfs/spark vars).
+# SeaweedFS ve Spark TEST'teki gibi TEK NODE kalıyor (müşteri talebi).
 seaweedfs_distributed: false
 spark_cluster_enabled: false
 
-# --- Spark connector JAR'ları — BU MÜŞTERİDE ŞİMDİLİK KAPALI ---
-# roles/spark/defaults/main.yml'de spark_connectors_{mongodb,postgresql,mssql,
-# oracle} hepsi varsayılan true — her biri GHCR'dan (ghcr-pull) çekiliyor,
-# gerçek bir GitHub PAT (read:packages, vault_artifact_registry_password)
-# gerektiriyor (bkz. [[project_alternatifbank_exporter_ghcr_pat]] — aynı PAT
-# eksikliği node/mongodb/redis/nginx exporter'ları için de geçerliydi).
-# postgresql/mssql/oracle zaten bu kurulumda YOK (data.yml'de grup tanımlı
-# değil) — mongodb connector ise gerçek kurulumda gerekecek ama şimdilik PAT
-# olmadığı için o da kapatıldı. PAT geldiğinde: spark_connectors_mongodb: true
-# yap (postgresql/mssql/oracle bu müşteride hâlâ gerekmiyor, kapalı kalmalı).
-spark_connectors_mongodb: false
+# --- Spark connector JAR'ları ---
+# TEST'te PAT eksikliğiyle hepsi kapatılmıştı (bkz. [[project_alternatifbank_exporter_ghcr_pat]]).
+# PROD'a geçerken PAT teyit edilmeli — mongodb connector gerekecek.
+spark_connectors_mongodb: false   # TODO_ATB_PROD: PAT netleşince true yap
 spark_connectors_postgresql: false
 spark_connectors_mssql: false
 spark_connectors_oracle: false
 
-smp_version: "2.14.7"
+smp_version: "TODO_ATB_PROD_SMP_VERSION"   # TEST'te doğrulanan 2.14.7 ile aynı olması muhtemel — teyit et
 
-# --- Redis versiyon override (customer-özel, releases/v2.14.7.yml'i EZER) ---
-# releases/v2.14.7.yml redis: "8.6" / redis_patch: "2" (= 8.6.2) pinliyor — bu,
-# AlternatifBank'ın Ubuntu test kurulumunda (2026-07-29) doğrulanan sürümdü.
-# Ama platform-artifacts tarafı (Oğuz, 2026-07-31) vendor_debs_redis-8.8.0'ı
-# GHCR'a push etti (kendi versions.yml'i zaten 8.8/patch 0'a geçmiş —
-# smp-ansible#413 / platform-artifacts#163). Rol GHCR'dan 8.6.2 isteyip 404
-# almaması için burada customer-özel override ile 8.8.0'a hizalıyoruz —
-# releases/v2.14.7.yml'e (diğer 2.14.7 müşterilerini etkiler) DOKUNMADIK.
-# 8.8.0'ı Ubuntu 24.04'te izole test ettik (2026-07-31): TLS/libssl3 bağlı,
-# redis-tools'a sabit versiyon bağımlılığı, sentinel symlink durumu 8.6.2 ile
-# birebir aynı — rol tarafında hiçbir kod değişikliği gerekmiyor.
+# --- Redis versiyon override ---
+# TEST'te 8.8.0'a hizalanmıştı (releases/v2.14.7.yml'in 8.6.2 pin'i GHCR'da
+# 404 veriyordu) — PROD'da smp_version netleşince bu override'ın hâlâ
+# gerekip gerekmediğini doğrula.
 redis_version: "8.8"
 redis_patch_version: "0"
 
-# Safety: never auto-generate a missing password — fail instead.
 password_manager_allow_generate: false
 
-# --- password-manager (Vault KV) — BU MÜŞTERİDE KAPALI ---
-# Test/simülasyon kurulumu K8s/HashiCorp Vault SERVER içermiyor — password-
-# manager rolü `kubectl -n smp-secret exec vault-0 -- vault ...` çalıştırmaya
-# çalışıyor (bkz. roles/password-manager/tasks/main.yml), bu ortamda ne
-# kubectl ne de vault-0 pod'u var, bu yüzden hata veriyordu.
-# false iken playbooks/{nosql,mq,storage,sql}.yml'deki "Provision * passwords"
-# play'i TAMAMEN ATLANIR — roller zaten kendi default'larında
-# `pm_<key> | default(vault_<key>_password)` fallback'ine sahip (bkz.
-# roles/{mongodb,redis,rabbitmq}/defaults/main.yml), yani şifreler doğrudan
-# vault.yml'deki (şu an düz metin) test değerlerinden geliyor — Vault KV'ye
-# YAZILMIYOR ama servislere GERÇEKTEN UYGULANIYOR. Gerçek müşteri kurulumunda
-# (Vault kurulunca) bu flag true'ya çevrilecek, vault.yml şifreleri Vault
-# KV'ye taşınacak.
+# --- password-manager (Vault KV) — BU MÜŞTERİDE KAPALI (TEST ile aynı) ---
 password_manager_enabled: false
 
-# --- Airgap / paket kaynağı ---
-# Bu OS ailesi (Debian/Ubuntu) için GHCR vendor mirror pipeline'ı yok —
-# use_internal_mirror: true olsa da roller GHCR'a değil, roles/<servis>/
-# files/ altına gömülü .deb/tarball'lara düşüyor (bkz. ilgili install.yml'ler).
-# Harbor/registry değişkenleri (artifact_base_url, artifact_registry_*) bu
-# yüzden BİLİNÇLİ OLARAK YOK — hiçbir role runtime'da bir registry'den pull
-# etmiyor.
+# --- Airgap / paket kaynağı — TEST ile aynı (Debian/Ubuntu, GHCR mirror yok) ---
 use_internal_mirror: true
 
-# os_mirror_base / yum_mirror_base BİLİNÇLİ OLARAK YOK — BaseOS/AppStream/CRB
-# airgap mirroring Rocky'ye özel bir kavram (roles/common/tasks/os-repos.yml),
-# Ubuntu'da no-op.
+mongodb_replicaset_name: "smp-rs-atb-prod"
+mongodb_admin_user: "TODO_ATB_PROD_MONGO_ADMIN_USER"
 
-mongodb_replicaset_name: "smp-rs-atb"
-mongodb_admin_user: "TODO_MONGO_ADMIN_USER"
-
-# RabbitMQ — ATB vhost + application user
-rabbitmq_vhost: "smp_atb_test"
+rabbitmq_vhost: "smp_atb_prod"
 rabbitmq_app_user: "smartmessage"
 rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
 
 # --- TLS ---
-# Test/simülasyon ortamı — data katmanı (Redis/RabbitMQ) VE APGW (nginx)
-# ikisi de plaintext/TLS'siz (bkz. apigateway.yml nginx_tls_enabled: false).
-# Gerçek müşteri kurulumunda müşteri sertifikası netleşince değerlendirilecek.
-tls_enabled: false
+tls_enabled: false   # TODO_ATB_PROD: müşteri sertifikası netleşince değerlendir
 tls_nossl_fallback: false
-
-# --- Vault (HashiCorp) / PKI ---
-# BİLİNÇLİ OLARAK YOK: bu müşteri kurulumunda K8s/HashiCorp Vault SERVER
-# devrede değil (bkz. vault.yml üst notu) — vault_addr / vault_pki_addr /
-# vault_pki_auth_method / vault_bootstrap_ldap_enabled / vault_seed_compat_env
-# burada TANIMLANMADI, çünkü hiçbir role/playbook bunları bu kapsamda okumuyor.
 
 # --- OS ---
 timezone: "Europe/Istanbul"
-# TODO: Müşterinin kendi NTP/DNS sunucusu netleşince değiştir — şimdilik
-# test sunucularının kendi varsayılan DNS'i kullanılıyor.
-# dns_servers: []
 dns_search: ""
+# dns_servers: TODO_ATB_PROD — müşterinin PROD DNS sunucusu netleşince ekle
 
 # --- SSH / sudo ---
-# Test sunucuları (10.111.66.21-23, 2026-07-29 verildi) — SSH key DEĞİL,
-# kullanıcı/parola auth. DKB'deki thor+ed25519-key modeli BURADA YOK.
+# TEST'teki gibi SSH key değil, kullanıcı/parola auth — PROD sunucuları için
+# de aynı model geçerliyse bu şekilde kalsın, değişirse ansible_ssh_private_key_file'a geç.
 ansible_user: devops
 ansible_become: true
 ansible_become_method: sudo
@@ -142,13 +85,41 @@ redis_password:            "{{ vault_redis_password | default('changeme') }}"
 mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
 rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
 
-# Exporter TLS — tls_enabled=false ile uyumlu.
 redis_exporter_tls_enabled:    false
 mongodb_exporter_tls_enabled:  false
 rabbitmq_exporter_tls_enabled: false
 
-# SMP MTA — bu kurulum kapsamında değil.
 smp_mta_enabled: false
 
 # --- customer-docs ---
 customer_display_name: "AlternatifBank"
+customer_service_groups:
+  - name: "Data Layer"
+    items:
+      - { name: "SeaweedFS",       url: "TODO_ATB_PROD_SWFS_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",   url: "TODO_ATB_PROD_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                     template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",    template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",          template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md", template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — AlternatifBank PROD (dedicated sunucular)
+  - customers/alternatifbank-test/'teki 3-sunucu simülasyonun gerçek/dedicated
+    karşılığı — her servis kendi sunucusunda (TEST'in üst notunda zaten
+    planlanmıştı: "gerçek müşteri kurulumunda bu roller AYRI sunuculara
+    dağıtılacak").
+  - K8s / HashiCorp Vault server / Harbor registry YOK (TEST ile aynı, kalıcı
+    mimari karar — müşteriye özgü, geçici değil).
+  - password_manager_enabled: false — TEST'teki gibi, Vault KV yok.
+
+  ### Açık Maddeler (PROD kurulumu öncesi netleşmeli)
+
+  - [ ] Gerçek PROD sunucu IP'leri (mongo/rabbit/redis 3'er, seaweedfs, spark, apgw — hepsi ayrı)
+  - [ ] SSH auth modeli PROD'da da parola mı, key'e mi geçiliyor?
+  - [ ] TLS kararı (müşteri sertifikası)
+  - [ ] Spark connector PAT'i (GHCR read:packages) — TEST'te eksikti
