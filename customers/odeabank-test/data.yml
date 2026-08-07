@@ -1,0 +1,155 @@
+---
+# ============================================================================
+# Dünya Katılım Bankası — Data Layer Inventory (BASIC mode — tek VM, HA yok)
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials:   group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname standard: DKB-Y-XXXX-01  (Y = Dünya Katılım Bankası DC)
+#
+# ÖNEMLİ: DKB kurulumu deployment_mode: basic — Mongo/RabbitMQ/Redis TEK VM,
+# ReplicaSet/Cluster/Sentinel YOK (Zurich/Albaraka'nın advanced/HA modelinin
+# AKSİNE). group_vars/all/main.yml'de mongodb_replicaset_enabled,
+# rabbitmq_cluster_enabled, redis_sentinel_enabled hepsi false.
+#
+# Not: PostgreSQL kullanılmıyor (MSSQL harici müşteri sunucusu). Bu nedenle
+# Patroni DCS için etcd cluster GEREKMİYOR — etcd inventory grubu bilinçli
+# olarak burada yok.
+#
+# K8s (RKE2) ve kubernetes.yml playbook'u BU MÜŞTERİ İÇİN KULLANILMAYACAK —
+# OpenShift cluster müşteri tarafından zaten kurulu/hazır teslim edildi.
+# Bu yüzden customers/odeabank-test/ altında k8s.yml YOK (kasıtlı, unutulmuş değil).
+#
+# Usage:
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/sql.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/storage.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/bigdata.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/site.yml
+#   ansible-playbook -i customers/odeabank-test/data.yml playbooks/exporters.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd / PostgreSQL — Zurich yapı paritesi için burada TUTULUYOR ama
+    # HOST YOK (bilerek boş). DKB'de gerçek DB katmanı MSSQL (aşağıda) —
+    # Patroni DCS için etcd'ye, postgresql role'üne gerek yok. Host eklenmediği
+    # için playbooks/sql.yml'in postgresql kısmı ve etcd hiçbir zaman hiçbir
+    # şeyi hedeflemez (Ansible boş grubu otomatik atlar) — site.yml/sql.yml
+    # yine de sorunsuz çalışır. Gerçekten hiç dokunmak istemezseniz
+    # `--limit mongodb,rabbitmq,redis,mssql,seaweedfs,spark` ile de sınırlanabilir.
+    etcd:
+      hosts: {}
+
+    postgresql:
+      hosts: {}
+
+    # --- MongoDB (tek instance, basic mode — ReplicaSet YOK) ---
+    mongodb:
+      vars:
+        mongodb_admin_user: "TODO_MONGO_ADMIN_USER"   # vault-manuel-seed.md pattern: authSource=admin
+        # Zurich dersi (2026-06-16): /data/ (root disk) yerine BAŞTAN /mnt/data/
+        # set et — root disk dolup SeaweedFS/backup bozulmasın diye Zurich'te
+        # sonradan canlı migrate edilmek zorunda kalındı. Albaraka'da bu dersle
+        # baştan /mnt/data/ kullanıldı, aynısını burada da yapıyoruz.
+        # TODO: Müşteriden disk mount noktasını doğrula (df -h) — /mnt/data
+        # varsayımı OpenShift-hazırlanan VM'lerde farklı olabilir.
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        dkb-y-mong-01: { ansible_host: "10.165.41.171" }   # ST-3RDMONGODB (gerçek TEST sunucusu)
+
+    # --- RabbitMQ (tek instance, basic mode — Cluster YOK) ---
+    rabbitmq:
+      vars:
+        # Albaraka lessons-learned (ALB-DELIVERY-REPORT.md §10): RabbitMQ
+        # Erlang pin MUTLAKA v27.3.x olmalı, v28 DEĞİL — Khepri metadata store
+        # v28'de rolling-upgrade bug'ı var. group_vars/all/main.yml'de
+        # versions.erlang: "27" pinli kalmalı, bump etmeden önce kontrol et.
+        # TODO: Müşteriden disk mount noktasını doğrula.
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        # Gerçek TEST sunucusu (ST-SMMQ1) — AWS provasındaki geçici private IP
+        # (10.20.1.39, bkz. git history) ile DEĞİŞTİRİLDİ, bu artık AWS rehearsal
+        # değil gerçek DKB TEST ortamı kurulumu.
+        dkb-y-rbmq-01: { ansible_host: "10.165.20.64" }
+
+    # --- Redis (tek instance, basic mode — Sentinel YOK) ---
+    redis:
+      vars:
+        # TODO: Müşteriden disk mount noktasını doğrula.
+        redis_data_dir: /mnt/data/redis
+      hosts:
+        # Gerçek TEST sunucusu (ST-SMRDS1) — AWS provasındaki geçici private IP
+        # (10.20.1.143, bkz. git history) ile DEĞİŞTİRİLDİ, bu artık AWS
+        # rehearsal değil gerçek DKB TEST ortamı kurulumu.
+        dkb-y-rdis-01: { ansible_host: "10.165.20.68" }
+
+    # --- SeaweedFS (S3-compatible object storage, tek node) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        # TODO: Müşteriden disk mount noktasını doğrula.
+        seaweedfs_data_dir: /mnt/data/seaweedfs
+      hosts:
+        # AWS ikinci terraform apply (dvo-x-swfs-01) — ansible_host PUBLIC IP
+        # olmak zorunda çünkü ansible dışarıdan (operator makinesi) SSH atıyor.
+        # seaweedfs_distributed:false olduğu için role'ün kendi master-list
+        # templating'i (ansible_host'tan türetilen) bu node için render
+        # edilmiyor — public IP kullanımı seaweedfs'in kendi iç davranışını
+        # etkilemiyor. Cuma'dan önce gerçek müşteri sunucusu netleşince bu
+        # satır güncellenmeli/TODO_SWFS_IP'ye geri dönmeli.
+        dkb-y-swfs-01: { ansible_host: "3.71.15.166" }   # ST-SMFS1
+
+    # --- Apache Spark (tek node) ---
+    spark:
+      vars:
+        # spark cluster + TLS default'ları basic mode'da zaten kapalı
+        # (group_vars/basic.yml → spark_cluster_enabled: false) — burada
+        # tekrar yazmıyoruz, dev/zurich pattern'i: inventory override YAPMA,
+        # versions.yml pin'i (platform-artifacts) buradan gelsin.
+        spark_tls_enabled: false
+        # spark_master_host default'u hostvars[...]['ansible_host'] (bkz.
+        # roles/spark/defaults/main.yml:161-164) — ansible_host artık PUBLIC
+        # IP olduğu için (ansible SSH dışarıdan bağlanıyor), bunu override
+        # ETMEZSEK spark worker'lar ve RKE2 içindeki tüketiciler Spark
+        # master'a public IP üzerinden ulaşmaya çalışır. Ama swfs/sprk/RKE2
+        # AWS'de AYNI SUBNET'te — bu yüzden burada BİLEREK private IP'ye
+        # sabitliyoruz, RKE2 içinden erişim doğrudan/private ağdan olsun.
+        spark_master_host: "10.20.1.75"
+      hosts:
+        # AWS ikinci terraform apply (dvo-x-sprk-01) — ansible_host PUBLIC IP
+        # (SSH dışarıdan). Cuma'dan önce gerçek müşteri sunucusu netleşince
+        # bu satır güncellenmeli/TODO_SPRK_IP'ye geri dönmeli.
+        dkb-y-sprk-01: { ansible_host: "3.71.81.53" }   # ST-SMSPRK1
+
+    # --- MSSQL (harici müşteri sunucusu — Albaraka pattern) ---
+    # Ansible bu sunucuyu KURMUYOR, sadece bağlantı/exporter config'i için
+    # inventory'ye ekliyor (Albaraka'daki dbosmartmessage01 gibi).
+    # TEST ortamı: st-3rd2022 / 10.165.41.105, port 14333 (non-default —
+    # exporter DSN'i mssql_port'u doğrudan kullanıyor, bkz.
+    # roles/mssql-exporter/defaults/main.yml mssql_exporter_port_db).
+    # user: smartmessagesqluser (parola vault.yml'de — bkz. TODO orada).
+    mssql:
+      hosts:
+        dkb-y-msql-01:
+          ansible_host: "10.165.41.105"
+          mssql_port: 14333
+          mssql_hostname: "st-3rd2022"
+
+    # API Gateway moved to apigateway.yml (separate inventory file) —
+    # tek VM, HA yok (bkz. apigateway.yml, nginx_ha_enabled: false).
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        postgresql:   # host yok — Zurich yapı paritesi, no-op
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:
+        seaweedfs:
+        spark:

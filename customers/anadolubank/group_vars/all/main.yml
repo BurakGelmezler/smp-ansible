@@ -1,0 +1,134 @@
+---
+# =============================================================================
+# AnadoluBank — Global Variables (non-sensitive)  [PROD, advanced/HA]
+# =============================================================================
+# customers/anadolubank-test/'in HA (Zurich pattern) karşılığı — aynı
+# customer/customer_code, sadece env + data katmanı topolojisi farklı.
+# Hassas değerler group_vars/all/vault.yml'e girer.
+# =============================================================================
+
+env: prod
+customer: anadolubank
+customer_code: "ANB"
+deployment_mode: advanced   # PROD: Zurich gibi HA — mongo RS + rabbit cluster + redis sentinel
+
+# ⚠ K8s = OpenShift, MÜŞTERİ tarafından kuruldu (hem TEST hem PROD'da).
+manage_kubernetes: false
+
+mongodb_replicaset_enabled: true
+mongodb_replicaset_name: "smp-rs-anb-prod"
+rabbitmq_cluster_enabled: true
+redis_sentinel_enabled: true
+mongodb_admin_user: "TODO_ANB_PROD_MONGO_ADMIN_USER"
+
+smp_version: "TODO_ANB_PROD_SMP_VERSION"
+
+password_manager_allow_generate: false
+
+# --- Registry ---
+use_internal_mirror: true
+artifact_base_url:          "TODO_ANB_PROD_HARBOR_URL/smp"
+product_image_registry:     "TODO_ANB_PROD_HARBOR_URL/smp"
+component_image_registry:   "TODO_ANB_PROD_HARBOR_URL/smp"
+artifact_registry_username: "TODO_ANB_PROD_HARBOR_ROBOT_USER"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+rabbitmq_vhost: "smp_anadolubank_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- Data katmanı SQL — VARSAYIM: MSSQL mi PostgreSQL mi netleşmedi ---
+# TODO_ANB_PROD: netleşince ilgili blok kalsın, diğeri silinsin
+#   MSSQL ise:        mssql_host: "TODO_ANB_PROD_MSSQL_IP"
+#   PostgreSQL ise:    data.yml'deki postgresql/etcd gruplarına (şu an host'suz) host eklenmeli
+
+# --- TLS / PKI ---
+tls_enabled: false
+tls_nossl_fallback: false
+vault_pki_addr: "TODO_ANB_PROD_VAULT_ADDR"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+vault_bootstrap_ldap_enabled: false
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - TODO_ANB_PROD_DNS_1
+  - TODO_ANB_PROD_DNS_2
+dns_search: ""
+
+# --- SSH ---
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/anadolubank_prod_thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+postgres_exporter_tls_enabled: false
+
+smp_mta_enabled: false
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+coredns_extra_hosts: {}
+
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://TODO_ANB_PROD_APP_DOMAIN/ui/account/login" }
+  - { label: "Identity health",           url: "https://TODO_ANB_PROD_API_DOMAIN/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://TODO_ANB_PROD_API_DOMAIN/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://TODO_ANB_PROD_ROUTER_DOMAIN/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://TODO_ANB_PROD_CDN_DOMAIN/<bucket>/<key>" }
+customer_interim_test_dns_target: "TODO_ANB_PROD_CLUSTER_VIP"
+customer_interim_test_cert_provider: "TODO_ANB_PROD_CERT_PROVIDER"
+customer_interim_test_cert_expiry: "TODO_CERT_EXPIRY"
+
+# --- customer-docs (bookmarks) ---
+customer_display_name: "AnadoluBank"
+customer_cluster_vip: "TODO_ANB_PROD_CLUSTER_VIP"
+promtail_loki_host: "{{ customer_cluster_vip }}"
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "https://TODO_ANB_PROD_APP_DOMAIN/ui/account/login" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "TODO_ANB_PROD_GRAFANA_URL" }
+      - { name: "Prometheus",          url: "TODO_ANB_PROD_PROMETHEUS_URL" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "TODO_ANB_PROD_VAULT_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "TODO_ANB_PROD_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — AnadoluBank PROD (advanced/HA, İSKELET)
+  - customers/anadolubank-test/'in HA/PROD karşılığı.
+  - K8s: OpenShift — müşteri tarafından zaten kurulu, RKE2/kubernetes.yml KULLANILMIYOR.
+  - Data katmanı SQL teknolojisi (MSSQL/PostgreSQL) HÂLÂ BELİRSİZ.
+
+  ### Açık Maddeler (PROD kurulumu öncesi netleşmeli)
+
+  - [ ] Gerçek PROD sunucu IP'leri (3'er node data katmanı + APGW)
+  - [ ] Data katmanı SQL teknolojisi (MSSQL/PostgreSQL/yok)
+  - [ ] Müşteri erişimi + domain + VPN
+  - [ ] SMP versiyonu (smp_version)

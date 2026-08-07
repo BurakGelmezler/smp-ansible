@@ -1,0 +1,108 @@
+---
+# ============================================================================
+# Hayat Emeklilik — Data Layer Inventory  [PROD, advanced/HA, RHEL 9.x]
+# ============================================================================
+# Tek ortam: PROD (ayrı bir TEST kurulumu yok). Gerçek IP'ler ve SQL
+# teknolojisi (MSSQL/PostgreSQL) müşteri erişimi/mimari bilgisi gelince
+# TODO_HEM_* yerlerine doldurulacak (bkz. README.md).
+#
+# Usage (erişim + IP'ler gelince):
+#   ansible-playbook -i customers/hayatemeklilik/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/hayatemeklilik/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/hayatemeklilik/data.yml playbooks/exporters.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd / PostgreSQL — SQL teknolojisi netleşmedi, host YOK.
+    # PostgreSQL ise buraya host eklenir; MSSQL ise aşağıdaki mssql grubu
+    # kullanılır (ikisi birden değil).
+    etcd:
+      hosts: {}
+
+    postgresql:
+      hosts: {}
+
+    # --- MongoDB ReplicaSet (3 node, HA) ---
+    mongodb:
+      vars:
+        mongodb_replicaset_name: "smp-rs-hem-prod"
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        hem-y-mong-01: { ansible_host: TODO_HEM_MONGO_IP_1, mongodb_role: primary }
+        hem-y-mong-02: { ansible_host: TODO_HEM_MONGO_IP_2, mongodb_role: secondary }
+        hem-y-mong-03: { ansible_host: TODO_HEM_MONGO_IP_3, mongodb_role: secondary }
+
+    # --- RabbitMQ Cluster (3 node, HA) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_name: "smp-rmq-hem-prod"
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        hem-y-rbmq-01: { ansible_host: TODO_HEM_RBMQ_IP_1, rabbitmq_role: disc }
+        hem-y-rbmq-02: { ansible_host: TODO_HEM_RBMQ_IP_2, rabbitmq_role: disc }
+        hem-y-rbmq-03: { ansible_host: TODO_HEM_RBMQ_IP_3, rabbitmq_role: disc }
+
+    # --- Redis Sentinel (3 node, HA) ---
+    redis:
+      vars:
+        redis_data_dir: /mnt/data/redis
+      children:
+        redis_master:
+          hosts:
+            hem-y-rdis-01:
+              ansible_host: TODO_HEM_REDIS_IP_1
+              redis_role: master
+        redis_slave:
+          hosts:
+            hem-y-rdis-02:
+              ansible_host: TODO_HEM_REDIS_IP_2
+              redis_role: slave
+              redis_master_host: TODO_HEM_REDIS_IP_1
+            hem-y-rdis-03:
+              ansible_host: TODO_HEM_REDIS_IP_3
+              redis_role: slave
+              redis_master_host: TODO_HEM_REDIS_IP_1
+        redis_sentinel:
+          hosts:
+            hem-y-rdis-01:
+            hem-y-rdis-02:
+            hem-y-rdis-03:
+
+    # --- SeaweedFS (S3-compatible, single-node — VARSAYIM) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs
+      hosts:
+        hem-y-swfs-01: { ansible_host: TODO_HEM_SWFS_IP }
+
+    # --- Apache Spark (single-node — VARSAYIM) ---
+    spark:
+      vars:
+        spark_tls_enabled: false
+      hosts:
+        hem-y-sprk-01: { ansible_host: TODO_HEM_SPARK_IP }
+
+    # --- MSSQL: TODO_HEM — SQL teknolojisi MSSQL ise bu grup kullanılır,
+    # PostgreSQL ise silinip yukarıdaki postgresql grubuna host eklenir.
+    mssql:
+      hosts:
+        hem-y-msql-01:
+          ansible_host: "TODO_HEM_MSSQL_IP"
+          mssql_port: "TODO_HEM_MSSQL_PORT"
+          mssql_hostname: "TODO_HEM_MSSQL_HOSTNAME"
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        postgresql:   # host yok — SQL teknolojisi netleşene kadar no-op
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:
+        seaweedfs:
+        spark:

@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# AlternatifBank — API Gateway Inventory (Nginx, TEK NODE — HA yok)
+# =============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials: group_vars/all/vault.yml (ansible-vault)
+#
+# Hostname: ATB-Y-APGW-01 (tek sunucu — test/simülasyon, 3. test sunucusu
+# aynı zamanda mongo/rabbit/redis node'u da barındırıyor, bkz. data.yml notu).
+#
+# Usage:
+#   ansible-playbook -i customers/alternatifbank-test/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  children:
+    apigateway:
+      vars:
+        # Tek sunucu — advanced mode'un genel HA eğilimine rağmen keepalived
+        # anlamsız (2. node yok, VIP failover olmaz). DKB/Albaraka pattern'i.
+        nginx_ha_enabled: false
+        edge_security_enabled: true
+        nginx_tls_use_vault_agent: false
+        nginx_tls_enabled: false   # test/simülasyon — TODO: gerçek kurulumda değerlendirilecek
+
+        # --- CDN (Zurich pattern) — SeaweedFS zaten data.yml'de var (atb-y-swfs-01,
+        # 10.111.66.21) ama şu ana kadar buradan bir route/vhost yoktu.
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "TODO_ATB_CDN_DOMAIN"
+
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # TODO: Test amaçlı gerçek upstream hedefi netleşince doldur (data
+        # katmanı servislerine mi, yoksa ayrı bir backend'e mi proxy edilecek).
+        nginx_upstreams: []
+
+        # --- Virtual hosts ---
+        # TODO_ATB: gerçek domain netleşince server_name'leri doldur, upstream
+        # netleşince proxy_pass hedeflerini yukarıdaki nginx_upstreams'e bağla.
+        nginx_vhosts:
+          - server_name: "{{ nginx_cdn_host }}"
+            listen_both: false   # nginx_tls_enabled: false — sadece HTTP
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass: "http://10.111.66.21:8333"   # SeaweedFS S3 (atb-y-swfs-01) direkt IP:port — dynamic upstream henüz yok
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
+      hosts:
+        atb-y-apgw-01: { ansible_host: "10.111.66.23" }

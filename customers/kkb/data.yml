@@ -1,0 +1,86 @@
+---
+# ============================================================================
+# KKB (Kredi Kayıt Bürosu) — Data Layer Inventory (İSKELET, basic-mode VARSAYIM)
+# ============================================================================
+# Gerçek IP'ler ve SQL teknolojisi (MSSQL/PostgreSQL) müşteri erişimi/mimari
+# bilgisi gelince TODO_KKB_* yerlerine doldurulacak (bkz. README.md).
+#
+# Usage (erişim + IP'ler gelince):
+#   ansible-playbook -i customers/kkb/data.yml playbooks/nosql.yml
+#   ansible-playbook -i customers/kkb/data.yml playbooks/mq.yml
+#   ansible-playbook -i customers/kkb/data.yml playbooks/exporters.yml
+# ============================================================================
+
+all:
+  children:
+
+    # --- etcd / PostgreSQL — SQL teknolojisi netleşmedi, host YOK.
+    # PostgreSQL ise buraya host eklenir; MSSQL ise aşağıdaki mssql grubu
+    # kullanılır (ikisi birden değil).
+    etcd:
+      hosts: {}
+
+    postgresql:
+      hosts: {}
+
+    # --- MongoDB (single-node / standalone — VARSAYIM) ---
+    mongodb:
+      vars:
+        mongodb_replicaset_enabled: false
+        mongodb_admin_user: "TODO_KKB_MONGO_ADMIN_USER"
+        mongodb_data_dir: /mnt/data/mongodb
+      hosts:
+        kkb-y-mong-01: { ansible_host: TODO_KKB_MONGO_IP, mongodb_role: standalone }
+
+    # --- RabbitMQ (single-node — VARSAYIM) ---
+    rabbitmq:
+      vars:
+        rabbitmq_cluster_enabled: false
+        rabbitmq_data_dir: /mnt/data/rabbitmq
+      hosts:
+        kkb-y-rbmq-01: { ansible_host: TODO_KKB_RMQ_IP, rabbitmq_role: standalone }
+
+    # --- Redis (single-node master — VARSAYIM) ---
+    redis:
+      vars:
+        redis_sentinel_enabled: false
+        redis_data_dir: /mnt/data/redis
+      hosts:
+        kkb-y-rds-01: { ansible_host: TODO_KKB_REDIS_IP, redis_role: master }
+
+    # --- SeaweedFS (S3-compatible, single-node — VARSAYIM) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs
+      hosts:
+        kkb-y-swfs-01: { ansible_host: TODO_KKB_SWFS_IP }
+
+    # --- Apache Spark (single-node — VARSAYIM) ---
+    spark:
+      vars:
+        spark_tls_enabled: false
+      hosts:
+        kkb-y-sprk-01: { ansible_host: TODO_KKB_SPARK_IP }
+
+    # --- MSSQL: TODO_KKB — SQL teknolojisi MSSQL ise bu grup kullanılır,
+    # PostgreSQL ise silinip yukarıdaki postgresql grubuna host eklenir.
+    mssql:
+      hosts:
+        kkb-y-msql-01:
+          ansible_host: "TODO_KKB_MSSQL_IP"
+          mssql_port: "TODO_KKB_MSSQL_PORT"
+          mssql_hostname: "TODO_KKB_MSSQL_HOSTNAME"
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        postgresql:   # host yok — SQL teknolojisi netleşene kadar no-op
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:
+        seaweedfs:
+        spark:

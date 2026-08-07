@@ -1,0 +1,172 @@
+---
+# =============================================================================
+# Dünya Katılım Bankası (DKB) — Global Variables (non-sensitive)
+# =============================================================================
+# İSKELET (2026-07-30) — gerçek değerler müşteri erişimi/bilgisi gelince
+# TODO_DKB_* yerlerine doldurulacak. Hassas değerler (parola/token) buraya DEĞİL,
+# group_vars/all/vault.yml'e (ansible-vault ile şifreli) girer.
+#
+# smp-helm karşılığı: customers/dunyakatilim/ — oradaki README'nin TODO_DKB_*
+# listesiyle SENKRON tut (değişiklikte iki tarafı da güncelle).
+# =============================================================================
+
+env: test                       # DKB ilk kurulum = TEST (prod sonra ayrı env)
+customer: dunyakatilim
+customer_code: "DKB"            # 3-harf kod — hostname + doc dosya adları için
+deployment_mode: basic          # ⚠ single-node data layer (RS/Cluster/Sentinel YOK)
+
+# ⚠ K8s = OpenShift, MÜŞTERİ tarafından kuruldu. RKE2/kube-vip/Rancher/Longhorn
+# BU MÜŞTERİDE ÇALIŞTIRILMAZ. Ops akışı "sre podu" (smp-sre chart) üzerinden
+# cluster İÇİNDEN — dışarıdan SSH/kubeconfig YOK.
+manage_kubernetes: false
+
+smp_version: "2.15.9"           # TODO_DKB: kurulum sürümünü müşteriyle netleştir
+
+# Safety: eksik parolayı asla otomatik üretme — fail et.
+password_manager_allow_generate: false
+
+# --- Registry: müşteri Harbor pull-through proxy'si (GHCR PAT değil) ---
+use_internal_mirror: true
+artifact_base_url:          "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+product_image_registry:     "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+component_image_registry:   "harbor.dunyakatilim.local/smartmessage_proxy/smartmessage"
+artifact_registry_username: "TODO_DKB_HARBOR_ROBOT_USER"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+# --- Basic mode: TEK NODE data layer (HA kapalı) ---
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+mongodb_replicaset_enabled: false
+mongodb_admin_user: "TODO_DKB_MONGO_ADMIN_USER"   # authSource=admin
+
+# RabbitMQ — DKB vhost + application user
+rabbitmq_vhost: "smp_dunyakatilim_test"           # TODO_DKB: müşteriyle netleştir
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- MSSQL (harici sunucu — SmartMessage yönetmez) ---
+mssql_host: "10.165.41.105"     # smp-helm README'den; TODO_DKB: müşteri doğrula
+# mssql_ag_listener: TODO_DKB   # AlwaysOn AG varsa listener; basic'te tek sunucu olabilir
+
+# --- TLS / PKI (ilk aşama kapalı; Vault PKI kurulunca tls_enabled: true) ---
+tls_enabled: false
+tls_nossl_fallback: false
+vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
+
+# --- DNS / domain (TODO — müşteri verecek) ---
+# smp-{api,app,r,cdn}-test.dunyakatilim.com.tr
+smp_domain: "TODO_DKB_DOMAIN"
+smp_domain_internal: "TODO_DKB_DOMAIN_INTERNAL"
+
+# --- Elasticsearch (harici/in-cluster — TODO müsteri) ---
+es_host: "TODO_DKB_ES_HOST"
+es_port: "TODO_DKB_ES_PORT"
+es_user: "TODO_DKB_ES_USER"
+# smp_internal_subnet: "TODO_DKB_INTERNAL_SUBNET"
+# smp_vpn_egress_ip:  "TODO_DKB_VPN_EGRESS_IP"
+
+# --- Vault — Shamir unseal (AWS KMS yok, airgap/on-prem) ---
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+vault_bootstrap_ldap_enabled: false   # TODO_DKB: müşterinin kendi IdP'si varsa doğrula
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+dns_servers:
+  - TODO_DKB_DNS_1
+  - TODO_DKB_DNS_2
+dns_search: ""
+
+# --- SSH ---
+ansible_user: thor                    # vm-bootstrap.yml ile oluşturulur
+ansible_ssh_private_key_file: "~/.ssh/dunyakatilim_thor"   # TODO_DKB: gerçek key adını doğrula
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"
+# postgresql_admin_password — Zurich yapı paritesi, data.yml'de postgresql
+# host içermediği için role hiç çalışmıyor, bu mapping fiilen no-op.
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+
+# Exporter TLS — tls_enabled=false ile uyumlu.
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+postgres_exporter_tls_enabled: false   # postgresql hiç kurulmuyor, no-op — Zurich parite
+
+# SMP MTA — ilk aşamada aktif değil.
+smp_mta_enabled: false
+
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"   # GitLab yok, Harbor token aynı görevi görür
+
+# --- CoreDNS hosts plugin ---
+# OpenShift'te Route/Ingress kendi DNS entegrasyonuna sahip olabilir —
+# RKE2/coredns_extra_hosts deseni burada uymayabilir, netleşince doğrula.
+coredns_extra_hosts: {}
+
+# --- Interim test domain (Zurich §8.0 pattern) ---
+# TODO_DKB: smp_domain netleşince gerçek test URL'leriyle doldur.
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://TODO_DKB_APP_DOMAIN/ui/account/login" }
+  - { label: "Identity health",           url: "https://TODO_DKB_API_DOMAIN/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://TODO_DKB_API_DOMAIN/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://TODO_DKB_ROUTER_DOMAIN/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://TODO_DKB_CDN_DOMAIN/<bucket>/<key>" }
+customer_interim_test_dns_target: "TODO_DKB_CLUSTER_VIP"
+customer_interim_test_cert_provider: "Vault-agent self-signed placeholder (gerçek müşteri sertifikası TODO)"
+customer_interim_test_cert_expiry: "TODO_CERT_EXPIRY"
+
+# --- customer-docs (bookmarks) ---
+customer_display_name: "Dünya Katılım Bankası"
+customer_cluster_vip: "TODO_DKB_CLUSTER_VIP"
+promtail_loki_host: "{{ customer_cluster_vip }}"   # Zurich pattern: cluster Loki NodePort promtail push hedefi
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "https://TODO_DKB_APP_DOMAIN/ui/account/login" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "TODO_DKB_GRAFANA_URL" }
+      - { name: "Prometheus",          url: "TODO_DKB_PROMETHEUS_URL" }
+      - { name: "Kibana",              url: "TODO_DKB_KIBANA_URL" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "TODO_DKB_VAULT_URL" }
+  - name: "Ingress"
+    items:
+      - { name: "HAProxy Stats",       url: "TODO_DKB_HAPROXY_STATS_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "TODO_DKB_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — Dünya Katılım Bankası (İSKELET, henüz bağlanılmadı)
+  - K8s: OpenShift — müşteri tarafından kurulu, RKE2/kubernetes.yml
+    KULLANILMIYOR (manage_kubernetes: false).
+  - PostgreSQL yok → etcd yok (MSSQL harici sunucuda).
+  - Vault unseal: Shamir — AWS KMS yok.
+  - Ansible playbook'ları bir "sre podu" üzerinden, OpenShift cluster
+    İÇİNDEN çalıştırılacak.
+
+  ### Açık Maddeler (kurulum öncesi netleşmeli)
+
+  - [ ] Müşteri erişimi (VPN + oc login / sre pod) — docs/DKB-ACCESS.md
+  - [ ] TODO_DKB_* değerleri (bu dosya + smp-helm karşılığı, README.md'deki
+        senkron listesi) — envanter ayrıca verilecek
+  - [ ] Vault Helm chart'ının OpenShift'e deploy'u — henüz yapılmadı
+  - [ ] SMP versiyonu (smp_version) — hangi sürümle kurulacak

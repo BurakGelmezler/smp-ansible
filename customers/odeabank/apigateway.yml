@@ -1,0 +1,140 @@
+---
+# ============================================================================
+# Dünya Katılım Bankası — API Gateway Inventory  [PROD, Nginx + Keepalived HA]
+# ============================================================================
+# Common config: group_vars/all/main.yml
+# Credentials: group_vars/all/vault.yml (ansible-vault)
+#
+# PROD — customers/odeabank-test/apigateway.yml'in HA karşılığı (Zurich
+# pattern: 2-node keepalived). TEST'te tek VM'di (nginx_ha_enabled: false);
+# PROD'da VIP failover için 2. node ekleniyor.
+#
+# Usage (host/domain gelince):
+#   ansible-playbook -i customers/odeabank/apigateway.yml playbooks/apigateway.yml
+# ============================================================================
+
+all:
+  children:
+    apigateway:
+      vars:
+        nginx_ha_enabled: true
+        nginx_vip: "TODO_DKB_PROD_APGW_VIP"
+        nginx_vip_interface: "TODO_DKB_PROD_APGW_NIC"   # örn. ens33 — sunucular netleşince doğrula
+
+        edge_security_enabled: true
+
+        nginx_tls_use_vault_agent: true
+        vault_agent_host_certs: [apgw]
+        nginx_tls_cert: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server.crt"
+        nginx_tls_key: "{{ nginx_ssl_dir | default('/etc/nginx/ssl') }}/server.key"
+
+        # --- CDN ---
+        nginx_cdn_enabled: true
+        nginx_cdn_host: "smp-cdn.dunyakatilim.com.tr"   # TEST'teki "-test." prefix'i PROD'da düşürüldü (Zurich pattern)
+
+        nginx_proxy_cache_enabled: true
+        nginx_proxy_cache_path: "/var/cache/nginx/cdn"
+        nginx_proxy_cache_zone: "cdn_cache"
+        nginx_proxy_cache_keys_size: "20m"
+        nginx_proxy_cache_max_size: "10g"
+        nginx_proxy_cache_inactive: "365d"
+
+        # --- Upstream backends (OpenShift cluster'ın verdiği VIP) ---
+        nginx_upstreams:
+          - name: dkb-https
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_DKB_PROD_CLUSTER_VIP", port: 443 }
+            lb_method: ""
+            keepalive: 32
+            tls: true
+          - name: dkb-http
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_DKB_PROD_CLUSTER_VIP", port: 80 }
+            lb_method: ""
+            keepalive: 32
+            tls: false
+
+        # --- Stream proxy (SMTP) ---
+        nginx_stream_enabled: true
+        nginx_stream_proxies:
+          - name: smtp
+            listen_port: "{{ smp_apgw_listen_ports.smtp }}"
+            tls: false
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_DKB_PROD_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.smtp }}" }
+          - name: smtps
+            listen_port: "{{ smp_apgw_listen_ports.smtps }}"
+            tls: true
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_DKB_PROD_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.smtps }}" }
+          - name: smtp-submission
+            listen_port: "{{ smp_apgw_listen_ports.submission }}"
+            tls: false
+            dynamic_resolve: true
+            servers:
+              - { host: "TODO_DKB_PROD_CLUSTER_VIP", port: "{{ smp_k8s_nodeports.submission }}" }
+
+        # --- Virtual hosts (Zurich pattern — "-test." prefix'i düşürüldü) ---
+        nginx_vhosts:
+          - server_name: "smp-api.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "4096m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_DKB_PROD_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          - server_name: "smp-app.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_DKB_PROD_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          - server_name: "smp-r.dunyakatilim.com.tr"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cors: true
+            cors_origin: "*"
+            client_max_body_size: "100m"
+            locations:
+              - path: /health
+                return: "200 'OK'"
+              - path: /
+                proxy_pass_dynamic: "https://TODO_DKB_PROD_CLUSTER_VIP:443"
+                proxy_ssl: true
+
+          - server_name: "{{ nginx_cdn_host }}"
+            ssl_cert: "{{ nginx_tls_cert }}"
+            ssl_key: "{{ nginx_tls_key }}"
+            listen_both: true
+            cdn: true
+            cors: true
+            cors_origin: "*"
+            cors_methods: "GET,HEAD,OPTIONS"
+            locations:
+              - path: /
+                proxy_pass_dynamic: "http://TODO_DKB_PROD_CLUSTER_VIP:80"
+                cdn_cache: true
+                cdn_cache_ttl: "365d"
+      hosts:
+        dkb-y-apgw-01: { ansible_host: "TODO_DKB_PROD_APGW_IP_1" }
+        dkb-y-apgw-02: { ansible_host: "TODO_DKB_PROD_APGW_IP_2" }

@@ -1,0 +1,49 @@
+# Stage 3 part 3: runtime Vault lookups override vault.yml plaintext.
+#
+# Bu dosya vault.yml'den SONRA yüklenir (alfabetik: m < v < z), dolayısıyla
+# aşağıdaki lookup'lar vault.yml plaintext değerlerini override eder.
+#
+# Vault canonical path: smp/data_layer/<key>
+#
+# ÖNEMLİ: DKB'de Vault henüz deploy edilmedi. Vault deploy + init + unseal
+# tamamlanınca aşağıdaki satırları uncomment et ve vault_pki_addr →
+# main.yml'de gerçek adresi (cluster-içi service DNS, sre-podu-içeriden
+# çalıştırma modeli için "http://vault.smp-secret.svc.cluster.local:8200"
+# olmalı — main.yml'de zaten bu şekilde set edildi) doğrula.
+#
+# Şu an vault.yml plaintext değerleri geçerlidir.
+
+# vault_root_token ve vault_unseal_keys BURAYA GELMEMELİ — vault.yml'de
+# plaintext kalmak zorunda (token'ı okumak için token'a ihtiyaç var).
+
+# --- PostgreSQL yok (DKB MSSQL kullanıyor) — sql_admin/sql_default vb.
+# data_layer path'leri gerçek smartmessage-prod Vault'unda (vault-0, 2026-08-07
+# doğrulandı) mevcut ama DKB'de postgresql hiç kurulmadığı için buraya
+# bilerek eklenmedi.
+
+# --- Data layer service passwords (Vault deploy sonrası aktif et) ---
+# Path'ler gerçek smartmessage-prod Vault'undan (vault-0 kv list smp/data_layer/)
+# doğrulandı — data_layer/{redis_default, mongo_default, rabbit_default} birebir var.
+# vault_redis_password:           "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/redis_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# vault_mongodb_admin_password:   "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/mongo_default',  url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+# Zurich/dev/uat/prod-dl pattern'i — bu path playbooks/vault-seed-hierarchy.yml'de
+# var_name: vault_smp_rmq_smartmessage_password ile seed ediliyor (rabbit_admin
+# DEĞİL); main.yml'deki rabbitmq_default_pass mapping'i hâlâ vault_rabbitmq_admin_password
+# okuyor (vault.yml plaintext) — bu 4 ortamda (Zurich/UAT/Albaraka/DKB) hepsinde
+# aynı, önceden var olan bir tutarsızlık, burada DEĞİŞTİRİLMEDİ (kapsam dışı).
+# vault_rabbitmq_default_pass:    "{{ lookup('community.hashi_vault.vault_kv2_get', 'data_layer/rabbit_default', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.password }}"
+
+# --- MSSQL ---
+# ÖNEMLİ: `admin_ui/mssql_default` (önceki hali, Albaraka'dan kopyalanmıştı)
+# GERÇEK BİR VAULT PATH'İ DEĞİL — playbooks/vault-seed-hierarchy.yml'de böyle
+# bir seed girdisi yok (sadece admin_ui/mssql_fortify_sa var, o da Fortify SCA
+# aracının kendi kullanıcısı, gerçek üretim SA parolasıyla ilgisiz). vault-0
+# pod'unda `vault kv list smp/data_layer/` ve `smp/admin_ui/` içinde mssql_*
+# adında hiçbir key yok — MSSQL harici/müşteri-yönetimli sunucu olduğu için
+# hiyerarşi playbook'u onu hiç seed etmiyor. Gerçek SA parolası şu an SADECE
+# vault.yml plaintext'te (vault_mssql_sa_password) yaşıyor ve öyle kalacak —
+# ileride gerçek bir data_layer/mssql_default path'i seed edilirse (playbook'a
+# eklenmesi gerekir) buraya karşılığı eklenebilir.
+
+# --- Infrastructure (Vault deploy sonrası aktif et) ---
+# vault_artifact_registry_password: "{{ lookup('community.hashi_vault.vault_kv2_get', 'infrastructure/harbor_robot_token', url=vault_addr, token=vault_root_token, engine_mount_point='smp').secret.token }}"

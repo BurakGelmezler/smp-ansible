@@ -1,0 +1,272 @@
+---
+# =============================================================================
+# Dünya Katılım Bankası — Global Variables (non-sensitive)
+# =============================================================================
+# Sensitive values (passwords, tokens) live in vault.yml (ansible-vault encrypted)
+#
+# Bu dosya Albaraka Katılım Bankası'nın main.yml'i temel alınarak oluşturuldu
+# (aynı airgap + MSSQL profili) — ama önemli mimari farklar var:
+#   - K8s: OpenShift, müşteri tarafından ZATEN kurulu/hazır. RKE2 rolü /
+#     k8s.yml BU MÜŞTERİ İÇİN KULLANILMAYACAK.
+#   - API Gateway: Albaraka'nın K8s-içi HAProxy modeli DEĞİL — VM-tabanlı
+#     Nginx modeli (müşteri APGW sunucusu verecek) — ama TEK VM, Zurich'in
+#     2-node keepalived HA çifti DEĞİL (bkz. apigateway.yml nginx_ha_enabled).
+#   - Deployment mode: BASIC, Albaraka/Zurich'in advanced/HA modelinin
+#     AKSİNE — data katmanı (Mongo/RabbitMQ/Redis) + SeaweedFS + Spark +
+#     APGW hepsi TEK VM, ReplicaSet/Cluster/Sentinel YOK.
+# =============================================================================
+
+env: test
+customer: odb
+customer_code: "ODB"   # 3-letter code for hostnames + doc filenames
+deployment_mode: basic
+
+# Basic mode'da bu üçü zaten group_vars/basic.yml'de false — burada
+# EXPLICIT olarak da false yazıyoruz (Albaraka'nın advanced main.yml'inden
+# kopyalanırken yanlışlıkla true kalmasın diye, okuyan biri de tek bakışta
+# görsün): tek VM'lerde ReplicaSet/Cluster/Sentinel kurulmaya ÇALIŞILMAMALI.
+mongodb_replicaset_enabled: false
+rabbitmq_cluster_enabled: false
+redis_sentinel_enabled: false
+
+# SMP versiyonu — TODO: hangi sürüm ile kurulacağı netleşince güncelle
+# (Albaraka 2.14.5 ile kurulmuştu; Cuma kurulumunda daha güncel bir sürüm
+# kullanılabilir, ürün ekibiyle teyit et).
+smp_version: "2.15.10"
+
+# Safety: never auto-generate a missing password — fail instead.
+# (Albaraka dersi: password_manager_allow_generate=false, elle doldurmayı
+# zorunlu kılıyor — TODO'ları unutup boş/random secret ile kuruluma
+# girmeyi engeller.)
+password_manager_allow_generate: false
+
+# --- Offline registry (Harbor) ---
+# Airgap kurulum — tüm container image'lar ve artifact'lar DKB'nin kendi
+# Harbor'ından çekilecek (Albaraka pattern).
+# bundle: customer-push-to-harbor.sh ile Harbor'a push edilmiş olmalı.
+use_internal_mirror: true
+artifact_base_url:          "TODO_HARBOR_URL/smp"
+product_image_registry:     "TODO_HARBOR_URL/smp"
+component_image_registry:   "TODO_HARBOR_URL/smp"
+artifact_registry_username: "robot$smp-pull"
+artifact_registry_password: "{{ vault_artifact_registry_password }}"
+
+# Yum mirror — airgap ortamda internet yok; RPM'ler müşteri yum sunucusundan.
+yum_mirror_base: "TODO_YUM_MIRROR_URL"
+os_mirror_base:  "TODO_OS_MIRROR_URL"
+
+mongodb_replicaset_name: "rs0"
+mongodb_admin_user: "TODO_MONGO_ADMIN_USER"
+
+# RabbitMQ — DKB vhost + application user
+rabbitmq_vhost: "smp_odb_prod"
+rabbitmq_app_user: "smartmessage"
+rabbitmq_app_password: "{{ vault_smp_rmq_smartmessage_password }}"
+
+# --- TLS / PKI ---
+# DÜZELTME (Zurich gerçek geçmişine bakıldı, commit 005e2e2): bu global flag
+# SADECE data katmanını (Redis/RabbitMQ) etkiliyor, bilerek KALICI olarak
+# false — müşteri ek maliyet istemediği için data katmanı hep plaintext
+# kalacak (redis/rabbitmq rolleri bunu doğru miras alıyor).
+#
+# APGW (nginx) İSE BU FLAG'DEN BAĞIMSIZ — roles/nginx/defaults/main.yml'de
+# nginx_tls_enabled kendi başına true, apigateway.yml'de ayrıca
+# nginx_tls_use_vault_agent: true set edildi. APGW'nin TLS'i gerçek müşteri
+# sertifikasını BEKLEMİYOR: vault-agent flag'i açılıp playbook çalıştığında
+# kendi self-signed placeholder sertifikasını Vault'a yazıp ~30s'de HTTPS'i
+# ayağa kaldırıyor; gerçek sertifika geldiğinde sadece `vault kv put
+# smp/certificates/apgw_tls @cert.pem` yapılıyor — ansible re-run/nginx
+# restart YOK. Asıl blocker: Vault'un DKB'de deploy+unseal edilmiş olması
+# (bkz. §Açık Maddeler) — "gerçek sertifika" değil.
+tls_enabled: false
+tls_nossl_fallback: false
+
+# Vault — Shamir unseal (AWS KMS yok, airgap/on-prem — Albaraka pattern).
+# vault_pki_addr BURADA CLUSTER-İÇİ SERVICE DNS kullanıyor çünkü ansible
+# playbook'ları "sre podu" üzerinden (OpenShift cluster İÇİNDEN) çalışacak
+# — dışarıdan NodePort ile bağlanma senaryosu DEĞİL. (Bu noktada iki farklı
+# konvansiyon görüldü: bazı eski customer main.yml'lerinde dışarıdan NodePort
+# adresi kullanılmış — DKB'de sre-podu-içeriden modeli net olduğu için
+# cluster-DNS adresi doğru seçim.)
+vault_pki_addr: "http://vault.smp-secret.svc.cluster.local:8200"
+vault_addr: "{{ vault_pki_addr }}"
+vault_pki_auth_method: "approle"
+
+# DKB'nin kendi IdP'si var (Grafana AD/LDAP de bu yüzden devre dışı — bkz.
+# smp-helm customers/dkb/values/kube-prometheus.yaml) — Vault'ta da AD/LDAP
+# auth method kurulmayacak, vault_bootstrap_ad_* değişkenleri gerekmiyor.
+vault_bootstrap_ldap_enabled: false
+
+# --- Interim test domain (Zurich §8.0 pattern) ---
+# DKB test ortamı zaten kendi gerçek test domain'leriyle kuruldu
+# (apigateway.yml → smp-{api,app,r,cdn}-test.dunyakatilim.com.tr) — Zurich'teki
+# gibi geçici bir aka.sm wildcard'a gerek yok, o yüzden burada sadece
+# doğrulama/bookmark amaçlı bir liste tutuluyor.
+customer_interim_test_urls:
+  - { label: "Platform UI (login)",       url: "https://smp-app-test.dunyakatilim.com.tr/ui/account/login" }
+  - { label: "Identity health",           url: "https://smp-api-test.dunyakatilim.com.tr/identity/utility/authMethods" }
+  - { label: "REST API (Swagger)",        url: "https://smp-api-test.dunyakatilim.com.tr/common/swagger/index.html" }
+  - { label: "Tracking / Router",         url: "https://smp-r-test.dunyakatilim.com.tr/<short-id>" }
+  - { label: "CDN / Media (SeaweedFS S3)", url: "https://smp-cdn-test.dunyakatilim.com.tr/<bucket>/<key>" }
+customer_interim_test_dns_target: "TODO_CLUSTER_VIP"   # apigateway.yml nginx_upstreams ile aynı TODO
+customer_interim_test_cert_provider: "Vault-agent self-signed placeholder (gerçek müşteri sertifikası TODO)"
+customer_interim_test_cert_expiry: "TODO_CERT_EXPIRY"
+
+# vault-seed-hierarchy.yml Step 4c — compat env-prefixed path:
+# smp/dkb/Dkb_<Tech>_<Config> (env: prod olsa da burada customer_code
+# DEĞİL customer değişkeni kullanılmalı — Albaraka'da bu "naming trap"
+# olarak not edilmişti: env yerine customer adı kullanılıyor, dikkat).
+vault_seed_compat_env: "dkb"
+
+# --- OS ---
+timezone: "Europe/Istanbul"
+# TODO: Müşteri DNS IP'lerini al
+dns_servers:
+  - TODO_DNS_1
+  - TODO_DNS_2
+dns_search: ""
+
+# --- SSH ---
+# thor user: vm-bootstrap.yml ile oluşturulur.
+ansible_user: thor
+ansible_ssh_private_key_file: "~/.ssh/awstest-thor"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
+ansible_become: true
+ansible_become_method: sudo
+
+# --- Firewall ---
+firewall_enabled: true
+
+# --- Vault password mappings (role-side var → vault.yml) ---
+redis_password:            "{{ vault_redis_password | default('changeme') }}"
+mongodb_admin_password:    "{{ vault_mongodb_admin_password | default('changeme') }}"
+rabbitmq_default_pass:     "{{ vault_rabbitmq_admin_password | default('changeme') }}"
+mssql_sa_password:         "{{ vault_mssql_sa_password | default('changeme') }}"
+# postgresql_admin_password — Zurich yapı paritesi, data.yml'de postgresql
+# grubu host içermediği için role hiç çalışmıyor, bu mapping fiilen no-op.
+postgresql_admin_password: "{{ vault_postgresql_admin_password | default('changeme') }}"
+
+# Exporter TLS — tls_enabled=false ile uyumlu.
+redis_exporter_tls_enabled:    false
+mongodb_exporter_tls_enabled:  false
+rabbitmq_exporter_tls_enabled: false
+mssql_exporter_tls_enabled:    false
+postgres_exporter_tls_enabled: false   # postgresql hiç kurulmuyor, no-op — Zurich parite
+
+# SMP MTA — ilk aşamada aktif değil.
+smp_mta_enabled: false
+
+# GitHub PAT (legacy var adı; bu envde Harbor kullanılıyor)
+gitlab_deploy_token: "{{ vault_artifact_registry_password }}"
+
+# --- CoreDNS hosts plugin ---
+# Airgap ortamda cluster içi DNS, servis FQDN'lerini gerçek endpoint'lere
+# çözmeli. OpenShift'te bu muhtemelen farklı ele alınır (Route/Ingress
+# controller kendi DNS entegrasyonuna sahip olabilir) — RKE2/coredns_extra_hosts
+# deseni OpenShift'e uymayabilir, netleşince doğrula.
+coredns_extra_hosts: {}
+
+# --- K8s ---
+# BİLİNÇLİ OLARAK YOK: rke2_* değişkenleri, rke2_vip_address vb. burada
+# tanımlı DEĞİL çünkü RKE2 kurulumu bu müşteri için yapılmayacak (OpenShift
+# zaten hazır, müşteri tarafından yönetiliyor).
+
+# --- ÖNEMLİ: Albaraka'dan taşınan IPv6 uyarısı (henüz doğrulanmadı) ---
+# Albaraka node'larında kernel seviyesinde IPv6 kapalıydı ve bu, Vault'un
+# varsayılan [::]:8200/8201 (IPv6 wildcard) listener bind'ını kırıp Raft
+# cluster portunu (8201) açamamasına, vault-1/2'nin replikasyon alamamasına
+# ve unseal'ın tutmamasına sebep oldu (smp-helm #1172 ile fix'lendi:
+# customers/albaraka/values/vault.yaml → listener address/cluster_address
+# = "0.0.0.0:8200"/"0.0.0.0:8201").
+#
+# TODO — KURULUMDAN ÖNCE MUTLAKA KONTROL ET: OpenShift node'larında (veya
+# Vault pod'unun çalışacağı worker'larda) IPv6 durumu ne?
+#   oc debug node/<node> -- chroot /host sysctl net.ipv6.conf.all.disable_ipv6
+# Kapalıysa, smp-helm'de customers/dkb/values/vault.yaml için AYNI listener
+# fix'ini ÖNDEN uygula — Albaraka'da bu sorun kurulum SIRASINDA fark edildi
+# ve debug'a saatler gitti, bu sefer önceden bilinsin.
+
+# --- customer-docs ---
+customer_display_name: "Dünya Katılım Bankası"
+customer_cluster_vip: "TODO_OPENSHIFT_VIP_OR_API_ENDPOINT"
+promtail_loki_host: "{{ customer_cluster_vip }}"   # Zurich pattern: cluster Loki NodePort promtail push hedefi
+customer_service_groups:
+  - name: "Platform & API"
+    items:
+      - { name: "Platform UI",         url: "http://TODO_DOMAIN/ui/account/login" }
+  - name: "K8s Management"
+    items:
+      - { name: "ArgoCD",              url: "TODO_ARGOCD_URL" }
+  - name: "Observability"
+    items:
+      - { name: "Grafana",             url: "TODO_GRAFANA_URL" }
+      - { name: "Prometheus",          url: "TODO_PROMETHEUS_URL" }
+      - { name: "Kibana",              url: "TODO_KIBANA_URL" }
+      - { name: "Jaeger",              url: "TODO_JAEGER_URL" }
+  - name: "Security"
+    items:
+      - { name: "Vault",               url: "TODO_VAULT_URL" }
+  - name: "Ingress"
+    items:
+      - { name: "HAProxy Stats",       url: "TODO_HAPROXY_STATS_URL" }
+  - name: "MQ"
+    items:
+      - { name: "RabbitMQ Mgmt",       url: "TODO_RABBITMQ_MGMT_URL" }
+
+customer_docs_render:
+  - { name: "open-bookmarks.ps1",                      template: "open-bookmarks.ps1.j2", enabled: true }
+  - { name: "{{ customer_code }}-VM-INVENTORY.md",     template: "vm-inventory.md.j2",    enabled: true }
+  - { name: "{{ customer_code }}-ACCESS.md",           template: "access.md.j2",          enabled: true }
+  - { name: "{{ customer_code }}-DELIVERY-REPORT.md",  template: "delivery-report.md.j2", enabled: true }
+
+customer_extra_sections: |
+  ### Notlar — Dünya Katılım Bankası (offline/airgap, OpenShift)
+  - Internet yok — offline bundle (Harbor + Yum mirror), Albaraka pattern.
+  - K8s: OpenShift — müşteri tarafından zaten kurulu, RKE2/kubernetes.yml
+    BU MÜŞTERİDE KULLANILMIYOR.
+  - API Gateway: VM-tabanlı Nginx/Keepalived (Albaraka'nın K8s-HAProxy
+    modeli DEĞİL) — müşteri ayrı APGW sunucusu verecek.
+  - PostgreSQL yok → etcd yok (MSSQL harici sunucuda, Albaraka pattern).
+  - Vault unseal: Shamir (5 share, 3 threshold) — AWS KMS yok.
+  - Ansible playbook'ları bir "sre podu" üzerinden, OpenShift cluster
+    İÇİNDEN çalıştırılacak (dışarıdan kubeconfig/SSH ile değil).
+  - TLS: data katmanı (Redis/RabbitMQ) kalıcı olarak plaintext (müşteri ek
+    maliyet istemedi). APGW ise TLS'li olacak ve vault-agent ile yönetilecek
+    — gerçek müşteri sertifikasını BEKLEMİYOR (Zurich commit 005e2e2 pattern:
+    vault-agent açılınca kendi self-signed placeholder'ını üretip Vault'a
+    yazıyor, HTTPS hemen ayağa kalkıyor; gerçek sertifika sonra `vault kv
+    put` ile bağımsız eklenir, re-deploy gerekmez). Asıl blocker: Vault'un
+    DKB'de deploy+unseal edilmiş olması.
+  - IPv6 durumu KURULUMDAN ÖNCE kontrol edilmeli (yukarıdaki not) —
+    Albaraka'da bu kontrolün atlanması Vault cluster'ının saatlerce
+    unseal tutmamasına sebep oldu.
+
+  ### Vault Shamir Unseal Prosedürü
+
+  ```bash
+  kubectl -n smp-secret exec -it vault-0 -- vault operator init \
+    -key-shares=5 -key-threshold=3
+  # 5 unseal key + root token çıkar → vault.yml'e yaz → ansible-vault encrypt et
+  # Her restart'ta: 3 farklı key holder koordineli unseal yapmalı
+  ```
+
+  ### Açık Maddeler (kurulum öncesi netleşmeli)
+
+  - [ ] IPv6 durumu — OpenShift node'larında kapalı mı? (yukarıdaki TODO)
+  - [ ] Data layer VM IP'leri (Mongo/RMQ/Redis) → data.yml'deki TODO'lar
+  - [ ] MSSQL harici sunucu hostname/IP/port → data.yml
+  - [ ] APGW sunucu IP'si + gerçek domain'ler → apigateway.yml (NOT: gerçek
+        TLS sertifikası kurulumu BLOKLAMIYOR — vault-agent self-signed ile
+        bootstrap eder, gerçek sertifika sonra bağımsız eklenir)
+  - [ ] DNS sunucu IP'leri → dns_servers
+  - [ ] Harbor URL + robot account token → vault.yml
+  - [ ] Yum/OS mirror URL'leri → yum_mirror_base / os_mirror_base
+  - [ ] OpenShift Route/Ingress endpoint'leri (RKE2 ingress-nginx modeliyle
+        AYNI DAVRANMAYABİLİR — ayrıca doğrula) → apigateway.yml nginx_upstreams
+  - [ ] Vault Helm chart'ının OpenShift'e deploy'u (ArgoCD/manuel) — henüz
+        yapılmadı, bootstrap'tan önce tamamlanmalı
+  - [ ] ArgoCD'nin airgap'te smp-helm git repo'suna erişimi (Harbor OCI /
+        Gitea / Nexus mirror) — Albaraka'da hâlâ açık madde, DKB'de de
+        netleştirilmeli
+  - [ ] Disk mount noktaları → df -h (/mnt/data mı?)
+  - [ ] SMP versiyonu (smp_version) — hangi sürümle kurulacak

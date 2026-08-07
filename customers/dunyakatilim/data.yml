@@ -1,12 +1,10 @@
 ---
 # ============================================================================
-# Dünya Katılım Bankası (DKB) — Data Layer Inventory (BASIC mode, single-node)
+# Dünya Katılım Bankası (DKB) — Data Layer Inventory  [PROD, advanced/HA]
 # ============================================================================
-# İSKELET — gerçek IP'ler müşteriden gelince TODO_DKB_* yerlerine doldurulacak.
-# Common config: group_vars/all/main.yml · Credentials: group_vars/all/vault.yml
-#
-# ⚠ BASIC mode: MongoDB / RabbitMQ / Redis hepsi TEK NODE (RS/Cluster/Sentinel YOK).
-# ⚠ MSSQL = harici sunucu, SmartMessage provision ETMEZ (main.yml mssql_host).
+# İSKELET — customers/dunyakatilim-test/data.yml'in HA (Zurich pattern)
+# karşılığı. Gerçek IP'ler müşteriden gelince TODO_DKB_PROD_* yerlerine
+# doldurulacak.
 #
 # Usage (erişim + IP'ler gelince):
 #   ansible-playbook -i customers/dunyakatilim/data.yml playbooks/nosql.yml
@@ -17,30 +15,91 @@
 all:
   children:
 
-    # --- MongoDB (single-node / standalone) ---
+    # --- etcd / PostgreSQL — Zurich yapı paritesi, host YOK (MSSQL kullanılıyor).
+    etcd:
+      hosts: {}
+
+    postgresql:
+      hosts: {}
+
+    # --- MongoDB ReplicaSet (3 node, HA) ---
     mongodb:
       vars:
-        mongodb_replicaset_enabled: false
-        mongodb_admin_user: "TODO_DKB_MONGO_ADMIN_USER"   # authSource=admin
-        mongodb_data_dir: /mnt/data/mongodb               # TODO_DKB: disk mount doğrula (df -h)
+        mongodb_replicaset_name: "smp-rs-dkb-prod"
+        mongodb_data_dir: /mnt/data/mongodb
       hosts:
-        dkb-y-mong-01: { ansible_host: TODO_DKB_MONGO_IP, mongodb_role: standalone }
+        dkb-y-mong-01: { ansible_host: TODO_DKB_PROD_MONGO_IP_1, mongodb_role: primary }
+        dkb-y-mong-02: { ansible_host: TODO_DKB_PROD_MONGO_IP_2, mongodb_role: secondary }
+        dkb-y-mong-03: { ansible_host: TODO_DKB_PROD_MONGO_IP_3, mongodb_role: secondary }
 
-    # --- RabbitMQ (single-node) ---
+    # --- RabbitMQ Cluster (3 node, HA) ---
     rabbitmq:
       vars:
-        rabbitmq_cluster_enabled: false
-        rabbitmq_data_dir: /mnt/data/rabbitmq             # TODO_DKB: disk mount doğrula
+        rabbitmq_cluster_name: "smp-rmq-dkb-prod"
+        rabbitmq_data_dir: /mnt/data/rabbitmq
       hosts:
-        dkb-y-rbmq-01: { ansible_host: TODO_DKB_RMQ_IP, rabbitmq_role: standalone }   # aday 10.165.20.64 (smp-helm README, DOĞRULA)
+        dkb-y-rbmq-01: { ansible_host: TODO_DKB_PROD_RBMQ_IP_1, rabbitmq_role: disc }
+        dkb-y-rbmq-02: { ansible_host: TODO_DKB_PROD_RBMQ_IP_2, rabbitmq_role: disc }
+        dkb-y-rbmq-03: { ansible_host: TODO_DKB_PROD_RBMQ_IP_3, rabbitmq_role: disc }
 
-    # --- Redis (single-node master) ---
+    # --- Redis Sentinel (3 node, HA) ---
     redis:
       vars:
-        redis_sentinel_enabled: false
-        redis_data_dir: /mnt/data/redis                   # TODO_DKB: disk mount doğrula
+        redis_data_dir: /mnt/data/redis
+      children:
+        redis_master:
+          hosts:
+            dkb-y-rdis-01:
+              ansible_host: TODO_DKB_PROD_REDIS_IP_1
+              redis_role: master
+        redis_slave:
+          hosts:
+            dkb-y-rdis-02:
+              ansible_host: TODO_DKB_PROD_REDIS_IP_2
+              redis_role: slave
+              redis_master_host: TODO_DKB_PROD_REDIS_IP_1
+            dkb-y-rdis-03:
+              ansible_host: TODO_DKB_PROD_REDIS_IP_3
+              redis_role: slave
+              redis_master_host: TODO_DKB_PROD_REDIS_IP_1
+        redis_sentinel:
+          hosts:
+            dkb-y-rdis-01:
+            dkb-y-rdis-02:
+            dkb-y-rdis-03:
+
+    # --- SeaweedFS (S3-compatible, single-node) ---
+    seaweedfs:
+      vars:
+        seaweedfs_distributed: false
+        seaweedfs_replication: "000"
+        seaweedfs_roles: [master, volume, filer, s3]
+        seaweedfs_data_dir: /mnt/data/seaweedfs
       hosts:
-        dkb-y-rds-01: { ansible_host: TODO_DKB_REDIS_IP, redis_role: master }
+        dkb-y-swfs-01: { ansible_host: TODO_DKB_PROD_SWFS_IP }
+
+    # --- Apache Spark (single-node) ---
+    spark:
+      vars:
+        spark_tls_enabled: false
+      hosts:
+        dkb-y-sprk-01: { ansible_host: TODO_DKB_PROD_SPARK_IP }
 
     # --- MSSQL: harici (referans, provision edilmez) ---
-    # host = 10.165.41.105 (group_vars/all/main.yml mssql_host) — müşteri yönetir.
+    mssql:
+      hosts:
+        dkb-y-msql-01:
+          ansible_host: "TODO_DKB_PROD_MSSQL_IP"
+          mssql_port: "TODO_DKB_PROD_MSSQL_PORT"
+          mssql_hostname: "TODO_DKB_PROD_MSSQL_HOSTNAME"
+
+    # --- Exporters (tüm data host'ları) ---
+    exporters:
+      children:
+        postgresql:   # host yok — no-op
+        mongodb:
+        rabbitmq:
+        redis:
+        mssql:
+        seaweedfs:
+        spark:

@@ -5,13 +5,13 @@
 # Bu dosya commit edilmeden ÖNCE ansible-vault ile şifrelenmeli:
 #
 #   ansible-vault encrypt customers/alternatifbank/group_vars/all/vault.yml \
-#     --vault-password-file=~/.config/ansible/atb-vault-pass
+#     --vault-password-file=~/.config/ansible/alternatifbank-prod-vault-pass
 #
 # Decrypt / view:
 #   ansible-vault view customers/alternatifbank/group_vars/all/vault.yml \
-#     --vault-password-file=~/.config/ansible/atb-vault-pass
+#     --vault-password-file=~/.config/ansible/alternatifbank-prod-vault-pass
 #
-# Parola dosyası (~/.config/ansible/atb-vault-pass) SADECE operatörün kendi
+# Parola dosyası (~/.config/ansible/alternatifbank-prod-vault-pass) SADECE operatörün kendi
 # makinesinde tutulur, HİÇBİR YERDE (Vault KV dahil) saklanmaz.
 #
 # Bu dosya customers/dkb/group_vars/all/vault.yml YAPISI baz alınarak
@@ -34,20 +34,20 @@
 # ansible SSH parola auth ile bağlandığı için (group_vars/all/main.yml
 # ansible_password / ansible_become_password) bu iki değişken ATB'ye özel
 # eklendi. Test sunucuları, 2026-07-29 verildi.
-vault_atb_ssh_password: "7lDVtXfYfc3FwPLULpIr"
-vault_atb_root_password: "7lDVtXfYfc3FwPLULpIr"
+vault_atb_ssh_password: "TODO_ATB_PROD_SSH_PASSWORD"
+vault_atb_root_password: "TODO_ATB_PROD_SSH_PASSWORD"
 
 # --- MongoDB ---
-vault_mongodb_admin_password: "AtbTest2026!Mongo"
+vault_mongodb_admin_password: "TODO_ATB_PROD_MONGO_ADMIN_PASSWORD"
 
 # --- RabbitMQ ---
 # rabbit_default → vault_smp_rmq_smartmessage_password (app user)
 # rabbit_admin  → vault_rabbitmq_admin_password (mgmt admin user)
-vault_rabbitmq_admin_password: "AtbTest2026!RmqAdmin"
-vault_smp_rmq_smartmessage_password: "AtbTest2026!RmqApp"
+vault_rabbitmq_admin_password: "TODO_ATB_PROD_RMQ_ADMIN_PASSWORD"
+vault_smp_rmq_smartmessage_password: "TODO_ATB_PROD_RMQ_APP_PASSWORD"
 
 # --- Redis ---
-vault_redis_password: "AtbTest2026!Redis"
+vault_redis_password: "TODO_ATB_PROD_REDIS_PASSWORD"
 
 # --- MSSQL (harici müşteri sunucusu) ---
 # BU MÜŞTERİDE YOK: envanterde (data.yml) mssql grubu tanımlı değil, bu
@@ -75,8 +75,8 @@ vault_redis_password: "AtbTest2026!Redis"
 # karşılığı yok — TANIMLANMADI.
 
 # --- SeaweedFS S3 ---
-vault_seaweedfs_admin_access: "AtbTest2026SwfsAccess"
-vault_seaweedfs_admin_secret: "AtbTest2026!SwfsSecretKey"
+vault_seaweedfs_admin_access: "TODO_ATB_PROD_SWFS_ACCESS_KEY"
+vault_seaweedfs_admin_secret: "TODO_ATB_PROD_SWFS_SECRET_KEY"
 
 # --- License signing key (HQ signer) ---
 # BU MÜŞTERİDE YOK: grep ile doğrulandı — vault_license_signing_* sadece
